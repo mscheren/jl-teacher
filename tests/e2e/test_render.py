@@ -1,0 +1,88 @@
+"""Render upload (kanji-view.js, upload.js, render.js) and the Kanji hover box (tooltip.js)."""
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from jl_teacher.llm.schemas.kanji import KanjiRecognition
+from tests.e2e.conftest import KANJI_IMAGE, RENDERED
+from tests.fakes import no_kanji_recognition
+
+pytestmark = pytest.mark.e2e
+
+
+def test_upload_renders_kanji_with_katakana_readings(page: Page, kanji_url, upload):
+    page.goto(kanji_url)
+    upload()
+    expect(page.locator(".segment-text")).to_have_text(["日本語", "を", "勉強", "します", "。"])
+    expect(page.locator(".segment-reading")).to_have_text(["ニホンゴ", "ヲ", "ベンキョウ", "シマス", ""])
+    # the session is named after the transcribed text and listed in the sidebar
+    expect(page.locator("#session-title")).to_have_text("日本語を勉強します。")
+    expect(page.locator(".session-item .name")).to_have_text(["日本語を勉強します。"])
+    assert page.url.endswith("#/kanji/1")
+
+
+@pytest.mark.parametrize("kind", ["paste", "drop"])
+def test_paste_and_drop_upload(page: Page, kanji_url, dispatch_files, kind):
+    page.goto(kanji_url)
+    dispatch_files("body" if kind == "paste" else "#kanji-dropzone", kind)
+    page.wait_for_selector(RENDERED)
+    expect(page.locator(".kanji").first).to_have_text("日")
+
+
+def test_image_without_kanji(page: Page, kanji_url, upload, llm):
+    llm.responses[KanjiRecognition] = no_kanji_recognition
+    page.goto(kanji_url)
+    upload()
+    expect(page.locator(".no-kanji")).to_have_text("No Kanji found.")
+
+
+def test_hover_box_shows_meanings_readings_and_source(page: Page, kanji_url, upload):
+    page.goto(kanji_url)
+    upload()
+    page.locator(".kanji", has_text="日").hover()
+    tooltip = page.locator("#kanji-tooltip")
+    expect(tooltip).to_be_visible()
+    expect(tooltip).to_contain_text("day, sun")
+    expect(tooltip).to_contain_text("ニチ、ジツ")
+    expect(tooltip).to_contain_text("Source: Jotoba")
+    page.mouse.move(0, 0)
+    expect(tooltip).to_be_hidden()
+
+
+def test_replacing_the_image_asks_first(page: Page, kanji_url, upload, llm):
+    page.goto(kanji_url)
+    upload()
+    messages = []
+    page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.dismiss()))
+    with page.expect_file_chooser() as chooser:
+        page.click("text=Replace image")
+    chooser.value.set_files(KANJI_IMAGE)
+    expect(page.locator(".kanji-box")).to_be_visible()
+    assert messages == ["Replace the current image? Each analysis holds exactly one render."]
+    assert llm.kinds() == ["parse:KanjiRecognition"]  # dismissed: no second recognition
+
+
+def test_desktop_has_no_touch_controls(page: Page, kanji_url, upload):
+    page.goto(kanji_url)
+    expect(page.locator("#kanji-sources")).to_be_hidden()
+    expect(page.locator("#session-view")).to_be_hidden()
+    upload()
+    expect(page.locator(".topbar")).to_be_hidden()
+    page.locator(".kanji").first.click()  # a click opens no sheet, the hover box shows the details
+    expect(page.locator("#sheet")).to_be_hidden()
+    expect(page.locator("#kanji-tooltip")).to_be_visible()
+
+
+def test_narrow_desktop_window_uses_the_drawer_and_the_hover_box(page: Page, kanji_url, upload):
+    page.set_viewport_size({"width": 600, "height": 800})
+    page.goto(kanji_url)
+    upload()
+    page.click("#drawer-toggle")
+    expect(page.locator("#sidebar")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#sidebar")).to_be_hidden()
+    page.locator(".kanji").first.hover()
+    expect(page.locator("#kanji-tooltip")).to_be_visible()
+    page.click("#drawer-toggle")
+    page.set_viewport_size({"width": 1200, "height": 800})  # back to the desktop layout: nothing stays blocked
+    page.locator("#chat-input").click(timeout=2000)

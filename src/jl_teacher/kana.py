@@ -1,0 +1,48 @@
+"""Character helpers for Kanji detection and Kana conversion."""
+
+HIRAGANA_START = 0x3041  # ぁ
+HIRAGANA_END = 0x3096  # ゖ
+KATAKANA_START = 0x30A1  # ァ
+KATAKANA_END = 0x30FC  # ー (includes ・ and the long vowel mark)
+KUN_SEPARATORS = ".-"  # okurigana separator and prefix/suffix marker in dictionary notation
+KATAKANA_OFFSET = 0x60  # distance between a hiragana and its katakana code point
+
+# CJK Unified Ideographs, Extension A, Compatibility Ideographs and Extension B (supplementary plane)
+KANJI_RANGES = ((0x4E00, 0x9FFF), (0x3400, 0x4DBF), (0xF900, 0xFAFF), (0x20000, 0x2A6DF))
+
+
+def is_kanji(char: str) -> bool:
+    """Return True if `char` is a single CJK ideograph (Kanji)."""
+    if len(char) != 1:
+        return False
+    code = ord(char)
+    return any(start <= code <= end for start, end in KANJI_RANGES)
+
+
+def contains_kanji(text: str) -> bool:
+    """Return True if `text` contains at least one Kanji."""
+    return any(is_kanji(char) for char in text)
+
+
+def to_katakana(text: str) -> str:
+    """Convert every hiragana in `text` to katakana; other characters are kept unchanged.
+
+    Example:
+        >>> to_katakana("にほんご")
+        'ニホンゴ'
+    """
+    return "".join(
+        chr(ord(char) + KATAKANA_OFFSET) if HIRAGANA_START <= ord(char) <= HIRAGANA_END else char for char in text
+    )
+
+
+def is_katakana_reading(text: str) -> bool:
+    """True if `text` is a non-empty on'yomi in Katakana (e.g. "キョウ")."""
+    return bool(text) and all(KATAKANA_START <= ord(char) <= KATAKANA_END for char in text)
+
+
+def is_hiragana_reading(text: str) -> bool:
+    """True if `text` is a non-empty kun'yomi or nanori in Hiragana, optionally with "." or "-" (e.g. "た.べる")."""
+    return any(HIRAGANA_START <= ord(char) <= HIRAGANA_END for char in text) and all(
+        HIRAGANA_START <= ord(char) <= HIRAGANA_END or char in KUN_SEPARATORS for char in text
+    )

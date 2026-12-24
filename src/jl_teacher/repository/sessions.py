@@ -1,0 +1,81 @@
+"""Sessions of all functions (Kanji analyses, text corrections, conversations): create, list, rename, delete."""
+
+import sqlite3
+from enum import StrEnum
+from typing import Any
+
+MAX_NAME_LENGTH = 80
+
+
+class Kind(StrEnum):
+    """The function of the app a session belongs to (values as in schema.sql)."""
+
+    KANJI = "kanji"
+    CORRECTION = "correction"
+    CONVERSATION = "conversation"
+
+
+# Placeholder names until the first content arrives
+DEFAULT_NAMES = {
+    Kind.KANJI: "New analysis",
+    Kind.CORRECTION: "New analysis",
+    Kind.CONVERSATION: "New conversation",
+}
+
+
+def list_sessions(conn: sqlite3.Connection, kind: Kind) -> list[dict[str, Any]]:
+    """All sessions of a function, most recently changed first."""
+    rows = conn.execute("SELECT * FROM sessions WHERE kind = ? ORDER BY updated_at DESC, id DESC", (kind,))
+    return [dict(row) for row in rows]
+
+
+def get_session(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
+    """One session, or None if it does not exist."""
+    row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
+    """Create a session with the placeholder name of its kind and return its id."""
+    cursor = conn.execute("INSERT INTO sessions (kind, name) VALUES (?, ?)", (kind, DEFAULT_NAMES[kind]))
+    if cursor.lastrowid is None:
+        raise RuntimeError("INSERT into sessions returned no id")
+    return cursor.lastrowid
+
+
+def rename_session(conn: sqlite3.Connection, session_id: int, name: str) -> bool:
+    """Set a user-chosen name; inference never overwrites it afterwards. Returns False if the session is missing."""
+    cursor = conn.execute(
+        "UPDATE sessions SET name = ?, name_source = 'user', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (name, session_id),
+    )
+    return cursor.rowcount > 0
+
+
+def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str) -> bool:
+    """Set an inferred name, but only while the session still has its placeholder name.
+
+    Returns:
+        True if the name was changed.
+    """
+    cursor = conn.execute(
+        "UPDATE sessions SET name = ?, name_source = 'inferred' WHERE id = ? AND name_source = 'default'",
+        (name, session_id),
+    )
+    return cursor.rowcount > 0
+
+
+def needs_name(conn: sqlite3.Connection, session_id: int) -> bool:
+    """True while the session has its placeholder name."""
+    row = conn.execute("SELECT name_source FROM sessions WHERE id = ?", (session_id,)).fetchone()
+    return row is not None and row["name_source"] == "default"
+
+
+def touch_session(conn: sqlite3.Connection, session_id: int) -> None:
+    """Mark the session as changed (sidebar order)."""
+    conn.execute("UPDATE sessions SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", (session_id,))
+
+
+def delete_session(conn: sqlite3.Connection, session_id: int) -> bool:
+    """Delete a session with all its data. Returns False if it did not exist."""
+    return conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,)).rowcount > 0

@@ -1,0 +1,49 @@
+"""Shared fixtures: settings with a temporary database, fake LLM, Flask test client, open connection."""
+
+import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from flask import Flask
+from flask.testing import FlaskClient
+
+from jl_teacher import create_app
+from jl_teacher.config import Settings
+from jl_teacher.db import connect, init_db
+from tests.fakes import FakeDictionary, FakeLLMClient
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(gemini_api_key="test-key", db_path=tmp_path / "app.db", max_upload_mb=1, chat_history_limit=4)
+
+
+@pytest.fixture
+def llm() -> FakeLLMClient:
+    return FakeLLMClient()
+
+
+@pytest.fixture
+def dictionary() -> FakeDictionary:
+    return FakeDictionary()
+
+
+@pytest.fixture
+def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
+    init_db(settings.db_path)
+    connection = connect(settings.db_path)
+    yield connection
+    connection.close()
+
+
+@pytest.fixture
+def app(settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary) -> Flask:
+    return create_app(settings, llm, dictionary)
+
+
+@pytest.fixture
+def client(app: Flask) -> FlaskClient:
+    return app.test_client()

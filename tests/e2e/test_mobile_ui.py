@@ -1,0 +1,217 @@
+"""Phone layout and touch input (mobile.css, device.js, drawer.js, sheet.js, image-source.js, back.js, downscale.js)."""
+
+import base64
+import struct
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.conftest import KANJI_IMAGE, RENDERED
+
+pytestmark = pytest.mark.e2e
+
+MAX_PIXELS = 2048 * 2048
+IMAGE_SIZE = """async () => {
+  const image = document.querySelector(".render-image img");
+  await image.decode();
+  return [image.naturalWidth, image.naturalHeight];
+}"""
+MAKE_JPEG = """([width, height]) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  canvas.getContext("2d").fillRect(0, 0, width / 2, height);
+  return canvas.toDataURL("image/jpeg").split(",")[1];
+}"""
+
+
+@pytest.fixture
+def browser_context_args(browser_context_args, playwright):
+    return {**browser_context_args, **playwright.devices["Pixel 7"]}
+
+
+@pytest.fixture
+def rendered(page: Page, kanji_url) -> Page:
+    """The app with one session, uploaded with the camera button."""
+    page.goto(kanji_url)
+    with page.expect_file_chooser() as chooser:
+        page.locator("[data-start=kanji]").get_by_role("button", name="Take photo").tap()
+    chooser.value.set_files(KANJI_IMAGE)
+    page.wait_for_selector(RENDERED)
+    return page
+
+
+def _jpeg(page: Page, width: int, height: int, orientation: int = 1) -> dict:
+    """A JPEG as a phone camera writes it: sensor pixels plus an EXIF orientation."""
+    data = base64.b64decode(page.evaluate(MAKE_JPEG, [width, height]))
+    tiff = b"MM\x00\x2a\x00\x00\x00\x08\x00\x01" + struct.pack(">HHIHH", 0x0112, 3, 1, orientation, 0) + bytes(4)
+    exif = b"Exif\x00\x00" + tiff
+    segment = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+    return {"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": data[:2] + segment + data[2:]}
+
+
+def _overflow(page: Page) -> int:
+    return page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+
+
+def _back(page: Page) -> bool:
+    return page.evaluate("window.jlTeacher.back()")
+
+
+def test_start_page_offers_camera_and_picker(page: Page, kanji_url):
+    page.goto(kanji_url)
+    start = page.locator("[data-start=kanji]")
+    expect(start.get_by_role("button", name="Take photo")).to_be_visible()
+    expect(start.get_by_role("button", name="Choose image")).to_be_visible()
+    expect(page.locator("#kanji-dropzone")).to_be_hidden()
+    expect(page.locator("#session-view")).to_be_hidden()
+    expect(start).not_to_contain_text("Ctrl+V", use_inner_text=True)
+    assert page.locator("#file-camera").get_attribute("capture") == "environment"
+
+
+def test_photo_is_rendered_in_one_column_without_overflow(rendered: Page):
+    image = rendered.locator(".render-image").bounding_box()
+    box = rendered.locator(".kanji-box").bounding_box()
+    assert image is not None and box is not None
+    assert box["y"] >= image["y"] + image["height"]
+    assert _overflow(rendered) <= 0
+
+
+def test_drawer_opens_and_closes(rendered: Page):
+    sidebar = rendered.locator("#sidebar")
+    toggle = rendered.locator("#drawer-toggle")
+    expect(sidebar).to_be_hidden()
+    toggle.tap()
+    expect(sidebar).to_be_visible()
+    expect(toggle).to_have_attribute("aria-expanded", "true")
+    rendered.touchscreen.tap(400, 500)  # the backdrop, right of the drawer
+    expect(sidebar).to_be_hidden()
+    toggle.tap()
+    rendered.locator(".session-item").tap()  # the open session: the address does not change
+    expect(sidebar).to_be_hidden()
+
+
+def test_function_from_the_drawer(page: Page, app_url):
+    page.goto(app_url)
+    page.locator("#drawer-toggle").tap()
+    expect(page.locator("#new-session")).to_be_hidden()
+    page.locator(".feature-item", has_text="Kanji Renderer").tap()
+    expect(page.locator("#sidebar")).to_be_hidden()
+    expect(page.locator("[data-start=kanji]")).to_be_visible()
+    assert _overflow(page) <= 0
+
+
+def test_new_session_from_the_drawer(rendered: Page):
+    rendered.locator("#drawer-toggle").tap()
+    rendered.locator("#new-session").tap()
+    expect(rendered.locator("#sidebar")).to_be_hidden()
+    expect(rendered.locator("#render-area").get_by_role("button", name="Take photo")).to_be_visible()
+
+
+def test_rename_and_delete_buttons_are_visible_without_hover(rendered: Page):
+    rendered.locator("#drawer-toggle").tap()
+    rendered.locator("#new-session").tap()
+    rendered.locator("#drawer-toggle").tap()
+    inactive = rendered.locator(".session-item:not(.active)")
+    expect(inactive).to_have_count(1)
+    expect(inactive.get_by_role("button", name="Delete")).to_be_visible()
+
+
+def test_tap_on_kanji_opens_the_sheet(rendered: Page):
+    rendered.locator(".kanji", has_text="日").tap()
+    sheet = rendered.locator("#sheet")
+    expect(sheet).to_be_visible()
+    for text in ("day, sun", "ニチ、ジツ", "Source: Jotoba"):
+        expect(sheet).to_contain_text(text)
+    expect(rendered.locator("#kanji-tooltip")).to_be_hidden()
+    sheet.get_by_role("button", name="Close").tap()
+    expect(sheet).to_be_hidden()
+    rendered.locator(".kanji", has_text="本").tap()
+    expect(sheet).to_contain_text("book, present")
+    rendered.touchscreen.tap(200, 60)  # the backdrop
+    expect(sheet).to_be_hidden()
+
+
+def test_replace_image_asks_for_the_source(rendered: Page):
+    rendered.get_by_role("button", name="Replace image").tap()
+    sheet = rendered.locator("#sheet")
+    with rendered.expect_file_chooser():
+        sheet.get_by_role("button", name="Take photo").tap()
+    expect(sheet).to_be_hidden()
+
+
+def test_chat_with_photo_and_enter_for_a_new_line(rendered: Page):
+    rendered.locator("#chat-attach").tap()
+    with rendered.expect_file_chooser() as chooser:
+        rendered.locator("#sheet").get_by_role("button", name="Take photo").tap()
+    chooser.value.set_files(KANJI_IMAGE)
+    expect(rendered.locator(".attachment")).to_have_count(1)
+    text = rendered.locator("#chat-input")
+    text.fill("Line 1")
+    text.press("Enter")
+    expect(text).to_have_value("Line 1\n")
+    rendered.locator("#chat-send").tap()
+    expect(rendered.locator(".message.user img")).to_have_count(1)
+    expect(rendered.locator(".message.assistant")).to_have_text("This is a test answer.")
+    expect(rendered.locator(".message.assistant")).to_be_in_viewport(ratio=1)
+
+
+def test_composer_stays_at_the_bottom(rendered: Page):
+    height = rendered.evaluate("window.innerHeight")
+    for position in ("0", "document.querySelector('.main').scrollHeight"):
+        rendered.evaluate(f"document.querySelector('.main').scrollTop = {position}")
+        box = rendered.locator("#chat-form").bounding_box()
+        assert box is not None
+        assert abs(box["y"] + box["height"] - height) <= 1
+
+
+def test_touch_targets_are_large_enough(rendered: Page):
+    rendered.locator("#drawer-toggle").tap()
+    for button in rendered.locator("button:visible, .feature-item:visible").all():
+        box = button.bounding_box()
+        assert box is not None
+        assert box["height"] >= 44 and box["width"] >= 44, button.get_attribute("aria-label")
+
+
+def test_back_closes_sheet_then_drawer_then_session(rendered: Page):
+    rendered.locator(".kanji").first.tap()
+    assert _back(rendered) is True
+    expect(rendered.locator("#sheet")).to_be_hidden()
+    rendered.locator("#drawer-toggle").tap()
+    assert _back(rendered) is True
+    expect(rendered.locator("#sidebar")).to_be_hidden()
+    assert _back(rendered) is True
+    expect(rendered.locator("[data-start=kanji]")).to_be_visible()
+    assert _back(rendered) is True
+    expect(rendered.locator("#start-page")).to_be_visible()
+    assert _back(rendered) is False  # nothing left: the Android app closes
+
+
+def _upload(page: Page, photo: dict | Path) -> tuple[int, int]:
+    """Upload on the start page and return the size of the stored image."""
+    with page.expect_file_chooser() as chooser:
+        page.locator("[data-start=kanji]").get_by_role("button", name="Take photo").tap()
+    chooser.value.set_files(photo)
+    page.wait_for_selector(RENDERED)
+    width, height = page.evaluate(IMAGE_SIZE)
+    return width, height
+
+
+def test_large_photo_is_scaled_down_and_upright(page: Page, kanji_url):
+    page.goto(kanji_url)
+    width, height = _upload(page, _jpeg(page, 4000, 3000, orientation=6))  # 6: rotated by 90 degrees
+    assert width * height <= MAX_PIXELS * 1.001
+    assert height > width
+    assert abs(height / width - 4 / 3) < 0.01
+
+
+def test_long_screenshot_keeps_a_readable_width(page: Page, kanji_url):
+    page.goto(kanji_url)
+    width, _ = _upload(page, _jpeg(page, 1080, 6000))
+    assert width > 800
+
+
+def test_small_image_is_uploaded_unchanged(page: Page, app_url, kanji_url):
+    page.goto(kanji_url)
+    _upload(page, KANJI_IMAGE)
+    path = page.locator(".render-image img").get_attribute("src")
+    assert page.request.get(f"{app_url}{path}").body() == KANJI_IMAGE.read_bytes()

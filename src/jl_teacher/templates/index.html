@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>JL Teacher</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
+  <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</head>
+<body>
+  <header class="topbar">
+    <button type="button" id="drawer-toggle" class="icon-button" title="Menu" aria-label="Menu"
+            aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
+    <a href="#" class="brand">JL Teacher</a>
+    <button type="button" class="icon-button theme-toggle" title="Switch theme" aria-label="Switch theme"
+            data-icon="moon sun"></button>
+  </header>
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand-row">
+        <a href="#" class="brand">JL Teacher</a>
+        <button type="button" id="theme-toggle" class="icon-button theme-toggle" title="Switch theme"
+                aria-label="Switch theme" data-icon="moon sun"></button>
+      </div>
+      <nav id="feature-menu" class="feature-menu" aria-label="Functions"></nav>
+      <button type="button" id="new-session" class="button primary" hidden></button>
+    </div>
+    <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
+    {% if settings_url %}
+    <a href="{{ settings_url }}" class="button sidebar-settings">Settings</a>
+    {% endif %}
+  </aside>
+  <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
+       aria-controls="sidebar" aria-label="Resize sidebar" title="Drag to resize, double click to reset"
+       tabindex="0"></div>
+
+  <!-- data-start: start page of a function. data-features: parts of the session view used by these functions. -->
+  <main class="main">
+    <section id="start-page" class="start-page" hidden>
+      <h1>JL Teacher</h1>
+      <div id="feature-cards" class="feature-cards"></div>
+    </section>
+
+    <section class="empty-state" data-start="kanji" hidden>
+      <h1>Kanji Renderer</h1>
+      <p class="mouse-only">Create an analysis or drop, paste or select an image to start a new one.</p>
+      <p class="touch-only">Take a photo or choose an image to start a new analysis.</p>
+      <div id="kanji-sources" class="touch-only"></div>
+      <div class="dropzone mouse-only" id="kanji-dropzone" tabindex="0" role="button">
+        <p>Drop an image here, paste it (Ctrl+V) or click to select</p>
+        <p class="hint">PNG, JPEG or WebP</p>
+      </div>
+    </section>
+
+    <section id="session-view" class="session-view" hidden>
+      <header class="session-header">
+        <h1 id="session-title" class="session-title" title="Double click to rename"></h1>
+        <button type="button" id="rename-session" class="icon-button" title="Rename" aria-label="Rename"
+                data-icon="pencil"></button>
+      </header>
+
+      <section class="card" aria-label="Image render" data-features="kanji" hidden>
+        <div id="render-area"></div>
+      </section>
+
+      <section class="card chat" aria-label="Chat" data-features="kanji" hidden>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form">
+          <div id="chat-attachments" class="attachments"></div>
+          <div class="composer">
+            <button type="button" id="chat-attach" class="icon-button attach-button" title="Attach images"
+                    aria-label="Attach images" data-icon="image"></button>
+            <textarea id="chat-input" rows="2"
+                      placeholder="Ask in English or Japanese (Enter to send, Shift+Enter for a new line)"
+            ></textarea>
+            <button type="submit" id="chat-send" class="button primary">Send</button>
+          </div>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <input type="file" id="file-render" accept="image/png,image/jpeg,image/webp" hidden>
+  <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
+  <input type="file" id="file-chat" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <div id="kanji-tooltip" class="kanji-tooltip" role="tooltip" hidden></div>
+  <dialog id="sheet" class="sheet">
+    <div class="sheet-panel">
+      <div id="sheet-content"></div>
+      <button type="button" id="sheet-close" class="icon-button sheet-close" title="Close" aria-label="Close"
+              data-icon="close"></button>
+    </div>
+  </dialog>
+  <div id="toast" class="toast" role="alert" hidden></div>
+</body>
+</html>

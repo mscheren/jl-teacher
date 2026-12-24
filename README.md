@@ -1,0 +1,115 @@
+# JL Teacher
+
+Local Flask web app for learning Japanese. The start page and the menu in the sidebar offer these functions:
+
+| Function | Purpose | Status |
+| --- | --- | --- |
+| Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it | Available |
+| Text Correction | Checks a Japanese text and explains every mistake | Not available yet |
+| Conversation Partner | Role play in Japanese by voice or text | Not available yet |
+
+## Setup
+
+```bash
+cp .env.example .env   # then set GEMINI_API_KEY
+uv sync
+```
+
+## Run
+
+```bash
+uv run jl-teacher                 # shortcut for: uv run flask --app jl_teacher run --port 5001
+uv run jl-teacher --port 5002     # other options: --host, --debug (auto-reload)
+```
+
+Open <http://127.0.0.1:5001>. All sessions with their images and chat messages are stored in the SQLite file set by
+`DB_PATH` (default `data/app.db`).
+
+## Usage
+
+### All Functions
+
+- **Menu**: choose a function on the start page or in the sidebar. The list below the menu shows the sessions of the
+  open function. The app name leads back to the start page.
+- **Names**: a new session is named after its first content until you rename it yourself (pencil icon or double click).
+- **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
+  is kept in the browser, and switching back to the system theme follows the system again.
+- **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
+  with Tab and use the arrow keys. A double click restores the default width. The width is kept in the browser.
+- **Phones and touch screens**: narrow windows show the sidebar in a drawer (menu button) and everything in one column.
+
+### Kanji Renderer
+
+- **Image**: drag and drop, paste (Ctrl+V outside the chat input) or select an image (PNG, JPEG, WebP), on touch
+  devices also with the camera. Each analysis holds exactly one render, another image replaces it after a confirmation.
+  Large images are scaled down in the browser to about 4 megapixels before the upload.
+- **Name**: the transcribed text (first 30 characters, e.g. 往人), for an image without Kanji the model's description
+  of it, and after a first chat message an LLM title that includes the Kanji asked about.
+- **Determinism**: the recognition runs with temperature 0 and a fixed JSON schema. An analysis stores its render, so
+  reopening it or uploading the same image again shows the same result. The same image in another analysis is recognized
+  anew. Images without Japanese Kanji show exactly `No Kanji found.`
+- **Writing direction**: horizontal text, vertical text (columns top to bottom, right to left) and mixed layouts
+  are transcribed in reading order and always displayed as left-to-right lines (one line per row or column).
+- **Kanji details** (hover box, on touch devices a sheet after a tap): meanings, on'yomi and kun'yomi come from the
+  [Jotoba](https://jotoba.de) dictionary (one request per 10 distinct Kanji, at most `DICTIONARY_MAX_KANJI` per render).
+  If Jotoba has no entry or cannot be reached, the model's data is shown instead. The details always name their source.
+- **Chat**: ask about the image in English or Japanese. Paste, drop or attach images (up to 4 per message). On touch
+  devices Enter writes a new line and the button sends.
+
+## Development
+
+```bash
+uv run pytest                      # unit and integration tests with coverage (fake LLM, no API calls)
+RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against the real Gemini and Jotoba APIs
+uv run pytest -m e2e --no-cov      # browser tests (Playwright, headless Chromium, fake LLM, no API calls)
+uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sample images in tests/fixtures
+uv run ruff format && uv run ruff check
+uv run mypy src && uv run pylint src && uv run bandit -c pyproject.toml -r src
+```
+
+The browser tests need Chromium once: `uv run playwright install chromium`. On a bare Linux/WSL system Chromium
+also needs the system library libnss3 (`sudo apt-get install -y libnss3`).
+Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a screenshot per test.
+
+Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
+checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Test changes to the UI with the
+desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emulation).
+
+### Adding a Function
+
+1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py` and to the check in `schema.sql`.
+2. Add its content to `session_payload()` in `web/payloads.py`.
+3. Describe it in `static/js/features.js` with the kind as `id`.
+4. Write a view with `init`, `draw` and `leave` and register it in `static/js/main.js`. Functions without a view are
+   shown as not available.
+5. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
+
+## Structure
+
+| Path | Purpose |
+| --- | --- |
+| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup |
+| `src/jl_teacher/cli.py` | `jl-teacher` console command |
+| `src/jl_teacher/mobile.py` | Entry point for an Android app: server with access token |
+| `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
+| `src/jl_teacher/repository/` | Data access for sessions, images and renders, chat messages |
+| `src/jl_teacher/images.py` | Upload validation (magic bytes, size) |
+| `src/jl_teacher/kana.py` | Kana and Kanji character helpers |
+| `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
+| `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
+| `src/jl_teacher/services/` | Image recognition, dictionary data, title inference, chat |
+| `src/jl_teacher/web/` | Flask blueprints (page, sessions, render, chat) and JSON payloads |
+| `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
+| `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
+| `src/jl_teacher/static/js/main.js`, `kanji-view.js` | App wiring, view of the Kanji Renderer |
+| `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
+
+## Data Sources and Licences
+
+Kanji details are retrieved from [Jotoba](https://jotoba.de) (free, non-commercial, its terms allow "normal use by apps
+and scripts at a moderate pace"). The data is KANJIDIC2 of the
+[Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under
+CC BY-SA 4.0 in conformance with the group's licence.
+
+The favicon uses glyph outlines of Noto Serif JP and Noto Sans JP
+([SIL Open Font License 1.1](https://openfontlicense.org)).

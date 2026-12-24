@@ -1,0 +1,63 @@
+"""Session name inference. A session keeps its placeholder name until its first content arrives."""
+
+import logging
+import sqlite3
+
+from jl_teacher.config import Settings
+from jl_teacher.llm.client import LLMClient, LLMError
+from jl_teacher.llm.prompts.kanji import TITLE_SYSTEM
+from jl_teacher.llm.schemas.kanji import SessionTitle
+from jl_teacher.repository import sessions
+
+logger = logging.getLogger(__name__)
+
+QUOTES = "\"'`「」『』"
+TEXT_TITLE_LENGTH = 30  # characters of the transcription used as the name of a session with Kanji
+
+
+def clean_title(raw: str) -> str | None:
+    """Collapse whitespace, strip quotes and cut to the maximum length. None if nothing usable is left."""
+    title = " ".join(raw.split()).strip(QUOTES + " .")
+    return title[: sessions.MAX_NAME_LENGTH].strip() or None
+
+
+def text_title(lines: list[list[dict[str, str]]]) -> str:
+    """Name a session after its transcribed text: lines joined by spaces, cut to TEXT_TITLE_LENGTH characters.
+
+    Args:
+        lines: Render lines, each a list of segments with a "text" key.
+
+    Returns:
+        The text, with an ellipsis if it was cut (e.g. "往人" or "日本語を勉強します 毎日練習する…").
+    """
+    text = " ".join("".join(segment["text"] for segment in line) for line in lines).strip()
+    if len(text) <= TEXT_TITLE_LENGTH:
+        return text
+    return text[:TEXT_TITLE_LENGTH].rstrip() + "…"
+
+
+def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bool:
+    """Use `raw_title` as the session name if the session still has its placeholder name. True if changed."""
+    title = clean_title(raw_title)
+    return title is not None and sessions.set_inferred_name(conn, session_id, title)
+
+
+def infer_title_from_message(
+    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int, message: str
+) -> bool:
+    """Infer the session name from the first chat message (only for sessions without a name yet).
+
+    Failures are logged and ignored: the session keeps its placeholder name and the chat continues.
+
+    Returns:
+        True if the name was changed.
+    """
+    if not message.strip() or not sessions.needs_name(conn, session_id):
+        return False
+    messages = [{"role": "system", "content": TITLE_SYSTEM}, {"role": "user", "content": message}]
+    try:
+        result = llm.parse(settings.model_chat, messages, SessionTitle, None)
+    except LLMError:
+        logger.warning("Title inference failed for session %d, keeping placeholder name", session_id)
+        return False
+    return apply_title(conn, session_id, result.title)

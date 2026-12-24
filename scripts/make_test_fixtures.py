@@ -1,0 +1,84 @@
+"""Generate the sample images in tests/fixtures used by the live tests.
+
+Pillow is not a project dependency, so run with:
+    uv run --with pillow python scripts/make_test_fixtures.py [--font PATH]
+
+Vertical text uses Pillow's "ttb" direction with the OpenType "vert" feature (needs libraqm), so long vowel marks
+and punctuation get their vertical forms as in real Japanese typesetting.
+"""
+
+import argparse
+import logging
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont, features
+
+logger = logging.getLogger("make_test_fixtures")
+
+FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+DEFAULT_FONT = Path("/mnt/c/Windows/Fonts/msgothic.ttc")  # MS Gothic (Windows host under WSL)
+SIZE = 64
+MARGIN = 40
+LINE_STEP = 90
+
+
+def horizontal(lines: list[str], font: ImageFont.FreeTypeFont, width: int = 760) -> Image.Image:
+    """Lines written left to right, top to bottom."""
+    image = Image.new("RGB", (width, 2 * MARGIN + LINE_STEP * len(lines)), "white")
+    draw = ImageDraw.Draw(image)
+    for index, line in enumerate(lines):
+        draw.text((MARGIN, MARGIN + LINE_STEP * index), line, font=font, fill="black")
+    return image
+
+
+def draw_columns(draw: ImageDraw.ImageDraw, columns: list[str], font: ImageFont.FreeTypeFont, right: int, top: int):
+    """Columns written top to bottom, the first column on the right (tategaki)."""
+    for index, column in enumerate(columns):
+        x = right - LINE_STEP * (index + 1)
+        draw.text((x, top), column, font=font, fill="black", direction="ttb", features=["vert"])
+
+
+def vertical(columns: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
+    height = 2 * MARGIN + SIZE * max(len(column) for column in columns)
+    width = 2 * MARGIN + LINE_STEP * len(columns)
+    image = Image.new("RGB", (width, height), "white")
+    draw_columns(ImageDraw.Draw(image), columns, font, right=width - MARGIN, top=MARGIN)
+    return image
+
+
+def mixed(heading: str, columns: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
+    """A horizontal heading above vertical columns, as on posters or book covers."""
+    width = 2 * MARGIN + max(SIZE * len(heading), LINE_STEP * len(columns))
+    top = MARGIN + LINE_STEP + 20
+    height = top + SIZE * max(len(column) for column in columns) + MARGIN
+    image = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((MARGIN, MARGIN), heading, font=font, fill="black")
+    draw_columns(draw, columns, font, right=width - MARGIN, top=top)
+    return image
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--font", type=Path, default=DEFAULT_FONT, help="TrueType/TTC font with Japanese glyphs")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if not features.check("raqm"):
+        raise SystemExit("Pillow was built without libraqm: vertical text cannot be rendered.")
+    font = ImageFont.truetype(str(args.font), SIZE)
+    images = {
+        "kanji.png": horizontal(["日本語を勉強します。", "東京駅"], font),
+        "latin.png": horizontal(["Hello world"], font),
+        # correct reading order: 東京駅で / コーヒーを / 飲みました。
+        "vertical.png": vertical(["東京駅で", "コーヒーを", "飲みました。"], font),
+        # correct reading order: 日本語の勉強 / 毎日練習する / 漢字を覚える
+        "mixed.png": mixed("日本語の勉強", ["毎日練習する", "漢字を覚える"], font),
+    }
+    FIXTURES.mkdir(parents=True, exist_ok=True)
+    for name, image in images.items():
+        image.save(FIXTURES / name)
+        logger.info("Wrote %s (%dx%d)", FIXTURES / name, *image.size)
+
+
+if __name__ == "__main__":
+    main()

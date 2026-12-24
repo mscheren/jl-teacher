@@ -1,0 +1,61 @@
+import json
+
+from jl_teacher.images import validate_image
+from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
+from jl_teacher.repository import messages, renders, sessions
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.chat import RENDER_IMAGE_LABEL, build_messages, stream_reply
+from tests.fakes import JPEG, PNG, FakeLLMClient
+
+
+def _session_with_render(conn):
+    session_id = sessions.create_session(conn, Kind.KANJI)
+    image_id = renders.add_image(conn, session_id, validate_image(PNG, 10_000))
+    renders.set_render(conn, session_id, image_id, {"status": "kanji", "title": "駅"})
+    return session_id
+
+
+def test_build_messages_includes_recognition_and_render_image(conn, settings):
+    session_id = _session_with_render(conn)
+    attachment = renders.add_image(conn, session_id, validate_image(JPEG, 10_000))
+    messages.add_message(conn, session_id, "user", "What is this?", [attachment])
+
+    result = build_messages(conn, settings, session_id)
+    assert result[0]["role"] == "system"
+    assert json.dumps({"status": "kanji", "title": "駅"}, ensure_ascii=False) in result[0]["content"]
+    parts = result[1]["content"]
+    assert parts[0] == {"type": "text", "text": RENDER_IMAGE_LABEL}
+    assert parts[1]["image_url"]["url"].startswith("data:image/png")
+    assert parts[2] == {"type": "text", "text": "What is this?"}
+    assert parts[3]["image_url"]["url"].startswith("data:image/jpeg")
+
+
+def test_build_messages_without_render(conn, settings):
+    session_id = sessions.create_session(conn, Kind.KANJI)
+    messages.add_message(conn, session_id, "user", "Hello")
+    result = build_messages(conn, settings, session_id)
+    assert CHAT_NO_RENDER in result[0]["content"]
+    assert result[1] == {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
+
+
+def test_history_window_starts_with_user_turn(conn, settings):
+    # chat_history_limit is 4 in the test settings: the window would start with an assistant message
+    session_id = _session_with_render(conn)
+    for index in range(3):
+        messages.add_message(conn, session_id, "user", f"q{index}")
+        messages.add_message(conn, session_id, "assistant", f"a{index}")
+    messages.add_message(conn, session_id, "user", "q3")
+
+    result = build_messages(conn, settings, session_id)
+    roles = [m["role"] for m in result]
+    assert roles == ["system", "user", "assistant", "user"]
+    assert result[1]["content"][0]["text"] == RENDER_IMAGE_LABEL  # render image moves with the window
+    assert result[1]["content"][2]["text"] == "q2"
+
+
+def test_stream_reply_streams_from_llm(conn, settings):
+    session_id = _session_with_render(conn)
+    messages.add_message(conn, session_id, "user", "Hi")
+    llm = FakeLLMClient(stream_text="Hello there")
+    assert "".join(stream_reply(conn, llm, settings, session_id)) == "Hello there"
+    assert llm.kinds() == ["stream"]

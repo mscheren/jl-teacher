@@ -1,0 +1,75 @@
+[project]
+name = "jl-teacher"
+version = "0.1.0"
+description = "Local web app for learning Japanese: Kanji renderer, text correction and conversation partner (Gemini)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "flask>=3.1",
+    "httpx2>=2.18",
+    "pydantic>=2.9",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+jl-teacher = "jl_teacher.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pylint>=3.3",
+    "bandit>=1.8",
+    "pre-commit>=4.0",
+    "playwright>=1.66.1",
+    "pytest-playwright>=0.10.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jl_teacher"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "G", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+
+[tool.pylint.format]
+max-line-length = 120
+
+[tool.pylint.design]
+max-attributes = 14
+
+[tool.pylint."messages control"]
+disable = ["missing-module-docstring", "too-few-public-methods"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Browser tests are deselected by default (they need Chromium); run them with: uv run pytest -m e2e
+addopts = "--cov=jl_teacher --cov-report=term-missing -m 'not e2e'"
+markers = [
+    "live: tests against the real Gemini API (only with RUN_LIVE_TESTS=1)",
+    "e2e: browser tests with Playwright and Chromium (run with -m e2e)",
+]

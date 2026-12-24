@@ -1,0 +1,109 @@
+"""Test doubles: deterministic offline LLM and dictionary clients, sample recognition results."""
+
+import re
+from collections.abc import Callable, Iterator
+from typing import Any, TypeVar
+
+from pydantic import BaseModel
+
+from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
+from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
+
+T = TypeVar("T", bound=BaseModel)
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def kanji_recognition() -> KanjiRecognition:
+    """日本語を勉強します。 with two lines and dictionary entries (one Kanji deliberately missing)."""
+    return KanjiRecognition(
+        contains_japanese_kanji=True,
+        title="Studying Japanese",
+        lines=[
+            Line(
+                segments=[
+                    Segment(text="日本語", reading="にほんご"),
+                    Segment(text="を", reading="ヲ"),
+                    Segment(text="勉強", reading="ベンキョウ"),
+                    Segment(text="します", reading="シマス"),
+                    Segment(text="。", reading=""),
+                ]
+            ),
+            Line(segments=[Segment(text="  ", reading="")]),
+        ],
+        kanji=[
+            KanjiInfo(character="日", meanings=["day", "sun", " "], onyomi=["にち", "ジツ"], kunyomi=["ひ"], nanori=[]),
+            KanjiInfo(character="本", meanings=["book"], onyomi=["ホン"], kunyomi=["もと"], nanori=[]),
+            KanjiInfo(character="本", meanings=["duplicate"], onyomi=[], kunyomi=[], nanori=[]),
+            KanjiInfo(character="語", meanings=["word"], onyomi=["ゴ"], kunyomi=["かた.る"], nanori=[]),
+            KanjiInfo(character="勉", meanings=["exertion"], onyomi=["ベン"], kunyomi=[], nanori=[]),
+            KanjiInfo(character="東", meanings=["east"], onyomi=["トウ"], kunyomi=["ひがし"], nanori=[]),
+        ],
+    )
+
+
+def no_kanji_recognition() -> KanjiRecognition:
+    """A photo without Japanese text."""
+    return KanjiRecognition(contains_japanese_kanji=False, title="A blue square", lines=[], kanji=[])
+
+
+class FakeLLMClient:
+    """Deterministic offline client. Records every call as (kind, messages) in `calls`."""
+
+    def __init__(
+        self,
+        responses: dict[type[BaseModel], Callable[[], BaseModel]] | None = None,
+        stream_text: str = "This is a test answer.",
+        fail: set[str] | None = None,
+    ):
+        self.responses: dict[type[BaseModel], Callable[[], BaseModel]] = {
+            KanjiRecognition: kanji_recognition,
+            SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
+        }
+        self.responses.update(responses or {})
+        self.stream_text = stream_text
+        self.fail = fail or set()  # schema names or "stream" that raise LLMError
+        self.calls: list[tuple[str, list[dict[str, Any]]]] = []
+
+    def parse(self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None) -> T:
+        self.calls.append((f"parse:{schema.__name__}", messages))
+        if schema.__name__ in self.fail:
+            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+        result = self.responses[schema]()
+        assert isinstance(result, schema)
+        return result
+
+    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+        self.calls.append(("stream", messages))
+        if "stream" in self.fail:
+            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+        yield from re.findall(r"\S+\s*", self.stream_text)
+
+    def kinds(self) -> list[str]:
+        """The kinds of all recorded calls, e.g. ["parse:KanjiRecognition", "stream"]."""
+        return [kind for kind, _ in self.calls]
+
+
+def dictionary_entries() -> dict[str, DictionaryEntry]:
+    """Entries for 日 and 本 only: 語 and 勉 fall back to the model, 強 has no data in either source."""
+    return {
+        "日": DictionaryEntry(meanings=["day", "sun"], onyomi=["ニチ", "ジツ"], kunyomi=["ひ", "-び", "-か"]),
+        "本": DictionaryEntry(meanings=["book", "present"], onyomi=["ホン"], kunyomi=["もと"]),
+    }
+
+
+class FakeDictionary:
+    """Offline Kanji dictionary. Records every lookup in `calls`; `fail=True` raises DictionaryError."""
+
+    def __init__(self, entries: dict[str, DictionaryEntry] | None = None, fail: bool = False):
+        self.entries = dictionary_entries() if entries is None else entries
+        self.fail = fail
+        self.calls: list[list[str]] = []
+
+    def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
+        self.calls.append(chars)
+        if self.fail:
+            raise DictionaryError("The Kanji dictionary (Jotoba) is not reachable.")
+        return {char: self.entries[char] for char in chars if char in self.entries}
