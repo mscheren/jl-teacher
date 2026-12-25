@@ -5,13 +5,13 @@ export const MAX_SECONDS = 120;
 const BITS_PER_SECOND = 32000;  // sufficient for speech
 const FORMATS = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];  // see SIGNATURES in audio.py
 const PROBLEMS = {
-  NotAllowedError: "The microphone is blocked. Allow it for this page or type your message.",
+  NotAllowedError: "The microphone is blocked. Allow it in the settings or type instead.",
   NotFoundError: "No microphone was found.",
 };
 
 async function openMicrophone() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("The browser offers the microphone only on localhost or with HTTPS. Type your message instead.");
+    throw new Error("The browser offers the microphone only on localhost or with HTTPS. Type instead.");
   }
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: true });

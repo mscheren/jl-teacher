@@ -5,7 +5,6 @@
 //   leave()     drop unsent input before another session or function is opened
 
 import * as api from "./api.js";
-import { initBack } from "./back.js";
 import { initChat } from "./chat.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
@@ -17,6 +16,7 @@ import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
 import { initSheet } from "./sheet.js";
+import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
 
 const APP_NAME = "JL Teacher";
@@ -176,7 +176,7 @@ function init() {
   initSidebarResize();
   initDrawer();
   initSheet();
-  initBack();
+  initShell();
   openRoute();
 }
 

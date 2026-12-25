@@ -1,8 +1,10 @@
-// Back button of the Android shell, which calls window.jlTeacher.back().
+// Functions that the Android shell calls (MainActivity.kt), as window.jlTeacher.
 
 import { closeDrawer } from "./drawer.js";
+import { stopAudio } from "./player.js";
 import { parentRoute } from "./router.js";
 import { closeSheet } from "./sheet.js";
+import { cancelRecording } from "./voice-bar.js";
 
 /** One step back: sheet, drawer, session, function. Returns false on the start page, so the shell can exit. */
 function back() {
@@ -13,6 +15,12 @@ function back() {
   return true;
 }
 
-export function initBack() {
-  window.jlTeacher = { back };
+/** The app goes to the background: stop listening and speaking. */
+function pause() {
+  cancelRecording();
+  stopAudio();
+}
+
+export function initShell() {
+  window.jlTeacher = { back, pause };
 }

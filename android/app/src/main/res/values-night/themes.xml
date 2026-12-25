@@ -1,0 +1,12 @@
+<resources>
+    <!-- Colours as in src/jl_teacher/static/app.css (panel, text, accent) -->
+    <color name="panel">#1B1E23</color>
+    <color name="text">#E6E9ED</color>
+    <color name="accent">#C4372D</color>
+    <style name="Theme.JlTeacher" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/panel</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+    </style>
+</resources>

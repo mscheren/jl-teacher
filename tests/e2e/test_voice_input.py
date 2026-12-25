@@ -1,4 +1,4 @@
-"""Voice input of the conversation (conversation-input.js, recorder.js) with the fake microphone of Chromium."""
+"""Voice input (voice-bar.js, conversation-input.js, recorder.js) with the fake microphone of Chromium."""
 
 import re
 import threading
@@ -11,8 +11,8 @@ from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT
 
 pytestmark = pytest.mark.e2e
 
-BUTTON = "#voice-button"
-STATUS = "#voice-status"
+BUTTON = "#conversation-form .voice-button"
+STATUS = "#conversation-form .voice-status"
 INPUT = "#conversation-text"
 # Counts the open microphones: tracks that were handed out and not stopped
 COUNT_MICROPHONES = """() => {
@@ -61,7 +61,7 @@ def test_recognized_text_is_confirmed_before_it_is_sent(start: Page, transcriber
     expect(start.locator(INPUT)).to_be_hidden()
     start.locator(BUTTON).click()
     expect(start.get_by_role("button", name="Stop recording")).to_be_visible()
-    expect(start.locator("#recording-time")).to_have_text("0:01 / 2:00")
+    expect(start.locator(".recording-time")).to_have_text("0:01 / 2:00")
     assert start.evaluate(OPEN_MICROPHONES) == 1
     start.locator(BUTTON).click()
     expect(start.locator(INPUT)).to_have_value(SPOKEN_TEXT)
@@ -138,7 +138,7 @@ def test_cancel_a_recording(start: Page, transcriber):
     expect(start.locator(STATUS)).to_have_text("Click to stop")
     start.get_by_role("button", name="Cancel").click()
     expect(start.locator(STATUS)).to_have_text("Click to speak")
-    expect(start.locator("#recording-time")).to_be_hidden()
+    expect(start.locator(".recording-time")).to_be_hidden()
     start.wait_for_function(f"{OPEN_MICROPHONES} === 0")
     assert transcriber.calls == []
 
@@ -164,6 +164,24 @@ def test_leaving_the_page_ends_the_recording(start: Page, transcriber):
     start.locator(".feature-item", has_text="Conversation Partner").click()
     expect(start.locator(STATUS)).to_have_text("Click to speak")
     assert transcriber.calls == []
+
+
+def test_android_app_in_the_background_stops_recording_and_playing(start: Page, held_text, transcriber):
+    start.locator(BUTTON).click()
+    expect(start.locator(STATUS)).to_have_text("Click to stop")
+    start.evaluate("window.jlTeacher.pause()")
+    expect(start.locator(STATUS)).to_have_text("Click to speak")
+    start.wait_for_function(f"{OPEN_MICROPHONES} === 0")
+    assert transcriber.calls == []
+    _record(start)
+    expect(start.locator(STATUS)).to_have_text("Recognizing speech...")
+    start.evaluate("window.jlTeacher.pause()")  # a finished recording is still recognized
+    held_text.set()
+    expect(start.locator(INPUT)).to_have_value(SPOKEN_TEXT)
+    start.locator("#conversation-send").click()
+    expect(start.locator(".message.assistant")).to_have_attribute("data-state", "playing")
+    start.evaluate("window.jlTeacher.pause()")
+    expect(start.locator("[data-state]")).to_have_count(0)
 
 
 def test_recording_ends_after_the_time_limit(page: Page, app_url, transcriber):
@@ -226,3 +244,61 @@ def test_other_language_is_answered_in_japanese(start: Page, transcriber, llm):
     start.locator("#conversation-send").click()
     expect(start.locator(".message.assistant .message-text")).to_have_text(re.compile("日本語でお願いします"))
     assert llm.calls == []
+
+
+CORRECTION = "#correction-start"
+
+
+@pytest.fixture
+def correction_start(page: Page, app_url) -> Page:
+    page.goto(f"{app_url}/#/correction")
+    expect(page.locator(f"{CORRECTION} textarea")).to_be_focused()
+    page.evaluate(COUNT_MICROPHONES)
+    return page
+
+
+def _dictate(page: Page) -> None:
+    page.locator(CORRECTION).get_by_role("button", name="Speak").click()
+    expect(page.locator(f"{CORRECTION} textarea")).to_be_hidden()
+    expect(page.locator(f"{CORRECTION} .voice-status")).to_have_text("Click to stop")
+    page.locator(CORRECTION).get_by_role("button", name="Stop recording").click()
+
+
+def test_text_for_the_correction_can_be_dictated(correction_start: Page, transcriber, llm):
+    text = correction_start.locator(f"{CORRECTION} textarea")
+    expect(correction_start.locator(f"{CORRECTION} .voice-bar")).to_be_hidden()
+    text.fill("昨日。")
+    _dictate(correction_start)
+    expect(text).to_have_value(f"昨日。{SPOKEN_TEXT}")
+    expect(text).to_be_focused()
+    text.evaluate("(node) => node.setSelectionRange(0, 3)")
+    transcriber.text = "今日。"
+    _dictate(correction_start)
+    expect(text).to_have_value(f"今日。{SPOKEN_TEXT}")  # the selection is replaced
+    assert llm.calls == []  # only the button checks the text
+    correction_start.get_by_role("button", name="Check").click()
+    expect(correction_start.locator(".corrected-text, .form-error")).to_be_visible()
+    assert llm.calls[0][1][1]["content"] == f"今日。{SPOKEN_TEXT}"
+
+
+def test_failed_dictation_keeps_the_text(correction_start: Page, transcriber):
+    text = correction_start.locator(f"{CORRECTION} textarea")
+    text.fill("昨日。")
+    transcriber.text = ""
+    _dictate(correction_start)
+    expect(correction_start.locator("#toast")).to_have_text(NO_SPEECH)
+    expect(text).to_have_value("昨日。")
+    correction_start.locator(CORRECTION).get_by_role("button", name="Speak").click()
+    correction_start.get_by_role("button", name="Cancel").click()
+    expect(text).to_have_value("昨日。")
+    expect(text).to_be_focused()
+    correction_start.wait_for_function(f"{OPEN_MICROPHONES} === 0")
+
+
+def test_leaving_the_correction_ends_the_recording(correction_start: Page, transcriber):
+    correction_start.locator(CORRECTION).get_by_role("button", name="Speak").click()
+    expect(correction_start.locator(f"{CORRECTION} .voice-status")).to_have_text("Click to stop")
+    correction_start.locator("#new-session").click()
+    expect(correction_start.locator("#correction-area textarea")).to_be_focused()
+    correction_start.wait_for_function(f"{OPEN_MICROPHONES} === 0")
+    assert transcriber.calls == []

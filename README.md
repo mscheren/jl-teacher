@@ -1,6 +1,7 @@
 # JL Teacher
 
-Local Flask web app for learning Japanese. The start page and the menu in the sidebar offer these functions:
+Local Flask web app for learning Japanese. The same app also runs standalone on Android phones, see
+[Android Version](#android-version). The start page and the menu in the sidebar offer these functions:
 
 | Function | Purpose | Status |
 | --- | --- | --- |
@@ -60,6 +61,9 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
 
 - **Text**: write or paste a text in Japanese (up to 2000 characters). Each analysis holds exactly one text and is named
   after its first 30 characters.
+- **Dictation**: the microphone button starts a recording (at most 2 minutes), press the button again to stop it. The
+  recognized text is inserted at the cursor, so you can dictate in parts and change the text before you check it. The
+  recognition can correct mistakes on its own, which then do not show up in the correction.
 - **Corrections**: the text is shown as you wrote it. Errors are crossed out in red with the correction in green.
   Phrases that are correct but unnatural have a dotted underline, with the suggestion in amber.
 - **Explanations** (hover, focus or click, on touch devices a sheet after a tap): what is wrong and why, in Japanese.
@@ -110,10 +114,6 @@ The browser tests need Chromium once: `uv run playwright install chromium`. On a
 also needs the system library libnss3 (`sudo apt-get install -y libnss3`).
 Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a screenshot per test.
 
-Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
-checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Test changes to the UI with the
-desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emulation).
-
 ### Adding a Function
 
 1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py` and to the check in `schema.sql`.
@@ -122,13 +122,40 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 4. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`.
 5. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
 
+## Android Version
+
+`android/` builds a standalone APK: the Python package from `src/` runs on the phone, the UI is the same page in a
+WebView. Every phone has its own database and needs its own Gemini API key. Setup, build and installation:
+[android/README.md](android/README.md).
+
+```bash
+scripts/build_android.sh          # signed release APK for phones
+scripts/build_android.sh debug    # debug APK, also for the emulator
+```
+
+Desktop and Android use the same Python package and the same frontend. A change in `src/` reaches both apps with the
+next build, without changes in `android/`.
+
+- Functions go into `src/jl_teacher`, never into `android/`. `android/` contains only what the browser does on the
+  desktop: start-up, file chooser, microphone permission, settings and back button.
+- Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
+  checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Differences in the backend come
+  from `Settings` (`access_token`, `settings_url`), which only `mobile.py` sets.
+- The Android app calls `window.jlTeacher.back()` for the back button and `window.jlTeacher.pause()` when it goes to the
+  background (`static/js/shell.js`).
+- After a dependency change, run `scripts/build_android.sh`: it updates `android/requirements.txt` and builds the
+  `pydantic-core` wheels for a new version. New runtime dependencies with compiled parts need an Android wheel or a pure
+  Python version (see the troubleshooting in `android/README.md`).
+- Test changes to the UI with the desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7
+  emulation).
+
 ## Structure
 
 | Path | Purpose |
 | --- | --- |
 | `src/jl_teacher/config.py` | Settings from `.env`, validated at startup |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
-| `src/jl_teacher/mobile.py` | Entry point for an Android app: server with access token |
+| `src/jl_teacher/mobile.py` | Entry point for the Android app: server with access token |
 | `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
 | `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
@@ -142,8 +169,12 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
-| `src/jl_teacher/static/js/conversation-input.js`, `recorder.js` | Input by voice or text, recording |
+| `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |
+| `src/jl_teacher/static/js/shell.js` | Functions that the Android app calls |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
+| `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |
+| `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
+| `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
 
 ## Data Sources and Licences
 
@@ -155,5 +186,5 @@ CC BY-SA 4.0 in conformance with the group's licence.
 Spoken text comes from the Microsoft Edge voices through [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0). This
 is not an official API of Microsoft and can change or fail at any time.
 
-The favicon uses glyph outlines of Noto Serif JP and Noto Sans JP
+The favicon and the Android icon use glyph outlines of Noto Serif JP and Noto Sans JP
 ([SIL Open Font License 1.1](https://openfontlicense.org)).

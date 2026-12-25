@@ -59,7 +59,7 @@
 
     <section class="empty-state" data-start="correction" hidden>
       <h1>Text Correction</h1>
-      <p>Write a text in Japanese to have it checked.</p>
+      <p>Write or dictate a text in Japanese to have it checked.</p>
       <div id="correction-start"></div>
     </section>
 
@@ -120,26 +120,17 @@
         <div id="conversation-messages" class="chat-messages conversation-messages"></div>
         <!-- Moved to the start page of the conversation while no session is open -->
         <form id="conversation-form" class="chat-form">
-          <div class="voice-bar" data-states="voice starting recording recognizing">
-            <div class="voice-bar-start">
-              <button type="button" id="use-text" class="icon-button" title="Type instead" aria-label="Type instead"
-                      data-icon="keyboard" data-states="voice"></button>
-              <button type="button" id="cancel-recording" class="button"
-                      data-states="starting recording recognizing">Cancel</button>
-            </div>
-            <button type="button" id="voice-button" class="voice-button" data-icon="mic stop"></button>
-            <div class="voice-bar-end">
-              <label class="auto-send" data-states="voice">
-                <input type="checkbox" id="auto-send"> Send automatically</label>
-              <span id="recording-time" class="recording-time" data-states="recording"></span>
-            </div>
-            <p id="voice-status" class="voice-status" role="status"></p>
+          <!-- The controls are moved into the voice bar -->
+          <div id="conversation-voice" data-states="voice">
+            <button type="button" id="use-text" class="icon-button" title="Type instead" aria-label="Type instead"
+                    data-icon="keyboard"></button>
+            <label class="auto-send"><input type="checkbox" id="auto-send"> Send automatically</label>
           </div>
           <div class="composer" data-states="confirm text" hidden>
-            <button type="button" id="use-voice" class="icon-button" title="Speak instead" aria-label="Speak instead"
-                    data-icon="mic" data-states="text"></button>
-            <button type="button" id="record-again" class="icon-button" title="Record again" aria-label="Record again"
-                    data-icon="mic" data-states="confirm"></button>
+            <button type="button" id="use-voice" class="icon-button record-button" title="Speak instead"
+                    aria-label="Speak instead" data-icon="mic" data-states="text"></button>
+            <button type="button" id="record-again" class="icon-button record-button" title="Record again"
+                    aria-label="Record again" data-icon="mic" data-states="confirm"></button>
             <textarea id="conversation-text" rows="2" lang="ja" aria-label="Your message"></textarea>
             <button type="submit" id="conversation-send" class="button primary">Send</button>
           </div>

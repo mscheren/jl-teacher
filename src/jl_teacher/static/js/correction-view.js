@@ -6,27 +6,48 @@ import { inputHint, submitOnEnter } from "./composer.js";
 import { correctionNode } from "./correction-text.js";
 import { isTouch } from "./device.js";
 import { el, loadingNode, showError } from "./dom.js";
+import { icon } from "./icons.js";
 import { hidePopover } from "./popover.js";
+import { createVoiceBar } from "./voice-bar.js";
 
 const $ = (id) => document.getElementById(id);
 const checking = new Set();  // ids of the sessions whose text is being checked
 let app = null;  // see main.js
 let opening = false;  // a new session is being created
+let voiceBar = null;  // of the current form
 
-/** The input for the text, with the reason if a text was rejected. */
+/** The input for the text by keyboard or voice, with the reason if a text was rejected. */
 function drawForm(container, text = "", error = "") {
+  voiceBar?.cancel();
   const input = el("textarea", {
     attrs: { rows: "5", lang: "ja", "aria-label": "Japanese text", placeholder: inputHint("Write a text in Japanese") },
   });
   input.value = text;
   const submit = () => check(input.value);
+  const bar = createVoiceBar({
+    onState: () => {
+      const isIdle = bar.state() === "idle";
+      bar.element.hidden = isIdle;
+      composer.hidden = !isIdle;
+      if (!isTouch()) (isIdle ? input : bar).focus();
+    },
+    // at the cursor, so that a text can be dictated in parts
+    onText: (spoken) => input.setRangeText(spoken, input.selectionStart, input.selectionEnd, "end"),
+  });
+  bar.element.hidden = true;
+  voiceBar = bar;
+  const composer = el("div", { className: "composer" }, [
+    el("button", {
+      className: "icon-button record-button", on: { click: bar.listen },
+      attrs: { type: "button", title: "Speak", "aria-label": "Speak" },
+    }, [icon("mic")]),
+    input, el("button", { className: "button primary", text: "Check", attrs: { type: "submit" } }),
+  ]);
   const form = el("form", { className: "text-form", on: {
     submit: (event) => { event.preventDefault(); submit(); },
   } }, [
     error ? el("p", { className: "form-error", text: error, attrs: { role: "alert" } }) : null,
-    el("div", { className: "composer" }, [
-      input, el("button", { className: "button primary", text: "Check", attrs: { type: "submit" } }),
-    ]),
+    composer, bar.element,
   ]);
   submitOnEnter(input, submit);
   container.replaceChildren(form);
@@ -82,6 +103,7 @@ export const correctionView = {
     drawMessages(data.messages);
   },
   leave() {
+    voiceBar?.cancel();
     hidePopover();
     resetComposer();
   },

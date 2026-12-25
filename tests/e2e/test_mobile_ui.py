@@ -1,4 +1,4 @@
-"""Phone layout and touch input (mobile.css, device.js, drawer.js, sheet.js, image-source.js, back.js, downscale.js)."""
+"""Phone layout and touch input (mobile.css, device.js, drawer.js, sheet.js, shell.js, image-source.js, downscale.js)"""
 
 import base64
 import struct
@@ -216,17 +216,17 @@ def test_voice_input_on_the_phone(page: Page, app_url, small):
     if small:
         page.set_viewport_size({"width": 320, "height": 600})
     page.goto(f"{app_url}/#/conversation")
-    button = page.locator("#voice-button")
+    button = page.locator("#conversation-form .voice-button")
     for box in (
         button.bounding_box(),
         page.locator("#use-text").bounding_box(),
         page.locator(".auto-send").bounding_box(),
     ):
         assert box is not None and box["height"] >= 44
-    expect(page.locator("#voice-status")).to_have_text("Tap to speak")
+    expect(page.locator("#conversation-form .voice-status")).to_have_text("Tap to speak")
     assert _overflow(page) <= 0
     button.tap()
-    expect(page.locator("#voice-status")).to_have_text("Tap to stop")
+    expect(page.locator("#conversation-form .voice-status")).to_have_text("Tap to stop")
     assert _overflow(page) <= 0
     button.tap()
     text = page.locator("#conversation-text")
@@ -236,6 +236,20 @@ def test_voice_input_on_the_phone(page: Page, app_url, small):
     expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
     expect(button).to_be_in_viewport(ratio=1)
     assert _overflow(page) <= 0
+
+
+def test_error_does_not_cover_the_input_above_the_keyboard(page: Page, app_url, transcriber):
+    transcriber.text = ""
+    page.set_viewport_size({"width": 412, "height": 527})  # Pixel 7 with an open keyboard
+    page.goto(f"{app_url}/#/conversation")
+    button = page.locator("#conversation-form .voice-button")
+    button.tap()
+    expect(page.locator("#conversation-form .voice-status")).to_have_text("Tap to stop")
+    button.tap()
+    expect(page.locator("#toast")).to_be_visible()
+    page.locator("#use-text").tap()
+    page.locator("#conversation-send").tap(trial=True, timeout=1000)
+    page.locator("#use-voice").tap(trial=True, timeout=1000)
 
 
 def test_back_closes_sheet_then_drawer_then_session(rendered: Page):
