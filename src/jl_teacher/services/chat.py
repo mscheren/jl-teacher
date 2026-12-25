@@ -13,6 +13,7 @@ from jl_teacher.llm.prompts.correction import QUESTION_SYSTEM
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER, CHAT_SYSTEM
 from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
+from jl_teacher.repository.messages import Message
 from jl_teacher.repository.sessions import Kind
 
 RENDER_IMAGE_LABEL = "[Analysed image]"
@@ -24,7 +25,7 @@ def _image_part(conn: sqlite3.Connection, session_id: int, image_id: int) -> dic
     return {"type": "image_url", "image_url": {"url": image.data_url()}} if image else None
 
 
-def _user_content(conn: sqlite3.Connection, session_id: int, message: dict[str, Any]) -> list[dict[str, Any]]:
+def _user_content(conn: sqlite3.Connection, session_id: int, message: Message) -> list[dict[str, Any]]:
     parts: list[dict[str, Any]] = []
     if message["content"]:
         parts.append({"type": "text", "text": message["content"]})

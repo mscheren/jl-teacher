@@ -2,7 +2,7 @@
 
 import sqlite3
 from enum import StrEnum
-from typing import Any
+from typing import Literal, TypedDict, cast
 
 MAX_NAME_LENGTH = 80
 
@@ -23,16 +23,27 @@ DEFAULT_NAMES = {
 }
 
 
-def list_sessions(conn: sqlite3.Connection, kind: Kind) -> list[dict[str, Any]]:
+class Session(TypedDict):
+    """A session as stored, the timestamps are in UTC."""
+
+    id: int
+    kind: str  # see Kind
+    name: str
+    name_source: Literal["default", "inferred", "user"]
+    created_at: str
+    updated_at: str
+
+
+def list_sessions(conn: sqlite3.Connection, kind: Kind) -> list[Session]:
     """All sessions of a function, most recently changed first."""
     rows = conn.execute("SELECT * FROM sessions WHERE kind = ? ORDER BY updated_at DESC, id DESC", (kind,))
-    return [dict(row) for row in rows]
+    return [cast(Session, dict(row)) for row in rows]
 
 
-def get_session(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
+def get_session(conn: sqlite3.Connection, session_id: int) -> Session | None:
     """One session, or None if it does not exist."""
     row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
-    return dict(row) if row else None
+    return cast(Session, dict(row)) if row else None
 
 
 def create_session(conn: sqlite3.Connection, kind: Kind) -> int:

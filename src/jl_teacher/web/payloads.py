@@ -1,14 +1,85 @@
-"""JSON shapes of sessions with their content and messages for the UI."""
+"""JSON for the UI: sessions with their content, messages and the events of a chat answer."""
 
-from typing import Any, assert_never
+from typing import Literal, NotRequired, TypedDict, assert_never, cast
 
 from flask import Response, jsonify
 
 from jl_teacher.repository import conversations, corrections, renders
 from jl_teacher.repository import messages as message_repo
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.conversations import Situation
+from jl_teacher.repository.corrections import CorrectionResult
+from jl_teacher.repository.messages import Message
+from jl_teacher.repository.renders import KanjiResult, NoKanjiResult
+from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, require_session
+
+
+class KanjiPayload(KanjiResult):
+    """The recognition result with the address of the image."""
+
+    image_url: str
+
+
+class NoKanjiPayload(NoKanjiResult):
+    """See KanjiPayload."""
+
+    image_url: str
+
+
+RenderPayload = KanjiPayload | NoKanjiPayload
+
+
+class MessagePayload(TypedDict):
+    """A message with the addresses of its attachments."""
+
+    id: int
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: str
+    images: list[str]
+
+
+class SessionPayload(TypedDict):
+    """Everything the UI shows for one session. The content of its kind is None until it exists."""
+
+    session: Session
+    messages: list[MessagePayload]
+    render: NotRequired[RenderPayload | None]
+    correction: NotRequired[CorrectionResult | None]
+    situation: NotRequired[Situation | None]
+
+
+class UserEvent(TypedDict):
+    """The stored question."""
+
+    type: Literal["user"]
+    message: MessagePayload
+
+
+class DeltaEvent(TypedDict):
+    """A piece of the answer."""
+
+    type: Literal["delta"]
+    text: str
+
+
+class DoneEvent(TypedDict):
+    """The stored answer and the (possibly renamed) session."""
+
+    type: Literal["done"]
+    message: MessagePayload
+    session: Session
+
+
+class ErrorEvent(TypedDict):
+    """The answer failed, was cancelled or is not needed (the question stays), or the session was deleted."""
+
+    type: Literal["error"]
+    message: str
+
+
+ChatEvent = UserEvent | DeltaEvent | DoneEvent | ErrorEvent
 
 
 def image_url(session_id: int, image_id: int) -> str:
@@ -16,15 +87,16 @@ def image_url(session_id: int, image_id: int) -> str:
     return f"/api/sessions/{session_id}/images/{image_id}"
 
 
-def render_payload(session_id: int) -> dict[str, Any] | None:
+def render_payload(session_id: int) -> RenderPayload | None:
     """The render of the session: the recognition result plus the image URL."""
     render = renders.get_render(db(), session_id)
     if render is None:
         return None
-    return {**render["result"], "image_url": image_url(session_id, render["image_id"])}
+    payload = {**render["result"], "image_url": image_url(session_id, render["image_id"])}
+    return cast(RenderPayload, payload)  # mypy cannot add a key to a union
 
 
-def message_payload(session_id: int, message: dict[str, Any]) -> dict[str, Any]:
+def message_payload(session_id: int, message: Message) -> MessagePayload:
     """A message with attachment URLs instead of ids."""
     return {
         "id": message["id"],
@@ -35,11 +107,11 @@ def message_payload(session_id: int, message: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def session_payload(session_id: int) -> dict[str, Any]:
-    """Everything the UI shows for one session: `session`, `messages` and the content of its kind."""
+def session_payload(session_id: int) -> SessionPayload:
+    """The session with its messages and the content of its kind."""
     session = require_session(session_id)
     messages = message_repo.list_messages(db(), session_id)
-    payload: dict[str, Any] = {"session": session, "messages": [message_payload(session_id, m) for m in messages]}
+    payload: SessionPayload = {"session": session, "messages": [message_payload(session_id, m) for m in messages]}
     match kind := Kind(session["kind"]):
         case Kind.KANJI:
             payload["render"] = render_payload(session_id)

@@ -3,7 +3,6 @@
 import logging
 import sqlite3
 import unicodedata
-from typing import Any
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
@@ -12,6 +11,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.correction import CORRECTION_RETRY, CORRECTION_SYSTEM
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.repository import corrections, sessions
+from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.services.edits import Fit, build_segments
 from jl_teacher.services.titles import apply_title, shorten
 
@@ -31,7 +31,7 @@ def clean_text(raw: str) -> str:
     return "\n".join(unicodedata.normalize("NFC", raw).strip().splitlines())
 
 
-def _language_problem(edits: list[dict[str, Any]], summary: str) -> str | None:
+def _language_problem(edits: list[EditSegment], summary: str) -> str | None:
     if not all(is_japanese_text(edit["explanation"]) for edit in edits):
         return "every edit needs an explanation in Japanese."
     if edits and not is_japanese_text(summary):
@@ -39,7 +39,7 @@ def _language_problem(edits: list[dict[str, Any]], summary: str) -> str | None:
     return None
 
 
-def _review(text: str, answer: Correction) -> tuple[dict[str, Any] | None, Fit, str | None]:
+def _review(text: str, answer: Correction) -> tuple[CorrectionResult | None, Fit, str | None]:
     """Check an answer against the text.
 
     Returns:
@@ -56,7 +56,7 @@ def _review(text: str, answer: Correction) -> tuple[dict[str, Any] | None, Fit, 
     if problem:
         return None, Fit.NONE, problem
     has_errors = any(edit["kind"] == "error" for edit in edits)
-    result = {
+    result: CorrectionResult = {
         "segments": segments,
         "summary": summary if has_errors else NO_ERRORS + summary,
         "intended_meaning": answer.intended_meaning.strip(),
@@ -68,15 +68,14 @@ def _review(text: str, answer: Correction) -> tuple[dict[str, Any] | None, Fit, 
     return result, fit, problem
 
 
-def correct_text(llm: LLMClient, settings: Settings, text: str) -> dict[str, Any]:
+def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionResult:
     """Correct a text. An answer that is not consistent is requested once more, then the more reliable one is used.
 
     Args:
         text: The learner's text, see `clean_text`.
 
     Returns:
-        `{"segments": [...], "summary": str, "intended_meaning": str}`, for the segments see `build_segments`.
-        Without errors the summary starts with NO_ERRORS.
+        The result to show. Without errors the summary starts with NO_ERRORS.
 
     Raises:
         NotJapaneseError: If the text is not Japanese.

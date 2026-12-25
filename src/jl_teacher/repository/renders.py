@@ -2,9 +2,54 @@
 
 import json
 import sqlite3
-from typing import Any
+from typing import Literal, NotRequired, TypedDict
 
 from jl_teacher.images import ImageData
+
+
+class Word(TypedDict):
+    """A word or punctuation mark of the image. The reading is Katakana, empty for punctuation."""
+
+    text: str
+    reading: str
+
+
+class KanjiDetails(TypedDict):
+    """Hover data of a Kanji."""
+
+    meanings: list[str]
+    onyomi: list[str]
+    kunyomi: list[str]
+    nanori: list[str]
+    source: NotRequired[Literal["dictionary", "model"]]  # set by services/kanji_info.py
+
+
+class KanjiResult(TypedDict):
+    """An image with Kanji."""
+
+    status: Literal["kanji"]
+    title: str  # the start of the transcribed text
+    lines: list[list[Word]]
+    kanji: dict[str, KanjiDetails]
+
+
+class NoKanjiResult(TypedDict):
+    """An image without Kanji."""
+
+    status: Literal["no_kanji"]
+    message: str
+    title: str  # the model's description of the image
+
+
+RenderResult = KanjiResult | NoKanjiResult
+
+
+class Render(TypedDict):
+    """The render of a session: the image and what was recognized on it."""
+
+    image_id: int
+    sha256: str
+    result: RenderResult
 
 
 def add_image(conn: sqlite3.Connection, session_id: int, image: ImageData) -> int:
@@ -26,8 +71,8 @@ def get_image(conn: sqlite3.Connection, session_id: int, image_id: int) -> Image
     return ImageData(data=bytes(row["data"]), mime=row["mime"]) if row else None
 
 
-def get_render(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
-    """The render of the session as `{"image_id": int, "sha256": str, "result": dict}`, or None."""
+def get_render(conn: sqlite3.Connection, session_id: int) -> Render | None:
+    """The render of the session, or None."""
     row = conn.execute(
         "SELECT r.image_id, i.sha256, r.result FROM renders r JOIN images i ON i.id = r.image_id "
         "WHERE r.session_id = ?",
@@ -38,7 +83,7 @@ def get_render(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | No
     return {"image_id": row["image_id"], "sha256": row["sha256"], "result": json.loads(row["result"])}
 
 
-def set_render(conn: sqlite3.Connection, session_id: int, image_id: int, result: dict[str, Any]) -> None:
+def set_render(conn: sqlite3.Connection, session_id: int, image_id: int, result: RenderResult) -> None:
     """Create or replace the single render of the session. The image of a replaced render is deleted."""
     previous = get_render(conn, session_id)
     conn.execute(

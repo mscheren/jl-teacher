@@ -1,5 +1,5 @@
 from jl_teacher.images import validate_image
-from jl_teacher.repository import messages, renders, sessions
+from jl_teacher.repository import conversations, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from tests.fakes import JPEG, PNG
 
@@ -27,6 +27,13 @@ def test_session_lifecycle(conn):
     assert not sessions.delete_session(conn, first)
     assert not sessions.rename_session(conn, first, "x")
     assert not sessions.needs_name(conn, first)
+
+
+def test_rows_have_the_keys_of_their_types(conn):
+    session_id = sessions.create_session(conn, Kind.CONVERSATION)
+    conversations.set_situation(conn, session_id, "ラーメン屋で食事する", "客", "店員")
+    assert sessions.get_session(conn, session_id).keys() == sessions.Session.__annotations__.keys()
+    assert conversations.get_situation(conn, session_id).keys() == conversations.Situation.__annotations__.keys()
 
 
 def test_ids_of_deleted_sessions_are_not_used_again(conn):

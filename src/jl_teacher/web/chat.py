@@ -1,11 +1,6 @@
 """Chat API for Kanji and correction sessions: store the user's message and stream the assistant's answer as NDJSON.
 
-Stream events (one JSON object per line):
-    {"type": "user", "message": {...}}        the stored user message
-    {"type": "delta", "text": str}            a piece of the answer
-    {"type": "done", "message": {...}, "session": {...}}   the stored answer and the (possibly renamed) session
-    {"type": "error", "message": str}         the answer failed, was cancelled or is not needed (the user message
-                                              stays), or the session was deleted
+Each line of the stream is a ChatEvent: `user`, `delta` for each piece of the answer, then `done` or `error`.
 """
 
 import json
@@ -13,7 +8,7 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Iterator
-from typing import Any, assert_never, cast
+from typing import assert_never, cast
 
 from flask import Blueprint, Response, abort, current_app, request, stream_with_context
 
@@ -27,7 +22,7 @@ from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import SESSION_NOT_FOUND, db, json_error, llm, require_session, settings
-from jl_teacher.web.payloads import message_payload
+from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload
 from jl_teacher.web.render import read_upload
 
 logger = logging.getLogger(__name__)
@@ -68,11 +63,11 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
     return kind
 
 
-def _event(payload: dict[str, Any]) -> str:
-    return json.dumps(payload, ensure_ascii=False) + "\n"
+def _line(event: ChatEvent) -> str:
+    return json.dumps(event, ensure_ascii=False) + "\n"
 
 
-def _stored_message(session_id: int, message_id: int) -> dict[str, Any]:
+def _stored_message(session_id: int, message_id: int) -> MessagePayload:
     stored = message_repo.get_message(db(), session_id, message_id)
     if stored is None:
         raise RuntimeError(f"Message {message_id} was not stored")
@@ -118,27 +113,27 @@ def _answer_response(session_id: int, kind: Kind, question_id: int) -> Response:
     return Response(stream_with_context(answer), mimetype="application/x-ndjson")
 
 
-def _answer(session_id: int, kind: Kind, question: dict[str, Any]) -> Iterator[str]:
+def _answer(session_id: int, kind: Kind, question: MessagePayload) -> Iterator[str]:
     """Stream the answer to a stored question, then store it."""
     conn = db()
-    yield _event({"type": "user", "message": question})
+    yield _line({"type": "user", "message": question})
     parts: list[str] = []
     try:
         for piece in stream_reply(conn, llm(), settings(), session_id, kind):
             parts.append(piece)
-            yield _event({"type": "delta", "text": piece})
+            yield _line({"type": "delta", "text": piece})
     except LLMError as exc:
-        yield _event({"type": "error", "message": str(exc)})
+        yield _line({"type": "error", "message": str(exc)})
         return
     answer = "".join(parts).strip()
     if not answer:
         logger.warning("Empty chat answer for session %d", session_id)
-        yield _event({"type": "error", "message": "The model returned an empty answer."})
+        yield _line({"type": "error", "message": "The model returned an empty answer."})
         return
-    yield _event(_store_answer(session_id, question, answer))
+    yield _line(_store_answer(session_id, question, answer))
 
 
-def _add_first_answer(session_id: int, question_id: int, answer: str) -> dict[str, Any] | None:
+def _add_first_answer(session_id: int, question_id: int, answer: str) -> MessagePayload | None:
     """Store the answer. None if another request has already stored an answer to the same question."""
     answered = cast(AnsweredQuestions, current_app.extensions[EXTENSION_KEY])
     with answered.lock:
@@ -150,12 +145,12 @@ def _add_first_answer(session_id: int, question_id: int, answer: str) -> dict[st
     return message
 
 
-def _store_answer(session_id: int, question: dict[str, Any], answer: str) -> dict[str, Any]:
+def _store_answer(session_id: int, question: MessagePayload, answer: str) -> DoneEvent | ErrorEvent:
     """Store the answer and infer the session name if it is still the placeholder. Returns the last stream event."""
     if not keep_result():
         return {"type": "error", "message": CANCELLED}
     conn = db()
-    deleted = {"type": "error", "message": SESSION_NOT_FOUND}
+    deleted: ErrorEvent = {"type": "error", "message": SESSION_NOT_FOUND}
     try:
         message = _add_first_answer(session_id, question["id"], answer)
     except sqlite3.IntegrityError:  # deleted while the answer was streamed

@@ -15,7 +15,7 @@ from jl_teacher.db import connect
 from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.speech.synthesis import SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber
 from jl_teacher.web.cancellation import CancellableLLM
@@ -82,7 +82,7 @@ def check_access_token() -> None:
         abort(403, description="Access denied.")
 
 
-def require_session(session_id: int, kind: Kind | None = None) -> dict[str, Any]:
+def require_session(session_id: int, kind: Kind | None = None) -> Session:
     """The session, or a 404 response if it does not exist or belongs to another function than `kind`."""
     session = session_repo.get_session(db(), session_id)
     if session is None or (kind is not None and session["kind"] != kind):

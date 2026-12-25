@@ -1,11 +1,4 @@
-"""Image recognition: Gemini call, deterministic post-processing, and storing the result as the session render.
-
-The render result has a fixed shape:
-    {"status": "no_kanji", "message": "No Kanji found.", "title": str}  # title: the model's image description
-    {"status": "kanji", "title": str,  # title: the start of the transcribed text
-     "lines": [[{"text": str, "reading": str}, ...], ...],
-     "kanji": {char: {"meanings": [...], "onyomi": [...], "kunyomi": [...], "nanori": [...]}}}
-"""
+"""Image recognition: Gemini call, deterministic post-processing, and storing the result as the session render."""
 
 import logging
 import sqlite3
@@ -20,6 +13,7 @@ from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.prompts.kanji import RECOGNITION_SYSTEM
 from jl_teacher.llm.schemas.kanji import KanjiRecognition
 from jl_teacher.repository import renders, sessions
+from jl_teacher.repository.renders import KanjiDetails, RenderResult, Word
 from jl_teacher.services.kanji_info import add_dictionary_data
 from jl_teacher.services.titles import apply_title, text_title
 
@@ -42,7 +36,7 @@ def _readings(values: list[str], valid: Callable[[str], bool], kind: str, char: 
     return kept
 
 
-def normalize(recognition: KanjiRecognition) -> dict[str, Any]:
+def normalize(recognition: KanjiRecognition) -> RenderResult:
     """Turn the model answer into the render result. Never trusts `contains_japanese_kanji` alone.
 
     The result is "no_kanji" unless the model says so *and* the transcription contains at least one Kanji.
@@ -52,7 +46,7 @@ def normalize(recognition: KanjiRecognition) -> dict[str, Any]:
     for images without Kanji.
     """
     title = " ".join(recognition.title.split())
-    lines = [
+    lines: list[list[Word]] = [
         [{"text": s.text.strip(), "reading": to_katakana(s.reading.strip())} for s in line.segments if s.text.strip()]
         for line in recognition.lines
     ]
@@ -61,7 +55,7 @@ def normalize(recognition: KanjiRecognition) -> dict[str, Any]:
     if not recognition.contains_japanese_kanji or not contains_kanji(text):
         return {"status": "no_kanji", "message": NO_KANJI_MESSAGE, "title": title}
     used = {char for char in text if is_kanji(char)}
-    kanji: dict[str, dict[str, list[str]]] = {}
+    kanji: dict[str, KanjiDetails] = {}
     for info in recognition.kanji:
         char = info.character.strip()
         if char in used and char not in kanji:
@@ -77,9 +71,7 @@ def normalize(recognition: KanjiRecognition) -> dict[str, Any]:
     return {"status": "kanji", "title": text_title(lines), "lines": lines, "kanji": kanji}
 
 
-def recognize_image(
-    llm: LLMClient, dictionary: KanjiDictionary, settings: Settings, image: ImageData
-) -> dict[str, Any]:
+def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Settings, image: ImageData) -> RenderResult:
     """Recognize the text of an image with Gemini (temperature 0) and return the render result.
 
     The transcription and the contextual readings come from the model; the per-Kanji hover data comes from the
@@ -126,6 +118,6 @@ def set_session_render(  # pylint: disable=too-many-arguments,too-many-positiona
     result = recognize_image(llm, dictionary, settings, image)
     image_id = renders.add_image(conn, session_id, image)
     renders.set_render(conn, session_id, image_id, result)
-    apply_title(conn, session_id, result.get("title", ""))
+    apply_title(conn, session_id, result["title"])
     sessions.touch_session(conn, session_id)
     return True

@@ -6,23 +6,24 @@ Every Kanji entry in a render result carries a `source`:
 """
 
 import logging
-from typing import Any
+from typing import Final
 
 from jl_teacher.dictionary.client import DictionaryError, KanjiDictionary
 from jl_teacher.kana import is_kanji
+from jl_teacher.repository.renders import KanjiDetails, KanjiResult, RenderResult
 
 logger = logging.getLogger(__name__)
 
-SOURCE_DICTIONARY = "dictionary"
-SOURCE_MODEL = "model"
+SOURCE_DICTIONARY: Final = "dictionary"
+SOURCE_MODEL: Final = "model"
 
 
-def _kanji_in_order(result: dict[str, Any]) -> list[str]:
+def _kanji_in_order(result: KanjiResult) -> list[str]:
     text = "".join(segment["text"] for line in result["lines"] for segment in line)
     return list(dict.fromkeys(char for char in text if is_kanji(char)))
 
 
-def add_dictionary_data(result: dict[str, Any], dictionary: KanjiDictionary) -> dict[str, Any]:
+def add_dictionary_data(result: RenderResult, dictionary: KanjiDictionary) -> RenderResult:
     """Replace the model's Kanji entries with dictionary entries where available.
 
     A dictionary failure never fails the render: it is logged, and all entries keep the model's data.
@@ -42,7 +43,7 @@ def add_dictionary_data(result: dict[str, Any], dictionary: KanjiDictionary) -> 
     except DictionaryError as exc:
         logger.warning("Using the model's Kanji data for all %d Kanji: %s", len(chars), exc)
         entries = {}
-    kanji: dict[str, dict[str, Any]] = {}
+    kanji: dict[str, KanjiDetails] = {}
     for char in chars:
         entry = entries.get(char)
         if entry is not None:
@@ -55,7 +56,7 @@ def add_dictionary_data(result: dict[str, Any], dictionary: KanjiDictionary) -> 
             }
         elif char in result["kanji"]:
             kanji[char] = {**result["kanji"][char], "source": SOURCE_MODEL}
-    fallback = [char for char in chars if kanji.get(char, {}).get("source") != SOURCE_DICTIONARY]
+    fallback = [char for char in chars if char not in entries]
     if fallback:
         logger.info("No dictionary entry for %d Kanji: %s", len(fallback), "".join(fallback))
     return {**result, "kanji": kanji}

@@ -4,9 +4,9 @@ import os
 import re
 import unicodedata
 from enum import IntEnum
-from typing import Any
 
 from jl_teacher.llm.schemas.correction import Edit
+from jl_teacher.repository.corrections import EditParts, Segment
 
 Place = tuple[int, Edit]  # index in the learner's text
 
@@ -86,8 +86,8 @@ def _unambiguous(text: str, edits: list[Edit]) -> list[Place] | None:
     return places
 
 
-def _parts(original: str, corrected: str) -> dict[str, str]:
-    """Split an edit into `before`, `removed`, `added` and `after`.
+def _parts(original: str, corrected: str) -> EditParts:
+    """Split an edit into its parts.
 
     Unchanged characters are only split off if something is purely missing or superfluous (学校 -> 学校に). Otherwise
     the whole phrases are kept, because 行[かない/きません]でした is hard to read.
@@ -101,8 +101,8 @@ def _parts(original: str, corrected: str) -> dict[str, str]:
     return {"before": before, "removed": removed, "added": added, "after": after}
 
 
-def _segments(text: str, places: list[Place]) -> list[dict[str, Any]]:
-    segments: list[dict[str, Any]] = []
+def _segments(text: str, places: list[Place]) -> list[Segment]:
+    segments: list[Segment] = []
     position = 0
     for index, edit in places:
         if index > position:
@@ -116,13 +116,11 @@ def _segments(text: str, places: list[Place]) -> list[dict[str, Any]]:
     return segments
 
 
-def build_segments(text: str, edits: list[Edit], corrected_text: str) -> tuple[list[dict[str, Any]], Fit]:
+def build_segments(text: str, edits: list[Edit], corrected_text: str) -> tuple[list[Segment], Fit]:
     """Split the learner's text at the edits.
 
     Returns:
-        Segments in the order of the text, and how well they agree with `corrected_text`. Unchanged text:
-        `{"kind": "correct", "text"}`. Edits: `{"kind": "error" | "suggestion", "before", "removed", "added", "after",
-        "explanation"}` with the learner's phrase before + removed + after and the correction before + added + after.
+        Segments in the order of the text, and how well they agree with `corrected_text`.
     """
     target = comparable(corrected_text)
     places = _reach(text, edits, target, may_skip=False)

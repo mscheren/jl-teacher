@@ -1,15 +1,23 @@
 """The situation of a conversation: scenario and roles."""
 
 import sqlite3
-from typing import Any
+from typing import TypedDict, cast
 
 
-def get_situation(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
-    """The situation as `{"scenario", "learner_role", "partner_role"}`, or None before the first understood message."""
+class Situation(TypedDict):
+    """What a conversation is about, in Japanese."""
+
+    scenario: str
+    learner_role: str
+    partner_role: str
+
+
+def get_situation(conn: sqlite3.Connection, session_id: int) -> Situation | None:
+    """The situation of the session, or None before the first understood message."""
     row = conn.execute(
         "SELECT scenario, learner_role, partner_role FROM conversations WHERE session_id = ?", (session_id,)
     ).fetchone()
-    return dict(row) if row else None
+    return cast(Situation, dict(row)) if row else None
 
 
 def set_situation(

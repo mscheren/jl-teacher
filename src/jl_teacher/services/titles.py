@@ -9,6 +9,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.kanji import TITLE_SYSTEM
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.repository import sessions
+from jl_teacher.repository.renders import Word
 
 logger = logging.getLogger(__name__)
 
@@ -28,16 +29,16 @@ def shorten(text: str) -> str:
     return text if len(text) <= TEXT_TITLE_LENGTH else text[:TEXT_TITLE_LENGTH].rstrip() + "…"
 
 
-def text_title(lines: list[list[dict[str, str]]]) -> str:
+def text_title(lines: list[list[Word]]) -> str:
     """Name a session after its transcribed text: lines joined by spaces, cut to TEXT_TITLE_LENGTH characters.
 
     Args:
-        lines: Render lines, each a list of segments with a "text" key.
+        lines: The lines of a render.
 
     Returns:
         The text, with an ellipsis if it was cut (e.g. "往人" or "日本語を勉強します 毎日練習する…").
     """
-    return shorten(" ".join("".join(segment["text"] for segment in line) for line in lines))
+    return shorten(" ".join("".join(word["text"] for word in line) for line in lines))
 
 
 def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bool:
