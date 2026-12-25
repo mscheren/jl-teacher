@@ -44,3 +44,11 @@ CREATE TABLE IF NOT EXISTS message_images (
     position INTEGER NOT NULL,
     PRIMARY KEY (message_id, position)
 );
+
+-- session_id as primary key: exactly one text per correction session
+CREATE TABLE IF NOT EXISTS corrections (
+    session_id INTEGER PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    result TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

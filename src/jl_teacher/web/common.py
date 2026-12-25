@@ -72,6 +72,12 @@ def require_session(session_id: int, kind: Kind | None = None) -> dict[str, Any]
     return session
 
 
+def json_body() -> dict[str, Any]:
+    """The JSON object sent with the request; empty if there is none."""
+    body: Any = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
 def json_error(status: int, message: str) -> tuple[Response, int]:
     """A JSON error response `{"error": message}`."""
     return jsonify({"error": message}), status

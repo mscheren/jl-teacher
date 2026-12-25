@@ -19,15 +19,17 @@ class ConfigError(RuntimeError):
 
 
 @dataclass(frozen=True)
-class Settings:
+class Settings:  # pylint: disable=too-many-instance-attributes  # one per setting
     """All runtime settings. Created by `settings_from_mapping()` or directly in tests."""
 
     gemini_api_key: str
     gemini_base_url: str = DEFAULT_BASE_URL
     model_recognition: str = DEFAULT_MODEL
     model_chat: str = DEFAULT_MODEL
+    model_correction: str = DEFAULT_MODEL
     reasoning_effort_recognition: str | None = "low"
     reasoning_effort_chat: str | None = "low"
+    reasoning_effort_correction: str | None = "medium"
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
     chat_history_limit: int = 20
@@ -108,8 +110,10 @@ def settings_from_mapping(
         gemini_base_url=env("GEMINI_BASE_URL", DEFAULT_BASE_URL).strip(),
         model_recognition=env("GEMINI_MODEL_RECOGNITION", DEFAULT_MODEL).strip(),
         model_chat=env("GEMINI_MODEL_CHAT", DEFAULT_MODEL).strip(),
+        model_correction=env("GEMINI_MODEL_CORRECTION", DEFAULT_MODEL).strip(),
         reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "low"),
         reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
+        reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
         db_path=_path(env("DB_PATH", "data/app.db")),
         max_upload_mb=_positive_int(values, "MAX_UPLOAD_MB", "10"),
         chat_history_limit=_positive_int(values, "CHAT_HISTORY_LIMIT", "20"),

@@ -1,9 +1,9 @@
-"""JSON shapes of sessions, renders and messages for the UI."""
+"""JSON shapes of sessions with their content and messages for the UI."""
 
 from typing import Any
 
+from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
-from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.web.common import db, require_session
 
@@ -39,4 +39,7 @@ def session_payload(session_id: int) -> dict[str, Any]:
     payload: dict[str, Any] = {"session": session, "messages": [message_payload(session_id, m) for m in messages]}
     if session["kind"] == Kind.KANJI:
         payload["render"] = render_payload(session_id)
+    elif session["kind"] == Kind.CORRECTION:
+        correction = corrections.get_correction(db(), session_id)
+        payload["correction"] = correction and correction["result"]
     return payload

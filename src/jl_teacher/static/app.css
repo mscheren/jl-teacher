@@ -11,6 +11,12 @@
   --accent-text: light-dark(#b3261e, #f28b82);
   --accent-soft: light-dark(#fbeceb, #3b1f1e);
   --kanji: light-dark(#1f2933, #ffffff);
+  --right: light-dark(#1b6e3c, #7fd49b);  /* corrections: error, correction, suggestion */
+  --right-soft: light-dark(#e3f4e8, #17331f);
+  --wrong: light-dark(#b3261e, #f28b82);
+  --wrong-soft: light-dark(#fbeceb, #3b1f1e);
+  --tip: light-dark(#8a5300, #f0b660);
+  --tip-soft: light-dark(#fdf0d8, #3a2b12);
   --overlay: light-dark(#1f2933, #2a2f36);
   --overlay-text: #ffffff;
   --overlay-muted: light-dark(#b8c2cc, #aab4bf);
@@ -194,7 +200,39 @@ a.feature-card:hover, a.feature-card:focus-visible { border-color: var(--accent)
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Kanji details: content of the tooltip and of the sheet (mobile.css) */
+/* Text correction */
+.text-form { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.form-error { margin: 0; color: var(--accent-text); }
+.corrected-text {
+  font-family: var(--font-jp);
+  font-size: 1.35rem;
+  line-height: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.edit { cursor: help; border-radius: 4px; outline: none; }
+.edit:hover, .edit:focus { box-shadow: 0 0 0 2px var(--border); }
+.edit .removed, .edit .added { padding: 1px 2px; border-radius: 4px; text-decoration: none; }
+.edit .added { font-weight: 600; }
+.edit.error .removed { color: var(--wrong); background: var(--wrong-soft); text-decoration: line-through; }
+.edit.error .added { color: var(--right); background: var(--right-soft); }
+.edit.suggestion .removed { text-decoration: underline dotted var(--tip); text-underline-offset: 5px; }
+.edit.suggestion .added { margin-left: 2px; color: var(--tip); background: var(--tip-soft); }
+.correction .summary {
+  margin: 16px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-jp);
+  line-height: 1.7;
+}
+
+/* Details of an edit: content of the popover and of the sheet (mobile.css) */
+.edit-details { font-family: var(--font-jp); }
+.edit-label { font-size: 0.8rem; color: var(--details-muted); }
+.edit-change { margin: 4px 0 6px; font-size: 1.1rem; }
+.edit-details p { margin: 0; line-height: 1.6; }
+
+/* Kanji details: content of the popover and of the sheet (mobile.css) */
 .details-char { font-family: var(--font-jp); font-size: 2.4rem; line-height: 1; }
 .details-meanings { margin: 6px 0 8px; }
 .kanji-details dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 0; }
@@ -202,8 +240,8 @@ a.feature-card:hover, a.feature-card:focus-visible { border-color: var(--accent)
 .kanji-details dd { margin: 0; font-family: var(--font-jp); }
 .details-source { margin-top: 8px; font-size: 0.75rem; color: var(--details-muted); }
 
-/* Tooltip */
-.kanji-tooltip {
+/* Popover (static/js/popover.js) */
+.popover {
   --details-muted: var(--overlay-muted);
   position: fixed;
   z-index: 10;

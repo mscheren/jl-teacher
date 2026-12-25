@@ -12,13 +12,19 @@ from jl_teacher.repository import sessions
 logger = logging.getLogger(__name__)
 
 QUOTES = "\"'`「」『』"
-TEXT_TITLE_LENGTH = 30  # characters of the transcription used as the name of a session with Kanji
+TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
 
 
 def clean_title(raw: str) -> str | None:
     """Collapse whitespace, strip quotes and cut to the maximum length. None if nothing usable is left."""
     title = " ".join(raw.split()).strip(QUOTES + " .")
     return title[: sessions.MAX_NAME_LENGTH].strip() or None
+
+
+def shorten(text: str) -> str:
+    """The start of a text as a session name: whitespace collapsed, cut to TEXT_TITLE_LENGTH with an ellipsis."""
+    text = " ".join(text.split())
+    return text if len(text) <= TEXT_TITLE_LENGTH else text[:TEXT_TITLE_LENGTH].rstrip() + "…"
 
 
 def text_title(lines: list[list[dict[str, str]]]) -> str:
@@ -30,10 +36,7 @@ def text_title(lines: list[list[dict[str, str]]]) -> str:
     Returns:
         The text, with an ellipsis if it was cut (e.g. "往人" or "日本語を勉強します 毎日練習する…").
     """
-    text = " ".join("".join(segment["text"] for segment in line) for line in lines).strip()
-    if len(text) <= TEXT_TITLE_LENGTH:
-        return text
-    return text[:TEXT_TITLE_LENGTH].rstrip() + "…"
+    return shorten(" ".join("".join(segment["text"] for segment in line) for line in lines))
 
 
 def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bool:

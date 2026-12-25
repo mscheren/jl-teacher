@@ -1,4 +1,4 @@
-"""Character helpers for Kanji detection and Kana conversion."""
+"""Character helpers for the detection of Kanji and Japanese text and for Kana conversion."""
 
 HIRAGANA_START = 0x3041  # ぁ
 HIRAGANA_END = 0x3096  # ゖ
@@ -9,6 +9,8 @@ KATAKANA_OFFSET = 0x60  # distance between a hiragana and its katakana code poin
 
 # CJK Unified Ideographs, Extension A, Compatibility Ideographs and Extension B (supplementary plane)
 KANJI_RANGES = ((0x4E00, 0x9FFF), (0x3400, 0x4DBF), (0xF900, 0xFAFF), (0x20000, 0x2A6DF))
+
+MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of other languages
 
 
 def is_kanji(char: str) -> bool:
@@ -22,6 +24,32 @@ def is_kanji(char: str) -> bool:
 def contains_kanji(text: str) -> bool:
     """Return True if `text` contains at least one Kanji."""
     return any(is_kanji(char) for char in text)
+
+
+def is_kana(char: str) -> bool:
+    """Return True if `char` is a single Hiragana or Katakana character."""
+    if len(char) != 1:
+        return False
+    return HIRAGANA_START <= ord(char) <= HIRAGANA_END or KATAKANA_START <= ord(char) <= KATAKANA_END
+
+
+def contains_japanese(text: str) -> bool:
+    """Return True if `text` contains at least one Kana or Kanji (Chinese text qualifies as well)."""
+    return any(is_kana(char) or is_kanji(char) for char in text)
+
+
+def is_japanese_text(text: str) -> bool:
+    """Return True if `text` is written in Japanese: it contains Kana and enough of its letters are Kana or Kanji.
+
+    Example:
+        >>> is_japanese_text("「station」は駅という意味です。")
+        True
+        >>> is_japanese_text("The particle は marks the topic.")
+        False
+    """
+    letters = [char for char in text if char.isalpha()]
+    japanese = sum(is_kana(char) or is_kanji(char) for char in letters)
+    return any(is_kana(char) for char in letters) and japanese >= MIN_JAPANESE_SHARE * len(letters)
 
 
 def to_katakana(text: str) -> str:

@@ -50,6 +50,10 @@ export async function uploadRender(id, file) {
   return (await request("POST", `/api/sessions/${id}/render`, form)).json();
 }
 
+export async function correctText(id, text) {
+  return (await request("POST", `/api/sessions/${id}/correction`, { text })).json();
+}
+
 /**
  * Send a chat message and call onEvent for every NDJSON event of the streamed answer.
  * @param {number} id - Session id.

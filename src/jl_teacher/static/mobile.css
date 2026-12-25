@@ -42,7 +42,9 @@
 .sheet-panel { position: relative; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }
 .sheet-close { position: absolute; top: 8px; right: 8px; }
 .sheet .source-buttons { padding-top: 36px; }
-.sheet .kanji-details { --details-muted: var(--muted); font-size: 1.05rem; }
+.sheet .kanji-details, .sheet .edit-details { --details-muted: var(--muted); font-size: 1.05rem; }
+.sheet .edit-details { padding-right: 36px; }
+.sheet .edit-change { font-size: 1.3rem; }
 .sheet .details-char { font-size: 5rem; color: var(--kanji); }
 .sheet .details-meanings { margin: 12px 0 16px; font-size: 1.15rem; }
 .sheet .kanji-details dl { gap: 10px 16px; }

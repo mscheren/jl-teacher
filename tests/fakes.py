@@ -1,4 +1,4 @@
-"""Test doubles: deterministic offline LLM and dictionary clients, sample recognition results."""
+"""Test doubles: deterministic offline LLM and dictionary clients, sample recognition results and corrections."""
 
 import re
 from collections.abc import Callable, Iterator
@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 
 T = TypeVar("T", bound=BaseModel)
@@ -49,6 +50,45 @@ def no_kanji_recognition() -> KanjiRecognition:
     return KanjiRecognition(contains_japanese_kanji=False, title="A blue square", lines=[], kanji=[])
 
 
+LEARNER_TEXT = "昨日学校行かないでした。\n犬を持っています。"
+JAPANESE_ANSWER = "移動の目的地には「に」を使います。"
+
+
+def correction() -> Correction:
+    """LEARNER_TEXT with a missing particle, a wrong verb form and an unnatural expression."""
+    return Correction(
+        is_japanese=True,
+        intended_meaning="昨日、学校に行きませんでした。犬を飼っています。",
+        corrected_text="昨日学校に行きませんでした。\n犬を飼っています。",
+        edits=[
+            Edit(original="学校", corrected="学校に", kind="error", explanation="目的地には「に」を使います。"),
+            Edit(
+                original="行かないでした",
+                corrected="行きませんでした",
+                kind="error",
+                explanation="過去の否定の形です。",
+            ),
+            Edit(
+                original="持っています",
+                corrected="飼っています",
+                kind="suggestion",
+                explanation="動物には「飼う」を使います。",
+            ),
+        ],
+        summary="助詞と動詞の形を直しました。",
+    )
+
+
+def clean_correction(text: str) -> Correction:
+    """A text without mistakes."""
+    return Correction(is_japanese=True, intended_meaning=text, corrected_text=text, edits=[], summary="")
+
+
+def not_japanese() -> Correction:
+    """A text that cannot be interpreted as Japanese."""
+    return Correction(is_japanese=False, intended_meaning="", corrected_text="", edits=[], summary="")
+
+
 class FakeLLMClient:
     """Deterministic offline client. Records every call as (kind, messages) in `calls`."""
 
@@ -60,6 +100,7 @@ class FakeLLMClient:
     ):
         self.responses: dict[type[BaseModel], Callable[[], BaseModel]] = {
             KanjiRecognition: kanji_recognition,
+            Correction: correction,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})

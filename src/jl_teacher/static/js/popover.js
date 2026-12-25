@@ -1,10 +1,9 @@
-// Kanji details on demand: a floating box on hover and keyboard focus, or a bottom sheet on tap without hover.
+// Details on demand: a floating box on hover and keyboard focus, or a bottom sheet on tap without hover.
 
 import { canHover } from "./device.js";
-import { kanjiDetails } from "./kanji-details.js";
 import { openSheet } from "./sheet.js";
 
-const tooltip = () => document.getElementById("kanji-tooltip");
+const popover = () => document.getElementById("popover");
 const MARGIN = 10;
 
 function position(box, anchor) {
@@ -20,30 +19,30 @@ function position(box, anchor) {
 }
 
 /**
- * Attach the details to a Kanji element.
- * @param {HTMLElement} anchor - The element showing the character.
- * @param {string} char - The Kanji.
- * @param {Object|undefined} info - See kanjiDetails().
+ * Attach details to an element, which has to be focusable.
+ * @param {HTMLElement} anchor
+ * @param {string} label - Accessible name of the sheet.
+ * @param {() => Node} content - Creates the details.
  */
-export function attachDetails(anchor, char, info) {
+export function attachDetails(anchor, label, content) {
   const show = () => {
     if (!canHover()) return;  // a tap also fires mouseenter and focus
-    const box = tooltip();
-    box.replaceChildren(kanjiDetails(char, info));
+    const box = popover();
+    box.replaceChildren(content());
     box.hidden = false;
     position(box, anchor);
   };
   const showSheet = () => {
-    if (!canHover()) openSheet(`Details of ${char}`, [kanjiDetails(char, info)]);
+    if (!canHover()) openSheet(label, [content()]);
   };
   anchor.addEventListener("mouseenter", show);
   anchor.addEventListener("focus", show);
-  anchor.addEventListener("mouseleave", hideTooltip);
-  anchor.addEventListener("blur", hideTooltip);
+  anchor.addEventListener("mouseleave", hidePopover);
+  anchor.addEventListener("blur", hidePopover);
   anchor.addEventListener("click", showSheet);
   anchor.addEventListener("keydown", (event) => { if (event.key === "Enter") showSheet(); });
 }
 
-export function hideTooltip() {
-  tooltip().hidden = true;
+export function hidePopover() {
+  popover().hidden = true;
 }

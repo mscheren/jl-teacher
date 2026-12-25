@@ -9,8 +9,10 @@ ENV_NAMES = (
     "GEMINI_BASE_URL",
     "GEMINI_MODEL_RECOGNITION",
     "GEMINI_MODEL_CHAT",
+    "GEMINI_MODEL_CORRECTION",
     "REASONING_EFFORT_RECOGNITION",
     "REASONING_EFFORT_CHAT",
+    "REASONING_EFFORT_CORRECTION",
     "DB_PATH",
     "MAX_UPLOAD_MB",
     "CHAT_HISTORY_LIMIT",
@@ -34,6 +36,7 @@ def test_defaults(env_file, monkeypatch):
     settings = load_settings(env_file)
     assert settings.model_recognition == "gemini-3.5-flash-lite"
     assert settings.reasoning_effort_recognition == "low"
+    assert (settings.model_correction, settings.reasoning_effort_correction) == ("gemini-3.5-flash-lite", "medium")
     assert settings.db_path == PROJECT_ROOT / "data" / "app.db"
     assert settings.max_upload_bytes == 10 * 1024 * 1024
     assert settings.jotoba_base_url == "https://jotoba.de"

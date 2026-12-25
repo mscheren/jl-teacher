@@ -1,11 +1,13 @@
 // App wiring: state, routing, menu, session list and header. What is specific to a function is in its view:
 //   init(app)   wire up the static elements, once
+//   start()     draw the start page of the function (optional)
 //   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
 //   leave()     drop unsent input before another session or function is opened
 
 import * as api from "./api.js";
 import { initBack } from "./back.js";
 import { initChat } from "./chat.js";
+import { correctionView } from "./correction-view.js";
 import { inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
 import { fillIcons } from "./icons.js";
@@ -18,7 +20,7 @@ import { drawSessions } from "./sidebar.js";
 
 const APP_NAME = "JL Teacher";
 const $ = (id) => document.getElementById(id);
-const views = { kanji: kanjiView };
+const views = { kanji: kanjiView, correction: correctionView };
 const isAvailable = (featureId) => featureId in views;
 const state = { feature: null, sessions: [], current: null };  // feature: see features.js, current: {session, ...}
 
@@ -57,6 +59,7 @@ function drawMain() {
   }
   drawTitle();
   if (open) currentView().draw(state.current);
+  else currentView()?.start?.();
 }
 
 /** Replace a session in the list and the header (after a rename or name inference). */

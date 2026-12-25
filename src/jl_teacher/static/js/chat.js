@@ -1,7 +1,9 @@
-// Chat about the content of a session: message list, composer with image attachments, streamed answers.
+// Chat about the content of a session: message list, composer, streamed answers.
+// Image attachments are available if the function shows the attach button (data-features in the template).
 
 import { sendMessage } from "./api.js";
-import { isNarrow, isTouch } from "./device.js";
+import { inputHint, submitOnEnter } from "./composer.js";
+import { isNarrow } from "./device.js";
 import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
@@ -54,6 +56,10 @@ function removeAttachment(index) {
 }
 
 function addAttachments(files) {
+  if ($("chat-attach").hidden) {
+    showError("Images cannot be attached here.");
+    return;
+  }
   if (files.length === 0) {
     showError("Only PNG, JPEG or WebP images can be attached.");
     return;
@@ -120,14 +126,8 @@ export function initChat(getSessionId, onSessionUpdated) {
     event.preventDefault();
     submit(getSessionId, onSessionUpdated);
   });
-  if (isTouch()) input.placeholder = "Ask in English or Japanese";
-  input.addEventListener("keydown", (event) => {
-    if (isTouch()) return;  // on-screen keyboard: Enter writes a new line, the button sends
-    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      submit(getSessionId, onSessionUpdated);
-    }
-  });
+  input.placeholder = inputHint("Ask in English or Japanese");
+  submitOnEnter(input, () => submit(getSessionId, onSessionUpdated));
   input.addEventListener("paste", (event) => {
     const files = pastedImages(event);
     event.stopPropagation();  // images pasted here are chat attachments, not a new render
@@ -137,5 +137,5 @@ export function initChat(getSessionId, onSessionUpdated) {
     }
   });
   $("chat-attach").addEventListener("click", () => chooseImages($("file-chat"), addAttachments));
-  setupDropTarget(document.querySelector(".chat"), addAttachments);
+  setupDropTarget($("chat"), addAttachments);
 }

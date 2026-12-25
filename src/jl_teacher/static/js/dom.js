@@ -19,6 +19,11 @@ export function el(tag, props = {}, children = []) {
   return node;
 }
 
+/** Spinner with a text. */
+export function loadingNode(text) {
+  return el("div", { className: "loading" }, [el("div", { className: "spinner" }), el("span", { text })]);
+}
+
 let toastTimer = null;
 
 /** Show an error message for a few seconds. */

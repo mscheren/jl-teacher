@@ -4,6 +4,7 @@ import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
 import { showError } from "./dom.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
+import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
@@ -64,5 +65,8 @@ export const kanjiView = {
     drawRender($("render-area"), data.render, handlers);
     drawMessages(data.messages);
   },
-  leave: resetComposer,
+  leave() {
+    hidePopover();
+    resetComposer();
+  },
 };

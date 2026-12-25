@@ -1,4 +1,4 @@
-"""Chat API: store the user's message and stream the assistant's answer as NDJSON.
+"""Chat API for Kanji and correction sessions: store the user's message and stream the assistant's answer as NDJSON.
 
 Stream events (one JSON object per line):
     {"type": "user", "message": {...}}        the stored user message
@@ -12,12 +12,12 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
-from flask import Blueprint, Response, current_app, request, stream_with_context
+from flask import Blueprint, Response, abort, current_app, request, stream_with_context
 
 from jl_teacher.images import ImageData, ImageError
 from jl_teacher.llm.client import LLMError
+from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
-from jl_teacher.repository import renders
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import stream_reply
@@ -33,6 +33,18 @@ bp = Blueprint("chat", __name__, url_prefix="/api/sessions/<int:session_id>")
 MAX_MESSAGE_LENGTH = 4000
 
 
+def _check_kind(session_id: int, with_images: bool) -> Kind:
+    """The kind of the session. Responds with an error if the session cannot take this message."""
+    kind = Kind(require_session(session_id)["kind"])
+    if kind == Kind.CONVERSATION:
+        abort(404, description="Session not found.")
+    if kind == Kind.CORRECTION and with_images:
+        abort(400, description="Images cannot be attached here.")
+    if kind == Kind.CORRECTION and corrections.get_correction(db(), session_id) is None:
+        abort(400, description="There is no corrected text yet.")
+    return kind
+
+
 def _event(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False) + "\n"
 
@@ -46,10 +58,10 @@ def _stored_message(session_id: int, message_id: int) -> dict[str, Any]:
 
 @bp.post("/messages")
 def post_message(session_id: int) -> Response | tuple[Response, int]:
-    """Send a chat message. Form fields: `content` (text) and `images` (0 to MAX_ATTACHMENTS files)."""
-    require_session(session_id, Kind.KANJI)
+    """Send a chat message. Form fields: `content` (text) and, in Kanji sessions, `images` (up to MAX_ATTACHMENTS)."""
     content = request.form.get("content", "").strip()
     files = request.files.getlist("images")
+    kind = _check_kind(session_id, bool(files))
     if not content and not files:
         return json_error(400, "The message is empty.")
     if len(content) > MAX_MESSAGE_LENGTH:
@@ -66,16 +78,17 @@ def post_message(session_id: int) -> Response | tuple[Response, int]:
     session_repo.touch_session(conn, session_id)
     conn.commit()
     user_message = _stored_message(session_id, message_id)
-    return Response(stream_with_context(_answer(session_id, content, user_message)), mimetype="application/x-ndjson")
+    answer = _answer(session_id, kind, content, user_message)
+    return Response(stream_with_context(answer), mimetype="application/x-ndjson")
 
 
-def _answer(session_id: int, content: str, user_message: dict[str, Any]) -> Iterator[str]:
+def _answer(session_id: int, kind: Kind, content: str, user_message: dict[str, Any]) -> Iterator[str]:
     """Stream the answer, then store it and infer the session name if it is still the placeholder."""
     conn = db()
     yield _event({"type": "user", "message": user_message})
     parts: list[str] = []
     try:
-        for piece in stream_reply(conn, llm(), settings(), session_id):
+        for piece in stream_reply(conn, llm(), settings(), session_id, kind):
             parts.append(piece)
             yield _event({"type": "delta", "text": piece})
     except LLMError as exc:

@@ -8,7 +8,7 @@ from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
-from jl_teacher.web import chat, common, pages, render, sessions
+from jl_teacher.web import chat, common, correction, pages, render, sessions
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 
@@ -40,6 +40,6 @@ def create_app(
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)
-    for blueprint in (pages.bp, sessions.bp, render.bp, chat.bp):
+    for blueprint in (pages.bp, sessions.bp, render.bp, correction.bp, chat.bp):
         app.register_blueprint(blueprint)
     return app

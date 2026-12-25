@@ -5,7 +5,7 @@ Local Flask web app for learning Japanese. The start page and the menu in the si
 | Function | Purpose | Status |
 | --- | --- | --- |
 | Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it | Available |
-| Text Correction | Checks a Japanese text and explains every mistake | Not available yet |
+| Text Correction | Checks a Japanese text and explains every mistake | Available |
 | Conversation Partner | Role play in Japanese by voice or text | Not available yet |
 
 ## Setup
@@ -56,6 +56,22 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
 - **Chat**: ask about the image in English or Japanese. Paste, drop or attach images (up to 4 per message). On touch
   devices Enter writes a new line and the button sends.
 
+### Text Correction
+
+- **Text**: write or paste a text in Japanese (up to 2000 characters). Each analysis holds exactly one text and is named
+  after its first 30 characters.
+- **Corrections**: the text is shown as you wrote it. Errors are crossed out in red with the correction in green.
+  Phrases that are correct but unnatural have a dotted underline, with the suggestion in amber.
+- **Explanations** (hover, focus or click, on touch devices a sheet after a tap): what is wrong and why, in Japanese.
+- **Summary**: a short summary in Japanese. A text without errors always gets `間違いは見つかりませんでした。`, followed by
+  a summary of the suggestions if there are any.
+- **Other languages**: a text that is not recognizable as Japanese is rejected and can be changed and sent again. A text
+  without any Japanese characters (also romaji) is rejected without a request to the model.
+- **Questions**: ask about the corrections in English or Japanese. The answers are always in Japanese.
+- **Checks**: the model returns the corrected text and a list of edits. The app places the edits in your text and
+  compares the result with the corrected text. If they differ, the correction is requested once more. Edits that still
+  contradict the corrected text are left out. Explanations come from the model and can contain mistakes.
+
 ## Development
 
 ```bash
@@ -80,8 +96,8 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py` and to the check in `schema.sql`.
 2. Add its content to `session_payload()` in `web/payloads.py`.
 3. Describe it in `static/js/features.js` with the kind as `id`.
-4. Write a view with `init`, `draw` and `leave` and register it in `static/js/main.js`. Functions without a view are
-   shown as not available.
+4. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Functions
+   without a view are shown as not available.
 5. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
 
 ## Structure
@@ -92,16 +108,16 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py` | Entry point for an Android app: server with access token |
 | `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
-| `src/jl_teacher/repository/` | Data access for sessions, images and renders, chat messages |
+| `src/jl_teacher/repository/` | Data access for sessions, renders, corrections and chat messages |
 | `src/jl_teacher/images.py` | Upload validation (magic bytes, size) |
-| `src/jl_teacher/kana.py` | Kana and Kanji character helpers |
+| `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
-| `src/jl_teacher/services/` | Image recognition, dictionary data, title inference, chat |
-| `src/jl_teacher/web/` | Flask blueprints (page, sessions, render, chat) and JSON payloads |
+| `src/jl_teacher/services/` | Image recognition, dictionary data, text correction, title inference, chat |
+| `src/jl_teacher/web/` | Flask blueprints (page, sessions, render, correction, chat) and JSON payloads |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
-| `src/jl_teacher/static/js/main.js`, `kanji-view.js` | App wiring, view of the Kanji Renderer |
+| `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 
 ## Data Sources and Licences

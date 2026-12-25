@@ -1,17 +1,29 @@
-"""Chat about the render of a session: model context from the recognition result, the image and the history."""
+"""Questions about the content of a session: model context per function and the streamed answer."""
 
 import json
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from jl_teacher.config import Settings
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.kana import is_japanese_text
+from jl_teacher.llm.client import LLMClient, LLMError
+from jl_teacher.llm.prompts.correction import QUESTION_SYSTEM
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER, CHAT_SYSTEM
+from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
-from jl_teacher.repository import renders
+from jl_teacher.repository.sessions import Kind
 
 RENDER_IMAGE_LABEL = "[Analysed image]"
+LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
+
+
+def _history(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+    """The most recent messages, oldest first, starting with a user message."""
+    history = message_repo.list_messages(conn, session_id, limit=settings.chat_history_limit)
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+    return history
 
 
 def _image_part(conn: sqlite3.Connection, session_id: int, image_id: int) -> dict[str, Any] | None:
@@ -30,18 +42,15 @@ def _user_content(conn: sqlite3.Connection, session_id: int, message: dict[str, 
     return parts
 
 
-def build_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
-    """Model context: system prompt with the recognition result, then the recent history (oldest first).
+def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+    """Model context for a Kanji session: system prompt with the recognition result, then the recent history.
 
     The render image is attached to the first user message of the history window, so the model always sees it.
     """
     render = renders.get_render(conn, session_id)
     recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
-    history = message_repo.list_messages(conn, session_id, limit=settings.chat_history_limit)
-    while history and history[0]["role"] != "user":
-        history.pop(0)  # the window must start with a user turn
     result: list[dict[str, Any]] = [{"role": "system", "content": CHAT_SYSTEM.format(recognition=recognition)}]
-    for index, message in enumerate(history):
+    for index, message in enumerate(_history(conn, settings, session_id)):
         if message["role"] == "assistant":
             result.append({"role": "assistant", "content": message["content"]})
             continue
@@ -54,12 +63,67 @@ def build_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     return result
 
 
-def stream_reply(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int) -> Iterator[str]:
+def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+    """Model context for a correction session: system prompt with text and edits, then the recent history."""
+    correction = corrections.get_correction(conn, session_id)
+    if correction is None:
+        raise ValueError(f"Session {session_id} has no correction")
+    result = correction["result"]
+    context = {
+        "text": correction["text"],
+        "intended_meaning": result["intended_meaning"],
+        "edits": [
+            {
+                "original": segment["before"] + segment["removed"] + segment["after"],
+                "corrected": segment["before"] + segment["added"] + segment["after"],
+                "kind": segment["kind"],
+                "explanation": segment["explanation"],
+            }
+            for segment in result["segments"]
+            if segment["kind"] != "correct"
+        ],
+        "summary": result["summary"],
+    }
+    system = QUESTION_SYSTEM.format(correction=json.dumps(context, ensure_ascii=False))
+    history = [{"role": m["role"], "content": m["content"]} for m in _history(conn, settings, session_id)]
+    return [{"role": "system", "content": system}, *history]
+
+
+def japanese_only(answer: Callable[[], Iterator[str]]) -> Iterator[str]:
+    """Pass on a streamed answer once its start is Japanese. An answer in another language is requested once more.
+
+    Raises:
+        LLMError: If the second answer is not Japanese either.
+    """
+    for _ in range(2):
+        held: str | None = ""  # None once the answer is passed on
+        for piece in answer():
+            if held is None:
+                yield piece
+                continue
+            held += piece
+            if len(held) >= LANGUAGE_CHECK_CHARS and is_japanese_text(held):
+                yield held
+                held = None
+        if held is None:
+            return
+        if is_japanese_text(held) or not held.strip():
+            yield held
+            return
+    raise LLMError("The model did not answer in Japanese. Please try again.")
+
+
+def stream_reply(
+    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int, kind: Kind
+) -> Iterator[str]:
     """Stream the assistant's answer to the latest user message.
 
     Raises:
         LLMError: If the Gemini call fails.
     """
-    yield from llm.stream(
-        settings.model_chat, build_messages(conn, settings, session_id), settings.reasoning_effort_chat
-    )
+    model, effort = settings.model_chat, settings.reasoning_effort_chat
+    if kind == Kind.CORRECTION:
+        messages = correction_messages(conn, settings, session_id)
+        yield from japanese_only(lambda: llm.stream(model, messages, effort))
+    else:
+        yield from llm.stream(model, kanji_messages(conn, settings, session_id), effort)

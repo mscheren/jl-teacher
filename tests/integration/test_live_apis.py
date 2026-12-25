@@ -7,7 +7,12 @@ import pytest
 from jl_teacher.config import load_settings
 from jl_teacher.dictionary.client import JotobaClient
 from jl_teacher.images import validate_image
+from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm.client import GeminiClient
+from jl_teacher.repository import messages, sessions
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.chat import stream_reply
+from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
 from tests.conftest import FIXTURES
 
@@ -70,3 +75,32 @@ def test_jotoba_batches_more_than_ten_kanji(live):
     entries = dictionary.lookup(chars)
     assert list(entries) == chars
     assert all(entry.onyomi and entry.meanings for entry in entries.values())
+
+
+def test_wrong_text_is_corrected(live):
+    settings, llm, _ = live
+    result = correct_text(llm, settings, "昨日は学校に行かないでした。")
+    changed = [s["before"] + s["added"] + s["after"] for s in result["segments"] if s["kind"] == "error"]
+    assert len(changed) == 1
+    assert changed[0].startswith(("行きませんでした", "行かなかった"))
+    assert is_japanese_text(result["summary"])
+
+
+def test_correct_text_has_no_errors(live):
+    settings, llm, _ = live
+    result = correct_text(llm, settings, "明日は休みなので、家でゆっくりするつもりです。")
+    assert result["summary"] == NO_ERRORS
+
+
+def test_chinese_text_is_not_japanese(live):
+    settings, llm, _ = live
+    with pytest.raises(NotJapaneseError):
+        correct_text(llm, settings, "今天天气很好，我们去公园吧。")
+
+
+def test_english_question_is_answered_in_japanese(live, conn):
+    settings, llm, _ = live
+    session_id = sessions.create_session(conn, Kind.CORRECTION)
+    set_session_correction(conn, llm, settings, session_id, "学校行く時、バス乗ります。")
+    messages.add_message(conn, session_id, "user", "Why do I need に here? Please explain it in English.")
+    assert is_japanese_text("".join(stream_reply(conn, llm, settings, session_id, Kind.CORRECTION)))

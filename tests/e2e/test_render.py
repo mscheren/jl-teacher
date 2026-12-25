@@ -1,4 +1,4 @@
-"""Render upload (kanji-view.js, upload.js, render.js) and the Kanji hover box (tooltip.js)."""
+"""Render upload (kanji-view.js, upload.js, render.js) and the Kanji hover box (popover.js)."""
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -40,13 +40,13 @@ def test_hover_box_shows_meanings_readings_and_source(page: Page, kanji_url, upl
     page.goto(kanji_url)
     upload()
     page.locator(".kanji", has_text="日").hover()
-    tooltip = page.locator("#kanji-tooltip")
-    expect(tooltip).to_be_visible()
-    expect(tooltip).to_contain_text("day, sun")
-    expect(tooltip).to_contain_text("ニチ、ジツ")
-    expect(tooltip).to_contain_text("Source: Jotoba")
+    popover = page.locator("#popover")
+    expect(popover).to_be_visible()
+    expect(popover).to_contain_text("day, sun")
+    expect(popover).to_contain_text("ニチ、ジツ")
+    expect(popover).to_contain_text("Source: Jotoba")
     page.mouse.move(0, 0)
-    expect(tooltip).to_be_hidden()
+    expect(popover).to_be_hidden()
 
 
 def test_replacing_the_image_asks_first(page: Page, kanji_url, upload, llm):
@@ -70,7 +70,7 @@ def test_desktop_has_no_touch_controls(page: Page, kanji_url, upload):
     expect(page.locator(".topbar")).to_be_hidden()
     page.locator(".kanji").first.click()  # a click opens no sheet, the hover box shows the details
     expect(page.locator("#sheet")).to_be_hidden()
-    expect(page.locator("#kanji-tooltip")).to_be_visible()
+    expect(page.locator("#popover")).to_be_visible()
 
 
 def test_narrow_desktop_window_uses_the_drawer_and_the_hover_box(page: Page, kanji_url, upload):
@@ -82,7 +82,7 @@ def test_narrow_desktop_window_uses_the_drawer_and_the_hover_box(page: Page, kan
     page.keyboard.press("Escape")
     expect(page.locator("#sidebar")).to_be_hidden()
     page.locator(".kanji").first.hover()
-    expect(page.locator("#kanji-tooltip")).to_be_visible()
+    expect(page.locator("#popover")).to_be_visible()
     page.click("#drawer-toggle")
     page.set_viewport_size({"width": 1200, "height": 800})  # back to the desktop layout: nothing stays blocked
     page.locator("#chat-input").click(timeout=2000)

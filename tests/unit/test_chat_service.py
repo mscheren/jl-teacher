@@ -1,11 +1,21 @@
 import json
 
+import pytest
+
 from jl_teacher.images import validate_image
+from jl_teacher.llm.client import LLMError
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.chat import RENDER_IMAGE_LABEL, build_messages, stream_reply
-from tests.fakes import JPEG, PNG, FakeLLMClient
+from jl_teacher.services.chat import (
+    RENDER_IMAGE_LABEL,
+    correction_messages,
+    japanese_only,
+    kanji_messages,
+    stream_reply,
+)
+from jl_teacher.services.correction import set_session_correction
+from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, PNG, FakeLLMClient
 
 
 def _session_with_render(conn):
@@ -15,12 +25,12 @@ def _session_with_render(conn):
     return session_id
 
 
-def test_build_messages_includes_recognition_and_render_image(conn, settings):
+def test_kanji_messages_includes_recognition_and_render_image(conn, settings):
     session_id = _session_with_render(conn)
     attachment = renders.add_image(conn, session_id, validate_image(JPEG, 10_000))
     messages.add_message(conn, session_id, "user", "What is this?", [attachment])
 
-    result = build_messages(conn, settings, session_id)
+    result = kanji_messages(conn, settings, session_id)
     assert result[0]["role"] == "system"
     assert json.dumps({"status": "kanji", "title": "駅"}, ensure_ascii=False) in result[0]["content"]
     parts = result[1]["content"]
@@ -30,10 +40,10 @@ def test_build_messages_includes_recognition_and_render_image(conn, settings):
     assert parts[3]["image_url"]["url"].startswith("data:image/jpeg")
 
 
-def test_build_messages_without_render(conn, settings):
+def test_kanji_messages_without_render(conn, settings):
     session_id = sessions.create_session(conn, Kind.KANJI)
     messages.add_message(conn, session_id, "user", "Hello")
-    result = build_messages(conn, settings, session_id)
+    result = kanji_messages(conn, settings, session_id)
     assert CHAT_NO_RENDER in result[0]["content"]
     assert result[1] == {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
 
@@ -46,7 +56,7 @@ def test_history_window_starts_with_user_turn(conn, settings):
         messages.add_message(conn, session_id, "assistant", f"a{index}")
     messages.add_message(conn, session_id, "user", "q3")
 
-    result = build_messages(conn, settings, session_id)
+    result = kanji_messages(conn, settings, session_id)
     roles = [m["role"] for m in result]
     assert roles == ["system", "user", "assistant", "user"]
     assert result[1]["content"][0]["text"] == RENDER_IMAGE_LABEL  # render image moves with the window
@@ -57,5 +67,62 @@ def test_stream_reply_streams_from_llm(conn, settings):
     session_id = _session_with_render(conn)
     messages.add_message(conn, session_id, "user", "Hi")
     llm = FakeLLMClient(stream_text="Hello there")
-    assert "".join(stream_reply(conn, llm, settings, session_id)) == "Hello there"
+    assert "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI)) == "Hello there"
     assert llm.kinds() == ["stream"]
+
+
+@pytest.fixture
+def corrected_session(conn, settings) -> int:
+    session_id = sessions.create_session(conn, Kind.CORRECTION)
+    assert set_session_correction(conn, FakeLLMClient(), settings, session_id, LEARNER_TEXT)
+    return session_id
+
+
+def test_correction_messages_contain_text_and_edits(conn, settings, corrected_session):
+    messages.add_message(conn, corrected_session, "user", "Why に?")
+    system, question = correction_messages(conn, settings, corrected_session)
+    context = json.loads(system["content"].split("\n")[-1])
+    assert context["text"] == LEARNER_TEXT
+    assert [(e["original"], e["corrected"], e["kind"]) for e in context["edits"]] == [
+        ("学校", "学校に", "error"),
+        ("行かないでした", "行きませんでした", "error"),
+        ("持っています", "飼っています", "suggestion"),
+    ]
+    assert question == {"role": "user", "content": "Why に?"}
+
+
+def test_correction_messages_need_a_correction(conn, settings):
+    with pytest.raises(ValueError, match="no correction"):
+        correction_messages(conn, settings, sessions.create_session(conn, Kind.CORRECTION))
+
+
+def test_question_is_answered_in_japanese_only(conn, settings, corrected_session):
+    messages.add_message(conn, corrected_session, "user", "Why?")
+    llm = FakeLLMClient(stream_text="Because it is a destination.")
+    with pytest.raises(LLMError, match="did not answer in Japanese"):
+        list(stream_reply(conn, llm, settings, corrected_session, Kind.CORRECTION))
+    assert llm.kinds() == ["stream", "stream"]
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected"),
+    [
+        ([["これは", "「に」です。"]], ["これは「に」です。"]),
+        ([["Sorry, ", "English."], ["日本語です。"]], ["日本語です。"]),
+        (
+            [["「I am going to the station」", "は「駅に行きます」という意味です。", "次です。"]],
+            ["「I am going to the station」は「駅に行きます」という意味です。", "次です。"],
+        ),
+        ([[]], [""]),
+    ],
+)
+def test_japanese_only_holds_the_answer_back_until_it_is_japanese(answers, expected):
+    remaining = iter(answers)
+    assert list(japanese_only(lambda: iter(next(remaining)))) == expected
+
+
+def test_japanese_only_streams_after_the_check():
+    pieces = iter(JAPANESE_ANSWER * 2)
+    stream = japanese_only(lambda: pieces)
+    assert len(next(stream)) == 20
+    assert next(stream) == (JAPANESE_ANSWER * 2)[20]

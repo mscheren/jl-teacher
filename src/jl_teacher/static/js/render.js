@@ -1,9 +1,10 @@
 // The render card: upload dropzone, loading state, Kanji display box with Katakana readings.
 
 import { isTouch } from "./device.js";
-import { el } from "./dom.js";
+import { el, loadingNode } from "./dom.js";
 import { sourceButtons } from "./image-source.js";
-import { attachDetails, hideTooltip } from "./tooltip.js";
+import { kanjiDetails } from "./kanji-details.js";
+import { attachDetails, hidePopover } from "./popover.js";
 
 const KANJI = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{2a6df}]/u;
 
@@ -12,7 +13,7 @@ function segmentNode(segment, kanjiInfo) {
   for (const char of segment.text) {
     if (KANJI.test(char)) {
       const span = el("span", { className: "kanji", text: char, attrs: { tabindex: "0" } });
-      attachDetails(span, char, kanjiInfo[char]);
+      attachDetails(span, `Details of ${char}`, () => kanjiDetails(char, kanjiInfo[char]));
       text.append(span);
     } else {
       text.append(char);
@@ -39,7 +40,7 @@ function kanjiBox(render) {
  *   camera, or whatever suits the device to replace the image.
  */
 export function drawRender(container, render, handlers) {
-  hideTooltip();
+  hidePopover();
   if (!render && isTouch()) {
     container.replaceChildren(sourceButtons(handlers));
     return;
@@ -68,8 +69,6 @@ export function drawRender(container, render, handlers) {
 
 /** Show the analysing state. */
 export function drawLoading(container) {
-  hideTooltip();
-  container.replaceChildren(el("div", { className: "loading" }, [
-    el("div", { className: "spinner" }), el("span", { text: "Analysing image..." }),
-  ]));
+  hidePopover();
+  container.replaceChildren(loadingNode("Analysing image..."));
 }

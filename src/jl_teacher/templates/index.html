@@ -57,6 +57,12 @@
       </div>
     </section>
 
+    <section class="empty-state" data-start="correction" hidden>
+      <h1>Text Correction</h1>
+      <p>Write a text in Japanese to have it checked.</p>
+      <div id="correction-start"></div>
+    </section>
+
     <section id="session-view" class="session-view" hidden>
       <header class="session-header">
         <h1 id="session-title" class="session-title" title="Double click to rename"></h1>
@@ -68,16 +74,18 @@
         <div id="render-area"></div>
       </section>
 
-      <section class="card chat" aria-label="Chat" data-features="kanji" hidden>
+      <section class="card" aria-label="Corrected text" data-features="correction" hidden>
+        <div id="correction-area"></div>
+      </section>
+
+      <section id="chat" class="card chat" aria-label="Chat" data-features="kanji correction" hidden>
         <div id="chat-messages" class="chat-messages"></div>
         <form id="chat-form" class="chat-form">
           <div id="chat-attachments" class="attachments"></div>
           <div class="composer">
             <button type="button" id="chat-attach" class="icon-button attach-button" title="Attach images"
-                    aria-label="Attach images" data-icon="image"></button>
-            <textarea id="chat-input" rows="2"
-                      placeholder="Ask in English or Japanese (Enter to send, Shift+Enter for a new line)"
-            ></textarea>
+                    aria-label="Attach images" data-icon="image" data-features="kanji"></button>
+            <textarea id="chat-input" rows="2" aria-label="Question"></textarea>
             <button type="submit" id="chat-send" class="button primary">Send</button>
           </div>
         </form>
@@ -88,7 +96,7 @@
   <input type="file" id="file-render" accept="image/png,image/jpeg,image/webp" hidden>
   <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
   <input type="file" id="file-chat" accept="image/png,image/jpeg,image/webp" multiple hidden>
-  <div id="kanji-tooltip" class="kanji-tooltip" role="tooltip" hidden></div>
+  <div id="popover" class="popover" role="tooltip" hidden></div>
   <dialog id="sheet" class="sheet">
     <div class="sheet-panel">
       <div id="sheet-content"></div>

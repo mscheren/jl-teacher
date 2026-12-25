@@ -78,10 +78,11 @@ def test_list_without_valid_kind(client, query):
     assert client.get(f"/api/sessions{query}").status_code == 400
 
 
-def test_kanji_endpoints_reject_sessions_of_other_functions(client, llm):
-    session_id = _create(client, "correction")
+@pytest.mark.parametrize("kind", ["correction", "conversation"])
+def test_kanji_endpoints_reject_sessions_of_other_functions(client, llm, kind):
+    session_id = _create(client, kind)
     assert _upload(client, session_id).status_code == 404
-    assert _chat(client, session_id, "Hello")[0].status_code == 404
+    assert _chat(client, session_id, "Hello")[0].status_code == (404 if kind == "conversation" else 400)
     assert llm.calls == []
 
 

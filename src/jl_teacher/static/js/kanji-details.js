@@ -1,4 +1,4 @@
-// Meaning, readings and source of a Kanji: content of the hover box (tooltip.js) and of the sheet on touch devices.
+// Meaning, readings and source of a Kanji: content of the hover box and of the sheet on touch devices (popover.js).
 
 import { el } from "./dom.js";
 

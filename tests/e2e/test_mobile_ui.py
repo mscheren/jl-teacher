@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
+from tests.fakes import LEARNER_TEXT
 
 pytestmark = pytest.mark.e2e
 
@@ -122,7 +123,7 @@ def test_tap_on_kanji_opens_the_sheet(rendered: Page):
     expect(sheet).to_be_visible()
     for text in ("day, sun", "ニチ、ジツ", "Source: Jotoba"):
         expect(sheet).to_contain_text(text)
-    expect(rendered.locator("#kanji-tooltip")).to_be_hidden()
+    expect(rendered.locator("#popover")).to_be_hidden()
     sheet.get_by_role("button", name="Close").tap()
     expect(sheet).to_be_hidden()
     rendered.locator(".kanji", has_text="本").tap()
@@ -215,3 +216,20 @@ def test_small_image_is_uploaded_unchanged(page: Page, app_url, kanji_url):
     _upload(page, KANJI_IMAGE)
     path = page.locator(".render-image img").get_attribute("src")
     assert page.request.get(f"{app_url}{path}").body() == KANJI_IMAGE.read_bytes()
+
+
+def test_correction_on_a_phone(page: Page, app_url):
+    page.goto(f"{app_url}/#/correction")
+    text = page.locator("#correction-start textarea")
+    text.fill(LEARNER_TEXT)
+    text.press("Enter")
+    expect(text).to_have_value(f"{LEARNER_TEXT}\n")
+    page.get_by_role("button", name="Check").tap()
+    page.locator(".edit.error").nth(1).tap()
+    sheet = page.locator("#sheet")
+    expect(sheet).to_contain_text("行かないでした → 行きませんでした")
+    expect(sheet).to_contain_text("過去の否定の形です。")
+    expect(page.locator("#popover")).to_be_hidden()
+    assert _back(page) is True
+    expect(sheet).to_be_hidden()
+    assert _overflow(page) <= 0

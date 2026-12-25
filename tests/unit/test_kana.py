@@ -1,6 +1,15 @@
 import pytest
 
-from jl_teacher.kana import contains_kanji, is_hiragana_reading, is_kanji, is_katakana_reading, to_katakana
+from jl_teacher.kana import (
+    contains_japanese,
+    contains_kanji,
+    is_hiragana_reading,
+    is_japanese_text,
+    is_kana,
+    is_kanji,
+    is_katakana_reading,
+    to_katakana,
+)
 
 
 @pytest.mark.parametrize("char", ["日", "語", "㐀", "豈", "𠀋"])
@@ -16,6 +25,33 @@ def test_is_kanji_rejects_other_characters_and_non_single_strings(char):
 def test_contains_kanji():
     assert contains_kanji("ひらがなと漢字")
     assert not contains_kanji("ひらがな カタカナ Latin 123")
+
+
+@pytest.mark.parametrize(("char", "kana"), [("あ", True), ("ー", True), ("日", False), ("a", False), ("ああ", False)])
+def test_is_kana(char, kana):
+    assert is_kana(char) is kana
+
+
+@pytest.mark.parametrize(
+    ("text", "found"), [("駅", True), ("desu です", True), ("watashi wa", False), ("한국어", False), ("", False)]
+)
+def test_contains_japanese(text, found):
+    assert contains_japanese(text) is found
+
+
+@pytest.mark.parametrize(
+    ("text", "japanese"),
+    [
+        ("「station」は駅という意味です。", True),
+        ("はい。", True),
+        ("The particle は marks the topic.", False),
+        ("今天天气很好，我们去公园吧。", False),
+        ("123!", False),
+        ("", False),
+    ],
+)
+def test_is_japanese_text(text, japanese):
+    assert is_japanese_text(text) is japanese
 
 
 def test_to_katakana_converts_hiragana_only():
