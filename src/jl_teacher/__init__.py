@@ -9,6 +9,7 @@ from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
+from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
 from jl_teacher.web import chat, common, conversation, correction, pages, render, sessions, speech
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
@@ -19,6 +20,7 @@ def create_app(
     llm: LLMClient | None = None,
     dictionary: KanjiDictionary | None = None,
     synthesizer: SpeechSynthesizer | None = None,
+    transcriber: Transcriber | None = None,
 ) -> Flask:
     """Build the Flask app.
 
@@ -27,6 +29,7 @@ def create_app(
         llm: Defaults to the Gemini client; tests pass a fake.
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
+        transcriber: Defaults to Gemini Transcribe; tests pass a fake.
 
     Raises:
         ConfigError: If the settings are invalid.
@@ -36,13 +39,15 @@ def create_app(
     init_db(settings.db_path)
     app = Flask(__name__)
     app.json.sort_keys = False  # type: ignore[attr-defined]  # keep Kanji in order of appearance
-    # one render image or up to MAX_ATTACHMENTS chat images, plus form overhead
-    app.config["MAX_CONTENT_LENGTH"] = settings.max_upload_bytes * MAX_ATTACHMENTS + 1024 * 1024
+    # up to MAX_ATTACHMENTS chat images or one recording, plus form overhead
+    largest = max(settings.max_upload_bytes * MAX_ATTACHMENTS, settings.max_recording_bytes)
+    app.config["MAX_CONTENT_LENGTH"] = largest + 1024 * 1024
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     app.extensions[common.SETTINGS_KEY] = settings
     app.extensions[common.LLM_KEY] = llm or GeminiClient(settings)
     app.extensions[common.DICTIONARY_KEY] = dictionary or JotobaClient(settings)
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
+    app.extensions[common.TRANSCRIBER_KEY] = transcriber or GeminiTranscriber(settings)
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)

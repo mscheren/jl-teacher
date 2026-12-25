@@ -6,7 +6,7 @@
 @media (pointer: coarse) {
   .touch-only { display: block; }
   .mouse-only { display: none; }
-  .button, .icon-button, .feature-item, .voice-option label, .voice-label select { min-height: 44px; }
+  .button, .icon-button, .feature-item, .voice-option label, .voice-label select, .auto-send { min-height: 44px; }
   .icon-button { min-width: 44px; }
   .attachment { padding: 0 14px 0 0; }
   .attachment button { width: 32px; height: 32px; top: -10px; right: 0; }
@@ -123,4 +123,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar { transition: none; }
+  .voice-button { animation: none !important; }
 }

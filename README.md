@@ -6,7 +6,7 @@ Local Flask web app for learning Japanese. The start page and the menu in the si
 | --- | --- | --- |
 | Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it | Available |
 | Text Correction | Checks a Japanese text and explains every mistake | Available |
-| Conversation Partner | Role play in Japanese with spoken answers | Text input available, voice input not yet |
+| Conversation Partner | Role play in Japanese by voice or text with spoken answers | Available |
 
 ## Setup
 
@@ -74,6 +74,10 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
 
 ### Conversation Partner
 
+- **Voice input**: press the microphone button, speak, and press it again (at most 2 minutes). The recognized text can
+  be changed before you send it, or recorded again. "Send automatically" sends it without this step. Playback stops
+  during a recording.
+- **Text input**: the keyboard button switches to it, the microphone button back. Both choices are kept in the browser.
 - **Situation**: start with any sentence in Japanese, e.g. `すみません、注文お願いします。` The model infers the situation
   and takes the matching role, which is shown above the messages. The situation becomes the name of the conversation.
 - **Answers**: always in Japanese and in the role, without corrections. Input that is not Japanese is answered with
@@ -83,8 +87,13 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
   messages are spoken by the other voice. The choice is kept in the browser.
 - **Failures**: if the model fails, nothing is stored and your text returns to the input. If only the audio fails, the
   conversation continues without it.
-- **Data**: the text of a message is sent to Microsoft Edge TTS when it is played. Audio is generated on request and
-  kept only in the browser cache.
+- **Recognition**: Gemini Transcribe writes down what it hears in any language. It keeps many mistakes, but corrects
+  some of them, so check the text if a mistake matters. The free tier allows 300 recordings per day.
+- **Microphone**: browsers offer it only on `localhost` and `127.0.0.1` or with HTTPS, so not when the app is opened
+  from another device with `--host`.
+- **Data**: a recording is sent to Google once and stored neither by the app nor in the Gemini API (`store: false`). The
+  text of a message is sent to Microsoft Edge TTS when it is played. This audio is generated on request and kept only in
+  the browser cache.
 
 ## Development
 
@@ -122,17 +131,18 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 | `src/jl_teacher/mobile.py` | Entry point for an Android app: server with access token |
 | `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
 | `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
-| `src/jl_teacher/images.py` | Upload validation (magic bytes, size) |
+| `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
-| `src/jl_teacher/speech/` | Text to speech with Edge TTS, list of the voices |
+| `src/jl_teacher/speech/` | Text to speech with Edge TTS, speech to text with Gemini Transcribe |
 | `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, title inference, chat |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function) and JSON payloads |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
+| `src/jl_teacher/static/js/conversation-input.js`, `recorder.js` | Input by voice or text, recording |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 
 ## Data Sources and Licences

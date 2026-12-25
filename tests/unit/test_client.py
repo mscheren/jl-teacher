@@ -6,9 +6,11 @@ from collections.abc import Callable
 import httpx2
 import pytest
 
-from jl_teacher.llm import client as client_module
-from jl_teacher.llm.client import MAX_RETRIES, GeminiClient, LLMError
+from jl_teacher.llm import transport as transport_module
+from jl_teacher.llm.client import GeminiClient
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
+from jl_teacher.llm.transport import MAX_RETRIES
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
 SSE = {"content-type": "text/event-stream"}
@@ -38,7 +40,7 @@ def api() -> Api:
 def delays(monkeypatch) -> list[float]:
     """Record the waiting times instead of sleeping."""
     recorded: list[float] = []
-    monkeypatch.setattr(client_module.time, "sleep", recorded.append)
+    monkeypatch.setattr(transport_module.time, "sleep", recorded.append)
     return recorded
 
 

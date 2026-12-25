@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import LEARNER_TEXT
+from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT
 
 pytestmark = pytest.mark.e2e
 
@@ -177,6 +177,7 @@ def test_touch_targets_are_large_enough(rendered: Page):
 def talking(page: Page, app_url) -> Page:
     """The app with one answered message in a conversation."""
     page.goto(f"{app_url}/#/conversation")
+    page.get_by_role("button", name="Type instead").tap()
     page.locator("#conversation-text").fill("注文お願いします。")
     page.locator("#conversation-send").tap()
     expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
@@ -198,16 +199,43 @@ def test_conversation_fits_on_the_phone(talking: Page):
 
 def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     talking.locator("#voice-select").wait_for()
-    in_conversation = talking.locator("#conversation button, #voice-select").all()
+    in_conversation = talking.locator("#conversation button:visible, #voice-select").all()
     talking_boxes = [target.bounding_box() for target in in_conversation]
     talking.evaluate("window.jlTeacher.back()")
     expect(talking.locator("[data-start=conversation]")).to_be_visible()
     start_boxes = [
-        box.bounding_box() for box in talking.locator("[data-start=conversation] button, .voice-option").all()
+        box.bounding_box() for box in talking.locator("[data-start=conversation] button:visible, .voice-option").all()
     ]
-    assert len(talking_boxes) == 4 and len(start_boxes) == 5
+    assert len(talking_boxes) == 5 and len(start_boxes) == 6
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
     assert _overflow(talking) <= 0
+
+
+@pytest.mark.parametrize("small", [False, True])
+def test_voice_input_on_the_phone(page: Page, app_url, small):
+    if small:
+        page.set_viewport_size({"width": 320, "height": 600})
+    page.goto(f"{app_url}/#/conversation")
+    button = page.locator("#voice-button")
+    for box in (
+        button.bounding_box(),
+        page.locator("#use-text").bounding_box(),
+        page.locator(".auto-send").bounding_box(),
+    ):
+        assert box is not None and box["height"] >= 44
+    expect(page.locator("#voice-status")).to_have_text("Tap to speak")
+    assert _overflow(page) <= 0
+    button.tap()
+    expect(page.locator("#voice-status")).to_have_text("Tap to stop")
+    assert _overflow(page) <= 0
+    button.tap()
+    text = page.locator("#conversation-text")
+    expect(text).to_have_value(SPOKEN_TEXT)
+    expect(text).not_to_be_focused()  # the keyboard would cover the page
+    page.locator("#conversation-send").tap()
+    expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
+    expect(button).to_be_in_viewport(ratio=1)
+    assert _overflow(page) <= 0
 
 
 def test_back_closes_sheet_then_drawer_then_session(rendered: Page):

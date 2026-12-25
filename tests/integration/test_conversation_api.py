@@ -1,12 +1,14 @@
 """Conversation and speech through the Flask API with the fake clients."""
 
+import io
+
 import pytest
 
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
-from jl_teacher.web.speech import SAMPLE_TEXT
-from tests.fakes import PARTNER_REPLY, conversation_turn, silence
+from jl_teacher.web.speech import NO_SPEECH, SAMPLE_TEXT
+from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT, WEBM, conversation_turn, silence
 
 NANAMI, KEITA = (voice.id for voice in VOICES)
 
@@ -120,3 +122,36 @@ def test_page_offers_the_voices(client):
     page = client.get("/").get_data(as_text=True)
     for voice in VOICES:
         assert page.count(f'value="{voice.id}"') == 2  # start page and conversation
+
+
+def _transcribe(client, data=WEBM):
+    form = {"audio": (io.BytesIO(data), "recording")}
+    return client.post("/api/transcriptions", data=form, content_type="multipart/form-data")
+
+
+def test_recording_is_transcribed(client, transcriber):
+    response = _transcribe(client)
+    assert (response.status_code, response.get_json()) == (200, {"text": SPOKEN_TEXT})
+    assert [(recording.data, recording.mime) for recording in transcriber.calls] == [(WEBM, "audio/webm")]
+
+
+def test_silence_is_an_error(client, transcriber):
+    transcriber.text = ""
+    response = _transcribe(client)
+    assert (response.status_code, response.get_json()) == (422, {"error": NO_SPEECH})
+
+
+def test_invalid_recordings(client, settings, transcriber):
+    assert client.post("/api/transcriptions").status_code == 400
+    assert _transcribe(client, b"").status_code == 400
+    assert _transcribe(client, b"RIFF").get_json() == {"error": "The format of the recording is not supported."}
+    response = _transcribe(client, WEBM + bytes(settings.max_recording_bytes))
+    assert "larger than" in response.get_json()["error"]
+    assert transcriber.calls == []
+
+
+def test_failed_transcription(client, transcriber):
+    transcriber.fail = True
+    response = _transcribe(client)
+    assert response.status_code == 502
+    assert "unavailable" in response.get_json()["error"]

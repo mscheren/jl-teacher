@@ -2,7 +2,7 @@
 
 from flask import Blueprint, Response, abort, jsonify
 
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import corrections
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import NotJapaneseError, clean_text, set_session_correction

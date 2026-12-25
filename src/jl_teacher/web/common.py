@@ -17,6 +17,7 @@ from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.speech.synthesis import SpeechSynthesizer
+from jl_teacher.speech.transcription import Transcriber
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,7 @@ SETTINGS_KEY = "jl_settings"
 LLM_KEY = "jl_llm"
 DICTIONARY_KEY = "jl_dictionary"
 SYNTHESIZER_KEY = "jl_synthesizer"
+TRANSCRIBER_KEY = "jl_transcriber"
 ACCESS_COOKIE = "jl_token"
 
 
@@ -45,6 +47,11 @@ def dictionary() -> KanjiDictionary:
 def synthesizer() -> SpeechSynthesizer:
     """The app's text to speech service."""
     return cast(SpeechSynthesizer, current_app.extensions[SYNTHESIZER_KEY])
+
+
+def transcriber() -> Transcriber:
+    """The app's speech to text service."""
+    return cast(Transcriber, current_app.extensions[TRANSCRIBER_KEY])
 
 
 def db() -> sqlite3.Connection:

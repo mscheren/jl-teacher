@@ -6,6 +6,7 @@ import os
 import edge_tts
 import pytest
 
+from jl_teacher.audio import Recording
 from jl_teacher.config import load_settings
 from jl_teacher.dictionary.client import JotobaClient
 from jl_teacher.images import validate_image
@@ -17,8 +18,10 @@ from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
-from jl_teacher.speech.synthesis import VOICES, EdgeSynthesizer
+from jl_teacher.speech.synthesis import AUDIO_MIME, VOICES, EdgeSynthesizer
+from jl_teacher.speech.transcription import GeminiTranscriber
 from tests.conftest import FIXTURES
+from tests.fakes import silence
 
 pytestmark = [
     pytest.mark.live,
@@ -134,3 +137,22 @@ def test_text_is_spoken(voice):
     audio = EdgeSynthesizer().synthesize("はい、少々お待ちください。", voice.id)
     assert audio.startswith((b"\xff\xf3", b"ID3"))
     assert len(audio) > 5000
+
+
+@pytest.mark.parametrize(
+    ("voice", "text", "expected"),
+    [
+        (VOICES[1].id, "すみません、ビールを二本ください。", ("ビールを2本", "ビールを二本")),
+        ("en-US-AriaNeural", "Where is the station?", ("Where is the station?",)),
+    ],
+)
+def test_speech_is_recognized(live, voice, text, expected):
+    settings, _, _ = live
+    recording = Recording(data=EdgeSynthesizer().synthesize(text, voice), mime=AUDIO_MIME)
+    heard = GeminiTranscriber(settings).transcribe(recording)
+    assert any(part in heard for part in expected), heard
+
+
+def test_silence_is_recognized_as_empty_text(live):
+    settings, _, _ = live
+    assert GeminiTranscriber(settings).transcribe(Recording(data=silence(2), mime="audio/wav")) == ""

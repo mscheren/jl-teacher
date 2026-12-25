@@ -1,5 +1,7 @@
 // Resizable sidebar: drag the separator, or focus it and use the arrow keys (Home/End for the limits). A double
-// click restores the default width. The chosen width is kept in localStorage.
+// click restores the default width.
+
+import { loadChoice, saveChoice } from "./storage.js";
 
 const STORAGE_KEY = "jl-teacher-sidebar-width";
 const DEFAULT_WIDTH = 270;
@@ -10,22 +12,11 @@ const KEY_STEP = 20;
 const $ = (id) => document.getElementById(id);
 
 function storedWidth() {
-  try {
-    const value = Number(localStorage.getItem(STORAGE_KEY));
-    return Number.isFinite(value) && value > 0 ? value : null;
-  } catch {
-    return null;  // storage blocked (e.g. privacy settings): use the default width
-  }
+  const value = Number(loadChoice(STORAGE_KEY));
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function storeWidth(width) {
-  try {
-    if (width === null) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, String(width));
-  } catch {
-    // storage blocked: the width only lasts until the page is reloaded
-  }
-}
+const storeWidth = (width) => saveChoice(STORAGE_KEY, width === null ? null : String(width));
 
 const maxWidth = () => Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.floor(window.innerWidth / 2)));
 const clamp = (width) => Math.round(Math.min(maxWidth(), Math.max(MIN_WIDTH, width)));

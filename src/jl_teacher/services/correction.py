@@ -7,7 +7,8 @@ from typing import Any
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
-from jl_teacher.llm.client import LLMClient, LLMError
+from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.correction import CORRECTION_RETRY, CORRECTION_SYSTEM
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.repository import corrections, sessions

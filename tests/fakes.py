@@ -8,8 +8,9 @@ from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
+from jl_teacher.audio import Recording
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
@@ -19,6 +20,7 @@ T = TypeVar("T", bound=BaseModel)
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 32
 
 
 def kanji_recognition() -> KanjiRecognition:
@@ -196,3 +198,21 @@ class FakeSynthesizer:
         if self.fail:
             raise SpeechError("The speech service is currently unavailable. Please try again later.")
         return silence(self.seconds)
+
+
+SPOKEN_TEXT = "ラーメンを1つください。"
+
+
+class FakeTranscriber:
+    """Hears `text` in every recording. Records the recordings in `calls`; `fail=True` raises LLMError."""
+
+    def __init__(self, text: str = SPOKEN_TEXT, fail: bool = False):
+        self.text = text
+        self.fail = fail
+        self.calls: list[Recording] = []
+
+    def transcribe(self, recording: Recording) -> str:
+        self.calls.append(recording)
+        if self.fail:
+            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+        return self.text

@@ -2,7 +2,7 @@
 
 from flask import Blueprint, Response, abort, jsonify
 
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.web.common import db, json_body, json_error, llm, require_session, settings

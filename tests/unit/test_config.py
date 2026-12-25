@@ -7,16 +7,19 @@ from jl_teacher.config import PROJECT_ROOT, ConfigError, load_settings, settings
 ENV_NAMES = (
     "GEMINI_API_KEY",
     "GEMINI_BASE_URL",
+    "GEMINI_NATIVE_BASE_URL",
     "GEMINI_MODEL_RECOGNITION",
     "GEMINI_MODEL_CHAT",
     "GEMINI_MODEL_CORRECTION",
     "GEMINI_MODEL_CONVERSATION",
+    "GEMINI_MODEL_TRANSCRIPTION",
     "REASONING_EFFORT_RECOGNITION",
     "REASONING_EFFORT_CHAT",
     "REASONING_EFFORT_CORRECTION",
     "REASONING_EFFORT_CONVERSATION",
     "DB_PATH",
     "MAX_UPLOAD_MB",
+    "MAX_RECORDING_MB",
     "CHAT_HISTORY_LIMIT",
     "CONVERSATION_HISTORY_LIMIT",
     "JOTOBA_BASE_URL",
@@ -42,6 +45,8 @@ def test_defaults(env_file, monkeypatch):
     assert (settings.model_correction, settings.reasoning_effort_correction) == ("gemini-3.5-flash-lite", "medium")
     assert (settings.model_conversation, settings.reasoning_effort_conversation) == ("gemini-3.5-flash-lite", "medium")
     assert settings.conversation_history_limit == 40
+    assert settings.model_transcription == "gemini-transcribe-1"
+    assert settings.max_recording_bytes == 5 * 1024 * 1024
     assert settings.db_path == PROJECT_ROOT / "data" / "app.db"
     assert settings.max_upload_bytes == 10 * 1024 * 1024
     assert settings.jotoba_base_url == "https://jotoba.de"
@@ -79,6 +84,8 @@ def test_missing_api_key(env_file):
         ("CHAT_HISTORY_LIMIT", "0", "positive"),
         ("REASONING_EFFORT_RECOGNITION", "extreme", "REASONING_EFFORT_RECOGNITION"),
         ("JOTOBA_BASE_URL", "jotoba.de", "JOTOBA_BASE_URL"),
+        ("GEMINI_NATIVE_BASE_URL", "", "GEMINI_NATIVE_BASE_URL"),
+        ("MAX_RECORDING_MB", "0", "positive"),
         ("DICTIONARY_MAX_KANJI", "-1", "positive"),
     ],
 )

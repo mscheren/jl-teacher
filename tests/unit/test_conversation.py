@@ -1,6 +1,6 @@
 import pytest
 
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.repository import conversations, messages, sessions
 from jl_teacher.repository.sessions import Kind

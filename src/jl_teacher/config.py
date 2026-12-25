@@ -9,7 +9,9 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+DEFAULT_NATIVE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_TRANSCRIPTION_MODEL = "gemini-transcribe-1"
 REASONING_EFFORTS = ("low", "medium", "high")
 DEFAULT_JOTOBA_URL = "https://jotoba.de"
 
@@ -24,16 +26,19 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
 
     gemini_api_key: str
     gemini_base_url: str = DEFAULT_BASE_URL
+    gemini_native_base_url: str = DEFAULT_NATIVE_BASE_URL
     model_recognition: str = DEFAULT_MODEL
     model_chat: str = DEFAULT_MODEL
     model_correction: str = DEFAULT_MODEL
     model_conversation: str = DEFAULT_MODEL
+    model_transcription: str = DEFAULT_TRANSCRIPTION_MODEL
     reasoning_effort_recognition: str | None = "low"
     reasoning_effort_chat: str | None = "low"
     reasoning_effort_correction: str | None = "medium"
     reasoning_effort_conversation: str | None = "medium"
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
+    max_recording_mb: int = 5
     chat_history_limit: int = 20
     conversation_history_limit: int = 40
     jotoba_base_url: str = DEFAULT_JOTOBA_URL
@@ -46,6 +51,11 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     def max_upload_bytes(self) -> int:
         """Maximum size of a single uploaded image in bytes."""
         return self.max_upload_mb * 1024 * 1024
+
+    @property
+    def max_recording_bytes(self) -> int:
+        """Maximum size of a voice recording in bytes."""
+        return self.max_recording_mb * 1024 * 1024
 
 
 def _path(value: str) -> Path:
@@ -111,16 +121,19 @@ def settings_from_mapping(
     return Settings(
         gemini_api_key=api_key,
         gemini_base_url=env("GEMINI_BASE_URL", DEFAULT_BASE_URL).strip(),
+        gemini_native_base_url=_url(values, "GEMINI_NATIVE_BASE_URL", DEFAULT_NATIVE_BASE_URL),
         model_recognition=env("GEMINI_MODEL_RECOGNITION", DEFAULT_MODEL).strip(),
         model_chat=env("GEMINI_MODEL_CHAT", DEFAULT_MODEL).strip(),
         model_correction=env("GEMINI_MODEL_CORRECTION", DEFAULT_MODEL).strip(),
         model_conversation=env("GEMINI_MODEL_CONVERSATION", DEFAULT_MODEL).strip(),
+        model_transcription=env("GEMINI_MODEL_TRANSCRIPTION", DEFAULT_TRANSCRIPTION_MODEL).strip(),
         reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "low"),
         reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
         reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
         reasoning_effort_conversation=_effort(values, "REASONING_EFFORT_CONVERSATION", "medium"),
         db_path=_path(env("DB_PATH", "data/app.db")),
         max_upload_mb=_positive_int(values, "MAX_UPLOAD_MB", "10"),
+        max_recording_mb=_positive_int(values, "MAX_RECORDING_MB", "5"),
         chat_history_limit=_positive_int(values, "CHAT_HISTORY_LIMIT", "20"),
         conversation_history_limit=_positive_int(values, "CONVERSATION_HISTORY_LIMIT", "40"),
         jotoba_base_url=_url(values, "JOTOBA_BASE_URL", DEFAULT_JOTOBA_URL),

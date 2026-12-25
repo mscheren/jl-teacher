@@ -1,9 +1,8 @@
-// Conversation Partner: choice of the voice, the conversation as a chat with spoken messages, and the input.
+// Conversation Partner: the conversation as a chat with spoken messages. Input: conversation-input.js, voices.js.
 
 import * as api from "./api.js";
 import { followMessages } from "./chat.js";
-import { inputHint, submitOnEnter } from "./composer.js";
-import { isTouch } from "./device.js";
+import { clearInput, focusInput, initInput, placeInput, resetInput, returnText } from "./conversation-input.js";
 import { el, showError } from "./dom.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { initVoices, voiceFor } from "./voices.js";
@@ -34,19 +33,6 @@ function waitingNodes(text) {
   ];
 }
 
-function focusInput() {
-  if (!isTouch()) $("conversation-text").focus();
-}
-
-/** Show the input on the start page or in the conversation. */
-function placeInput(container) {
-  const form = $("conversation-form");
-  $("conversation-send").disabled = waiting.has(app.currentId());
-  if (form.parentElement === container) return;
-  container.append(form);
-  focusInput();
-}
-
 function draw({ session, situation, messages }) {
   const text = waiting.get(session.id);
   $("conversation-role").textContent = situation ? `相手：${situation.partner_role}` : "";
@@ -54,10 +40,9 @@ function draw({ session, situation, messages }) {
     ...messages.map((message) => messageNode(session.id, message)), ...(text === undefined ? [] : waitingNodes(text)),
   );
   markAudio();
-  placeInput($("conversation"));
+  placeInput($("conversation"), text !== undefined);
   if (rejected.has(session.id)) {
-    const input = $("conversation-text");
-    input.value = [rejected.get(session.id), input.value].filter(Boolean).join("\n");
+    returnText(rejected.get(session.id));
     rejected.delete(session.id);
   }
   followMessages($("conversation-messages"));
@@ -78,7 +63,7 @@ async function say(text) {
   const sessionId = app.currentId();
   const isOpen = () => app.currentId() === sessionId;
   stopAudio();
-  $("conversation-text").value = "";
+  clearInput();
   waiting.set(sessionId, text.trim());
   draw(app.current());
   focusInput();
@@ -101,19 +86,15 @@ async function say(text) {
 export const conversationView = {
   init(shared) {
     app = shared;
-    const input = $("conversation-text");
-    const submit = () => say(input.value);
-    input.placeholder = inputHint("Say something in Japanese");
-    submitOnEnter(input, submit);
-    $("conversation-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
+    initInput(say);
     initVoices();
   },
   start() {
-    placeInput($("conversation-start"));
+    placeInput($("conversation-start"), false);
   },
   draw,
   leave() {
     stopAudio();
-    $("conversation-text").value = "";
+    resetInput();
   },
 };

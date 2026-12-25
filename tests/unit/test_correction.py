@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.repository import corrections, sessions
 from jl_teacher.repository.sessions import Kind

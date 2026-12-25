@@ -7,14 +7,23 @@ import { icon } from "./icons.js";
 
 const audio = new Audio();
 let current = null;  // {key, state}
+let enabled = true;
 
 /** Show the state on all elements. Call it after elements with data-audio were added. */
 export function markAudio() {
   for (const element of document.querySelectorAll("[data-audio]")) {
     if (element.dataset.audio === current?.key) element.dataset.state = current.state;
     else delete element.dataset.state;
-    if (element.matches("button")) element.setAttribute("aria-pressed", String(element.dataset.state !== undefined));
+    if (!element.matches("button")) continue;
+    element.setAttribute("aria-pressed", String(element.dataset.state !== undefined));
+    element.disabled = !enabled;
   }
+}
+
+/** Allow or prevent playback with the buttons. */
+export function setAudioEnabled(value) {
+  enabled = value;
+  markAudio();
 }
 
 export function stopAudio() {

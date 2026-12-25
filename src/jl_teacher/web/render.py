@@ -6,7 +6,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 from werkzeug.datastructures import FileStorage
 
 from jl_teacher.images import ImageData, ImageError, validate_image
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import set_session_render

@@ -5,7 +5,8 @@ import sqlite3
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
-from jl_teacher.llm.client import LLMClient, LLMError
+from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.conversation import CONVERSATION_SYSTEM, CURRENT_SITUATION, NEW_SITUATION
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.repository import conversations, sessions

@@ -15,7 +15,7 @@ from typing import Any
 from flask import Blueprint, Response, abort, current_app, request, stream_with_context
 
 from jl_teacher.images import ImageData, ImageError
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository import sessions as session_repo

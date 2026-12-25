@@ -10,13 +10,11 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from flask import Flask
 from playwright.sync_api import Page
 from werkzeug.serving import make_server
 
-from jl_teacher import create_app
-from jl_teacher.config import Settings
 from tests.conftest import FIXTURES
-from tests.fakes import FakeDictionary, FakeLLMClient, FakeSynthesizer
 
 KANJI_IMAGE = FIXTURES / "kanji.png"
 RENDERED = ".kanji-box, .no-kanji"
@@ -34,12 +32,16 @@ DISPATCH_FILES = """([selector, kind, data]) => {
 }"""
 
 
+@pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args: dict) -> dict:
+    """Chromium with a fake microphone that beeps and is always allowed (headless Chromium cannot ask)."""
+    fake_microphone = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+    return {**browser_type_launch_args, "args": [*browser_type_launch_args.get("args", []), *fake_microphone]}
+
+
 @pytest.fixture
-def app_url(
-    settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary, synthesizer: FakeSynthesizer
-) -> Iterator[str]:
+def app_url(app: Flask) -> Iterator[str]:
     """URL of the app, served on a free port for the duration of one test (fresh database per test)."""
-    app = create_app(settings, llm, dictionary, synthesizer)
     server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

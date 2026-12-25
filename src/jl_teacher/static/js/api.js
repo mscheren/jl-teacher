@@ -59,6 +59,13 @@ export async function sendTurn(id, text) {
   return (await request("POST", `/api/sessions/${id}/turns`, { text })).json();
 }
 
+/** Recognize the speech in a recording. */
+export async function transcribe(recording) {
+  const form = new FormData();
+  form.append("audio", recording, "recording");
+  return (await (await request("POST", "/api/transcriptions", form)).json()).text;
+}
+
 export async function fetchAudio(url) {
   return (await request("GET", url)).blob();
 }

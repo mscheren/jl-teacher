@@ -24,6 +24,7 @@ def start(tmp_path, ca_bundle, monkeypatch):
     # the clients would load the (empty) CA bundle when they are created
     monkeypatch.setattr("jl_teacher.GeminiClient", lambda settings: settings)
     monkeypatch.setattr("jl_teacher.JotobaClient", lambda settings: settings)
+    monkeypatch.setattr("jl_teacher.GeminiTranscriber", lambda settings: settings)
     yield lambda **kwargs: mobile.start("key", str(tmp_path), ca_bundle, **kwargs)
     mobile.stop()
 

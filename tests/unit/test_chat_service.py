@@ -3,7 +3,7 @@ import json
 import pytest
 
 from jl_teacher.images import validate_image
-from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.sessions import Kind

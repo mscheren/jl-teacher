@@ -1,4 +1,4 @@
-"""Conversation Partner (conversation-view.js, player.js, voices.js): voice choice, chat, playback."""
+"""Conversation Partner with text input (conversation-view.js, player.js, voices.js): voice choice, chat, playback."""
 
 import threading
 
@@ -20,7 +20,9 @@ NANAMI, KEITA = (voice.id for voice in VOICES)
 
 @pytest.fixture
 def start(page: Page, app_url) -> Page:
+    """The start page with text input."""
     page.goto(f"{app_url}/#/conversation")
+    page.get_by_role("button", name="Type instead").click()
     expect(page.locator(INPUT)).to_be_focused()
     return page
 

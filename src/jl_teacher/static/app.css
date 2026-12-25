@@ -342,6 +342,32 @@ body.resizing { cursor: col-resize; user-select: none; }
 .voice-option label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .voice-option input { accent-color: var(--accent); }
 
+/* Voice input */
+.voice-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 16px; }
+.voice-bar-start { justify-self: end; }
+.voice-bar-end { text-align: left; }
+#conversation-form .icon-button .icon { width: 24px; height: 24px; }
+.voice-button {
+  display: flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; padding: 0;
+  border: none; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  cursor: pointer;
+}
+.voice-button .icon { width: 30px; height: 30px; }
+.voice-button:disabled { opacity: 0.5; cursor: default; }
+.voice-button .icon-stop, [data-input="recording"] .voice-button .icon-mic { display: none; }
+[data-input="recording"] .voice-button .icon-stop { display: block; }
+[data-input="recording"] .voice-button { animation: pulse 1.4s ease-out infinite; }
+[data-input="recognizing"] .voice-button { animation: blink 0.8s ease-in-out infinite alternate; }
+@keyframes pulse { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 14px transparent; } }
+.voice-status { grid-column: 1 / -1; margin: 0; text-align: center; }
+.auto-send { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.auto-send, .voice-status { color: var(--muted); font-size: 0.9rem; }
+.auto-send input { accent-color: var(--accent); }
+.recording-time { font-variant-numeric: tabular-nums; }
+.play-button:disabled { opacity: 0.5; cursor: default; }
+
 /* Toast */
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);

@@ -1,15 +1,18 @@
-"""Speech API: spoken messages of a conversation and voice samples. Audio is generated on request and never stored."""
+"""Speech API: spoken messages, voice samples and recognition of recordings. Audio is never stored."""
 
-from flask import Blueprint, Response, abort, request
+from flask import Blueprint, Response, abort, jsonify, request
 
+from jl_teacher.audio import AudioError, validate_recording
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.speech.synthesis import AUDIO_MIME, VOICES, SpeechError
-from jl_teacher.web.common import db, json_error, require_session, revalidated, synthesizer
+from jl_teacher.web.common import db, json_error, require_session, revalidated, settings, synthesizer, transcriber
 
 bp = Blueprint("speech", __name__, url_prefix="/api")
 
 SAMPLE_TEXT = "こんにちは。今日は何を話しましょうか。"
+NO_SPEECH = "No speech was recognized. Please try again."
 
 
 def _speech(text: str, voice: str) -> Response | tuple[Response, int]:
@@ -35,3 +38,21 @@ def get_speech(session_id: int, message_id: int) -> Response | tuple[Response, i
     if message is None:
         abort(404, description="Message not found.")
     return _speech(message["content"], request.args.get("voice", ""))
+
+
+@bp.post("/transcriptions")
+def post_transcription() -> Response | tuple[Response, int]:
+    """Recognize speech. Form field: `audio` (recording). Returns `{"text": str}`, 422 if nothing was said."""
+    file = request.files.get("audio")
+    if file is None:
+        return json_error(400, "No recording was sent.")
+    limit = settings().max_recording_bytes
+    try:
+        text = transcriber().transcribe(validate_recording(file.stream.read(limit + 1), limit))
+    except AudioError as exc:
+        return json_error(400, str(exc))
+    except LLMError as exc:
+        return json_error(502, str(exc))
+    if not text:
+        return json_error(422, NO_SPEECH)
+    return jsonify({"text": text})

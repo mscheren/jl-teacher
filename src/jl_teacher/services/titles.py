@@ -4,7 +4,8 @@ import logging
 import sqlite3
 
 from jl_teacher.config import Settings
-from jl_teacher.llm.client import LLMClient, LLMError
+from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.kanji import TITLE_SYSTEM
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.repository import sessions
