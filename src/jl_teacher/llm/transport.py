@@ -24,8 +24,20 @@ TIMEOUT_SECONDS = 90
 LOGGED_BODY_CHARS = 500
 
 
-def status_message(status: int | None) -> str:
-    """Message for users about a failed request. `status` is None if there was no HTTP error status."""
+def status_message(status: int | None, model: str = "", body: str = "") -> str:
+    """Message for users about a failed request.
+
+    Args:
+        status: HTTP status, None if there was no HTTP error status.
+        model: The requested model.
+        body: The response. It is only evaluated, never part of the message.
+    """
+    if status == 401 or (status == 400 and "api key" in body.lower()):  # Gemini answers an invalid key with 400
+        return "The Gemini API key is not valid. Please check it in the settings."
+    if status == 403:
+        return "The Gemini API key has no access. Please check the key and its Google project."
+    if status == 404:
+        return f'The Gemini model "{model}" is not available. Please check the model in the settings.'
     if status == 429:
         return "The Gemini API quota is exhausted. Please try again later."
     if status is not None and status >= 500:
@@ -62,13 +74,15 @@ class GeminiTransport:
         """
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None
+            body = ""
             try:
                 request = self._client.build_request("POST", path, json=payload)
                 response = self._client.send(request, stream=stream)
                 if response.is_success:
                     return response
                 response.read()
-                failure = f"HTTP {response.status_code}: {response.text[:LOGGED_BODY_CHARS]}"
+                body = response.text
+                failure = f"HTTP {response.status_code}: {body[:LOGGED_BODY_CHARS]}"
             except httpx2.HTTPError as exc:
                 failure = f"{type(exc).__name__}: {exc}"
             finally:
@@ -82,4 +96,4 @@ class GeminiTransport:
             logger.warning("Gemini request failed (%s), retrying in %.1f s", failure, delay)
             time.sleep(delay)
         logger.error("Gemini request failed (model %s): %s", payload["model"], failure)
-        raise LLMError(status_message(status))
+        raise LLMError(status_message(status, payload["model"], body))

@@ -57,6 +57,11 @@ def _status(code: int, headers: dict | None = None):
     return lambda: httpx2.Response(code, json={"error": {"message": "x"}}, headers=headers)
 
 
+def _refused(code: int, message: str):
+    """The OpenAI-compatible endpoint wraps its errors in a list."""
+    return lambda: httpx2.Response(code, json=[{"error": {"code": code, "message": message}}])
+
+
 def _connection_error():
     raise httpx2.ConnectError("refused")
 
@@ -130,7 +135,10 @@ def test_parse_without_usable_answer(gemini, api, answer):
         (_status(503), "unavailable", MAX_RETRIES + 1),
         (_connection_error, "request to the Gemini API failed", MAX_RETRIES + 1),
         (_status(400), "request to the Gemini API failed", 1),
-        (_status(401), "request to the Gemini API failed", 1),
+        (_refused(400, "Please pass a valid API key"), "API key is not valid", 1),
+        (_status(401), "API key is not valid", 1),
+        (_status(403), "API key has no access", 1),
+        (_refused(404, "models/x is not found for API version v1main"), 'model "model" is not available', 1),
     ],
 )
 def test_errors_are_mapped_and_retried_if_temporary(gemini, api, delays, response, message, requests):
@@ -152,6 +160,16 @@ def test_retry_after_header(gemini, api, delays, header, expected):
     api.responses = [_status(429, {"retry-after": header}), _answer('{"title": "T"}')]
     gemini.parse("model", MESSAGES, SessionTitle, None)
     assert delays == [expected] if expected else delays[0] <= 0.5
+
+
+def test_error_response_that_breaks_off(gemini, api):
+    def broken():
+        yield b"["
+        raise httpx2.ReadError("connection lost")
+
+    api.responses = [lambda: httpx2.Response(400, content=broken())]
+    with pytest.raises(LLMError, match="request to the Gemini API failed"):
+        list(gemini.stream("model", MESSAGES, None))
 
 
 def test_errors_do_not_log_the_key(gemini, api, caplog):

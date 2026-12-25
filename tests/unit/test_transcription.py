@@ -63,6 +63,8 @@ def test_silence_is_an_empty_text(transcribe, response):
         (httpx2.Response(200, json={"status": "failed"}), "could not be recognized"),
         (httpx2.Response(429, json={}), "quota"),
         (httpx2.Response(400, json={}), "failed"),
+        (httpx2.Response(401, json={}), "API key is not valid"),
+        (httpx2.Response(404, json={}), 'model "gemini-transcribe-1" is not available'),
     ],
 )
 def test_errors(transcribe, response, message):
