@@ -4,11 +4,12 @@ Stream events (one JSON object per line):
     {"type": "user", "message": {...}}        the stored user message
     {"type": "delta", "text": str}            a piece of the answer
     {"type": "done", "message": {...}, "session": {...}}   the stored answer and the (possibly renamed) session
-    {"type": "error", "message": str}         the answer failed; the user message stays stored
+    {"type": "error", "message": str}         the answer failed (the user message stays) or the session was deleted
 """
 
 import json
 import logging
+import sqlite3
 from collections.abc import Iterator
 from typing import Any
 
@@ -22,7 +23,7 @@ from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.titles import infer_title_from_message
-from jl_teacher.web.common import db, json_error, llm, require_session, settings
+from jl_teacher.web.common import SESSION_NOT_FOUND, db, json_error, llm, require_session, settings
 from jl_teacher.web.payloads import message_payload
 from jl_teacher.web.render import read_upload
 
@@ -37,7 +38,7 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
     """The kind of the session. Responds with an error if the session cannot take this message."""
     kind = Kind(require_session(session_id)["kind"])
     if kind == Kind.CONVERSATION:
-        abort(404, description="Session not found.")
+        abort(404, description=SESSION_NOT_FOUND)
     if kind == Kind.CORRECTION and with_images:
         abort(400, description="Images cannot be attached here.")
     if kind == Kind.CORRECTION and corrections.get_correction(db(), session_id) is None:
@@ -83,7 +84,7 @@ def post_message(session_id: int) -> Response | tuple[Response, int]:
 
 
 def _answer(session_id: int, kind: Kind, content: str, user_message: dict[str, Any]) -> Iterator[str]:
-    """Stream the answer, then store it and infer the session name if it is still the placeholder."""
+    """Stream the answer, then store it."""
     conn = db()
     yield _event({"type": "user", "message": user_message})
     parts: list[str] = []
@@ -99,13 +100,20 @@ def _answer(session_id: int, kind: Kind, content: str, user_message: dict[str, A
         logger.warning("Empty chat answer for session %d", session_id)
         yield _event({"type": "error", "message": "The model returned an empty answer."})
         return
-    message_id = message_repo.add_message(conn, session_id, "assistant", answer)
-    infer_title_from_message(conn, llm(), settings(), session_id, content)
+    yield _event(_store_answer(session_id, content, answer))
+
+
+def _store_answer(session_id: int, question: str, answer: str) -> dict[str, Any]:
+    """Store the answer and infer the session name if it is still the placeholder. Returns the last stream event."""
+    conn = db()
+    deleted = {"type": "error", "message": SESSION_NOT_FOUND}
+    try:
+        message_id = message_repo.add_message(conn, session_id, "assistant", answer)
+    except sqlite3.IntegrityError:  # deleted while the answer was streamed
+        return deleted
+    message = _stored_message(session_id, message_id)
+    conn.commit()  # before the name inference, because an open transaction blocks all other requests that write
+    infer_title_from_message(conn, llm(), settings(), session_id, question)
     conn.commit()
-    yield _event(
-        {
-            "type": "done",
-            "message": _stored_message(session_id, message_id),
-            "session": session_repo.get_session(conn, session_id),
-        }
-    )
+    session = session_repo.get_session(conn, session_id)
+    return {"type": "done", "message": message, "session": session} if session else deleted

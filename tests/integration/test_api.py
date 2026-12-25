@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from jl_teacher.llm.schemas.kanji import KanjiRecognition
+from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
+from jl_teacher.repository import messages, sessions
 from jl_teacher.repository.sessions import DEFAULT_NAMES, Kind
 from tests.fakes import JPEG, PNG, no_kanji_recognition
 
@@ -217,6 +218,47 @@ def test_chat_empty_answer_is_an_error(client, llm):
     session_id = _create(client)
     _, events = _chat(client, session_id, "Hello")
     assert events[-1] == {"type": "error", "message": "The model returned an empty answer."}
+
+
+def test_database_is_free_while_the_name_is_inferred(client, llm, conn):
+    session_id = _create(client)
+    conn.execute("PRAGMA busy_timeout = 0")  # fail at once if the database is locked
+    stored = []
+
+    def infer():
+        stored.extend(message["role"] for message in messages.list_messages(conn, session_id))
+        sessions.create_session(conn, Kind.CONVERSATION)
+        conn.commit()
+        return SessionTitle(title="Station")
+
+    llm.responses[SessionTitle] = infer
+    _, events = _chat(client, session_id, "What does 駅 mean?")
+    assert stored == ["user", "assistant"]
+    assert events[-1]["session"]["name"] == "Station"
+
+
+@pytest.mark.parametrize("moment", ["answer", "name"])
+def test_session_deleted_during_the_answer(client, llm, conn, monkeypatch, moment):
+    session_id = _create(client)
+
+    def delete():
+        sessions.delete_session(conn, session_id)
+        conn.commit()
+
+    def stream(*_args):
+        if moment == "answer":
+            delete()
+        yield "Answer"
+
+    def infer():
+        delete()
+        return SessionTitle(title="Station")
+
+    monkeypatch.setattr(llm, "stream", stream)
+    llm.responses[SessionTitle] = infer
+    _, events = _chat(client, session_id, "Hello")
+    assert events[-1] == {"type": "error", "message": "Session not found."}
+    assert messages.list_messages(conn, session_id) == []
 
 
 def test_unexpected_error_returns_json(app, client, monkeypatch):

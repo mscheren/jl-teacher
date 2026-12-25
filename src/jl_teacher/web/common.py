@@ -27,6 +27,7 @@ DICTIONARY_KEY = "jl_dictionary"
 SYNTHESIZER_KEY = "jl_synthesizer"
 TRANSCRIBER_KEY = "jl_transcriber"
 ACCESS_COOKIE = "jl_token"
+SESSION_NOT_FOUND = "Session not found."
 
 
 def settings() -> Settings:
@@ -84,7 +85,7 @@ def require_session(session_id: int, kind: Kind | None = None) -> dict[str, Any]
     """The session, or a 404 response if it does not exist or belongs to another function than `kind`."""
     session = session_repo.get_session(db(), session_id)
     if session is None or (kind is not None and session["kind"] != kind):
-        abort(404, description="Session not found.")
+        abort(404, description=SESSION_NOT_FOUND)
     return session
 
 
@@ -127,7 +128,7 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(sqlite3.IntegrityError)
     def handle_integrity(exc: sqlite3.IntegrityError) -> tuple[Response, int]:
         if exc.sqlite_errorname == "SQLITE_CONSTRAINT_FOREIGNKEY":  # deleted while the request was running
-            return json_error(404, "Session not found.")
+            return json_error(404, SESSION_NOT_FOUND)
         return handle_unexpected(exc)
 
     @app.errorhandler(Exception)
