@@ -6,6 +6,7 @@ import sys
 
 from jl_teacher import create_app
 from jl_teacher.config import ConfigError
+from jl_teacher.db import MigrationError
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     """Start the development server.
 
     Returns:
-        Exit code: 2 if the configuration is invalid (the server then does not start).
+        Exit code: 2 if the configuration is invalid, 1 if the database cannot be used (the server then does not start).
     """
     args = parse_args(argv)
     try:
@@ -34,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigError as exc:
         logger.error("Invalid configuration: %s", exc)
         return 2
+    except MigrationError as exc:
+        logger.error("%s", exc)
+        return 1
     app.run(host=args.host, port=args.port, debug=args.debug)
     return 0
 

@@ -31,6 +31,11 @@ uv run jl-teacher --port 5002     # other options: --host, --debug (auto-reload)
 Open <http://127.0.0.1:5001>. All sessions with their images and chat messages are stored in the SQLite file set by
 `DB_PATH` (default `data/app.db`).
 
+An update of the app can change the structure of the database. The app then first copies it to `app.db.bak` in the
+same folder, which replaces the last copy. To go back to an older version of the app, stop the app, delete
+`app.db-wal` and `app.db-shm` if they exist and replace `app.db` with the copy. Sessions created after the update are
+then lost.
+
 ## Usage
 
 ### All Functions
@@ -134,11 +139,27 @@ Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a scr
 
 ### Adding a Function
 
-1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py` and to the check in `schema.sql`.
-2. Add its content to `session_payload()` in `web/payloads.py`.
-3. Describe it in `static/js/features.js` with the kind as `id`.
-4. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`.
-5. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
+1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py`.
+2. Add tables for its content with a migration, see [Changing the Database](#changing-the-database).
+3. Add its content to `session_payload()` in `web/payloads.py`.
+4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
+   Both treat a kind that is not named there like a Kanji session.
+5. Describe it in `static/js/features.js` with the kind as `id`.
+6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`.
+7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
+
+### Changing the Database
+
+Add an SQL file with the next number to `src/jl_teacher/migrations/`. The app applies all missing files when it starts,
+to new and to existing databases. `PRAGMA user_version` is the number of the last file applied.
+
+- Never change, rename or delete a file that is already in use. Correct it with a further file.
+- All missing files run in one transaction, so they contain no `BEGIN` or `COMMIT`. If one fails, the database stays
+  unchanged and the app does not start.
+- Foreign keys are off during the migration and checked at the end. Deleted rows therefore do not delete the rows that
+  refer to them.
+- SQLite cannot change constraints of an existing table. `0002_open_kinds.sql` shows how to replace the table.
+- Test the migration with a filled database of the version before, see `tests/unit/test_db.py`.
 
 ## Android Version
 
@@ -174,7 +195,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/config.py` | Settings from `.env`, validated at startup |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py` | Entry point for the Android app: server with access token |
-| `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
+| `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
 | `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |

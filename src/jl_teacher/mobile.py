@@ -69,6 +69,7 @@ def start(
 
     Raises:
         ConfigError: If a value is invalid or the CA bundle is missing.
+        MigrationError: If the database cannot be used.
     """
     with _lock:
         if running := _state.get("server"):

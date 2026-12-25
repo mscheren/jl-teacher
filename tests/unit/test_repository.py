@@ -1,8 +1,3 @@
-import sqlite3
-
-import pytest
-
-from jl_teacher.db import init_db
 from jl_teacher.images import validate_image
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
@@ -54,18 +49,6 @@ def test_changed_session_moves_to_the_top(conn):
     conn.execute("UPDATE sessions SET updated_at = '2026-01-01 00:00:00'")
     sessions.touch_session(conn, first)
     assert [s["id"] for s in sessions.list_sessions(conn, Kind.KANJI)] == [first, second]
-
-
-def test_unknown_kind_is_rejected_by_the_database(conn):
-    with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO sessions (kind, name) VALUES ('other', 'x')")
-
-
-def test_init_db_keeps_existing_data(conn, settings):
-    session_id = sessions.create_session(conn, Kind.KANJI)
-    conn.commit()
-    init_db(settings.db_path)
-    assert sessions.get_session(conn, session_id) is not None
 
 
 def test_images_are_scoped_to_their_session(conn):

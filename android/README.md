@@ -148,6 +148,8 @@ Gradle daemon after each build.
 - **"The microphone is blocked"**: the permission was denied. Allow it in the Android settings (Apps, JL Teacher,
   Permissions, Microphone).
 - **"The app could not start" with a Python error**: the full log is in `adb logcat -s python.stderr`.
+- **"The app could not start" with `MigrationError`**: the database is unchanged. Install a corrected version over the
+  app. Do not uninstall it, because this deletes the data.
 - **`CERTIFICATE_VERIFY_FAILED`**: `jl_teacher.mobile.start()` sets `SSL_CERT_FILE` to the CA bundle of
   Chaquopy. Check that the file named in the error exists.
 - **WSL restarts during a build or with the emulator**: out of memory, see "Emulator". More memory: `memory=` in

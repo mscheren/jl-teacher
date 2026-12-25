@@ -33,6 +33,7 @@ def create_app(
 
     Raises:
         ConfigError: If the settings are invalid.
+        MigrationError: If the database cannot be used.
     """
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = settings or load_settings()

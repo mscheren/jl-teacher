@@ -8,7 +8,7 @@ MAX_NAME_LENGTH = 80
 
 
 class Kind(StrEnum):
-    """The function of the app a session belongs to (values as in schema.sql)."""
+    """The function of the app a session belongs to (stored in sessions.kind)."""
 
     KANJI = "kanji"
     CORRECTION = "correction"

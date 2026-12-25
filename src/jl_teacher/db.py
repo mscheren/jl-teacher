@@ -1,9 +1,18 @@
-"""SQLite connection handling and schema initialisation."""
+"""SQLite connection handling and migrations."""
 
+import logging
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
-SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+logger = logging.getLogger(__name__)
+
+# SQL files numbered without gaps. PRAGMA user_version of a database is the number of the last file applied to it.
+MIGRATIONS_DIR = Path(__file__).with_name("migrations")
+
+
+class MigrationError(Exception):
+    """The database does not fit the app and cannot be migrated. Its content is unchanged."""
 
 
 def connect(db_path: Path) -> sqlite3.Connection:
@@ -20,11 +29,54 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def backup_path(db_path: Path) -> Path:
+    """The copy of the database from before the last migration."""
+    return db_path.with_name(f"{db_path.name}.bak")
+
+
 def init_db(db_path: Path) -> None:
-    """Create missing tables (idempotent)."""
-    conn = connect(db_path)
-    try:
-        conn.executescript(SCHEMA_FILE.read_text(encoding="utf-8"))
-        conn.commit()
-    finally:
-        conn.close()
+    """Create the database or apply the missing migrations, all of them or none.
+
+    Raises:
+        MigrationError: If a migration or the backup fails, or if the database belongs to a newer version of the app.
+    """
+    with closing(connect(db_path)) as conn:
+        conn.autocommit = True  # otherwise executescript() commits the open transaction
+        conn.execute("PRAGMA foreign_keys = OFF")  # otherwise DROP TABLE deletes the rows that refer to the table
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            _migrate(conn, db_path)
+            conn.execute("COMMIT")
+        except (sqlite3.Error, OSError) as exc:
+            raise MigrationError(f"The database {db_path} could not be updated and is unchanged: {exc}") from exc
+        finally:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+
+
+def _migrate(conn: sqlite3.Connection, db_path: Path) -> None:
+    """Apply the missing migrations within the open transaction, after a backup of an existing database."""
+    files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > len(files):
+        raise MigrationError(f"The app is older than the database {db_path}. Please update the app.")
+    if version == len(files):
+        return
+    if conn.execute("SELECT COUNT(*) FROM sqlite_schema").fetchone()[0]:
+        _back_up(db_path)
+    for file in files[version:]:
+        logger.info("Applying migration %s", file.name)
+        conn.executescript(file.read_text(encoding="utf-8"))
+    if orphans := {row["table"] for row in conn.execute("PRAGMA foreign_key_check")}:
+        raise sqlite3.IntegrityError(f"rows with missing references in {', '.join(sorted(orphans))}")
+    conn.execute(f"PRAGMA user_version = {len(files)}")
+
+
+def _back_up(db_path: Path) -> None:
+    """Copy the committed content of the database, including the WAL file, over the last backup."""
+    path = backup_path(db_path)
+    path.unlink(missing_ok=True)
+    # a separate connection, because SQLite cannot copy from one with a write transaction
+    with closing(sqlite3.connect(db_path)) as source, closing(sqlite3.connect(path)) as target:
+        source.backup(target)
+    logger.info("Database copied to %s", path)
