@@ -32,7 +32,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     model_correction: str = DEFAULT_MODEL
     model_conversation: str = DEFAULT_MODEL
     model_transcription: str = DEFAULT_TRANSCRIPTION_MODEL
-    reasoning_effort_recognition: str | None = "low"
+    reasoning_effort_recognition: str | None = "medium"
     reasoning_effort_chat: str | None = "low"
     reasoning_effort_correction: str | None = "medium"
     reasoning_effort_conversation: str | None = "medium"
@@ -127,7 +127,7 @@ def settings_from_mapping(
         model_correction=env("GEMINI_MODEL_CORRECTION", DEFAULT_MODEL).strip(),
         model_conversation=env("GEMINI_MODEL_CONVERSATION", DEFAULT_MODEL).strip(),
         model_transcription=env("GEMINI_MODEL_TRANSCRIPTION", DEFAULT_TRANSCRIPTION_MODEL).strip(),
-        reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "low"),
+        reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "medium"),
         reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
         reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
         reasoning_effort_conversation=_effort(values, "REASONING_EFFORT_CONVERSATION", "medium"),

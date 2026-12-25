@@ -41,7 +41,7 @@ def test_defaults(env_file, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "key")
     settings = load_settings(env_file)
     assert settings.model_recognition == "gemini-3.5-flash-lite"
-    assert settings.reasoning_effort_recognition == "low"
+    assert settings.reasoning_effort_recognition == "medium"
     assert (settings.model_correction, settings.reasoning_effort_correction) == ("gemini-3.5-flash-lite", "medium")
     assert (settings.model_conversation, settings.reasoning_effort_conversation) == ("gemini-3.5-flash-lite", "medium")
     assert settings.conversation_history_limit == 40

@@ -3,18 +3,23 @@
 Local Flask web app for learning Japanese. The same app also runs standalone on Android phones, see
 [Android Version](#android-version). The start page and the menu in the sidebar offer these functions:
 
-| Function | Purpose | Status |
-| --- | --- | --- |
-| Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it | Available |
-| Text Correction | Checks a Japanese text and explains every mistake | Available |
-| Conversation Partner | Role play in Japanese by voice or text with spoken answers | Available |
+| Function | Purpose |
+| --- | --- |
+| Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it |
+| Text Correction | Checks a Japanese text and explains every mistake |
+| Conversation Partner | Role play in Japanese by voice or text with spoken answers |
 
 ## Setup
+
+Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) (installs Python 3.12 if it is missing), a
+Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) and internet access.
 
 ```bash
 cp .env.example .env   # then set GEMINI_API_KEY
 uv sync
 ```
+
+`.env.example` describes all settings and contains their defaults.
 
 ## Run
 
@@ -71,7 +76,8 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
   a summary of the suggestions if there are any.
 - **Other languages**: a text that is not recognizable as Japanese is rejected and can be changed and sent again. A text
   without any Japanese characters (also romaji) is rejected without a request to the model.
-- **Questions**: ask about the corrections in English or Japanese. The answers are always in Japanese.
+- **Questions**: ask about the corrections in English or Japanese. The answers are always in Japanese and can contain
+  mistakes.
 - **Checks**: the model returns the corrected text and a list of edits. The app places the edits in your text and
   compares the result with the corrected text. If they differ, the correction is requested once more. Edits that still
   contradict the corrected text are left out. Explanations come from the model and can contain mistakes.
@@ -99,6 +105,16 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
   text of a message is sent to Microsoft Edge TTS when it is played. This audio is generated on request and kept only in
   the browser cache.
 
+## Gemini Quotas and Terms
+
+- **Quotas**: they apply per Google project and are shared by all apps that use a key of this project. Daily quotas
+  start again at midnight Pacific time.
+- **Overload**: if Gemini is overloaded, the app repeats the request up to 5 times. An answer can then take more than
+  30 seconds.
+- **Giving the app to others**: the [terms](https://aistudio.google.com/docs/terms) require the paid tier for apps that
+  are made available to users in the European Economic Area, Switzerland or the United Kingdom, and a minimum age
+  of 18.
+
 ## Development
 
 ```bash
@@ -113,6 +129,8 @@ uv run mypy src && uv run pylint src && uv run bandit -c pyproject.toml -r src
 The browser tests need Chromium once: `uv run playwright install chromium`. On a bare Linux/WSL system Chromium
 also needs the system library libnss3 (`sudo apt-get install -y libnss3`).
 Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a screenshot per test.
+
+`uv run pre-commit install` sets up a Git hook that runs the formatting and the static checks before every commit.
 
 ### Adding a Function
 
@@ -176,6 +194,7 @@ next build, without changes in `android/`.
 | `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
 | `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
 | `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
+| `tests/unit/`, `integration/`, `e2e/` | Tests of modules, of the API (also live) and in the browser |
 
 ## Data Sources and Licences
 

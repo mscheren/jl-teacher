@@ -1,8 +1,8 @@
 """Kanji dictionary lookups via Jotoba's public kanji search (data: KANJIDIC2 of the EDRDG, CC BY-SA 4.0).
 
 Jotoba terms of use: "Normal use by apps and scripts at a moderate pace is fine", no bulk downloads.
-Behaviour verified on 2026-12-21: one request returns at most 10 Kanji in query order, repeated characters are
-returned repeatedly, an empty query is answered with HTTP 400, missing reading lists are omitted from the JSON.
+One request returns at most 10 Kanji in query order. Repeated characters are returned repeatedly, an empty query is
+answered with HTTP 400, and missing reading lists are omitted from the JSON.
 """
 
 import logging

@@ -1,6 +1,6 @@
 [project]
 name = "jl-teacher"
-version = "0.1.0"
+version = "1.0.0"
 description = "Local web app for learning Japanese: Kanji renderer, text correction and conversation partner (Gemini)"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
