@@ -1,15 +1,12 @@
 """Conversation Partner with text input (conversation-view.js, player.js, voices.js): voice choice, chat, playback."""
 
-import threading
-
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.speech import SAMPLE_TEXT
-from tests.fakes import PARTNER_REPLY, conversation_turn
+from tests.fakes import PARTNER_REPLY
 
 pytestmark = pytest.mark.e2e
 
@@ -41,17 +38,9 @@ def talking(start: Page) -> Page:
 
 
 @pytest.fixture
-def held_answer(llm):
+def held_answer(hold):
     """Holds the partner's answer back until the event is set."""
-    release = threading.Event()
-
-    def respond() -> ConversationTurn:
-        assert release.wait(10)
-        return conversation_turn()
-
-    llm.responses[ConversationTurn] = respond
-    yield release
-    release.set()
+    return hold()
 
 
 def test_first_message_opens_a_conversation_and_the_answer_is_played(talking: Page, synthesizer):

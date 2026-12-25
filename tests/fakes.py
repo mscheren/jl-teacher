@@ -21,6 +21,7 @@ T = TypeVar("T", bound=BaseModel)
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
 WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 32
+UNAVAILABLE = "The Gemini API is currently unavailable. Please try again later."
 
 
 def kanji_recognition() -> KanjiRecognition:
@@ -135,7 +136,7 @@ class FakeLLMClient:
     ) -> T:
         self.calls.append((f"parse:{schema.__name__}", messages))
         if schema.__name__ in self.fail:
-            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+            raise LLMError(UNAVAILABLE)
         result = self.responses[schema]()
         assert isinstance(result, schema)
         return result
@@ -143,7 +144,7 @@ class FakeLLMClient:
     def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
         self.calls.append(("stream", messages))
         if "stream" in self.fail:
-            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+            raise LLMError(UNAVAILABLE)
         yield from re.findall(r"\S+\s*", self.stream_text)
 
     def kinds(self) -> list[str]:
@@ -214,5 +215,5 @@ class FakeTranscriber:
     def transcribe(self, recording: Recording) -> str:
         self.calls.append(recording)
         if self.fail:
-            raise LLMError("The Gemini API is currently unavailable. Please try again later.")
+            raise LLMError(UNAVAILABLE)
         return self.text

@@ -1,7 +1,6 @@
 """Text Correction (correction-view.js, correction-text.js, popover.js): input, corrected text, questions."""
 
 import re
-import threading
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -124,14 +123,8 @@ def test_new_analysis_asks_for_a_text(corrected: Page):
     expect(corrected.locator(".session-item")).to_have_count(2)
 
 
-def test_leaving_and_returning_during_a_check(start: Page, llm):
-    release = threading.Event()
-
-    def slow_correction():
-        release.wait(10)
-        return correction()
-
-    llm.responses[Correction] = slow_correction
+def test_leaving_and_returning_during_a_check(start: Page, hold):
+    release = hold()
     start.fill(START, LEARNER_TEXT)
     start.keyboard.press("Enter")
     expect(start.locator(".loading")).to_be_visible()

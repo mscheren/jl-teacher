@@ -15,6 +15,7 @@ import { kanjiView } from "./kanji-view.js";
 import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
+import { finishedRequests } from "./running.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
@@ -78,6 +79,14 @@ function show(data) {
   drawMain();
 }
 
+/** Take over the new content of a session. It is only shown if the session is open, then the result is true. */
+function update(data) {
+  const isOpen = currentId() === data.session.id;
+  if (isOpen) show(data);
+  updateSession(data.session);
+  return isOpen;
+}
+
 /** Create a session of the open function and open it. Returns false if another address was opened in the meantime. */
 async function openNew() {
   const { hash } = location;
@@ -92,8 +101,30 @@ async function openNew() {
   return true;
 }
 
+let opening = false;  // a new session is being created
+
+/** The id of the session that takes an input: the open one or a new one. Null if none could be opened. */
+async function openForInput() {
+  if (state.current) return currentId();
+  if (opening) return null;
+  opening = true;
+  try {
+    return (await openNew()) ? currentId() : null;
+  } catch (error) {
+    showError(error.message);
+    return null;
+  } finally {
+    opening = false;
+  }
+}
+
 async function loadSession(feature, id) {
-  const data = await api.getSession(id);
+  let data = null;
+  let count = null;
+  while (count !== finishedRequests()) {
+    count = finishedRequests();
+    data = await api.getSession(id);
+  }
   if (data.session.kind !== feature.id) throw new Error("Session not found.");
   return data;
 }
@@ -168,10 +199,11 @@ function init() {
   window.addEventListener("dragover", (event) => event.preventDefault());
   window.addEventListener("drop", (event) => event.preventDefault());
   window.addEventListener("hashchange", openRoute);
-  initChat(currentId, updateSession);
   const app = {
-    current: () => state.current, currentId, isActive: (id) => state.feature?.id === id, openNew, show, updateSession,
+    current: () => state.current, currentId, isActive: (id) => state.feature?.id === id, openForInput, update,
+    updateSession,
   };
+  initChat(app);
   for (const view of Object.values(views)) view.init(app);
   initSidebarResize();
   initDrawer();

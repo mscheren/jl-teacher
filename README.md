@@ -43,6 +43,9 @@ then lost.
 - **Menu**: choose a function on the start page or in the sidebar. The list below the menu shows the sessions of the
   open function. The app name leads back to the start page.
 - **Names**: a new session is named after its first content until you rename it yourself (pencil icon or double click).
+- **Running requests**: you can open another session or function while an image, a text or a question is processed. The
+  result is there when you return. If the request fails, a message appears, and a text that was not stored is back in
+  the input when you return. Reloading or closing the page can lose a running request and a returned text.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -145,7 +148,8 @@ Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a scr
 4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
    Both treat a kind that is not named there like a Kanji session.
 5. Describe it in `static/js/features.js` with the kind as `id`.
-6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`.
+6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Send its
+   requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
 7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
 
 ### Changing the Database
@@ -207,6 +211,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
+| `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |
 | `src/jl_teacher/static/js/shell.js` | Functions that the Android app calls |

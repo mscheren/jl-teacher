@@ -14,7 +14,9 @@ from flask import Flask
 from playwright.sync_api import Page
 from werkzeug.serving import make_server
 
+from jl_teacher.llm.errors import LLMError
 from tests.conftest import FIXTURES
+from tests.fakes import UNAVAILABLE, FakeLLMClient
 
 KANJI_IMAGE = FIXTURES / "kanji.png"
 RENDERED = ".kanji-box, .no-kanji"
@@ -78,3 +80,39 @@ def dispatch_files(page: Page) -> Callable[[str, str], None]:
         page.evaluate(DISPATCH_FILES, [selector, kind, data])
 
     return run
+
+
+@pytest.fixture
+def hold(llm: FakeLLMClient, monkeypatch) -> Iterator[Callable[[], threading.Event]]:
+    """`release = hold()` holds back the next answer of the model until `release.set()`, a chat answer after one word.
+
+    Each call holds back one more answer. `llm.fail` is checked after the release.
+    """
+    releases: list[threading.Event] = []
+    held: list[threading.Event] = []  # for the next answers
+    parse, stream = llm.parse, llm.stream
+
+    def held_parse(*args, **kwargs):
+        if held:
+            assert held.pop(0).wait(10)
+        return parse(*args, **kwargs)
+
+    def held_stream(*args, **kwargs):
+        release = held.pop(0) if held else None
+        for index, piece in enumerate(stream(*args, **kwargs)):
+            if release and index == 1:
+                assert release.wait(10)
+                if "stream" in llm.fail:
+                    raise LLMError(UNAVAILABLE)
+            yield piece
+
+    def run() -> threading.Event:
+        releases.append(threading.Event())
+        held.append(releases[-1])
+        return releases[-1]
+
+    monkeypatch.setattr(llm, "parse", held_parse)
+    monkeypatch.setattr(llm, "stream", held_stream)
+    yield run
+    for release in releases:
+        release.set()

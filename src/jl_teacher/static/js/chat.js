@@ -7,13 +7,16 @@ import { isNarrow } from "./device.js";
 import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
+import { createRequests } from "./running.js";
 import { pastedImages, setupDropTarget } from "./upload.js";
 
 const MAX_ATTACHMENTS = 4;
 const $ = (id) => document.getElementById(id);
 
+const nodes = new WeakMap();  // stored message -> its element, kept so that images are not loaded again
+let app = null;  // see main.js
+let requests = null;  // see ask() for their input
 let attachments = [];  // [{file, url}]
-let busy = false;
 
 function messageNode(message) {
   const images = message.images?.length
@@ -29,11 +32,47 @@ export function followMessages(list) {
   scroller.scrollTop = scroller.scrollHeight;
 }
 
-/** Draw the full history of a session. */
+function storedNode(message) {
+  if (!nodes.has(message)) nodes.set(message, messageNode(message));
+  return nodes.get(message);
+}
+
+/** Add a message to the history, unless it was already loaded with it. */
+function addMessage(messages, message) {
+  if (!messages.some(({ id }) => id === message.id)) messages.push(message);
+}
+
+/** The elements of a running question that are not part of the history yet. Creates the element of the answer. */
+function pendingNodes(question, messages) {
+  const { stored, content, images } = question;
+  if (stored && messages.at(-1).id > stored.id) return [];  // the answer is stored too, the session is being named
+  question.node = messageNode({ role: "assistant", content: question.answer });
+  if (stored) return [question.node];
+  return [messageNode({ role: "user", content, images: images.map(({ url }) => url) }), question.node];
+}
+
+/** Draw the history of the open session with its running or failed question. */
 export function drawMessages(messages) {
   const list = $("chat-messages");
-  list.replaceChildren(...messages.map(messageNode));
+  const question = requests.running(app.currentId());
+  const failure = requests.takeFailure(app.currentId());
+  if (question?.stored) addMessage(messages, question.stored);
+  const pending = question ? pendingNodes(question, messages) : [];
+  list.replaceChildren(...messages.map(storedNode), ...pending);
+  if (failure?.input.stored) {
+    list.append(el("div", { className: "message error", text: failure.message }));
+  } else if (failure) {
+    returnQuestion(failure.input);
+    showError(failure.message);
+  }
+  $("chat-send").disabled = question !== undefined;
   list.scrollTop = list.scrollHeight;
+}
+
+/** Draw the messages of the open session after a change. */
+function redraw() {
+  drawMessages(app.current().messages);
+  followMessages($("chat-messages"));
 }
 
 function drawAttachments() {
@@ -65,64 +104,76 @@ function addAttachments(files) {
   drawAttachments();
 }
 
-/** Remove pending attachments and text (when switching sessions). */
-export function resetComposer() {
-  attachments.forEach((item) => URL.revokeObjectURL(item.url));
-  attachments = [];
-  drawAttachments();
-  $("chat-input").value = "";
+function releaseImages(images) {
+  for (const { url } of images) URL.revokeObjectURL(url);
 }
 
-async function submit(getSessionId, onSessionUpdated) {
-  const sessionId = getSessionId();
-  const content = $("chat-input").value.trim();
-  if (busy || sessionId === null || (!content && attachments.length === 0)) return;
-  busy = true;
-  $("chat-send").disabled = true;
-  const files = attachments.map((item) => item.file);
-  const list = $("chat-messages");
-  let answer = null;
-  const stillHere = () => getSessionId() === sessionId;
-  try {
-    await sendMessage(sessionId, content, files, (event) => {
-      if (!stillHere()) return;
-      if (event.type === "user") {
-        resetComposer();
-        list.append(messageNode(event.message));
-        answer = messageNode({ role: "assistant", content: "" });
-        list.append(answer);
-      } else if (event.type === "delta" && answer) {
-        answer.append(event.text);
-      } else if (event.type === "done") {
-        answer?.replaceWith(messageNode(event.message));
-        onSessionUpdated(event.session);
-      } else if (event.type === "error") {
-        answer?.remove();
-        list.append(el("div", { className: "message error", text: event.message }));
-      }
-      followMessages(list);
-    });
-  } catch (error) {
-    showError(error.message);
-  } finally {
-    busy = false;
-    $("chat-send").disabled = false;
-  }
+function setComposer(text, images) {
+  $("chat-input").value = text;
+  attachments = images;
+  drawAttachments();
+}
+
+/** Remove unsent attachments and text (when switching sessions). */
+export function resetComposer() {
+  releaseImages(attachments);
+  setComposer("", []);
+}
+
+/** Return a question that was not stored, in front of what was entered in the meantime. */
+function returnQuestion({ content, images }) {
+  setComposer([content, $("chat-input").value].filter(Boolean).join("\n"), [...images, ...attachments]);
 }
 
 /**
- * Wire up the composer.
- * @param {() => number|null} getSessionId - The open session.
- * @param {(session: Object) => void} onSessionUpdated - Called with the session after an answer (name may change).
+ * Send a question and keep its state up to date while the answer arrives.
+ * @param {number} sessionId
+ * @param {{content: string, images: {file: File, url: string}[], stored: Object|null, answer: string,
+ *   node: HTMLElement}} question - stored: the question as message of the session, answer: the text received so far,
+ *   node: the element of the answer, see pendingNodes().
+ * @returns {Promise<Object>} The event with the stored answer.
  */
-export function initChat(getSessionId, onSessionUpdated) {
-  const input = $("chat-input");
-  $("chat-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    submit(getSessionId, onSessionUpdated);
+async function ask(sessionId, question) {
+  const isOpen = () => app.currentId() === sessionId;
+  let last = null;
+  await sendMessage(sessionId, question.content, question.images.map(({ file }) => file), (event) => {
+    last = event;
+    if (event.type === "user") {
+      question.stored = event.message;
+      if (isOpen()) redraw();
+      releaseImages(question.images);
+    } else if (event.type === "delta") {
+      question.answer += event.text;
+      question.node.append(event.text);
+      if (isOpen()) followMessages($("chat-messages"));
+    }
   });
+  if (last?.type === "done") return last;
+  throw new Error(last?.type === "error" ? last.message : "The answer was interrupted. Please try again.");
+}
+
+async function submit() {
+  const sessionId = app.currentId();
+  const content = $("chat-input").value.trim();
+  if (sessionId === null || requests.running(sessionId) || (!content && attachments.length === 0)) return;
+  const question = { content, images: attachments, stored: null, answer: "" };
+  setComposer("", []);
+  const done = await requests.run(sessionId, question, () => ask(sessionId, question));
+  if (done === null) return;
+  app.updateSession(done.session);
+  if (app.currentId() !== sessionId) return;
+  addMessage(app.current().messages, done.message);
+  redraw();
+}
+
+/** Wire up the composer. */
+export function initChat(shared) {
+  app = shared;
+  requests = createRequests(app, redraw);
+  const input = $("chat-input");
+  $("chat-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   input.placeholder = inputHint("Ask in English or Japanese");
-  submitOnEnter(input, () => submit(getSessionId, onSessionUpdated));
+  submitOnEnter(input, submit);
   input.addEventListener("paste", (event) => {
     const files = pastedImages(event);
     event.stopPropagation();  // images pasted here are chat attachments, not a new render

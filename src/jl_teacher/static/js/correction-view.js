@@ -5,15 +5,15 @@ import { drawMessages, resetComposer } from "./chat.js";
 import { inputHint, submitOnEnter } from "./composer.js";
 import { correctionNode } from "./correction-text.js";
 import { isTouch } from "./device.js";
-import { el, loadingNode, showError } from "./dom.js";
+import { el, loadingNode } from "./dom.js";
 import { icon } from "./icons.js";
 import { hidePopover } from "./popover.js";
+import { createRequests } from "./running.js";
 import { createVoiceBar } from "./voice-bar.js";
 
 const $ = (id) => document.getElementById(id);
-const checking = new Set();  // ids of the sessions whose text is being checked
 let app = null;  // see main.js
-let opening = false;  // a new session is being created
+let checks = null;  // requests with the text as input
 let voiceBar = null;  // of the current form
 
 /** The input for the text by keyboard or voice, with the reason if a text was rejected. */
@@ -56,49 +56,33 @@ function drawForm(container, text = "", error = "") {
 
 /** Check a text as the text of the open session (or of a new session if none is open). */
 async function check(text) {
-  if (!text.trim() || opening) return;
-  opening = true;
-  try {
-    if (app.current() === null && !(await app.openNew())) return;
-  } catch (error) {
-    showError(error.message);
-    return;
-  } finally {
-    opening = false;
-  }
-  const sessionId = app.currentId();
-  const isOpen = () => app.currentId() === sessionId;
-  checking.add(sessionId);
-  drawArea(null);
-  try {
-    const data = await api.correctText(sessionId, text);
-    checking.delete(sessionId);
-    if (isOpen()) app.show(data);
-    app.updateSession(data.session);
-  } catch (error) {
-    checking.delete(sessionId);
-    if (isOpen()) drawForm($("correction-area"), text, error.message);
-    else showError(error.message);
-  }
+  if (!text.trim()) return;
+  const sessionId = await app.openForInput();
+  if (sessionId === null) return;
+  const data = await checks.run(sessionId, text, () => api.correctText(sessionId, text));
+  if (data) app.update(data);
 }
 
-function drawArea(correction) {
+function drawArea() {
   const area = $("correction-area");
+  const { correction } = app.current();
+  const failure = checks.takeFailure(app.currentId());
   hidePopover();
   if (correction) area.replaceChildren(correctionNode(correction));
-  else if (checking.has(app.currentId())) area.replaceChildren(loadingNode("Checking text..."));
-  else drawForm(area);
+  else if (checks.running(app.currentId())) area.replaceChildren(loadingNode("Checking text..."));
+  else drawForm(area, failure?.input, failure?.message);
 }
 
 export const correctionView = {
   init(shared) {
     app = shared;
+    checks = createRequests(app, drawArea);
   },
   start() {
     drawForm($("correction-start"));
   },
   draw(data) {
-    drawArea(data.correction);
+    drawArea();
     $("chat").hidden = data.correction === null;  // questions need a corrected text
     drawMessages(data.messages);
   },

@@ -6,11 +6,12 @@ import { showError } from "./dom.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
 import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
+import { createRequests } from "./running.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 const $ = (id) => document.getElementById(id);
 let app = null;  // see main.js
-let uploading = false;
+let uploads = null;  // requests to recognize an image
 
 const handlers = {
   onSelect: () => pickFiles($("file-render"), uploadRender),
@@ -24,27 +25,28 @@ async function uploadRender(files) {
     showError("Please use a PNG, JPEG or WebP image.");
     return;
   }
-  if (uploading) return;
-  if (app.current()?.render && !confirm("Replace the current image? Each analysis holds exactly one render.")) return;
-  uploading = true;
-  try {
-    if (app.current() === null && !(await app.openNew())) return;
-    const sessionId = app.currentId();
-    drawLoading($("render-area"));
-    const data = await api.uploadRender(sessionId, files[0]);
-    if (app.currentId() === sessionId) app.show(data);
-    app.updateSession(data.session);
-  } catch (error) {
-    showError(error.message);
-    if (app.isActive("kanji") && app.current()) drawRender($("render-area"), app.current().render, handlers);
-  } finally {
-    uploading = false;
+  if (uploads.running(app.currentId())) {
+    showError("The current image is still being analysed.");
+    return;
   }
+  if (app.current()?.render && !confirm("Replace the current image? Each analysis holds exactly one render.")) return;
+  const sessionId = await app.openForInput();
+  if (sessionId === null) return;
+  const data = await uploads.run(sessionId, true, () => api.uploadRender(sessionId, files[0]));
+  if (data) app.update(data);
+}
+
+function drawArea() {
+  const failure = uploads.takeFailure(app.currentId());
+  if (failure) showError(failure.message);
+  if (uploads.running(app.currentId())) drawLoading($("render-area"));
+  else drawRender($("render-area"), app.current().render, handlers);
 }
 
 export const kanjiView = {
   init(shared) {
     app = shared;
+    uploads = createRequests(app, drawArea);
     const dropzone = $("kanji-dropzone");
     dropzone.addEventListener("click", handlers.onSelect);
     dropzone.addEventListener("keydown", (event) => { if (event.key === "Enter") handlers.onSelect(); });
@@ -62,7 +64,7 @@ export const kanjiView = {
     });
   },
   draw(data) {
-    drawRender($("render-area"), data.render, handlers);
+    drawArea();
     drawMessages(data.messages);
   },
   leave() {
