@@ -13,7 +13,7 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Iterator
-from typing import Any, cast
+from typing import Any, assert_never, cast
 
 from flask import Blueprint, Response, abort, current_app, request, stream_with_context
 
@@ -53,12 +53,18 @@ class AnsweredQuestions:
 def _check_kind(session_id: int, with_images: bool) -> Kind:
     """The kind of the session. Responds with an error if the session cannot take this message."""
     kind = Kind(require_session(session_id)["kind"])
-    if kind == Kind.CONVERSATION:
-        abort(404, description=SESSION_NOT_FOUND)
-    if kind == Kind.CORRECTION and with_images:
-        abort(400, description="Images cannot be attached here.")
-    if kind == Kind.CORRECTION and corrections.get_correction(db(), session_id) is None:
-        abort(400, description="There is no corrected text yet.")
+    match kind:
+        case Kind.KANJI:
+            pass
+        case Kind.CORRECTION:
+            if with_images:
+                abort(400, description="Images cannot be attached here.")
+            if corrections.get_correction(db(), session_id) is None:
+                abort(400, description="There is no corrected text yet.")
+        case Kind.CONVERSATION:
+            abort(404, description=SESSION_NOT_FOUND)
+        case _:
+            assert_never(kind)
     return kind
 
 

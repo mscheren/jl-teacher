@@ -153,7 +153,7 @@ Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a scr
 2. Add tables for its content with a migration, see [Changing the Database](#changing-the-database).
 3. Add its content to `session_payload()` in `web/payloads.py`.
 4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
-   Both treat a kind that is not named there like a Kanji session.
+   `uv run mypy src` reports the places of steps 3 and 4 that lack the new kind.
 5. Describe it in `static/js/features.js` with the kind as `id`.
 6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Send its
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.

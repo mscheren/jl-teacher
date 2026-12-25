@@ -71,6 +71,14 @@ def test_stream_reply_streams_from_llm(conn, settings):
     assert llm.kinds() == ["stream"]
 
 
+def test_conversations_take_no_questions(conn, settings):
+    session_id = sessions.create_session(conn, Kind.CONVERSATION)
+    llm = FakeLLMClient()
+    with pytest.raises(ValueError, match="takes no questions"):
+        list(stream_reply(conn, llm, settings, session_id, Kind.CONVERSATION))
+    assert llm.calls == []
+
+
 @pytest.fixture
 def corrected_session(conn, settings) -> int:
     session_id = sessions.create_session(conn, Kind.CORRECTION)

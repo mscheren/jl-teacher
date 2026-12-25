@@ -1,6 +1,6 @@
 """JSON shapes of sessions with their content and messages for the UI."""
 
-from typing import Any
+from typing import Any, assert_never
 
 from flask import Response, jsonify
 
@@ -40,13 +40,16 @@ def session_payload(session_id: int) -> dict[str, Any]:
     session = require_session(session_id)
     messages = message_repo.list_messages(db(), session_id)
     payload: dict[str, Any] = {"session": session, "messages": [message_payload(session_id, m) for m in messages]}
-    if session["kind"] == Kind.KANJI:
-        payload["render"] = render_payload(session_id)
-    elif session["kind"] == Kind.CORRECTION:
-        correction = corrections.get_correction(db(), session_id)
-        payload["correction"] = correction and correction["result"]
-    else:
-        payload["situation"] = conversations.get_situation(db(), session_id)
+    match kind := Kind(session["kind"]):
+        case Kind.KANJI:
+            payload["render"] = render_payload(session_id)
+        case Kind.CORRECTION:
+            correction = corrections.get_correction(db(), session_id)
+            payload["correction"] = correction and correction["result"]
+        case Kind.CONVERSATION:
+            payload["situation"] = conversations.get_situation(db(), session_id)
+        case _:
+            assert_never(kind)
     return payload
 
 

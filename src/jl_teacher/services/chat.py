@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
-from typing import Any
+from typing import Any, assert_never
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import is_japanese_text
@@ -114,10 +114,16 @@ def stream_reply(
 
     Raises:
         LLMError: If the Gemini call fails.
+        ValueError: If sessions of this kind take no questions.
     """
     model, effort = settings.model_chat, settings.reasoning_effort_chat
-    if kind == Kind.CORRECTION:
-        messages = correction_messages(conn, settings, session_id)
-        yield from japanese_only(lambda: llm.stream(model, messages, effort))
-    else:
-        yield from llm.stream(model, kanji_messages(conn, settings, session_id), effort)
+    match kind:
+        case Kind.KANJI:
+            yield from llm.stream(model, kanji_messages(conn, settings, session_id), effort)
+        case Kind.CORRECTION:
+            messages = correction_messages(conn, settings, session_id)
+            yield from japanese_only(lambda: llm.stream(model, messages, effort))
+        case Kind.CONVERSATION:
+            raise ValueError(f"Session {session_id} is a conversation and takes no questions")
+        case _:
+            assert_never(kind)
