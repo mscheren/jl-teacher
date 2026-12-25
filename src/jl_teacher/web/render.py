@@ -2,7 +2,7 @@
 
 import logging
 
-from flask import Blueprint, Response, abort, jsonify, request
+from flask import Blueprint, Response, abort, request
 from werkzeug.datastructures import FileStorage
 
 from jl_teacher.images import ImageData, ImageError, validate_image
@@ -11,7 +11,7 @@ from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import set_session_render
 from jl_teacher.web.common import db, dictionary, json_error, llm, require_session, revalidated, settings
-from jl_teacher.web.payloads import session_payload
+from jl_teacher.web.payloads import commit_result
 
 logger = logging.getLogger(__name__)
 
@@ -48,8 +48,7 @@ def upload_render(session_id: int) -> Response | tuple[Response, int]:
         set_session_render(conn, llm(), dictionary(), settings(), session_id, image)
     except LLMError as exc:
         return json_error(502, str(exc))
-    conn.commit()
-    return jsonify(session_payload(session_id))
+    return commit_result(session_id)
 
 
 @bp.get("/images/<int:image_id>")

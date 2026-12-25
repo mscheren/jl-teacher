@@ -1,13 +1,13 @@
 """Correction API: correct the text of a session."""
 
-from flask import Blueprint, Response, abort, jsonify
+from flask import Blueprint, Response, abort
 
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import corrections
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import NotJapaneseError, clean_text, set_session_correction
 from jl_teacher.web.common import db, json_body, json_error, llm, require_session, settings
-from jl_teacher.web.payloads import session_payload
+from jl_teacher.web.payloads import commit_result
 
 bp = Blueprint("correction", __name__, url_prefix="/api/sessions/<int:session_id>")
 
@@ -45,5 +45,4 @@ def post_text(session_id: int) -> Response | tuple[Response, int]:
         return json_error(502, str(exc))
     if not stored:
         return json_error(409, ALREADY_CORRECTED)
-    conn.commit()
-    return jsonify(session_payload(session_id))
+    return commit_result(session_id)

@@ -43,7 +43,7 @@ function draw({ session, situation, messages }) {
   placeInput($("conversation"), text !== undefined);
   if (failure) {
     returnText(failure.input);
-    showError(failure.message);
+    if (failure.message) showError(failure.message);
   }
   followMessages($("conversation-messages"));
 }
@@ -55,7 +55,7 @@ async function say(text) {
   if (sessionId === null) return;
   stopAudio();
   clearInput();
-  const data = await turns.run(sessionId, text.trim(), () => api.sendTurn(sessionId, text));
+  const data = await turns.run(sessionId, text.trim(), (options) => api.sendTurn(sessionId, text, options));
   if (data === null || !app.update(data)) return;
   const answer = data.messages.at(-1);
   playAudio(audioKey(answer), speechUrl(sessionId, answer));
@@ -65,7 +65,7 @@ export const conversationView = {
   init(shared) {
     app = shared;
     turns = createRequests(app, () => draw(app.current()));
-    initInput(say);
+    initInput(say, turns.cancel);
     initVoices();
   },
   start() {

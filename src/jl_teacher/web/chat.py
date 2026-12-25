@@ -4,7 +4,8 @@ Stream events (one JSON object per line):
     {"type": "user", "message": {...}}        the stored user message
     {"type": "delta", "text": str}            a piece of the answer
     {"type": "done", "message": {...}, "session": {...}}   the stored answer and the (possibly renamed) session
-    {"type": "error", "message": str}         the answer failed (the user message stays) or the session was deleted
+    {"type": "error", "message": str}         the answer failed or was cancelled (the user message stays), or the
+                                              session was deleted
 """
 
 import json
@@ -23,6 +24,7 @@ from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.titles import infer_title_from_message
+from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import SESSION_NOT_FOUND, db, json_error, llm, require_session, settings
 from jl_teacher.web.payloads import message_payload
 from jl_teacher.web.render import read_upload
@@ -105,6 +107,8 @@ def _answer(session_id: int, kind: Kind, content: str, user_message: dict[str, A
 
 def _store_answer(session_id: int, question: str, answer: str) -> dict[str, Any]:
     """Store the answer and infer the session name if it is still the placeholder. Returns the last stream event."""
+    if not keep_result():
+        return {"type": "error", "message": CANCELLED}
     conn = db()
     deleted = {"type": "error", "message": SESSION_NOT_FOUND}
     try:

@@ -59,7 +59,7 @@ async function check(text) {
   if (!text.trim()) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
-  const data = await checks.run(sessionId, text, () => api.correctText(sessionId, text));
+  const data = await checks.run(sessionId, text, (options) => api.correctText(sessionId, text, options));
   if (data) app.update(data);
 }
 
@@ -69,7 +69,7 @@ function drawArea() {
   const failure = checks.takeFailure(app.currentId());
   hidePopover();
   if (correction) area.replaceChildren(correctionNode(correction));
-  else if (checks.running(app.currentId())) area.replaceChildren(loadingNode("Checking text..."));
+  else if (checks.running(app.currentId())) area.replaceChildren(loadingNode("Checking text...", checks.cancel));
   else drawForm(area, failure?.input, failure?.message);
 }
 

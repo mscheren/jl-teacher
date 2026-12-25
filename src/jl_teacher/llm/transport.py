@@ -14,14 +14,16 @@ from jl_teacher.llm.errors import LLMError
 
 logger = logging.getLogger(__name__)
 
+TIME_LIMIT_SECONDS = 60.0  # for a request with its retries. The time to upload the body is not limited.
+CONNECT_SECONDS = 10.0
+STREAM_PAUSE_SECONDS = 30.0  # a streamed answer may always pause this long, even close to the time limit
 # 429 and 5xx are retried with exponential back-off; Gemini reports overload as 503
 MAX_RETRIES = 5
 RETRY_STATUS = (408, 409, 429)
 FIRST_RETRY_SECONDS = 0.5
 MAX_RETRY_SECONDS = 8.0
-MAX_RETRY_AFTER_SECONDS = 120.0
-TIMEOUT_SECONDS = 90
 LOGGED_BODY_CHARS = 500
+NO_ANSWER = "Gemini did not answer in time. Please try again later."
 
 
 def status_message(status: int | None, model: str = "", body: str = "") -> str:
@@ -45,13 +47,18 @@ def status_message(status: int | None, model: str = "", body: str = "") -> str:
     return "The request to the Gemini API failed."
 
 
+def error_message(exc: Exception) -> str:
+    """Message for users about a request that failed without an HTTP status."""
+    return NO_ANSWER if isinstance(exc, httpx2.TimeoutException) else status_message(None)
+
+
 def _retry_delay(attempt: int, response: httpx2.Response | None) -> float:
-    """Seconds before the next attempt: the server's `Retry-After` if usable, otherwise exponential with jitter."""
+    """Seconds before the next attempt: the server's `Retry-After` if present, otherwise exponential with jitter."""
     try:
         requested = float(response.headers.get("retry-after", "")) if response is not None else 0.0
     except ValueError:  # missing or an HTTP date
         requested = 0.0
-    if 0 < requested <= MAX_RETRY_AFTER_SECONDS:
+    if requested > 0:
         return requested
     # random jitter spreads the retries, it is not security relevant
     delay = min(FIRST_RETRY_SECONDS * 2**attempt, MAX_RETRY_SECONDS)
@@ -62,38 +69,51 @@ class GeminiTransport:
     """POST requests to one of the Gemini endpoints."""
 
     def __init__(self, base_url: str, headers: dict[str, str], transport: httpx2.BaseTransport | None = None):
-        self._client = httpx2.Client(base_url=base_url, headers=headers, timeout=TIMEOUT_SECONDS, transport=transport)
+        self._client = httpx2.Client(base_url=base_url, headers=headers, transport=transport)
+
+    def _send(self, path: str, payload: dict[str, Any], stream: bool, deadline: float) -> httpx2.Response:
+        """One attempt until the deadline. The body of an error response is read."""
+        remaining = max(deadline - time.monotonic(), 1.0)
+        timeout = httpx2.Timeout(remaining, connect=min(CONNECT_SECONDS, remaining))
+        request = self._client.build_request("POST", path, json=payload, timeout=timeout)
+        response = self._client.send(request, stream=stream)
+        if response.is_success:
+            # the client reads this value when it starts to read the body
+            request.extensions["timeout"]["read"] = max(deadline - time.monotonic(), STREAM_PAUSE_SECONDS)
+            return response
+        try:
+            response.read()
+        finally:
+            response.close()
+        return response
 
     def post(self, path: str, payload: dict[str, Any], stream: bool = False) -> httpx2.Response:
-        """POST with retries. Returns a successful response (body unread if `stream`) or raises LLMError.
+        """POST with retries within the time limit. Fails at once if the server asks for a wait beyond it.
+
+        Returns a successful response (body unread if `stream`) or raises LLMError.
 
         Args:
             path: Path below the base URL.
             payload: JSON body with the key `model`.
             stream: Leave the body unread. The caller closes the response.
         """
+        deadline = time.monotonic() + TIME_LIMIT_SECONDS
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None
-            body = ""
             try:
-                request = self._client.build_request("POST", path, json=payload)
-                response = self._client.send(request, stream=stream)
+                response = self._send(path, payload, stream, deadline)
                 if response.is_success:
                     return response
-                response.read()
-                body = response.text
-                failure = f"HTTP {response.status_code}: {body[:LOGGED_BODY_CHARS]}"
+                failure = f"HTTP {response.status_code}: {response.text[:LOGGED_BODY_CHARS]}"
+                message = status_message(response.status_code, payload["model"], response.text)
             except httpx2.HTTPError as exc:
                 failure = f"{type(exc).__name__}: {exc}"
-            finally:
-                if response is not None and not response.is_success:
-                    response.close()
-            status = response.status_code if response is not None else None
-            retryable = status is None or status in RETRY_STATUS or status >= 500
-            if not retryable or attempt == MAX_RETRIES:
-                break
+                message = error_message(exc)
+            retryable = response is None or response.status_code in RETRY_STATUS or response.status_code >= 500
             delay = _retry_delay(attempt, response)
+            if not retryable or attempt == MAX_RETRIES or time.monotonic() + delay >= deadline:
+                break
             logger.warning("Gemini request failed (%s), retrying in %.1f s", failure, delay)
             time.sleep(delay)
         logger.error("Gemini request failed (model %s): %s", payload["model"], failure)
-        raise LLMError(status_message(status, payload["model"], body))
+        raise LLMError(message)

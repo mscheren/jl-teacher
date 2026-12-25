@@ -46,6 +46,8 @@ then lost.
 - **Running requests**: you can open another session or function while an image, a text or a question is processed. The
   result is there when you return. If the request fails, a message appears, and a text that was not stored is back in
   the input when you return. Reloading or closing the page can lose a running request and a returned text.
+- **Cancel**: every running request has a Cancel button. Text and images that were not stored return to the input. A
+  question that is already in the chat stays there without an answer. The request can still count towards the quota.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -117,8 +119,10 @@ then lost.
 
 - **Quotas**: they apply per Google project and are shared by all apps that use a key of this project. Daily quotas
   start again at midnight Pacific time.
-- **Overload**: if Gemini is overloaded, the app repeats the request up to 5 times. An answer can then take more than
-  30 seconds.
+- **Overload**: if Gemini is overloaded, the app repeats the request up to 5 times.
+- **Time limit**: a request ends with an error after 60 seconds, including its repetitions. If Gemini asks the app to
+  wait longer, the error appears at once. Corrections and conversations sometimes need a second request, which has its
+  own limit. A chat answer that has started is only ended if it pauses for more than 30 to 60 seconds.
 - **Giving the app to others**: the [terms](https://aistudio.google.com/docs/terms) require the paid tier for apps that
   are made available to users in the European Economic Area, Switzerland or the United Kingdom, and a minimum age
   of 18.
@@ -207,7 +211,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, speech to text with Gemini Transcribe |
 | `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, title inference, chat |
-| `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function) and JSON payloads |
+| `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |

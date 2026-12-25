@@ -162,7 +162,7 @@ def test_waiting_for_the_answer(start: Page, llm, held_answer):
     _say(start)
     expect(start.locator(".message.user")).to_have_text(ORDER)
     expect(start.locator(".typing")).to_be_visible()
-    expect(start.locator("#conversation-send")).to_be_disabled()
+    expect(start.locator("#conversation-send")).to_be_hidden()
     _say(start, "ラーメンをください。")  # not sent before the answer
     expect(start.locator(".message.user")).to_have_count(1)
     held_answer.set()

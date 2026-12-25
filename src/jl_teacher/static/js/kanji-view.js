@@ -32,14 +32,14 @@ async function uploadRender(files) {
   if (app.current()?.render && !confirm("Replace the current image? Each analysis holds exactly one render.")) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
-  const data = await uploads.run(sessionId, true, () => api.uploadRender(sessionId, files[0]));
+  const data = await uploads.run(sessionId, true, (options) => api.uploadRender(sessionId, files[0], options));
   if (data) app.update(data);
 }
 
 function drawArea() {
   const failure = uploads.takeFailure(app.currentId());
-  if (failure) showError(failure.message);
-  if (uploads.running(app.currentId())) drawLoading($("render-area"));
+  if (failure?.message) showError(failure.message);
+  if (uploads.running(app.currentId())) drawLoading($("render-area"), uploads.cancel);
   else drawRender($("render-area"), app.current().render, handlers);
 }
 

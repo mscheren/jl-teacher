@@ -68,7 +68,7 @@ export function drawRender(container, render, handlers) {
 }
 
 /** Show the analysing state. */
-export function drawLoading(container) {
+export function drawLoading(container, onCancel) {
   hidePopover();
-  container.replaceChildren(loadingNode("Analysing image..."));
+  container.replaceChildren(loadingNode("Analysing image...", onCancel));
 }

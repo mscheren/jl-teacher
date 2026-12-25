@@ -1,12 +1,12 @@
 """Conversation API: the learner says something and the partner answers."""
 
-from flask import Blueprint, Response, abort, jsonify
+from flask import Blueprint, Response, abort
 
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.web.common import db, json_body, json_error, llm, require_session, settings
-from jl_teacher.web.payloads import session_payload
+from jl_teacher.web.payloads import commit_result
 
 bp = Blueprint("conversation", __name__, url_prefix="/api/sessions/<int:session_id>")
 
@@ -28,5 +28,4 @@ def post_turn(session_id: int) -> Response | tuple[Response, int]:
         take_turn(conn, llm(), settings(), session_id, text)
     except LLMError as exc:
         return json_error(502, str(exc))
-    conn.commit()
-    return jsonify(session_payload(session_id))
+    return commit_result(session_id)

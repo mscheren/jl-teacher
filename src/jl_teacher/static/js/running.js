@@ -1,9 +1,13 @@
 // Requests that can take longer than their session is open, because the user can open another one in the meantime.
 // A view draws its session from the state kept here, so nothing is lost when the user leaves and returns.
 
+import { cancelRequest } from "./api.js";
 import { showError } from "./dom.js";
 
 let finished = 0;
+
+// crypto.randomUUID() is missing if the app is opened from another device, because that needs HTTPS
+const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join("-");
 
 /** The number of finished requests. If it changes while a session is loaded, the loaded data can be outdated. */
 export const finishedRequests = () => finished;
@@ -14,7 +18,7 @@ export const finishedRequests = () => finished;
  * @param {() => void} redraw - Draw the state of the open session. Shows a failure and returns its input to the user.
  */
 export function createRequests(app, redraw) {
-  const running = new Map();  // session id -> input
+  const running = new Map();  // session id -> {input, id, controller}
   const failed = new Map();  // session id -> {input, message}
 
   function end(sessionId) {
@@ -24,9 +28,12 @@ export function createRequests(app, redraw) {
 
   return {
     /** The input of the running request of a session, undefined if there is none. */
-    running: (sessionId) => running.get(sessionId),
+    running: (sessionId) => running.get(sessionId)?.input,
 
-    /** The last failure of a session as {input, message}, undefined if there is none or it was taken before. */
+    /**
+     * The last failure of a session as {input, message}, undefined if there is none or it was taken before.
+     * The message is empty if the user cancelled the request.
+     */
     takeFailure(sessionId) {
       const failure = failed.get(sessionId);
       failed.delete(sessionId);
@@ -37,22 +44,38 @@ export function createRequests(app, redraw) {
      * Send a request for the open session.
      * @param {number} sessionId
      * @param {*} input - What the request sends, for the view.
-     * @param {() => Promise<Object>} send
-     * @returns {Promise<Object|null>} The answer, or null if the request failed.
+     * @param {(options: Object) => Promise<Object>} send - Takes the options for api.js.
+     * @returns {Promise<Object|null>} The answer, or null if the request failed or was cancelled.
      */
     async run(sessionId, input, send) {
-      running.set(sessionId, input);
+      const id = newId();
+      const controller = new AbortController();
+      running.set(sessionId, { input, id, controller });
       redraw();
       try {
-        const answer = await send();
+        const answer = await send({ id, signal: controller.signal });
         end(sessionId);
         return answer;
       } catch (error) {
         end(sessionId);
-        failed.set(sessionId, { input, message: error.message });
+        const message = controller.signal.aborted ? "" : error.message;
+        failed.set(sessionId, { input, message });
         if (app.currentId() === sessionId) redraw();
-        else showError(error.message);
+        else if (message) showError(message);
         return null;
+      }
+    },
+
+    /** Cancel the running request of the open session, unless the server has already stored its result. */
+    async cancel() {
+      const sessionId = app.currentId();
+      const request = running.get(sessionId);
+      if (!request) return;
+      try {
+        if (await cancelRequest(request.id)) request.controller.abort();
+        else if (running.get(sessionId) === request) showError("The answer is already complete.");
+      } catch (error) {
+        showError(error.message);
       }
     },
   };

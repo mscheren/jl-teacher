@@ -18,6 +18,7 @@ from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.speech.synthesis import SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber
+from jl_teacher.web.cancellation import CancellableLLM
 
 logger = logging.getLogger(__name__)
 
@@ -36,8 +37,8 @@ def settings() -> Settings:
 
 
 def llm() -> LLMClient:
-    """The app's LLM client."""
-    return cast(LLMClient, current_app.extensions[LLM_KEY])
+    """The app's LLM client. It stops when the current request is cancelled."""
+    return CancellableLLM(cast(LLMClient, current_app.extensions[LLM_KEY]))
 
 
 def dictionary() -> KanjiDictionary:

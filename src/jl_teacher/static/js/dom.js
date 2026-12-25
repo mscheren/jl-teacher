@@ -19,9 +19,12 @@ export function el(tag, props = {}, children = []) {
   return node;
 }
 
-/** Spinner with a text. */
-export function loadingNode(text) {
-  return el("div", { className: "loading" }, [el("div", { className: "spinner" }), el("span", { text })]);
+/** Spinner with a text and a cancel button. */
+export function loadingNode(text, onCancel) {
+  return el("div", { className: "loading" }, [
+    el("div", { className: "spinner" }), el("span", { text }),
+    el("button", { className: "button", text: "Cancel", attrs: { type: "button" }, on: { click: onCancel } }),
+  ]);
 }
 
 let toastTimer = null;

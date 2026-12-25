@@ -27,10 +27,11 @@ export const cancelRecording = () => cancelCurrent?.();
  * @param {Object} options
  * @param {() => void} options.onState - The state has changed.
  * @param {(text: string) => void} options.onText - Takes the recognized text. The bar is idle again.
- * @param {Node[]} [options.idleStart] - Shown to the left of the button while idle.
- * @param {Node[]} [options.idleEnd] - Shown to the right of the button while idle.
+ * @param {() => void} [options.onCancelBusy] - Cancel what setBusy() waits for.
+ * @param {Node[]} [options.idleStart] - Shown to the left of the button while idle and not busy.
+ * @param {Node[]} [options.idleEnd] - Shown to the right of the button while idle and not busy.
  */
-export function createVoiceBar({ onState, onText, idleStart = [], idleEnd = [] }) {
+export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], idleEnd = [] }) {
   let state = "idle";
   let busyText = null;
   let recording = null;  // see recorder.js
@@ -42,7 +43,8 @@ export function createVoiceBar({ onState, onText, idleStart = [], idleEnd = [] }
     on: { click: () => { if (state === "recording") recording.stop(); else listen(); } },
   }, [icon("mic"), icon("stop")]);
   const cancelButton = el("button", {
-    className: "button", text: "Cancel", attrs: { type: "button" }, on: { click: () => cancel() },
+    className: "button", text: "Cancel", attrs: { type: "button" },
+    on: { click: () => { if (state === "idle") onCancelBusy(); else cancel(); } },
   });
   const time = el("span", { className: "recording-time" });
   const status = el("p", { className: "voice-status", attrs: { role: "status" } });
@@ -55,12 +57,13 @@ export function createVoiceBar({ onState, onText, idleStart = [], idleEnd = [] }
 
   function draw() {
     const label = state === "recording" ? "Stop recording" : "Speak";
+    const isFree = state === "idle" && busyText === null;
     element.dataset.voice = state;
     button.title = label;
     button.setAttribute("aria-label", label);
     button.disabled = busyText !== null || state === "starting" || state === "recognizing";
-    for (const node of [...idleStart, ...idleEnd]) node.hidden = state !== "idle";
-    cancelButton.hidden = state === "idle";
+    for (const node of [...idleStart, ...idleEnd]) node.hidden = !isFree;
+    cancelButton.hidden = isFree;
     time.hidden = state !== "recording";
     status.textContent = STATUS[state]?.() ?? busyText ?? `${press()} to speak`;
   }

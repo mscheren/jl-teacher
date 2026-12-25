@@ -55,7 +55,7 @@ def test_answer_continues_after_returning(chat: Page, hold):
     _open(chat)
     expect(chat.locator(".message.user")).to_have_text([QUESTION])
     expect(chat.locator(".message.assistant")).to_have_text([FIRST_WORD.strip()])
-    expect(chat.locator("#chat-send")).to_be_disabled()
+    expect(chat.locator("#chat-send")).to_be_hidden()
     release.set()
     expect(chat.locator(".message.assistant")).to_have_text([ANSWER])
     expect(chat.locator(".message.user")).to_have_text([QUESTION])

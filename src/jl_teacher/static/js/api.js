@@ -1,16 +1,29 @@
 // JSON API client. Every function throws an Error with a user-readable message on failure.
+// Requests to the model take `options` to cancel them, see running.js: {id: string, signal: AbortSignal}
 
 import { downscale } from "./downscale.js";
 
-async function request(method, url, body) {
-  const options = { method, headers: {} };
+const NOT_REACHABLE = "The app does not answer. Please start it again.";
+export const INTERRUPTED = "The answer was interrupted. Please try again.";
+
+/** Wait for the network. Browsers describe connection errors in their own words, so they get a readable message. */
+async function connected(promise, message, signal) {
+  try {
+    return await promise;
+  } catch (error) {
+    throw signal?.aborted ? error : new Error(message);
+  }
+}
+
+async function request(method, url, body, { id, signal } = {}) {
+  const options = { method, headers: id ? { "X-Request-Id": id } : {}, signal };
   if (body instanceof FormData) {
     options.body = body;
   } else if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
   }
-  const response = await fetch(url, options);
+  const response = await connected(fetch(url, options), NOT_REACHABLE, signal);
   if (!response.ok) throw new Error(await errorMessage(response));
   return response.status === 204 ? null : response;
 }
@@ -44,19 +57,24 @@ export async function deleteSession(id) {
   await request("DELETE", `/api/sessions/${id}`);
 }
 
-export async function uploadRender(id, file) {
-  const form = new FormData();
-  form.append("image", await downscale(file));
-  return (await request("POST", `/api/sessions/${id}/render`, form)).json();
+/** Cancel a request to the model. Returns false if its result is already stored. */
+export async function cancelRequest(requestId) {
+  return (await (await request("POST", `/api/requests/${requestId}/cancel`)).json()).cancelled;
 }
 
-export async function correctText(id, text) {
-  return (await request("POST", `/api/sessions/${id}/correction`, { text })).json();
+export async function uploadRender(id, file, options) {
+  const form = new FormData();
+  form.append("image", await downscale(file));
+  return (await request("POST", `/api/sessions/${id}/render`, form, options)).json();
+}
+
+export async function correctText(id, text, options) {
+  return (await request("POST", `/api/sessions/${id}/correction`, { text }, options)).json();
 }
 
 /** Say something in a conversation. Resolves with the session including the answer. */
-export async function sendTurn(id, text) {
-  return (await request("POST", `/api/sessions/${id}/turns`, { text })).json();
+export async function sendTurn(id, text, options) {
+  return (await request("POST", `/api/sessions/${id}/turns`, { text }, options)).json();
 }
 
 /** Recognize the speech in a recording. */
@@ -76,16 +94,17 @@ export async function fetchAudio(url) {
  * @param {string} content - Message text.
  * @param {File[]} files - Image attachments.
  * @param {(event: Object) => void} onEvent
+ * @param {{id: string, signal: AbortSignal}} options
  */
-export async function sendMessage(id, content, files, onEvent) {
+export async function sendMessage(id, content, files, onEvent, options) {
   const form = new FormData();
   form.append("content", content);
   for (const file of files) form.append("images", await downscale(file));
-  const response = await request("POST", `/api/sessions/${id}/messages`, form);
+  const response = await request("POST", `/api/sessions/${id}/messages`, form, options);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   for (;;) {
-    const { value, done } = await reader.read();
+    const { value, done } = await connected(reader.read(), INTERRUPTED, options.signal);
     if (done) break;
     buffer += value;
     const lines = buffer.split("\n");

@@ -1,7 +1,11 @@
 """GeminiClient against a mocked HTTP transport (no network)."""
 
 import json
+import threading
+import time
 from collections.abc import Callable
+from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx2
 import pytest
@@ -10,7 +14,7 @@ from jl_teacher.llm import transport as transport_module
 from jl_teacher.llm.client import GeminiClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
-from jl_teacher.llm.transport import MAX_RETRIES
+from jl_teacher.llm.transport import MAX_RETRIES, NO_ANSWER, STREAM_PAUSE_SECONDS
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
 SSE = {"content-type": "text/event-stream"}
@@ -38,9 +42,11 @@ def api() -> Api:
 
 @pytest.fixture
 def delays(monkeypatch) -> list[float]:
-    """Record the waiting times instead of sleeping."""
+    """Record the waiting times instead of sleeping. The clock goes on as if the time had passed."""
     recorded: list[float] = []
+    clock = time.monotonic
     monkeypatch.setattr(transport_module.time, "sleep", recorded.append)
+    monkeypatch.setattr(transport_module.time, "monotonic", lambda: clock() + sum(recorded))
     return recorded
 
 
@@ -155,11 +161,29 @@ def test_retry_succeeds_with_growing_delays(gemini, api, delays):
     assert 0.375 <= delays[0] <= 0.5 < 0.75 <= delays[1] <= 1.0 < 1.5 <= delays[2] <= 2.0
 
 
-@pytest.mark.parametrize(("header", "expected"), [("7", 7), ("9999", None), ("Wed, 21 Oct 2026 07:28:00 GMT", None)])
+@pytest.mark.parametrize(("header", "expected"), [("7", 7), ("59", 59), ("Wed, 21 Oct 2026 07:28:00 GMT", None)])
 def test_retry_after_header(gemini, api, delays, header, expected):
     api.responses = [_status(429, {"retry-after": header}), _answer('{"title": "T"}')]
     gemini.parse("model", MESSAGES, SessionTitle, None)
     assert delays == [expected] if expected else delays[0] <= 0.5
+
+
+@pytest.mark.parametrize("waits", [["60"], ["40", "20"]], ids=["one wait", "all waits together"])
+def test_wait_beyond_the_time_limit_fails_at_once(gemini, api, delays, waits):
+    api.responses = [_status(429, {"retry-after": seconds}) for seconds in waits]
+    with pytest.raises(LLMError, match="quota"):
+        gemini.parse("model", MESSAGES, SessionTitle, None)
+    assert delays == [float(seconds) for seconds in waits[:-1]]
+
+
+def test_attempts_share_the_time_limit(gemini, api):
+    api.responses = [_status(503, {"retry-after": "20"}), _status(503, {"retry-after": "35"}), _events("[DONE]")]
+    list(gemini.stream("model", MESSAGES, None))
+    first, second, third = (request.extensions["timeout"] for request in api.requests)
+    assert (first["connect"], first["read"]) == (10, pytest.approx(60, abs=1))
+    assert (second["connect"], second["read"]) == (10, pytest.approx(40, abs=1))
+    assert third["connect"] == pytest.approx(5, abs=1)
+    assert third["read"] == STREAM_PAUSE_SECONDS  # a pause in the answer may last longer than the rest of the limit
 
 
 def test_error_response_that_breaks_off(gemini, api):
@@ -213,3 +237,57 @@ def test_stream_rejects_other_content_type(gemini, api):
     api.responses = [_answer("Hi")]
     with pytest.raises(LLMError):
         list(gemini.stream("model", MESSAGES, None))
+
+
+@pytest.fixture
+def silent_server(settings, monkeypatch):
+    """A client with short time limits. The server sends `chunks` and then nothing more. Returns the requests, too."""
+    release = threading.Event()
+    requests: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # pylint: disable=invalid-name
+            requests.append(self.path)
+            self.rfile.read(int(self.headers["Content-Length"]))
+            for chunk in Handler.chunks:
+                self.wfile.write(chunk)
+            release.wait(10)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(transport_module, "TIME_LIMIT_SECONDS", 1.2)
+    monkeypatch.setattr(transport_module, "STREAM_PAUSE_SECONDS", 1.7)
+
+    def client(*chunks: bytes) -> tuple[GeminiClient, list[str]]:
+        Handler.chunks = chunks
+        address = f"http://127.0.0.1:{server.server_port}/"
+        return GeminiClient(replace(settings, gemini_base_url=address)), requests
+
+    yield client
+    release.set()
+    server.shutdown()
+    server.server_close()
+
+
+def test_no_answer_within_the_time_limit(silent_server):
+    client, requests = silent_server()
+    start = time.monotonic()
+    with pytest.raises(LLMError, match=NO_ANSWER):
+        client.parse("model", MESSAGES, SessionTitle, None)
+    assert 1 <= time.monotonic() - start < 1.6
+    assert len(requests) == 1
+
+
+def test_stream_that_stops(silent_server):
+    head = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n"
+    client, requests = silent_server(head, f"data: {json.dumps(_piece('Hel'))}\n\n".encode())
+    pieces = client.stream("model", MESSAGES, None)
+    assert next(pieces) == "Hel"
+    start = time.monotonic()
+    with pytest.raises(LLMError, match=NO_ANSWER):
+        next(pieces)
+    assert 1.5 <= time.monotonic() - start < 3  # longer than the time limit
+    assert len(requests) == 1

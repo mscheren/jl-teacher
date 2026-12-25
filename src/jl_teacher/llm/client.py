@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from jl_teacher.config import Settings
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.transport import GeminiTransport, status_message
+from jl_teacher.llm.transport import GeminiTransport, error_message, status_message
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +93,6 @@ class GeminiClient:
                     yield chunk.first.delta.content
         except (httpx2.HTTPError, ValidationError) as exc:
             logger.error("Gemini stream broke off (model %s): %s", model, exc)
-            raise LLMError(status_message(None)) from exc
+            raise LLMError(error_message(exc)) from exc
         finally:
             response.close()

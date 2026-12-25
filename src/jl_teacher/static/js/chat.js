@@ -1,9 +1,9 @@
 // Chat about the content of a session: message list, composer, streamed answers.
 // Image attachments are available if the function shows the attach button (data-features in the template).
 
-import { sendMessage } from "./api.js";
+import { INTERRUPTED, sendMessage } from "./api.js";
 import { inputHint, submitOnEnter } from "./composer.js";
-import { isNarrow } from "./device.js";
+import { isNarrow, isTouch } from "./device.js";
 import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
@@ -60,12 +60,13 @@ export function drawMessages(messages) {
   const pending = question ? pendingNodes(question, messages) : [];
   list.replaceChildren(...messages.map(storedNode), ...pending);
   if (failure?.input.stored) {
-    list.append(el("div", { className: "message error", text: failure.message }));
+    list.append(el("div", { className: "message error", text: failure.message || "The answer was cancelled." }));
   } else if (failure) {
     returnQuestion(failure.input);
-    showError(failure.message);
+    if (failure.message) showError(failure.message);
   }
-  $("chat-send").disabled = question !== undefined;
+  $("chat-send").hidden = question !== undefined;
+  $("chat-cancel").hidden = question === undefined;
   list.scrollTop = list.scrollHeight;
 }
 
@@ -131,9 +132,10 @@ function returnQuestion({ content, images }) {
  * @param {{content: string, images: {file: File, url: string}[], stored: Object|null, answer: string,
  *   node: HTMLElement}} question - stored: the question as message of the session, answer: the text received so far,
  *   node: the element of the answer, see pendingNodes().
+ * @param {Object} options - See api.js.
  * @returns {Promise<Object>} The event with the stored answer.
  */
-async function ask(sessionId, question) {
+async function ask(sessionId, question, options) {
   const isOpen = () => app.currentId() === sessionId;
   let last = null;
   await sendMessage(sessionId, question.content, question.images.map(({ file }) => file), (event) => {
@@ -147,9 +149,9 @@ async function ask(sessionId, question) {
       question.node.append(event.text);
       if (isOpen()) followMessages($("chat-messages"));
     }
-  });
+  }, options);
   if (last?.type === "done") return last;
-  throw new Error(last?.type === "error" ? last.message : "The answer was interrupted. Please try again.");
+  throw new Error(last?.type === "error" ? last.message : INTERRUPTED);
 }
 
 async function submit() {
@@ -158,7 +160,7 @@ async function submit() {
   if (sessionId === null || requests.running(sessionId) || (!content && attachments.length === 0)) return;
   const question = { content, images: attachments, stored: null, answer: "" };
   setComposer("", []);
-  const done = await requests.run(sessionId, question, () => ask(sessionId, question));
+  const done = await requests.run(sessionId, question, (options) => ask(sessionId, question, options));
   if (done === null) return;
   app.updateSession(done.session);
   if (app.currentId() !== sessionId) return;
@@ -172,6 +174,10 @@ export function initChat(shared) {
   requests = createRequests(app, redraw);
   const input = $("chat-input");
   $("chat-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
+  $("chat-cancel").addEventListener("click", () => {
+    if (!isTouch()) input.focus();  // the button disappears
+    requests.cancel();
+  });
   input.placeholder = inputHint("Ask in English or Japanese");
   submitOnEnter(input, submit);
   input.addEventListener("paste", (event) => {

@@ -2,10 +2,13 @@
 
 from typing import Any
 
+from flask import Response, jsonify
+
 from jl_teacher.repository import conversations, corrections, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.web.common import db, require_session
+from jl_teacher.web.cancellation import CANCELLED, keep_result
+from jl_teacher.web.common import db, json_error, require_session
 
 
 def image_url(session_id: int, image_id: int) -> str:
@@ -45,3 +48,11 @@ def session_payload(session_id: int) -> dict[str, Any]:
     else:
         payload["situation"] = conversations.get_situation(db(), session_id)
     return payload
+
+
+def commit_result(session_id: int) -> Response | tuple[Response, int]:
+    """Commit the changes of the request and return the session. If it was cancelled, nothing is stored."""
+    if not keep_result():
+        return json_error(409, CANCELLED)
+    db().commit()
+    return jsonify(session_payload(session_id))

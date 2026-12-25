@@ -80,7 +80,8 @@ export function placeInput(container, isBusy) {
   const moved = form.parentElement !== container;
   if (moved) container.append(form);
   voiceBar.setBusy(isBusy ? "Waiting for the answer..." : null);
-  $("record-again").disabled = $("conversation-send").disabled = isBusy;
+  $("record-again").disabled = $("conversation-send").hidden = isBusy;
+  $("conversation-cancel").hidden = !isBusy;
   draw();
   focusInput(moved);
 }
@@ -88,13 +89,15 @@ export function placeInput(container, isBusy) {
 /**
  * Wire up the input.
  * @param {(text: string) => void} send - Takes the text and calls clearInput() if it was accepted.
+ * @param {() => void} cancel - Cancel the answer that the user is waiting for.
  */
-export function initInput(send) {
+export function initInput(send, cancel) {
   onSend = send;
   mode = loadChoice(MODE_KEY) === "text" ? "text" : "voice";
   voiceBar = createVoiceBar({
     onState: () => { draw(); focusInput(); },
     onText: takeText,
+    onCancelBusy: cancel,
     idleStart: [$("use-text")],
     idleEnd: [$("auto-send").closest("label")],
   });
@@ -105,6 +108,7 @@ export function initInput(send) {
   submitOnEnter(text, submit);
   $("conversation-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   $("record-again").addEventListener("click", voiceBar.listen);
+  $("conversation-cancel").addEventListener("click", cancel);
   $("use-text").addEventListener("click", () => { setMode("text"); text.focus(); });
   $("use-voice").addEventListener("click", () => { setMode("voice"); focusInput(); });
   $("auto-send").checked = loadChoice(AUTO_SEND_KEY) === "on";

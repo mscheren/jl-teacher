@@ -10,7 +10,7 @@ from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
-from jl_teacher.web import chat, common, conversation, correction, pages, render, sessions, speech
+from jl_teacher.web import cancellation, chat, common, conversation, correction, pages, render, sessions, speech
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 
@@ -49,9 +49,10 @@ def create_app(
     app.extensions[common.DICTIONARY_KEY] = dictionary or JotobaClient(settings)
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.extensions[common.TRANSCRIBER_KEY] = transcriber or GeminiTranscriber(settings)
+    app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)
-    for blueprint in (pages.bp, sessions.bp, render.bp, correction.bp, conversation.bp, speech.bp, chat.bp):
-        app.register_blueprint(blueprint)
+    for module in (pages, sessions, render, correction, conversation, speech, chat, cancellation):
+        app.register_blueprint(module.bp)
     return app
