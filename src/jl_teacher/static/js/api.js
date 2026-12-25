@@ -88,8 +88,25 @@ export async function fetchAudio(url) {
   return (await request("GET", url)).blob();
 }
 
+/** Call onEvent for every NDJSON event of a streamed answer. */
+async function readEvents(response, onEvent, signal) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await connected(reader.read(), INTERRUPTED, signal);
+    if (done) break;
+    buffer += value;
+    const lines = buffer.split("\n");
+    buffer = lines.pop();
+    for (const line of lines) {
+      if (line.trim()) onEvent(JSON.parse(line));
+    }
+  }
+  if (buffer.trim()) onEvent(JSON.parse(buffer));
+}
+
 /**
- * Send a chat message and call onEvent for every NDJSON event of the streamed answer.
+ * Send a chat message and call onEvent for every event of the streamed answer.
  * @param {number} id - Session id.
  * @param {string} content - Message text.
  * @param {File[]} files - Image attachments.
@@ -100,18 +117,11 @@ export async function sendMessage(id, content, files, onEvent, options) {
   const form = new FormData();
   form.append("content", content);
   for (const file of files) form.append("images", await downscale(file));
-  const response = await request("POST", `/api/sessions/${id}/messages`, form, options);
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await connected(reader.read(), INTERRUPTED, options.signal);
-    if (done) break;
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop();
-    for (const line of lines) {
-      if (line.trim()) onEvent(JSON.parse(line));
-    }
-  }
-  if (buffer.trim()) onEvent(JSON.parse(buffer));
+  await readEvents(await request("POST", `/api/sessions/${id}/messages`, form, options), onEvent, options.signal);
+}
+
+/** Request the answer to the last message of a chat again. The events are the same as for a new message. */
+export async function repeatMessage(id, messageId, onEvent, options) {
+  const url = `/api/sessions/${id}/messages/${messageId}/answer`;
+  await readEvents(await request("POST", url, undefined, options), onEvent, options.signal);
 }

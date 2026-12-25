@@ -50,6 +50,7 @@ def create_app(
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.extensions[common.TRANSCRIBER_KEY] = transcriber or GeminiTranscriber(settings)
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
+    app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)

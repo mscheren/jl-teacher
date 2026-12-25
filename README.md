@@ -48,6 +48,8 @@ then lost.
   the input when you return. Reloading or closing the page can lose a running request and a returned text.
 - **Cancel**: every running request has a Cancel button. Text and images that were not stored return to the input. A
   question that is already in the chat stays there without an answer. The request can still count towards the quota.
+- **Try again**: if the last question of a chat has no answer, for example after an error, this button requests the
+  answer again. The question is not stored a second time. Each repetition counts towards the quota.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -121,8 +123,9 @@ then lost.
   start again at midnight Pacific time.
 - **Overload**: if Gemini is overloaded, the app repeats the request up to 5 times.
 - **Time limit**: a request ends with an error after 60 seconds, including its repetitions. If Gemini asks the app to
-  wait longer, the error appears at once. Corrections and conversations sometimes need a second request, which has its
-  own limit. A chat answer that has started is only ended if it pauses for more than 30 to 60 seconds.
+  wait longer, the error appears at once. Corrections, questions about them and conversations sometimes need a second
+  request, which has its own limit. A chat answer that has started is only ended if it pauses for more than 30 to 60
+  seconds.
 - **Giving the app to others**: the [terms](https://aistudio.google.com/docs/terms) require the paid tier for apps that
   are made available to users in the European Economic Area, Switzerland or the United Kingdom, and a minimum age
   of 18.

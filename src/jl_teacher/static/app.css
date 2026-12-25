@@ -268,6 +268,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .message.user { align-self: flex-end; background: var(--accent-soft); }
 .message.assistant { align-self: flex-start; background: var(--bg); }
 .message.error { align-self: center; color: var(--accent-text); background: none; font-size: 0.9rem; }
+.repeat-button { align-self: center; }
 .message-images { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
 .message-images img { max-height: 120px; border-radius: 4px; }
 .chat-form { display: flex; flex-direction: column; gap: 8px; }

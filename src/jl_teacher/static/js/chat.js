@@ -1,7 +1,7 @@
 // Chat about the content of a session: message list, composer, streamed answers.
 // Image attachments are available if the function shows the attach button (data-features in the template).
 
-import { INTERRUPTED, sendMessage } from "./api.js";
+import { getSession, INTERRUPTED, repeatMessage, sendMessage } from "./api.js";
 import { inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
 import { el, showError } from "./dom.js";
@@ -51,6 +51,13 @@ function pendingNodes(question, messages) {
   return [messageNode({ role: "user", content, images: images.map(({ url }) => url) }), question.node];
 }
 
+function repeatButton(message) {
+  return el("button", {
+    className: "button repeat-button", text: "Try again", attrs: { type: "button" },
+    on: { click: () => { focusInput(); repeat(message); } },
+  });
+}
+
 /** Draw the history of the open session with its running or failed question. */
 export function drawMessages(messages) {
   const list = $("chat-messages");
@@ -65,6 +72,7 @@ export function drawMessages(messages) {
     returnQuestion(failure.input);
     if (failure.message) showError(failure.message);
   }
+  if (!question && messages.at(-1)?.role === "user") list.append(repeatButton(messages.at(-1)));
   $("chat-send").hidden = question !== undefined;
   $("chat-cancel").hidden = question === undefined;
   list.scrollTop = list.scrollHeight;
@@ -126,19 +134,24 @@ function returnQuestion({ content, images }) {
   setComposer([content, $("chat-input").value].filter(Boolean).join("\n"), [...images, ...attachments]);
 }
 
+/** Focus the input before a button disappears. Not on touch devices, because it opens the keyboard. */
+function focusInput() {
+  if (!isTouch()) $("chat-input").focus();
+}
+
 /**
  * Send a question and keep its state up to date while the answer arrives.
  * @param {number} sessionId
  * @param {{content: string, images: {file: File, url: string}[], stored: Object|null, answer: string,
  *   node: HTMLElement}} question - stored: the question as message of the session, answer: the text received so far,
  *   node: the element of the answer, see pendingNodes().
- * @param {Object} options - See api.js.
+ * @param {(onEvent: (event: Object) => void) => Promise<void>} send - See api.js.
  * @returns {Promise<Object>} The event with the stored answer.
  */
-async function ask(sessionId, question, options) {
+async function receive(sessionId, question, send) {
   const isOpen = () => app.currentId() === sessionId;
   let last = null;
-  await sendMessage(sessionId, question.content, question.images.map(({ file }) => file), (event) => {
+  await send((event) => {
     last = event;
     if (event.type === "user") {
       question.stored = event.message;
@@ -149,7 +162,7 @@ async function ask(sessionId, question, options) {
       question.node.append(event.text);
       if (isOpen()) followMessages($("chat-messages"));
     }
-  }, options);
+  });
   if (last?.type === "done") return last;
   throw new Error(last?.type === "error" ? last.message : INTERRUPTED);
 }
@@ -160,11 +173,30 @@ async function submit() {
   if (sessionId === null || requests.running(sessionId) || (!content && attachments.length === 0)) return;
   const question = { content, images: attachments, stored: null, answer: "" };
   setComposer("", []);
-  const done = await requests.run(sessionId, question, (options) => ask(sessionId, question, options));
-  if (done === null) return;
-  app.updateSession(done.session);
-  if (app.currentId() !== sessionId) return;
-  addMessage(app.current().messages, done.message);
+  const files = question.images.map(({ file }) => file);
+  const done = await requests.run(sessionId, question, (options) => receive(
+    sessionId, question, (onEvent) => sendMessage(sessionId, content, files, onEvent, options),
+  ));
+  if (done) showAnswer(done);
+}
+
+/** Request the answer to the last message of the open session again. */
+async function repeat(message) {
+  const sessionId = app.currentId();
+  const question = { content: message.content, images: [], stored: message, answer: "" };
+  const result = await requests.run(sessionId, question, async (options) => {
+    const data = await getSession(sessionId);
+    if (data.messages.at(-1)?.id !== message.id) return data;  // continued in another window
+    return receive(sessionId, question, (onEvent) => repeatMessage(sessionId, message.id, onEvent, options));
+  });
+  if (result?.messages) app.update(result);
+  else if (result) showAnswer(result);
+}
+
+function showAnswer({ session, message }) {
+  app.updateSession(session);
+  if (app.currentId() !== session.id) return;
+  addMessage(app.current().messages, message);
   redraw();
 }
 
@@ -174,10 +206,7 @@ export function initChat(shared) {
   requests = createRequests(app, redraw);
   const input = $("chat-input");
   $("chat-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
-  $("chat-cancel").addEventListener("click", () => {
-    if (!isTouch()) input.focus();  // the button disappears
-    requests.cancel();
-  });
+  $("chat-cancel").addEventListener("click", () => { focusInput(); requests.cancel(); });
   input.placeholder = inputHint("Ask in English or Japanese");
   submitOnEnter(input, submit);
   input.addEventListener("paste", (event) => {
