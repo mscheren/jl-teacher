@@ -175,6 +175,7 @@ next build, without changes in `android/`.
 | `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |
 | `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
 | `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
+| `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
 
 ## Data Sources and Licences
 
@@ -186,5 +187,5 @@ CC BY-SA 4.0 in conformance with the group's licence.
 Spoken text comes from the Microsoft Edge voices through [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0). This
 is not an official API of Microsoft and can change or fail at any time.
 
-The favicon and the Android icon use glyph outlines of Noto Serif JP and Noto Sans JP
+The favicon and the Android icon use a glyph outline of Noto Serif JP
 ([SIL Open Font License 1.1](https://openfontlicense.org)).

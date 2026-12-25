@@ -76,7 +76,23 @@ build takes about 5 minutes. The debug app (`dev.jlteacher.app.debug`) installs 
 
 The version name and code come from `version` in `pyproject.toml` (1.2.3 becomes version code 10203).
 
-The app icon consists of `ic_foreground.xml` and `ic_background.xml` in `app/src/main/res/drawable/`.
+## Icon
+
+The app icon consists of `ic_foreground.xml` and `ic_background.xml` in `app/src/main/res/drawable/`. The Kanji is cut
+out of the speech bubble, so the foreground is also the monochrome layer for themed icons.
+
+`scripts/make_android_icon.py` generates `ic_foreground.xml` and the favicon of the web app
+(`src/jl_teacher/static/favicon.svg`). It takes the background colour from `ic_background.xml`. To change the Kanji,
+bubble or colour:
+
+1. Download `NotoSerifJP-Black.otf` from <https://github.com/notofonts/noto-cjk> (`Serif/SubsetOTF/JP`) into a
+   directory outside the repository.
+2. Change the constants in the script or the colour in `ic_background.xml`.
+3. Run the script in the repository root and rebuild the app:
+
+```bash
+uv run --with fonttools python scripts/make_android_icon.py --font-dir <directory>
+```
 
 ## Install
 
