@@ -50,7 +50,7 @@ def test_address_of_a_session_opens_it(page: Page, kanji_url, upload):
     expect(page.locator("[data-start=kanji]")).to_be_visible()
 
 
-@pytest.mark.parametrize("address", ["#/other", "#/conversation", "#/conversation/1", "#/kanji/x"])
+@pytest.mark.parametrize("address", ["#/other", "#/other/1", "#/kanji/x"])
 def test_unknown_address_leads_to_the_start_page(page: Page, app_url, address):
     page.goto(f"{app_url}/{address}")
     expect(page.locator("#start-page")).to_be_visible()

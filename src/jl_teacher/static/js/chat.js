@@ -23,22 +23,17 @@ function messageNode(message) {
   return el("div", { className: `message ${message.role}` }, [images, message.content || null]);
 }
 
-function scrollToEnd() {
-  const list = $("chat-messages");
-  list.scrollTop = list.scrollHeight;
-}
-
-/** Keep a streamed answer in view. In the phone layout the whole page scrolls instead of the message list. */
-function followAnswer() {
-  const main = document.querySelector(".main");
-  if (isNarrow()) main.scrollTop = main.scrollHeight;
-  else scrollToEnd();
+/** Keep the end of a message list in view. In the phone layout the whole page scrolls instead of the list. */
+export function followMessages(list) {
+  const scroller = isNarrow() ? document.querySelector(".main") : list;
+  scroller.scrollTop = scroller.scrollHeight;
 }
 
 /** Draw the full history of a session. */
 export function drawMessages(messages) {
-  $("chat-messages").replaceChildren(...messages.map(messageNode));
-  scrollToEnd();
+  const list = $("chat-messages");
+  list.replaceChildren(...messages.map(messageNode));
+  list.scrollTop = list.scrollHeight;
 }
 
 function drawAttachments() {
@@ -105,7 +100,7 @@ async function submit(getSessionId, onSessionUpdated) {
         answer?.remove();
         list.append(el("div", { className: "message error", text: event.message }));
       }
-      followAnswer();
+      followMessages(list);
     });
   } catch (error) {
     showError(error.message);

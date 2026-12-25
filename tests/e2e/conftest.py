@@ -1,4 +1,4 @@
-"""Browser tests: the app runs in a background thread with the fake LLM and dictionary; Playwright drives Chromium.
+"""Browser tests: the app runs in a background thread with the fake clients; Playwright drives Chromium.
 
 Every test module sets `pytestmark = pytest.mark.e2e`. Run: uv run pytest -m e2e
 (setup once: uv run playwright install chromium).
@@ -16,7 +16,7 @@ from werkzeug.serving import make_server
 from jl_teacher import create_app
 from jl_teacher.config import Settings
 from tests.conftest import FIXTURES
-from tests.fakes import FakeDictionary, FakeLLMClient
+from tests.fakes import FakeDictionary, FakeLLMClient, FakeSynthesizer
 
 KANJI_IMAGE = FIXTURES / "kanji.png"
 RENDERED = ".kanji-box, .no-kanji"
@@ -35,9 +35,12 @@ DISPATCH_FILES = """([selector, kind, data]) => {
 
 
 @pytest.fixture
-def app_url(settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary) -> Iterator[str]:
+def app_url(
+    settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary, synthesizer: FakeSynthesizer
+) -> Iterator[str]:
     """URL of the app, served on a free port for the duration of one test (fresh database per test)."""
-    server = make_server("127.0.0.1", 0, create_app(settings, llm, dictionary), threaded=True)
+    app = create_app(settings, llm, dictionary, synthesizer)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}"

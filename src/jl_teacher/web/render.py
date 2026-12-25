@@ -10,7 +10,7 @@ from jl_teacher.llm.client import LLMError
 from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import set_session_render
-from jl_teacher.web.common import db, dictionary, json_error, llm, require_session, settings
+from jl_teacher.web.common import db, dictionary, json_error, llm, require_session, revalidated, settings
 from jl_teacher.web.payloads import session_payload
 
 logger = logging.getLogger(__name__)
@@ -58,7 +58,4 @@ def get_image(session_id: int, image_id: int) -> Response:
     image = renders.get_image(db(), session_id, image_id)
     if image is None:
         abort(404, description="Image not found.")
-    response = Response(image.data, mimetype=image.mime)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
-    return response
+    return revalidated(image.sha256, image.mime, lambda: image.data)

@@ -153,6 +153,14 @@ def test_render_upload_errors(client, llm):
     assert client.get(f"/api/sessions/{session_id}").get_json()["render"] is None
 
 
+def test_image_is_cached_until_the_address_has_another_content(client):
+    session_id = _create(client)
+    response = client.get(_upload(client, session_id).get_json()["render"]["image_url"])
+    assert response.headers["Cache-Control"] == "private, no-cache"
+    again = client.get(response.request.path, headers={"If-None-Match": response.headers["ETag"]})
+    assert (again.status_code, again.data) == (304, b"")
+
+
 def test_image_of_other_session_is_not_served(client):
     session_a, session_b = _create(client), _create(client)
     url = _upload(client, session_a).get_json()["render"]["image_url"]

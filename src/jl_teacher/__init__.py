@@ -8,13 +8,17 @@ from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
-from jl_teacher.web import chat, common, correction, pages, render, sessions
+from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
+from jl_teacher.web import chat, common, conversation, correction, pages, render, sessions, speech
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 
 
 def create_app(
-    settings: Settings | None = None, llm: LLMClient | None = None, dictionary: KanjiDictionary | None = None
+    settings: Settings | None = None,
+    llm: LLMClient | None = None,
+    dictionary: KanjiDictionary | None = None,
+    synthesizer: SpeechSynthesizer | None = None,
 ) -> Flask:
     """Build the Flask app.
 
@@ -22,6 +26,7 @@ def create_app(
         settings: Defaults to `load_settings()` (reads .env).
         llm: Defaults to the Gemini client; tests pass a fake.
         dictionary: Defaults to the Jotoba client; tests pass a fake.
+        synthesizer: Defaults to Edge TTS; tests pass a fake.
 
     Raises:
         ConfigError: If the settings are invalid.
@@ -37,9 +42,10 @@ def create_app(
     app.extensions[common.SETTINGS_KEY] = settings
     app.extensions[common.LLM_KEY] = llm or GeminiClient(settings)
     app.extensions[common.DICTIONARY_KEY] = dictionary or JotobaClient(settings)
+    app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)
-    for blueprint in (pages.bp, sessions.bp, render.bp, correction.bp, chat.bp):
+    for blueprint in (pages.bp, sessions.bp, render.bp, correction.bp, conversation.bp, speech.bp, chat.bp):
         app.register_blueprint(blueprint)
     return app

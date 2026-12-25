@@ -54,6 +54,15 @@ export async function correctText(id, text) {
   return (await request("POST", `/api/sessions/${id}/correction`, { text })).json();
 }
 
+/** Say something in a conversation. Resolves with the session including the answer. */
+export async function sendTurn(id, text) {
+  return (await request("POST", `/api/sessions/${id}/turns`, { text })).json();
+}
+
+export async function fetchAudio(url) {
+  return (await request("GET", url)).blob();
+}
+
 /**
  * Send a chat message and call onEvent for every NDJSON event of the streamed answer.
  * @param {number} id - Session id.

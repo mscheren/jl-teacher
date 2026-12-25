@@ -173,6 +173,43 @@ def test_touch_targets_are_large_enough(rendered: Page):
         assert box["height"] >= 44 and box["width"] >= 44, button.get_attribute("aria-label")
 
 
+@pytest.fixture
+def talking(page: Page, app_url) -> Page:
+    """The app with one answered message in a conversation."""
+    page.goto(f"{app_url}/#/conversation")
+    page.locator("#conversation-text").fill("注文お願いします。")
+    page.locator("#conversation-send").tap()
+    expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
+    return page
+
+
+def test_conversation_fits_on_the_phone(talking: Page):
+    height = talking.evaluate("window.innerHeight")
+    for text in ("ラーメンをください。", "ビールもください。", "以上です。", "お会計お願いします。"):
+        talking.locator("#conversation-text").fill(text)
+        talking.locator("#conversation-send").tap()
+        expect(talking.locator(".message.user", has_text=text).locator(".play-button")).to_be_visible()
+    expect(talking.locator(".message.assistant").last).to_be_in_viewport(ratio=1)
+    box = talking.locator("#conversation-form").bounding_box()
+    assert box is not None
+    assert abs(box["y"] + box["height"] - height) <= 1
+    assert _overflow(talking) <= 0
+
+
+def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
+    talking.locator("#voice-select").wait_for()
+    in_conversation = talking.locator("#conversation button, #voice-select").all()
+    talking_boxes = [target.bounding_box() for target in in_conversation]
+    talking.evaluate("window.jlTeacher.back()")
+    expect(talking.locator("[data-start=conversation]")).to_be_visible()
+    start_boxes = [
+        box.bounding_box() for box in talking.locator("[data-start=conversation] button, .voice-option").all()
+    ]
+    assert len(talking_boxes) == 4 and len(start_boxes) == 5
+    assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
+    assert _overflow(talking) <= 0
+
+
 def test_back_closes_sheet_then_drawer_then_session(rendered: Page):
     rendered.locator(".kanji").first.tap()
     assert _back(rendered) is True

@@ -5,22 +5,15 @@ import { FEATURES } from "./features.js";
 import { icon } from "./icons.js";
 import { routeTo } from "./router.js";
 
-const SOON = "Not available yet";
-
-function entry(feature, available, className, children) {
-  if (!available) return el("span", { className: `${className} disabled`, attrs: { title: SOON } }, children);
-  return el("a", { className, attrs: { href: routeTo(feature.id) } }, children);
-}
+const link = (feature, className, children) => el("a", { className, attrs: { href: routeTo(feature.id) } }, children);
 
 /**
  * Draw the menu.
  * @param {string|null} activeId - The open function.
- * @param {(id: string) => boolean} isAvailable
  */
-export function drawMenu(activeId, isAvailable) {
+export function drawMenu(activeId) {
   document.getElementById("feature-menu").replaceChildren(...FEATURES.map((feature) => {
-    const item = entry(feature, isAvailable(feature.id), "feature-item",
-      [icon(feature.icon), el("span", { text: feature.title })]);
+    const item = link(feature, "feature-item", [icon(feature.icon), el("span", { text: feature.title })]);
     if (feature.id === activeId) {
       item.classList.add("active");
       item.setAttribute("aria-current", "page");
@@ -30,14 +23,8 @@ export function drawMenu(activeId, isAvailable) {
 }
 
 /** Draw the cards of the start page. */
-export function drawCards(isAvailable) {
-  document.getElementById("feature-cards").replaceChildren(...FEATURES.map((feature) => {
-    const available = isAvailable(feature.id);
-    return entry(feature, available, "feature-card", [
-      icon(feature.icon),
-      el("h2", { text: feature.title }),
-      el("p", { text: feature.description }),
-      available ? null : el("p", { className: "hint", text: SOON }),
-    ]);
-  }));
+export function drawCards() {
+  document.getElementById("feature-cards").replaceChildren(...FEATURES.map((feature) => link(feature, "feature-card", [
+    icon(feature.icon), el("h2", { text: feature.title }), el("p", { text: feature.description }),
+  ])));
 }

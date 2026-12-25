@@ -63,6 +63,21 @@
       <div id="correction-start"></div>
     </section>
 
+    <section class="empty-state" data-start="conversation" hidden>
+      <h1>Conversation Partner</h1>
+      <p>Start a situation in Japanese, for example an order in a restaurant. Your partner takes the matching role.</p>
+      <fieldset class="voice-choice">
+        <legend>Voice of your partner</legend>
+        {% for voice in voices %}
+        <div class="voice-option">
+          <label><input type="radio" name="voice" value="{{ voice.id }}" data-name="{{ voice.name }}">
+            {{ voice.name }} ({{ voice.gender }})</label>
+        </div>
+        {% endfor %}
+      </fieldset>
+      <div id="conversation-start"></div>
+    </section>
+
     <section id="session-view" class="session-view" hidden>
       <header class="session-header">
         <h1 id="session-title" class="session-title" title="Double click to rename"></h1>
@@ -87,6 +102,27 @@
                     aria-label="Attach images" data-icon="image" data-features="kanji"></button>
             <textarea id="chat-input" rows="2" aria-label="Question"></textarea>
             <button type="submit" id="chat-send" class="button primary">Send</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="conversation" class="card chat" aria-label="Conversation" data-features="conversation" hidden>
+        <header class="conversation-header">
+          <span id="conversation-role" class="conversation-role" lang="ja"></span>
+          <label class="voice-label">Voice
+            <select id="voice-select">
+              {% for voice in voices %}
+              <option value="{{ voice.id }}">{{ voice.name }} ({{ voice.gender }})</option>
+              {% endfor %}
+            </select>
+          </label>
+        </header>
+        <div id="conversation-messages" class="chat-messages conversation-messages"></div>
+        <!-- Moved to the start page of the conversation while no session is open -->
+        <form id="conversation-form" class="chat-form">
+          <div class="composer">
+            <textarea id="conversation-text" rows="2" lang="ja" aria-label="Your message"></textarea>
+            <button type="submit" id="conversation-send" class="button primary">Send</button>
           </div>
         </form>
       </section>

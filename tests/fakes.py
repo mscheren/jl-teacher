@@ -1,6 +1,8 @@
-"""Test doubles: deterministic offline LLM and dictionary clients, sample recognition results and corrections."""
+"""Test doubles: deterministic offline LLM, dictionary and speech clients with sample answers."""
 
+import io
 import re
+import wave
 from collections.abc import Callable, Iterator
 from typing import Any, TypeVar
 
@@ -8,8 +10,10 @@ from pydantic import BaseModel
 
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.llm.client import LLMError
+from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
+from jl_teacher.speech.synthesis import SpeechError
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -89,6 +93,21 @@ def not_japanese() -> Correction:
     return Correction(is_japanese=False, intended_meaning="", corrected_text="", edits=[], summary="")
 
 
+PARTNER_REPLY = "はい、ご注文は何になさいますか。"
+
+
+def conversation_turn(**values: Any) -> ConversationTurn:
+    """The staff of a ramen shop takes an order. `values` replace single fields."""
+    fields = {
+        "understood": True,
+        "scenario": "ラーメン屋で食事する",
+        "learner_role": "客",
+        "partner_role": "店員",
+        "reply": PARTNER_REPLY,
+    }
+    return ConversationTurn(**(fields | values))
+
+
 class FakeLLMClient:
     """Deterministic offline client. Records every call as (kind, messages) in `calls`."""
 
@@ -101,6 +120,7 @@ class FakeLLMClient:
         self.responses: dict[type[BaseModel], Callable[[], BaseModel]] = {
             KanjiRecognition: kanji_recognition,
             Correction: correction,
+            ConversationTurn: conversation_turn,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})
@@ -108,7 +128,9 @@ class FakeLLMClient:
         self.fail = fail or set()  # schema names or "stream" that raise LLMError
         self.calls: list[tuple[str, list[dict[str, Any]]]] = []
 
-    def parse(self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None) -> T:
+    def parse(
+        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+    ) -> T:
         self.calls.append((f"parse:{schema.__name__}", messages))
         if schema.__name__ in self.fail:
             raise LLMError("The Gemini API is currently unavailable. Please try again later.")
@@ -148,3 +170,29 @@ class FakeDictionary:
         if self.fail:
             raise DictionaryError("The Kanji dictionary (Jotoba) is not reachable.")
         return {char: self.entries[char] for char in chars if char in self.entries}
+
+
+def silence(seconds: float) -> bytes:
+    """A WAV file. Browsers play it although the app serves it as MP3, because they detect the format."""
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(bytes(int(8000 * seconds) * 2))
+    return buffer.getvalue()
+
+
+class FakeSynthesizer:
+    """Speaks silence. Records every request as (text, voice) in `calls`; `fail=True` raises SpeechError."""
+
+    def __init__(self, seconds: float = 30, fail: bool = False):
+        self.seconds = seconds
+        self.fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    def synthesize(self, text: str, voice: str) -> bytes:
+        self.calls.append((text, voice))
+        if self.fail:
+            raise SpeechError("The speech service is currently unavailable. Please try again later.")
+        return silence(self.seconds)

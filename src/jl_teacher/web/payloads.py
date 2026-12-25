@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from jl_teacher.repository import corrections, renders
+from jl_teacher.repository import conversations, corrections, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.web.common import db, require_session
@@ -42,4 +42,6 @@ def session_payload(session_id: int) -> dict[str, Any]:
     elif session["kind"] == Kind.CORRECTION:
         correction = corrections.get_correction(db(), session_id)
         payload["correction"] = correction and correction["result"]
+    else:
+        payload["situation"] = conversations.get_situation(db(), session_id)
     return payload

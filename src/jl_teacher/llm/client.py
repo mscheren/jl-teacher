@@ -37,8 +37,10 @@ class LLMError(RuntimeError):
 class LLMClient(Protocol):
     """What the services need from a language model."""
 
-    def parse(self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None) -> T:
-        """Return a structured answer validated against `schema` (temperature 0)."""
+    def parse(
+        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+    ) -> T:
+        """Return a structured answer validated against `schema`."""
 
     def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
         """Yield the answer text in pieces."""
@@ -101,11 +103,15 @@ class GeminiClient:
             transport=transport,
         )
 
-    def parse(self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None) -> T:
-        """Structured answer at temperature 0. Raises LLMError on API failures or an unusable answer."""
+    def parse(
+        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+    ) -> T:
+        """Structured answer. Raises LLMError on API failures or an unusable answer."""
         json_schema = {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()}
         response_format = {"type": "json_schema", "json_schema": json_schema}
-        response = self._send(_payload(model, messages, effort, temperature=0, response_format=response_format))
+        response = self._send(
+            _payload(model, messages, effort, temperature=temperature, response_format=response_format)
+        )
         try:
             content = _Completion.model_validate_json(response.content).first.message.content
             return schema.model_validate_json(content or "")

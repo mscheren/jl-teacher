@@ -1,4 +1,4 @@
-"""Shared fixtures: settings with a temporary database, fake LLM, Flask test client, open connection."""
+"""Shared fixtures: settings with a temporary database, fake clients, Flask test client, open connection."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -11,7 +11,7 @@ from flask.testing import FlaskClient
 from jl_teacher import create_app
 from jl_teacher.config import Settings
 from jl_teacher.db import connect, init_db
-from tests.fakes import FakeDictionary, FakeLLMClient
+from tests.fakes import FakeDictionary, FakeLLMClient, FakeSynthesizer
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -32,6 +32,11 @@ def dictionary() -> FakeDictionary:
 
 
 @pytest.fixture
+def synthesizer() -> FakeSynthesizer:
+    return FakeSynthesizer()
+
+
+@pytest.fixture
 def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
     init_db(settings.db_path)
     connection = connect(settings.db_path)
@@ -40,8 +45,8 @@ def conn(settings: Settings) -> Iterator[sqlite3.Connection]:
 
 
 @pytest.fixture
-def app(settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary) -> Flask:
-    return create_app(settings, llm, dictionary)
+def app(settings: Settings, llm: FakeLLMClient, dictionary: FakeDictionary, synthesizer: FakeSynthesizer) -> Flask:
+    return create_app(settings, llm, dictionary, synthesizer)
 
 
 @pytest.fixture

@@ -1,7 +1,9 @@
-"""Smoke tests against the real Gemini and Jotoba APIs. Run: RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov"""
+"""Smoke tests against Gemini, Jotoba and Edge TTS. Run: RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov"""
 
+import asyncio
 import os
 
+import edge_tts
 import pytest
 
 from jl_teacher.config import load_settings
@@ -9,16 +11,20 @@ from jl_teacher.dictionary.client import JotobaClient
 from jl_teacher.images import validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm.client import GeminiClient
-from jl_teacher.repository import messages, sessions
+from jl_teacher.repository import conversations, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import stream_reply
+from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
+from jl_teacher.speech.synthesis import VOICES, EdgeSynthesizer
 from tests.conftest import FIXTURES
 
 pytestmark = [
     pytest.mark.live,
-    pytest.mark.skipif(os.environ.get("RUN_LIVE_TESTS") != "1", reason="set RUN_LIVE_TESTS=1 to call Gemini"),
+    pytest.mark.skipif(
+        os.environ.get("RUN_LIVE_TESTS") != "1", reason="set RUN_LIVE_TESTS=1 to call the real services"
+    ),
 ]
 
 
@@ -104,3 +110,27 @@ def test_english_question_is_answered_in_japanese(live, conn):
     set_session_correction(conn, llm, settings, session_id, "学校行く時、バス乗ります。")
     messages.add_message(conn, session_id, "user", "Why do I need に here? Please explain it in English.")
     assert is_japanese_text("".join(stream_reply(conn, llm, settings, session_id, Kind.CORRECTION)))
+
+
+def test_partner_takes_the_role_and_keeps_it(live, conn):
+    settings, llm, _ = live
+    session_id = sessions.create_session(conn, Kind.CONVERSATION)
+    for text in ("いらっしゃいませ。何名様ですか。", "こちらの席へどうぞ。お飲み物は何にしますか。"):
+        take_turn(conn, llm, settings, session_id, text)
+        situation = conversations.get_situation(conn, session_id)
+        assert "客" in situation["partner_role"]
+    replies = [message["content"] for message in messages.list_messages(conn, session_id) if message["role"] != "user"]
+    assert all(is_japanese_text(reply) and reply != NOT_UNDERSTOOD for reply in replies)
+
+
+def test_voices_are_those_of_edge_tts():
+    offered = asyncio.run(edge_tts.list_voices())
+    japanese = {(voice["ShortName"], voice["Gender"].lower()) for voice in offered if voice["Locale"] == "ja-JP"}
+    assert japanese == {(voice.id, voice.gender) for voice in VOICES}
+
+
+@pytest.mark.parametrize("voice", VOICES, ids=lambda voice: voice.name)
+def test_text_is_spoken(voice):
+    audio = EdgeSynthesizer().synthesize("はい、少々お待ちください。", voice.id)
+    assert audio.startswith((b"\xff\xf3", b"ID3"))
+    assert len(audio) > 5000

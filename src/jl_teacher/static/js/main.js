@@ -7,6 +7,7 @@
 import * as api from "./api.js";
 import { initBack } from "./back.js";
 import { initChat } from "./chat.js";
+import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
 import { inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
@@ -20,8 +21,7 @@ import { drawSessions } from "./sidebar.js";
 
 const APP_NAME = "JL Teacher";
 const $ = (id) => document.getElementById(id);
-const views = { kanji: kanjiView, correction: correctionView };
-const isAvailable = (featureId) => featureId in views;
+const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
 const state = { feature: null, sessions: [], current: null };  // feature: see features.js, current: {session, ...}
 
 const currentId = () => state.current?.session.id ?? null;
@@ -29,7 +29,7 @@ const currentView = () => views[state.feature?.id] ?? null;
 
 function drawSidebar() {
   const { feature } = state;
-  drawMenu(feature?.id ?? null, isAvailable);
+  drawMenu(feature?.id ?? null);
   $("new-session").hidden = $("session-list").hidden = feature === null;
   if (feature === null) return;
   $("new-session").textContent = feature.newLabel;
@@ -103,16 +103,15 @@ let routeCount = 0;
 async function openRoute() {
   routeCount += 1;
   const count = routeCount;
-  const route = parseRoute(location.hash);
-  const feature = route.feature && isAvailable(route.feature.id) ? route.feature : null;
+  const { feature, id } = parseRoute(location.hash);
   if (feature === null && location.hash) history.replaceState(null, "", location.pathname);
-  if (route.id !== null && route.id === currentId() && feature === state.feature) return;  // opened by openNew()
+  if (id !== null && id === currentId() && feature === state.feature) return;  // opened by openNew()
   const changed = feature !== state.feature;
   let sessions = [];
   let current = null;
   try {
     if (feature && changed) sessions = await api.listSessions(feature.id);
-    if (feature && route.id !== null) current = await loadSession(feature, route.id);
+    if (feature && id !== null) current = await loadSession(feature, id);
   } catch (error) {
     if (count !== routeCount) return;
     showError(error.message);
@@ -159,7 +158,7 @@ function initHeader() {
 
 function init() {
   fillIcons();
-  drawCards(isAvailable);
+  drawCards();
   $("new-session").addEventListener("click", () => {
     closeDrawer();
     openNew().catch((error) => showError(error.message));

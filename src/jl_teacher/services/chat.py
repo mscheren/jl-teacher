@@ -18,14 +18,6 @@ RENDER_IMAGE_LABEL = "[Analysed image]"
 LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
 
 
-def _history(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
-    """The most recent messages, oldest first, starting with a user message."""
-    history = message_repo.list_messages(conn, session_id, limit=settings.chat_history_limit)
-    while history and history[0]["role"] != "user":
-        history.pop(0)
-    return history
-
-
 def _image_part(conn: sqlite3.Connection, session_id: int, image_id: int) -> dict[str, Any] | None:
     image = renders.get_image(conn, session_id, image_id)
     return {"type": "image_url", "image_url": {"url": image.data_url()}} if image else None
@@ -50,7 +42,8 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     render = renders.get_render(conn, session_id)
     recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
     result: list[dict[str, Any]] = [{"role": "system", "content": CHAT_SYSTEM.format(recognition=recognition)}]
-    for index, message in enumerate(_history(conn, settings, session_id)):
+    history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
+    for index, message in enumerate(history):
         if message["role"] == "assistant":
             result.append({"role": "assistant", "content": message["content"]})
             continue
@@ -85,8 +78,8 @@ def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id
         "summary": result["summary"],
     }
     system = QUESTION_SYSTEM.format(correction=json.dumps(context, ensure_ascii=False))
-    history = [{"role": m["role"], "content": m["content"]} for m in _history(conn, settings, session_id)]
-    return [{"role": "system", "content": system}, *history]
+    history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
+    return [{"role": "system", "content": system}, *({"role": m["role"], "content": m["content"]} for m in history)]
 
 
 def japanese_only(answer: Callable[[], Iterator[str]]) -> Iterator[str]:

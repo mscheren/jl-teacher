@@ -6,7 +6,7 @@
 @media (pointer: coarse) {
   .touch-only { display: block; }
   .mouse-only { display: none; }
-  .button, .icon-button, .feature-item { min-height: 44px; }
+  .button, .icon-button, .feature-item, .voice-option label, .voice-label select { min-height: 44px; }
   .icon-button { min-width: 44px; }
   .attachment { padding: 0 14px 0 0; }
   .attachment button { width: 32px; height: 32px; top: -10px; right: 0; }
@@ -114,6 +114,7 @@
     background: var(--panel);
     border-top: 1px solid var(--border);
   }
+  .empty-state .chat-form { position: static; margin: 0; padding: 0; background: none; border: none; }
   .chat-form .attachments { padding-top: 10px; }
   .composer textarea { min-width: 0; min-height: 44px; max-height: 30dvh; resize: none; field-sizing: content; }
   .attach-button { height: 44px; }

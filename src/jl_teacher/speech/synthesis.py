@@ -1,0 +1,56 @@
+"""Text to speech behind a small protocol: Microsoft Edge voices through edge-tts (fake in tests/fakes.py)."""
+
+import asyncio
+import logging
+from dataclasses import dataclass
+from typing import Protocol
+
+import aiohttp
+from edge_tts import Communicate
+from edge_tts.exceptions import EdgeTTSException
+
+logger = logging.getLogger(__name__)
+
+AUDIO_MIME = "audio/mpeg"
+TIMEOUT_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class Voice:
+    """A voice the user can choose."""
+
+    id: str
+    name: str
+    gender: str
+
+
+# All Japanese voices of Edge TTS (compared with the service in the live tests)
+VOICES = (Voice("ja-JP-NanamiNeural", "Nanami", "female"), Voice("ja-JP-KeitaNeural", "Keita", "male"))
+
+
+class SpeechError(RuntimeError):
+    """The speech service failed. The message is safe to show to users."""
+
+
+class SpeechSynthesizer(Protocol):
+    """What the app needs from a text to speech service."""
+
+    def synthesize(self, text: str, voice: str) -> bytes:
+        """Return `text` spoken by the voice with this id, as audio of type AUDIO_MIME."""
+
+
+async def _collect(text: str, voice: str) -> bytes:
+    chunks = Communicate(text, voice).stream()
+    return b"".join([chunk["data"] async for chunk in chunks if chunk["type"] == "audio"])
+
+
+class EdgeSynthesizer:
+    """Edge TTS. Needs no key, but is not an official API and can change or fail at any time."""
+
+    def synthesize(self, text: str, voice: str) -> bytes:
+        """Spoken text as MP3. Raises SpeechError if the service fails or does not answer in time."""
+        try:
+            return asyncio.run(asyncio.wait_for(_collect(text, voice), TIMEOUT_SECONDS))
+        except (EdgeTTSException, aiohttp.ClientError, OSError) as exc:  # OSError includes TimeoutError
+            logger.error("Edge TTS failed (voice %s): %s: %s", voice, type(exc).__name__, exc)
+            raise SpeechError("The speech service is currently unavailable. Please try again later.") from exc

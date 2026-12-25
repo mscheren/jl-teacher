@@ -1,8 +1,10 @@
 """Request-scoped helpers shared by the blueprints: DB connection, settings, clients, access check, errors."""
 
+import hashlib
 import hmac
 import logging
 import sqlite3
+from collections.abc import Callable
 from typing import Any, cast
 
 from flask import Flask, Response, abort, current_app, g, jsonify, request
@@ -14,12 +16,14 @@ from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.speech.synthesis import SpeechSynthesizer
 
 logger = logging.getLogger(__name__)
 
 SETTINGS_KEY = "jl_settings"
 LLM_KEY = "jl_llm"
 DICTIONARY_KEY = "jl_dictionary"
+SYNTHESIZER_KEY = "jl_synthesizer"
 ACCESS_COOKIE = "jl_token"
 
 
@@ -36,6 +40,11 @@ def llm() -> LLMClient:
 def dictionary() -> KanjiDictionary:
     """The app's Kanji dictionary client."""
     return cast(KanjiDictionary, current_app.extensions[DICTIONARY_KEY])
+
+
+def synthesizer() -> SpeechSynthesizer:
+    """The app's text to speech service."""
+    return cast(SpeechSynthesizer, current_app.extensions[SYNTHESIZER_KEY])
 
 
 def db() -> sqlite3.Connection:
@@ -78,6 +87,22 @@ def json_body() -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
+def revalidated(key: str, mimetype: str, load: Callable[[], bytes]) -> Response:
+    """Binary data that the browser caches, but asks for on every use, because ids start again in a new database.
+
+    Args:
+        key: Identifies the content (not the address).
+        mimetype: MIME type of the data.
+        load: Creates the data. Not called if the browser has it already.
+    """
+    etag = hashlib.sha256(key.encode()).hexdigest()
+    response = Response(status=304) if request.if_none_match.contains(etag) else Response(load(), mimetype=mimetype)
+    response.set_etag(etag)
+    response.headers["Cache-Control"] = "private, no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def json_error(status: int, message: str) -> tuple[Response, int]:
     """A JSON error response `{"error": message}`."""
     return jsonify({"error": message}), status
@@ -91,6 +116,12 @@ def register_error_handlers(app: Flask) -> None:
         if exc.code == 413:
             return json_error(413, "The upload is too large.")
         return json_error(exc.code or 500, exc.description or exc.name)
+
+    @app.errorhandler(sqlite3.IntegrityError)
+    def handle_integrity(exc: sqlite3.IntegrityError) -> tuple[Response, int]:
+        if exc.sqlite_errorname == "SQLITE_CONSTRAINT_FOREIGNKEY":  # deleted while the request was running
+            return json_error(404, "Session not found.")
+        return handle_unexpected(exc)
 
     @app.errorhandler(Exception)
     def handle_unexpected(exc: Exception) -> tuple[Response, int]:

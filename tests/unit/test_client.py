@@ -81,6 +81,12 @@ def test_parse_request_and_answer(gemini, api, settings):
     assert body["response_format"]["json_schema"]["name"] == "SessionTitle"
 
 
+def test_temperature_can_be_raised(gemini, api):
+    api.responses = [_answer('{"title": "T"}')]
+    gemini.parse("model", MESSAGES, SessionTitle, None, temperature=0.4)
+    assert api.body()["temperature"] == 0.4
+
+
 def test_schema_is_strict_on_every_level(gemini, api):
     api.responses = [_answer(None)]
     with pytest.raises(LLMError):

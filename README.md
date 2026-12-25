@@ -6,7 +6,7 @@ Local Flask web app for learning Japanese. The start page and the menu in the si
 | --- | --- | --- |
 | Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it | Available |
 | Text Correction | Checks a Japanese text and explains every mistake | Available |
-| Conversation Partner | Role play in Japanese by voice or text | Not available yet |
+| Conversation Partner | Role play in Japanese with spoken answers | Text input available, voice input not yet |
 
 ## Setup
 
@@ -72,11 +72,25 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
   compares the result with the corrected text. If they differ, the correction is requested once more. Edits that still
   contradict the corrected text are left out. Explanations come from the model and can contain mistakes.
 
+### Conversation Partner
+
+- **Situation**: start with any sentence in Japanese, e.g. `すみません、注文お願いします。` The model infers the situation
+  and takes the matching role, which is shown above the messages. The situation becomes the name of the conversation.
+- **Answers**: always in Japanese and in the role, without corrections. Input that is not Japanese is answered with
+  `すみません、よく分かりません。日本語でお願いします。` Text without any Japanese characters is not sent to the model.
+- **Audio**: every answer is shown and played at once. The button next to a message plays it again or stops it.
+- **Voices**: choose the voice of your partner on the start page (with samples) or in the conversation. Your own
+  messages are spoken by the other voice. The choice is kept in the browser.
+- **Failures**: if the model fails, nothing is stored and your text returns to the input. If only the audio fails, the
+  conversation continues without it.
+- **Data**: the text of a message is sent to Microsoft Edge TTS when it is played. Audio is generated on request and
+  kept only in the browser cache.
+
 ## Development
 
 ```bash
 uv run pytest                      # unit and integration tests with coverage (fake LLM, no API calls)
-RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against the real Gemini and Jotoba APIs
+RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against Gemini, Jotoba and Edge TTS
 uv run pytest -m e2e --no-cov      # browser tests (Playwright, headless Chromium, fake LLM, no API calls)
 uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sample images in tests/fixtures
 uv run ruff format && uv run ruff check
@@ -96,8 +110,7 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py` and to the check in `schema.sql`.
 2. Add its content to `session_payload()` in `web/payloads.py`.
 3. Describe it in `static/js/features.js` with the kind as `id`.
-4. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Functions
-   without a view are shown as not available.
+4. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`.
 5. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
 
 ## Structure
@@ -108,16 +121,18 @@ desktop and the phone browser tests (`tests/e2e/test_mobile_ui.py`, Pixel 7 emul
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py` | Entry point for an Android app: server with access token |
 | `src/jl_teacher/db.py`, `schema.sql` | SQLite connection and schema |
-| `src/jl_teacher/repository/` | Data access for sessions, renders, corrections and chat messages |
+| `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
 | `src/jl_teacher/images.py` | Upload validation (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
-| `src/jl_teacher/services/` | Image recognition, dictionary data, text correction, title inference, chat |
-| `src/jl_teacher/web/` | Flask blueprints (page, sessions, render, correction, chat) and JSON payloads |
+| `src/jl_teacher/speech/` | Text to speech with Edge TTS, list of the voices |
+| `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, title inference, chat |
+| `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function) and JSON payloads |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
+| `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 
 ## Data Sources and Licences
@@ -126,6 +141,9 @@ Kanji details are retrieved from [Jotoba](https://jotoba.de) (free, non-commerci
 and scripts at a moderate pace"). The data is KANJIDIC2 of the
 [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under
 CC BY-SA 4.0 in conformance with the group's licence.
+
+Spoken text comes from the Microsoft Edge voices through [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0). This
+is not an official API of Microsoft and can change or fail at any time.
 
 The favicon uses glyph outlines of Noto Serif JP and Noto Sans JP
 ([SIL Open Font License 1.1](https://openfontlicense.org)).

@@ -47,6 +47,14 @@ def get_message(conn: sqlite3.Connection, session_id: int, message_id: int) -> d
     return _with_attachments(conn, [dict(row)])[0] if row else None
 
 
+def recent_messages(conn: sqlite3.Connection, session_id: int, limit: int) -> list[dict[str, Any]]:
+    """The last `limit` messages as model context: oldest first, starting with a user message."""
+    history = list_messages(conn, session_id, limit=limit)
+    while history and history[0]["role"] != "user":
+        history.pop(0)
+    return history
+
+
 def list_messages(conn: sqlite3.Connection, session_id: int, limit: int | None = None) -> list[dict[str, Any]]:
     """Messages in chronological order; with `limit` only the most recent ones.
 

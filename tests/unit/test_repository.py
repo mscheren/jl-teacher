@@ -34,6 +34,13 @@ def test_session_lifecycle(conn):
     assert not sessions.needs_name(conn, first)
 
 
+def test_ids_of_deleted_sessions_are_not_used_again(conn):
+    conn.execute("INSERT INTO sessions (id, kind, name) VALUES (7, 'kanji', 'Older database without session_ids')")
+    created = sessions.create_session(conn, Kind.CONVERSATION)
+    sessions.delete_session(conn, created)
+    assert (created, sessions.create_session(conn, Kind.KANJI)) == (8, 9)
+
+
 def test_sessions_are_listed_by_kind(conn):
     ids = {kind: sessions.create_session(conn, kind) for kind in Kind}
     for kind, session_id in ids.items():

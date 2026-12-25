@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_kind ON sessions (kind, updated_at);
 
+-- All session ids given out, because a late answer for a deleted session must not end up in a new one with the same id
+CREATE TABLE IF NOT EXISTS session_ids (id INTEGER PRIMARY KEY);
+
 -- Every image (render or chat attachment) belongs to one session and is deleted with it
 CREATE TABLE IF NOT EXISTS images (
     id INTEGER PRIMARY KEY,
@@ -51,4 +54,12 @@ CREATE TABLE IF NOT EXISTS corrections (
     text TEXT NOT NULL,
     result TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Situation of a conversation session, inferred from what the learner says
+CREATE TABLE IF NOT EXISTS conversations (
+    session_id INTEGER PRIMARY KEY REFERENCES sessions (id) ON DELETE CASCADE,
+    scenario TEXT NOT NULL,
+    learner_role TEXT NOT NULL,
+    partner_role TEXT NOT NULL
 );
