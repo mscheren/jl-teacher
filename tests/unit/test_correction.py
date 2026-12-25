@@ -138,6 +138,16 @@ def test_the_more_reliable_of_two_answers_is_used(settings, first, second, summa
     assert len(llm.calls) == 2
 
 
+def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
+    edit = Edit(original="写真", corrected="写真を", kind="error", explanation="助詞が必要です。")
+    answer = clean_correction("写真を撮ります。").model_copy(update={"edits": [edit], "summary": "助詞を直しました。"})
+    llm = _llm(answer, answer)
+    result = correct_text(llm, settings, "写真を撮ります。")
+    assert result["segments"] == [{"kind": "correct", "text": "写真を撮ります。"}]
+    assert result["summary"] == NO_ERRORS
+    assert len(llm.calls) == 2
+
+
 def test_failed_second_request_is_an_error_without_a_usable_answer(settings):
     with pytest.raises(LLMError, match="unavailable"):
         correct_text(_llm(UNUSABLE[0], LLMError("unavailable")), settings, LEARNER_TEXT)

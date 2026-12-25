@@ -45,6 +45,9 @@ def test_edits_that_lead_to_the_corrected_text(text, edits, target, expected):
         # adds a particle that is already there
         ("写真を取る", [("写真", "写真を"), ("取る", "撮る")], "写真を撮る", "写真を[取る|撮る]"),
         ("学校行く", [("駅", "駅に"), ("", "x"), ("学校", "学校に")], "学校に行く", "学校[|に]行く"),
+        # nothing is left of the edits
+        ("写真を撮る", [("写真", "写真を")], "写真を撮る", "写真を撮る"),
+        ("写真 を撮る", [("写真", "写真を"), ("撮る", "を撮る")], "写真を撮る", "写真 を撮る"),
     ],
 )
 def test_edits_that_contradict_the_corrected_text_are_left_out(text, edits, target, expected):
@@ -56,6 +59,12 @@ def test_unambiguous_edits_are_placed_without_a_matching_corrected_text(target):
     assert _place("学校行く", [("学校", "学校に")], target) == ("学校[|に]行く", Fit.UNVERIFIED)
 
 
+@pytest.mark.parametrize("target", ["写真を撮るよ", "写真を取る"])
+def test_unverified_edits_add_nothing_that_is_already_there(target):
+    edits = [("写真", "写真を"), ("取る", "撮る")]
+    assert _place("写真を取る", edits, target) == ("写真を[取る|撮る]", Fit.UNVERIFIED)
+
+
 @pytest.mark.parametrize(
     ("text", "edits"),
     [
@@ -64,6 +73,7 @@ def test_unambiguous_edits_are_placed_without_a_matching_corrected_text(target):
         ("学校行く", [("行く", "行きます"), ("学校", "学校に")]),  # wrong order
         ("私は学校は行く", [("は", "に")]),  # ambiguous
         ("学校行く", []),  # the changes are missing
+        ("学校に行く", [("学校", "学校に")]),  # the edit is superfluous and the changes are missing
     ],
 )
 def test_edits_that_cannot_be_placed(text, edits):

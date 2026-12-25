@@ -1,6 +1,7 @@
 """Placing the edits of a correction in the learner's text. The displayed text always comes from the learner's input."""
 
 import os
+import re
 import unicodedata
 from enum import IntEnum
 from typing import Any
@@ -57,6 +58,19 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
         return rest
 
     return search(0, 0, 0)
+
+
+def _is_superfluous(text: str, edit: Edit) -> bool:
+    """True if the edit only adds what already surrounds every occurrence of its phrase (写真を with 写真 -> 写真を)."""
+    if not edit.original or edit.original not in edit.corrected:
+        return False
+    before, after = (comparable(part) for part in edit.corrected.split(edit.original, maxsplit=1))
+    spans = [match.span() for match in re.finditer(re.escape(edit.original), text)]
+    if not spans or not before + after:
+        return False
+    return all(
+        comparable(text[:start]).endswith(before) and comparable(text[end:]).startswith(after) for start, end in spans
+    )
 
 
 def _unambiguous(text: str, edits: list[Edit]) -> list[Place] | None:
@@ -117,7 +131,10 @@ def build_segments(text: str, edits: list[Edit], corrected_text: str) -> tuple[l
     places = _reach(text, edits, target, may_skip=True)
     if places:
         return _segments(text, places), Fit.PARTIAL
-    places = _unambiguous(text, edits)
+    remaining = [edit for edit in edits if not _is_superfluous(text, edit)]
+    if places is not None and not remaining:  # the text already equals the corrected text
+        return _segments(text, []), Fit.PARTIAL
+    places = _unambiguous(text, remaining)
     if places:
         return _segments(text, places), Fit.UNVERIFIED
     return [], Fit.NONE
