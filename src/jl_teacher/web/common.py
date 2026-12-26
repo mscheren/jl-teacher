@@ -17,34 +17,39 @@ from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
+from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.speech.synthesis import SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber
 from jl_teacher.web.cancellation import CancellableLLM
 
 logger = logging.getLogger(__name__)
 
-SETTINGS_KEY = "jl_settings"
-LLM_KEY = "jl_llm"
-DICTIONARY_KEY = "jl_dictionary"
+RUNTIME_KEY = "jl_runtime"
 SYNTHESIZER_KEY = "jl_synthesizer"
-TRANSCRIBER_KEY = "jl_transcriber"
 ACCESS_COOKIE = "jl_token"
 SESSION_NOT_FOUND = "Session not found."
 
 
+def _runtime() -> Runtime:
+    """The runtime from the start of the current request."""
+    if "runtime" not in g:
+        g.runtime = cast(RuntimeHolder, current_app.extensions[RUNTIME_KEY]).current()
+    return cast(Runtime, g.runtime)
+
+
 def settings() -> Settings:
     """The app's settings."""
-    return cast(Settings, current_app.extensions[SETTINGS_KEY])
+    return _runtime().settings
 
 
 def llm() -> LLMClient:
     """The app's LLM client. It stops when the current request is cancelled."""
-    return CancellableLLM(cast(LLMClient, current_app.extensions[LLM_KEY]))
+    return CancellableLLM(_runtime().llm)
 
 
 def dictionary() -> KanjiDictionary:
     """The app's Kanji dictionary client."""
-    return cast(KanjiDictionary, current_app.extensions[DICTIONARY_KEY])
+    return _runtime().dictionary
 
 
 def synthesizer() -> SpeechSynthesizer:
@@ -54,7 +59,7 @@ def synthesizer() -> SpeechSynthesizer:
 
 def transcriber() -> Transcriber:
     """The app's speech to text service."""
-    return cast(Transcriber, current_app.extensions[TRANSCRIBER_KEY])
+    return _runtime().transcriber
 
 
 def db() -> sqlite3.Connection:

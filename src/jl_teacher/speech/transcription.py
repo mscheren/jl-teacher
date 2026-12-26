@@ -54,7 +54,8 @@ class GeminiTranscriber:
 
     def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None):
         self._model = settings.model_transcription
-        headers = {"x-goog-api-key": settings.gemini_api_key}
+        key = settings.gemini_api_key
+        headers = {"x-goog-api-key": key} if key else None
         self._transport = GeminiTransport(settings.gemini_native_base_url, headers, transport)
 
     def transcribe(self, recording: Recording) -> str:

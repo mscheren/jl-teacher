@@ -4,13 +4,11 @@ import logging
 
 from flask import Flask
 
-from jl_teacher.config import Settings, load_settings, merge_stored
+from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
-from jl_teacher.files import StoreError
 from jl_teacher.llm.client import GeminiClient, LLMClient
-from jl_teacher.secret_store import FileSecretStore
-from jl_teacher.settings_store import SettingsStore
+from jl_teacher.runtime import Runtime, RuntimeHolder, with_stored
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
 from jl_teacher.web import (
@@ -28,18 +26,6 @@ from jl_teacher.web import (
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
-
-logger = logging.getLogger(__name__)
-
-
-def _with_stored(settings: Settings) -> Settings:
-    """The settings with the values from the UI, or unchanged if these cannot be read."""
-    folder = settings.db_path.parent
-    try:
-        return merge_stored(settings, SettingsStore(folder).load(), FileSecretStore(folder))
-    except StoreError as exc:
-        logger.error("The settings from the UI are not used: %s", exc)
-        return settings
 
 
 def create_app(
@@ -63,7 +49,16 @@ def create_app(
         MigrationError: If the database cannot be used.
     """
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    settings = _with_stored(settings or load_settings())
+    settings = with_stored(settings or load_settings())
+
+    def build_runtime(current: Settings) -> Runtime:
+        return Runtime(
+            settings=current,
+            llm=llm or GeminiClient(current),
+            transcriber=transcriber or GeminiTranscriber(current),
+            dictionary=dictionary or JotobaClient(current),
+        )
+
     init_db(settings.db_path)
     app = Flask(__name__)
     app.json.sort_keys = False  # type: ignore[attr-defined]  # keep Kanji in order of appearance
@@ -73,11 +68,8 @@ def create_app(
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
     app.config["TRUSTED_HOSTS"] = list(LOCAL_HOSTS)
-    app.extensions[common.SETTINGS_KEY] = settings
-    app.extensions[common.LLM_KEY] = llm or GeminiClient(settings)
-    app.extensions[common.DICTIONARY_KEY] = dictionary or JotobaClient(settings)
+    app.extensions[common.RUNTIME_KEY] = RuntimeHolder(settings, build_runtime)
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
-    app.extensions[common.TRANSCRIBER_KEY] = transcriber or GeminiTranscriber(settings)
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
     app.before_request(common.check_origin)

@@ -36,7 +36,7 @@ def test_help_warns_about_access_from_the_network(capsys):
 
 
 @pytest.mark.parametrize(
-    ("error", "exit_code"), [(ConfigError("GEMINI_API_KEY is not set"), 2), (MigrationError("Disk full"), 1)]
+    ("error", "exit_code"), [(ConfigError("DB_PATH must not be empty"), 2), (MigrationError("Disk full"), 1)]
 )
 def test_main_reports_why_the_app_does_not_start(monkeypatch, caplog, error, exit_code):
     monkeypatch.setattr(cli, "create_app", MagicMock(side_effect=error))

@@ -60,7 +60,8 @@ class GeminiClient:
     """Gemini through the OpenAI-compatible endpoint (the API does not support `seed`)."""
 
     def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None):
-        headers = {"Authorization": f"Bearer {settings.gemini_api_key}"}
+        key = settings.gemini_api_key
+        headers = {"Authorization": f"Bearer {key}"} if key else None
         self._transport = GeminiTransport(settings.gemini_base_url, headers, transport)
 
     def parse(

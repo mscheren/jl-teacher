@@ -21,14 +21,14 @@ DEFAULT_JOTOBA_URL = "https://jotoba.de"
 
 
 class ConfigError(RuntimeError):
-    """Raised when required settings are missing or invalid."""
+    """Raised when a setting is invalid."""
 
 
 @dataclass(frozen=True)
 class Settings:  # pylint: disable=too-many-instance-attributes  # one per setting
     """All runtime settings. Created by `settings_from_mapping()` or directly in tests."""
 
-    gemini_api_key: str = field(repr=False)
+    gemini_api_key: str = field(default="", repr=False)  # empty: every request to the model fails with a hint
     gemini_base_url: str = DEFAULT_BASE_URL
     gemini_native_base_url: str = DEFAULT_NATIVE_BASE_URL
     model_recognition: str = DEFAULT_MODEL
@@ -106,7 +106,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         env_file: Optional path to a .env file; defaults to `<project root>/.env`.
 
     Raises:
-        ConfigError: If GEMINI_API_KEY is missing or a value is invalid. The message names the variable.
+        ConfigError: If a value is invalid. The message names the variable.
     """
     load_dotenv(env_file or PROJECT_ROOT / ".env")
     return settings_from_mapping(os.environ)
@@ -125,11 +125,8 @@ def settings_from_mapping(
     Raises:
         ConfigError: See `load_settings`.
     """
-    api_key = values.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise ConfigError("GEMINI_API_KEY is not set (see .env.example)")
     return Settings(
-        gemini_api_key=api_key,
+        gemini_api_key=values.get("GEMINI_API_KEY", "").strip(),
         gemini_base_url=_url(values, "GEMINI_BASE_URL", DEFAULT_BASE_URL) + "/",
         gemini_native_base_url=_url(values, "GEMINI_NATIVE_BASE_URL", DEFAULT_NATIVE_BASE_URL),
         model_recognition=_text(values, "GEMINI_MODEL_RECOGNITION", DEFAULT_MODEL),

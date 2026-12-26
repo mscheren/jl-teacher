@@ -23,6 +23,7 @@ RETRY_STATUS = (408, 409, 429)
 FIRST_RETRY_SECONDS = 0.5
 MAX_RETRY_SECONDS = 8.0
 LOGGED_BODY_CHARS = 500
+NO_API_KEY = "No API key is set. Please open the settings."
 NO_ANSWER = "Gemini did not answer in time. Please try again later."
 
 
@@ -68,7 +69,9 @@ def _retry_delay(attempt: int, response: httpx2.Response | None) -> float:
 class GeminiTransport:
     """POST requests to one of the Gemini endpoints."""
 
-    def __init__(self, base_url: str, headers: dict[str, str], transport: httpx2.BaseTransport | None = None):
+    def __init__(self, base_url: str, headers: dict[str, str] | None, transport: httpx2.BaseTransport | None = None):
+        """`headers` contain the API key. None if no key is set, every request then fails with NO_API_KEY."""
+        self._has_key = headers is not None
         self._client = httpx2.Client(base_url=base_url, headers=headers, transport=transport)
 
     def _send(self, path: str, payload: dict[str, Any], stream: bool, deadline: float) -> httpx2.Response:
@@ -97,6 +100,8 @@ class GeminiTransport:
             payload: JSON body with the key `model`.
             stream: Leave the body unread. The caller closes the response.
         """
+        if not self._has_key:
+            raise LLMError(NO_API_KEY)
         deadline = time.monotonic() + TIME_LIMIT_SECONDS
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None

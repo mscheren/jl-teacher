@@ -72,8 +72,7 @@ def test_values_from_env_file(env_file):
 
 
 def test_missing_api_key(env_file):
-    with pytest.raises(ConfigError, match="GEMINI_API_KEY"):
-        load_settings(env_file)
+    assert load_settings(env_file) == Settings()
 
 
 @pytest.mark.parametrize(

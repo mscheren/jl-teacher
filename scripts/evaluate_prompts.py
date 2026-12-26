@@ -148,6 +148,9 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
     if not args.yes:
         print("Nothing sent. Add --yes to start.")
         return 0
+    if llm is None and not settings.gemini_api_key:
+        print("Invalid configuration: GEMINI_API_KEY is not set (see .env.example)", file=sys.stderr)
+        return 2
 
     print(f"\n{'Function':<13} {'Sample':<21} {'Result':<7} {'Requests':>8} {'s/request':>9}  Reason")
     outcomes = []

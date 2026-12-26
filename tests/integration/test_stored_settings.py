@@ -7,7 +7,7 @@ import pytest
 from jl_teacher import create_app
 from jl_teacher.secret_store import LLM_API_KEY, FileSecretStore
 from jl_teacher.settings_store import FunctionSettings, LLMSettings, SettingsStore, StoredSettings
-from jl_teacher.web.common import SETTINGS_KEY
+from jl_teacher.web.common import RUNTIME_KEY
 
 STORED = StoredSettings(
     llm=LLMSettings(
@@ -25,7 +25,7 @@ def folder(settings):
 
 
 def used(settings):
-    return create_app(settings).extensions[SETTINGS_KEY]
+    return create_app(settings).extensions[RUNTIME_KEY].current().settings
 
 
 def test_without_stored_values_nothing_changes(settings, folder):

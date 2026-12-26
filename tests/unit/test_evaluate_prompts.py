@@ -191,3 +191,10 @@ def test_options():
 def test_repeat_must_be_positive():
     with pytest.raises(SystemExit):
         main(["--repeat", "0"])
+
+
+def test_nothing_is_sent_without_a_key(monkeypatch, capsys):
+    monkeypatch.setattr(evaluate_prompts, "load_settings", Settings)
+    assert main([]) == 0
+    assert main(["--yes"]) == 2
+    assert "GEMINI_API_KEY is not set" in capsys.readouterr().err

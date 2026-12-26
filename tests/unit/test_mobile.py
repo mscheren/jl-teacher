@@ -45,6 +45,11 @@ def test_start_serves_the_app_only_with_token(start, tmp_path, ca_bundle):
     assert os.environ["SSL_CERT_FILE"] == ca_bundle
 
 
+def test_start_without_a_key(tmp_path, start, ca_bundle):
+    info = mobile.start("", str(tmp_path), ca_bundle)
+    assert _get(info, token=info["token"]) == 200
+
+
 def test_start_twice_returns_the_running_server(start):
     assert start() == start()
 
