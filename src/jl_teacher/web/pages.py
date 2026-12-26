@@ -22,7 +22,7 @@ def index() -> str:
     settings = common.settings()
     return render_template(
         "index.html",
-        needs_setup=not settings.gemini_api_key and common.is_local_request(),
+        needs_setup=not settings.llm_api_key and common.is_local_request(),
         voices=VOICES,
         limits=limits,
     )

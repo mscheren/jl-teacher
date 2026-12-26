@@ -117,7 +117,7 @@ def is_local_request() -> bool:
 def check_access_token() -> None:
     """Reject requests without the access token, if one is configured.
 
-    On Android every app on the phone can reach a localhost server; without the token it could use the Gemini key.
+    On Android every app on the phone can reach a localhost server; without the token it could use the API key.
     """
     expected = settings().access_token
     if expected is None:

@@ -2,7 +2,7 @@
 
 Every Kanji entry in a render result carries a `source`:
     "dictionary"  meanings, on'yomi and kun'yomi from Jotoba (KANJIDIC2); Jotoba has no nanori
-    "model"       Gemini's entry, used if Jotoba has no entry or could not be reached
+    "model"       the model's entry, used if Jotoba has no entry or could not be reached
 """
 
 import logging

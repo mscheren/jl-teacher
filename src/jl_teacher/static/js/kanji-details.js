@@ -5,7 +5,7 @@ import { el } from "./dom.js";
 // Attribution required by the EDRDG licence for KANJIDIC2 data
 const SOURCES = {
   dictionary: "Source: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
-  model: "Source: Gemini (no dictionary entry, may contain errors)",
+  model: "Source: language model (no dictionary entry, may contain errors)",
 };
 
 function readingRow(label, values) {

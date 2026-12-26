@@ -15,7 +15,7 @@ from jl_teacher.dictionary.client import JotobaClient
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm import transport
-from jl_teacher.llm.client import GeminiClient
+from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.repository import conversations, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import MAX_IMAGE_BYTES, OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
@@ -38,7 +38,7 @@ pytestmark = [
 @pytest.fixture
 def live():
     settings = load_settings()
-    return settings, GeminiClient(settings), JotobaClient(settings)
+    return settings, OpenAICompatibleClient(llm_endpoint(settings)), JotobaClient(settings)
 
 
 def test_kanji_image_is_rendered(live):

@@ -12,7 +12,7 @@ from jl_teacher.audio import Recording
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.transport import GeminiTransport
+from jl_teacher.llm.transport import ApiTransport, Endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +54,9 @@ class GeminiTranscriber:
 
     def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None):
         self._model = settings.model_transcription
-        key = settings.gemini_api_key
+        key = settings.speech_api_key
         headers = {"x-goog-api-key": key} if key else None
-        self._transport = GeminiTransport(settings.gemini_native_base_url, headers, transport)
+        self._transport = ApiTransport(Endpoint("Gemini", settings.gemini_native_base_url, headers), transport)
 
     def transcribe(self, recording: Recording) -> str:
         """Spoken text, normalized. Raises LLMError on API failures."""

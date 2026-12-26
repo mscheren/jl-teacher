@@ -40,7 +40,8 @@ def test_stored_values_take_precedence(settings, folder):
     FileSecretStore(folder).set(KEY_NAME, "stored-key")
     assert used(settings) == replace(
         settings,
-        gemini_api_key="stored-key",
+        llm_api_key="stored-key",
+        speech_api_key="stored-key",
         model_recognition="m1",
         reasoning_effort_recognition="low",
         model_chat="m2",
@@ -60,9 +61,10 @@ def test_model_for_all_functions(settings, folder):
 
 def test_stored_key_is_not_sent_to_another_host(settings, folder):
     FileSecretStore(folder).set(KEY_NAME, "stored-key")
-    assert used(replace(settings, gemini_base_url="https://example.com/v1/")).gemini_api_key == "test-key"
+    assert used(replace(settings, gemini_native_base_url="https://example.com")).speech_api_key == "test-key"
+    assert used(replace(settings, llm_base_url="https://example.com/v1/")).llm_api_key == "test-key"
     same_host = DEFAULT_BASE_URL.replace("v1beta", "v1")
-    assert used(replace(settings, gemini_base_url=same_host)).gemini_api_key == "stored-key"
+    assert used(replace(settings, llm_base_url=same_host)).llm_api_key == "stored-key"
 
 
 @pytest.mark.parametrize("name", ["settings.json", "secrets.json"])

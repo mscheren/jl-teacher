@@ -1,1 +1,1 @@
-"""Access to the Gemini API: client, prompts and response schemas."""
+"""Access to language models: client, prompts and response schemas."""

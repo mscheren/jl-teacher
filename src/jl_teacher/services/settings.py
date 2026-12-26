@@ -79,7 +79,7 @@ class SettingsService:
         except StoreError as exc:
             stored, stored_key, problem = StoredSettings(), None, str(exc)
         llm = stored.llm or LLMSettings()
-        env_key: Literal["env"] | None = "env" if self._base.gemini_api_key else None
+        env_key: Literal["env"] | None = "env" if self._base.llm_api_key else None
         return {
             "problem": problem,
             "has_key": bool(stored_key or env_key),
@@ -95,7 +95,7 @@ class SettingsService:
         }
 
     def _key_name(self) -> str:
-        return llm_key_name(self._base.gemini_base_url)
+        return llm_key_name(self._base.llm_base_url)
 
     def update(self, update: SettingsUpdate) -> None:
         """Store all values or none.

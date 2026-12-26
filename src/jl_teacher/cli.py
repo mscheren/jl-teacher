@@ -22,7 +22,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--host",
         default=DEFAULT_HOST,
         help=f"interface to bind (default: {DEFAULT_HOST}); with any other than {' or '.join(LOCAL_HOSTS)} everyone in "
-        "the network can read the sessions and use your Gemini quota",
+        "the network can read the sessions and use the quota of your API key",
     )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})")
     parser.add_argument("--debug", action="store_true", help="auto-reload and debugger (never on a shared network)")

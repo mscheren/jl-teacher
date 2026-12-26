@@ -1,4 +1,4 @@
-"""Image recognition: Gemini call, deterministic post-processing, and storing the result as the session render."""
+"""Image recognition: request to the model, deterministic post-processing, and storing the session render."""
 
 import logging
 import sqlite3
@@ -72,13 +72,13 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
 
 
 def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Settings, image: ImageData) -> RenderResult:
-    """Recognize the text of an image with Gemini (temperature 0) and return the render result.
+    """Recognize the text of an image (temperature 0) and return the render result.
 
     The transcription and the contextual readings come from the model; the per-Kanji hover data comes from the
     dictionary where available (see services/kanji_info.py).
 
     Raises:
-        LLMError: If the Gemini call fails.
+        LLMError: If the request to the model fails.
     """
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": RECOGNITION_SYSTEM},
@@ -103,13 +103,13 @@ def set_session_render(  # pylint: disable=too-many-arguments,too-many-positiona
     """Make `image` the single render of the session and infer the session name if it is still the placeholder.
 
     Every session recognizes its own image; results are never shared between sessions. Uploading the image that
-    is already the render of the session keeps the stored render (same result, no new Gemini call). The caller commits.
+    is already the render of the session keeps the stored render (same result, no new request). The caller commits.
 
     Returns:
         True if the image was recognized, False if the existing render was kept.
 
     Raises:
-        LLMError: If the Gemini call fails; the previous render stays untouched.
+        LLMError: If the request to the model fails; the previous render stays untouched.
     """
     current = renders.get_render(conn, session_id)
     if current is not None and current["sha256"] == image.sha256:

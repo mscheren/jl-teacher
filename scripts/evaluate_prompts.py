@@ -1,4 +1,4 @@
-"""Send the samples from evaluation_samples.py to Gemini and compare the answers with the expected results.
+"""Send the samples from evaluation_samples.py to the model and compare the answers with the expected results.
 
 uv run python -m scripts.evaluate_prompts                  # only shows the number of requests
 uv run python -m scripts.evaluate_prompts --yes            # settings from .env
@@ -18,16 +18,14 @@ from typing import Any, NamedTuple, TypeVar
 from pydantic import BaseModel
 
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
-from jl_teacher.llm.client import GeminiClient, LLMClient
-from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.transport import status_message
+from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
+from jl_teacher.llm.errors import LLMError, QuotaError
 from scripts.evaluation_checks import check_conversation, check_correction, check_image
 from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, IMAGES
 
 T = TypeVar("T", bound=BaseModel)
 
 NO_EFFORT = "off"
-QUOTA_EXHAUSTED = status_message(429)
 
 
 class TimedClient:
@@ -83,12 +81,13 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
         for sample in function.samples:
             for _ in range(repeat):
                 client = TimedClient(llm)
+                is_exhausted = False
                 try:
                     reason = function.check(client, settings, sample)
                 except LLMError as exc:
-                    reason = str(exc)
+                    reason, is_exhausted = str(exc), isinstance(exc, QuotaError)
                 yield Outcome(name, sample.name, client.seconds, reason)
-                if reason == QUOTA_EXHAUSTED:
+                if is_exhausted:
                     return
 
 
@@ -114,7 +113,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--function", choices=FUNCTIONS, help="evaluate only this function (default: all)")
-    parser.add_argument("--model", help="Gemini model (default: from .env)")
+    parser.add_argument("--model", help="model (default: from .env)")
     parser.add_argument("--effort", choices=(*REASONING_EFFORTS, NO_EFFORT), help="reasoning (default: from .env)")
     parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")
     parser.add_argument("--yes", action="store_true", help="send the requests")
@@ -126,7 +125,7 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
 
     Args:
         argv: Command line, by default the one of the process.
-        llm: Replaces the Gemini client.
+        llm: Replaces the client for the endpoint in the settings.
 
     Returns:
         Exit code: 0 if all samples passed, 1 if not, 2 if the configuration is invalid.
@@ -144,17 +143,17 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
         print(f"{name}: {getattr(settings, f'model_{name}')}, reasoning {effort}")
     total = args.repeat * sum(len(FUNCTIONS[name].samples) for name in functions)
     most = args.repeat * sum(len(FUNCTIONS[name].samples) * FUNCTIONS[name].max_requests for name in functions)
-    print(f"{total} samples, {total} to {most} requests (more if Gemini is overloaded)")
+    print(f"{total} samples, {total} to {most} requests (more if the API is overloaded)")
     if not args.yes:
         print("Nothing sent. Add --yes to start.")
         return 0
-    if llm is None and not settings.gemini_api_key:
-        print("Invalid configuration: GEMINI_API_KEY is not set (see .env.example)", file=sys.stderr)
+    if llm is None and not settings.llm_api_key:
+        print("Invalid configuration: LLM_API_KEY is not set (see .env.example)", file=sys.stderr)
         return 2
 
     print(f"\n{'Function':<13} {'Sample':<21} {'Result':<7} {'Requests':>8} {'s/request':>9}  Reason")
     outcomes = []
-    for outcome in evaluate(llm or GeminiClient(settings), settings, functions, args.repeat):
+    for outcome in evaluate(llm or OpenAICompatibleClient(llm_endpoint(settings)), settings, functions, args.repeat):
         outcomes.append(outcome)
         count = len(outcome.seconds)
         average = sum(outcome.seconds) / count if count else 0

@@ -58,7 +58,7 @@ def take_turn(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, sess
     Text that is not Japanese is answered with NOT_UNDERSTOOD. The first situation becomes the name of the session.
 
     Raises:
-        LLMError: If the Gemini call fails or gives no usable answer. Nothing is stored.
+        LLMError: If the request to the model fails or gives no usable answer. Nothing is stored.
     """
     turn = _request_turn(conn, llm, settings, session_id, text) if contains_japanese(text) else None
     message_repo.add_message(conn, session_id, "user", text)

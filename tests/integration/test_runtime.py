@@ -83,7 +83,7 @@ def test_failed_replacement_keeps_the_runtime(settings):
 @pytest.fixture
 def client(settings):
     """The app without an API key and with the real clients. They must not send anything."""
-    return create_app(replace(settings, gemini_api_key="")).test_client()
+    return create_app(replace(settings, llm_api_key="", speech_api_key="")).test_client()
 
 
 @pytest.mark.parametrize(

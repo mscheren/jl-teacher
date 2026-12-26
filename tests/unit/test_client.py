@@ -1,23 +1,24 @@
-"""GeminiClient against a mocked HTTP transport (no network)."""
+"""OpenAICompatibleClient against a mocked HTTP transport (no network)."""
 
 import json
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx2
 import pytest
 
+from jl_teacher.config import Settings
 from jl_teacher.llm import transport as transport_module
-from jl_teacher.llm.client import GeminiClient
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.client import CUT_OFF, REFUSED, OpenAICompatibleClient, llm_endpoint
+from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
-from jl_teacher.llm.transport import MAX_RETRIES, NO_ANSWER, STREAM_PAUSE_SECONDS
+from jl_teacher.llm.transport import MAX_RETRIES, NO_API_KEY, STREAM_PAUSE_SECONDS, Endpoint, blocked, no_answer
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
 SSE = {"content-type": "text/event-stream"}
+ENDPOINT = Endpoint("Example", "https://api.example.com/v1/", {"Authorization": "Bearer test-key"})
 
 
 class Api:
@@ -51,8 +52,8 @@ def delays(monkeypatch) -> list[float]:
 
 
 @pytest.fixture
-def gemini(settings, api, delays) -> GeminiClient:
-    return GeminiClient(settings, transport=httpx2.MockTransport(api.handle))
+def llm(api, delays) -> OpenAICompatibleClient:
+    return OpenAICompatibleClient(ENDPOINT, transport=httpx2.MockTransport(api.handle))
 
 
 def _answer(content: str | None):
@@ -66,6 +67,10 @@ def _status(code: int, headers: dict | None = None):
 def _refused(code: int, message: str):
     """The OpenAI-compatible endpoint wraps its errors in a list."""
     return lambda: httpx2.Response(code, json=[{"error": {"code": code, "message": message}}])
+
+
+def _refused_with(error_code: str, status: int):
+    return lambda: httpx2.Response(status, json={"error": {"message": "x", "code": error_code}})
 
 
 def _connection_error():
@@ -82,10 +87,10 @@ def _piece(text: str | None) -> dict:
     return {"choices": [{"delta": {"content": text}}]}
 
 
-def test_parse_request_and_answer(gemini, api, settings):
+def test_parse_request_and_answer(llm, api):
     api.responses = [_answer('{"title": "T"}')]
-    assert gemini.parse("model", MESSAGES, SessionTitle, "low") == SessionTitle(title="T")
-    assert str(api.requests[0].url) == settings.gemini_base_url + "chat/completions"
+    assert llm.parse("model", MESSAGES, SessionTitle, "low") == SessionTitle(title="T")
+    assert str(api.requests[0].url) == "https://api.example.com/v1/chat/completions"
     assert api.requests[0].headers["Authorization"] == "Bearer test-key"
     body = api.body()
     assert (body["model"], body["messages"], body["temperature"]) == ("model", MESSAGES, 0)
@@ -94,16 +99,16 @@ def test_parse_request_and_answer(gemini, api, settings):
     assert body["response_format"]["json_schema"]["name"] == "SessionTitle"
 
 
-def test_temperature_can_be_raised(gemini, api):
+def test_temperature_can_be_raised(llm, api):
     api.responses = [_answer('{"title": "T"}')]
-    gemini.parse("model", MESSAGES, SessionTitle, None, temperature=0.4)
+    llm.parse("model", MESSAGES, SessionTitle, None, temperature=0.4)
     assert api.body()["temperature"] == 0.4
 
 
-def test_schema_is_strict_on_every_level(gemini, api):
+def test_schema_is_strict_on_every_level(llm, api):
     api.responses = [_answer(None)]
     with pytest.raises(LLMError):
-        gemini.parse("model", MESSAGES, KanjiRecognition, None)
+        llm.parse("model", MESSAGES, KanjiRecognition, None)
     json_schema = api.body()["response_format"]["json_schema"]
     assert json_schema["strict"] is True
     objects = [json_schema["schema"], *json_schema["schema"]["$defs"].values()]
@@ -112,9 +117,9 @@ def test_schema_is_strict_on_every_level(gemini, api):
     assert all(entry["required"] == list(entry["properties"]) for entry in objects)
 
 
-def test_effort_is_omitted_when_not_set(gemini, api):
+def test_effort_is_omitted_when_not_set(llm, api):
     api.responses = [_answer('{"title": "T"}')]
-    gemini.parse("model", MESSAGES, SessionTitle, None)
+    llm.parse("model", MESSAGES, SessionTitle, None)
     assert "reasoning_effort" not in api.body()
 
 
@@ -128,57 +133,117 @@ def test_effort_is_omitted_when_not_set(gemini, api):
         lambda: httpx2.Response(200, text="<html>"),
     ],
 )
-def test_parse_without_usable_answer(gemini, api, answer):
+def test_parse_without_usable_answer(llm, api, answer):
     api.responses = [answer]
     with pytest.raises(LLMError, match="no usable answer"):
-        gemini.parse("model", MESSAGES, SessionTitle, None)
+        llm.parse("model", MESSAGES, SessionTitle, None)
 
 
 @pytest.mark.parametrize(
     ("response", "message", "requests"),
     [
         (_status(429), "quota", MAX_RETRIES + 1),
+        (_refused_with("insufficient_quota", 429), "no credit left", 1),
+        (_refused_with("content_filter", 400), "content filter of Example", 1),
+        (_refused_with("content_policy_violation", 400), "content filter of Example", 1),
         (_status(503), "unavailable", MAX_RETRIES + 1),
-        (_connection_error, "request to the Gemini API failed", MAX_RETRIES + 1),
-        (_status(400), "request to the Gemini API failed", 1),
+        (_connection_error, "request to the Example API failed", MAX_RETRIES + 1),
+        (_status(400), "request to the Example API failed", 1),
         (_refused(400, "Please pass a valid API key"), "API key is not valid", 1),
         (_status(401), "API key is not valid", 1),
         (_status(403), "API key has no access", 1),
         (_refused(404, "models/x is not found for API version v1main"), 'model "model" is not available', 1),
     ],
 )
-def test_errors_are_mapped_and_retried_if_temporary(gemini, api, delays, response, message, requests):
+def test_errors_are_mapped_and_retried_if_temporary(llm, api, delays, response, message, requests):
     api.responses = [response]
     with pytest.raises(LLMError, match=message):
-        gemini.parse("model", MESSAGES, SessionTitle, None)
+        llm.parse("model", MESSAGES, SessionTitle, None)
     assert len(api.requests) == requests
     assert len(delays) == requests - 1
 
 
-def test_retry_succeeds_with_growing_delays(gemini, api, delays):
+@pytest.mark.parametrize("response", [_status(429), _refused_with("insufficient_quota", 429)])
+def test_exhausted_quota_has_its_own_error(llm, api, response):
+    api.responses = [response]
+    with pytest.raises(QuotaError):
+        llm.parse("model", MESSAGES, SessionTitle, None)
+
+
+UNFINISHED = [
+    ({"finish_reason": "length"}, CUT_OFF),
+    ({"finish_reason": "content_filter"}, blocked("Example")),
+    ({"finish_reason": "stop", "refusal": "I cannot help with that."}, REFUSED),
+]
+
+
+def _choice(kind: str, content: str, finish_reason: str, refusal: str | None = None) -> dict:
+    return {"choices": [{kind: {"content": content, "refusal": refusal}, "finish_reason": finish_reason}]}
+
+
+@pytest.mark.parametrize(("values", "message"), UNFINISHED)
+def test_unfinished_answer(llm, api, values, message):
+    api.responses = [lambda: httpx2.Response(200, json=_choice("message", '{"title": "T"}', **values))]
+    with pytest.raises(LLMError) as error:
+        llm.parse("model", MESSAGES, SessionTitle, None)
+    assert str(error.value) == message
+    assert len(api.requests) == 1
+
+
+@pytest.mark.parametrize(("values", "message"), UNFINISHED)
+def test_unfinished_stream(llm, api, values, message):
+    api.responses = [_events(_piece("Hel"), _choice("delta", "lo", **values), "[DONE]")]
+    pieces = []
+    with pytest.raises(LLMError) as error:
+        pieces.extend(llm.stream("model", MESSAGES, None))
+    assert str(error.value) == message
+
+
+def test_finished_stream(llm, api):
+    api.responses = [_events(_piece("Hel"), _choice("delta", "lo", "stop"), "[DONE]")]
+    assert list(llm.stream("model", MESSAGES, None)) == ["Hel", "lo"]
+
+
+def test_nothing_is_sent_without_a_key(api):
+    client = OpenAICompatibleClient(Endpoint("Example", "https://a.b/", None), httpx2.MockTransport(api.handle))
+    with pytest.raises(LLMError, match=NO_API_KEY):
+        client.parse("model", MESSAGES, SessionTitle, None)
+    assert not api.requests
+
+
+def test_endpoint_from_the_settings():
+    endpoint = llm_endpoint(Settings(llm_api_key="secret"))
+    assert (endpoint.label, endpoint.headers) == ("Gemini", {"Authorization": "Bearer secret"})
+    assert endpoint.base_url == "https://generativelanguage.googleapis.com/v1beta/openai/"
+    assert "secret" not in repr(endpoint)
+    other = llm_endpoint(Settings(llm_base_url="http://localhost:8080/v1/"))
+    assert (other.label, other.headers) == ("localhost:8080", None)
+
+
+def test_retry_succeeds_with_growing_delays(llm, api, delays):
     api.responses = [_status(503), _connection_error, _status(503), _answer('{"title": "T"}')]
-    assert gemini.parse("model", MESSAGES, SessionTitle, None).title == "T"
+    assert llm.parse("model", MESSAGES, SessionTitle, None).title == "T"
     assert 0.375 <= delays[0] <= 0.5 < 0.75 <= delays[1] <= 1.0 < 1.5 <= delays[2] <= 2.0
 
 
 @pytest.mark.parametrize(("header", "expected"), [("7", 7), ("59", 59), ("Wed, 21 Oct 2026 07:28:00 GMT", None)])
-def test_retry_after_header(gemini, api, delays, header, expected):
+def test_retry_after_header(llm, api, delays, header, expected):
     api.responses = [_status(429, {"retry-after": header}), _answer('{"title": "T"}')]
-    gemini.parse("model", MESSAGES, SessionTitle, None)
+    llm.parse("model", MESSAGES, SessionTitle, None)
     assert delays == [expected] if expected else delays[0] <= 0.5
 
 
 @pytest.mark.parametrize("waits", [["60"], ["40", "20"]], ids=["one wait", "all waits together"])
-def test_wait_beyond_the_time_limit_fails_at_once(gemini, api, delays, waits):
+def test_wait_beyond_the_time_limit_fails_at_once(llm, api, delays, waits):
     api.responses = [_status(429, {"retry-after": seconds}) for seconds in waits]
     with pytest.raises(LLMError, match="quota"):
-        gemini.parse("model", MESSAGES, SessionTitle, None)
+        llm.parse("model", MESSAGES, SessionTitle, None)
     assert delays == [float(seconds) for seconds in waits[:-1]]
 
 
-def test_attempts_share_the_time_limit(gemini, api):
+def test_attempts_share_the_time_limit(llm, api):
     api.responses = [_status(503, {"retry-after": "20"}), _status(503, {"retry-after": "35"}), _events("[DONE]")]
-    list(gemini.stream("model", MESSAGES, None))
+    list(llm.stream("model", MESSAGES, None))
     first, second, third = (request.extensions["timeout"] for request in api.requests)
     assert (first["connect"], first["read"]) == (10, pytest.approx(60, abs=1))
     assert (second["connect"], second["read"]) == (10, pytest.approx(40, abs=1))
@@ -186,61 +251,61 @@ def test_attempts_share_the_time_limit(gemini, api):
     assert third["read"] == STREAM_PAUSE_SECONDS  # a pause in the answer may last longer than the rest of the limit
 
 
-def test_error_response_that_breaks_off(gemini, api):
+def test_error_response_that_breaks_off(llm, api):
     def broken():
         yield b"["
         raise httpx2.ReadError("connection lost")
 
     api.responses = [lambda: httpx2.Response(400, content=broken())]
-    with pytest.raises(LLMError, match="request to the Gemini API failed"):
-        list(gemini.stream("model", MESSAGES, None))
+    with pytest.raises(LLMError, match="request to the Example API failed"):
+        list(llm.stream("model", MESSAGES, None))
 
 
-def test_errors_do_not_log_the_key(gemini, api, caplog):
+def test_errors_do_not_log_the_key(llm, api, caplog):
     api.responses = [_status(401)]
     with pytest.raises(LLMError):
-        gemini.parse("model", MESSAGES, SessionTitle, None)
+        llm.parse("model", MESSAGES, SessionTitle, None)
     assert "HTTP 401" in caplog.text
     assert "test-key" not in caplog.text
 
 
-def test_stream_yields_content_pieces(gemini, api):
+def test_stream_yields_content_pieces(llm, api):
     api.responses = [
         _events(_piece("Hel"), _piece(None), _piece("lo\u2028漢字"), {"choices": []}, "[DONE]", _piece("x"))
     ]
-    assert list(gemini.stream("model", MESSAGES, "low")) == ["Hel", "lo\u2028漢字"]
+    assert list(llm.stream("model", MESSAGES, "low")) == ["Hel", "lo\u2028漢字"]
     assert api.body() == {"model": "model", "messages": MESSAGES, "stream": True, "reasoning_effort": "low"}
 
 
-def test_stream_retries_before_the_first_piece(gemini, api):
+def test_stream_retries_before_the_first_piece(llm, api):
     api.responses = [_status(503), _events(_piece("ok"), "[DONE]")]
-    assert list(gemini.stream("model", MESSAGES, None)) == ["ok"]
+    assert list(llm.stream("model", MESSAGES, None)) == ["ok"]
 
 
-def test_stream_maps_api_errors(gemini, api):
+def test_stream_maps_api_errors(llm, api):
     api.responses = [_status(503)]
     with pytest.raises(LLMError, match="unavailable"):
-        list(gemini.stream("model", MESSAGES, None))
+        list(llm.stream("model", MESSAGES, None))
 
 
 @pytest.mark.parametrize("broken", [{"error": {"code": 500, "message": "x"}}, "not json"])
-def test_stream_error_after_first_piece(gemini, api, broken):
+def test_stream_error_after_first_piece(llm, api, broken):
     api.responses = [_events(_piece("Hel"), broken)]
-    pieces = gemini.stream("model", MESSAGES, None)
+    pieces = llm.stream("model", MESSAGES, None)
     assert next(pieces) == "Hel"
-    with pytest.raises(LLMError, match="request to the Gemini API failed"):
+    with pytest.raises(LLMError, match="request to the Example API failed"):
         next(pieces)
     assert len(api.requests) == 1
 
 
-def test_stream_rejects_other_content_type(gemini, api):
+def test_stream_rejects_other_content_type(llm, api):
     api.responses = [_answer("Hi")]
     with pytest.raises(LLMError):
-        list(gemini.stream("model", MESSAGES, None))
+        list(llm.stream("model", MESSAGES, None))
 
 
 @pytest.fixture
-def silent_server(settings, monkeypatch):
+def silent_server(monkeypatch):
     """A client with short time limits. The server sends `chunks` and then nothing more. Returns the requests, too."""
     release = threading.Event()
     requests: list[str] = []
@@ -260,13 +325,12 @@ def silent_server(settings, monkeypatch):
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    monkeypatch.setattr(transport_module, "TIME_LIMIT_SECONDS", 1.2)
     monkeypatch.setattr(transport_module, "STREAM_PAUSE_SECONDS", 1.7)
 
-    def client(*chunks: bytes) -> tuple[GeminiClient, list[str]]:
+    def client(*chunks: bytes) -> tuple[OpenAICompatibleClient, list[str]]:
         Handler.chunks = chunks
         address = f"http://127.0.0.1:{server.server_port}/"
-        return GeminiClient(replace(settings, gemini_base_url=address)), requests
+        return OpenAICompatibleClient(Endpoint("Example", address, {}, time_limit=1.2)), requests
 
     yield client
     release.set()
@@ -277,7 +341,7 @@ def silent_server(settings, monkeypatch):
 def test_no_answer_within_the_time_limit(silent_server):
     client, requests = silent_server()
     start = time.monotonic()
-    with pytest.raises(LLMError, match=NO_ANSWER):
+    with pytest.raises(LLMError, match=no_answer("Example")):
         client.parse("model", MESSAGES, SessionTitle, None)
     assert 1 <= time.monotonic() - start < 1.6
     assert len(requests) == 1
@@ -289,7 +353,7 @@ def test_stream_that_stops(silent_server):
     pieces = client.stream("model", MESSAGES, None)
     assert next(pieces) == "Hel"
     start = time.monotonic()
-    with pytest.raises(LLMError, match=NO_ANSWER):
+    with pytest.raises(LLMError, match=no_answer("Example")):
         next(pieces)
     assert 1.5 <= time.monotonic() - start < 3  # longer than the time limit
     assert len(requests) == 1

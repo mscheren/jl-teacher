@@ -10,7 +10,7 @@ ENV_EXAMPLE = dotenv_values(PROJECT_ROOT / ".env.example")
 
 @pytest.fixture
 def env_file(tmp_path, monkeypatch) -> Path:
-    for name in ENV_EXAMPLE:
+    for name in {*ENV_EXAMPLE, *OLD_NAMES}:
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
     path.write_text("", encoding="utf-8")
@@ -18,7 +18,7 @@ def env_file(tmp_path, monkeypatch) -> Path:
 
 
 def test_defaults(env_file, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "key")
+    monkeypatch.setenv("LLM_API_KEY", "key")
     settings = load_settings(env_file)
     assert settings.model_recognition == "gemini-3.5-flash-lite"
     assert settings.reasoning_effort_recognition == "medium"
@@ -33,6 +33,9 @@ def test_defaults(env_file, monkeypatch):
     assert (settings.dictionary_timeout_seconds, settings.dictionary_max_kanji) == (10, 100)
 
 
+OLD_NAMES = {"GEMINI_BASE_URL"} | {f"GEMINI_{name[4:]}" for name in ENV_EXAMPLE if name.startswith("LLM_MODEL_")}
+
+
 def test_env_example_contains_all_settings_with_their_defaults():
     class Recorder(dict):
         names = set()
@@ -41,30 +44,30 @@ def test_env_example_contains_all_settings_with_their_defaults():
             self.names.add(name)
             return super().get(name, default)
 
-    settings = settings_from_mapping(Recorder({**ENV_EXAMPLE, "GEMINI_API_KEY": "key"}))
-    assert settings == Settings("key") == settings_from_mapping({"GEMINI_API_KEY": "key"})
-    assert Recorder.names == ENV_EXAMPLE.keys()
+    settings = settings_from_mapping(Recorder({**ENV_EXAMPLE, "LLM_API_KEY": "key"}))
+    assert settings == Settings("key", speech_api_key="key") == settings_from_mapping({"LLM_API_KEY": "key"})
+    assert Recorder.names - OLD_NAMES == ENV_EXAMPLE.keys()
 
 
 def test_jotoba_url_trailing_slash_is_removed(env_file, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "key")
+    monkeypatch.setenv("LLM_API_KEY", "key")
     monkeypatch.setenv("JOTOBA_BASE_URL", "http://localhost:8080/")
     assert load_settings(env_file).jotoba_base_url == "http://localhost:8080"
 
 
 @pytest.mark.parametrize("address", ["http://localhost:8080/v1", "http://localhost:8080/v1/"])
-def test_gemini_url_ends_with_a_slash(address):
-    settings = settings_from_mapping({"GEMINI_API_KEY": "key", "GEMINI_BASE_URL": address})
-    assert settings.gemini_base_url == "http://localhost:8080/v1/"
+def test_llm_url_ends_with_a_slash(address):
+    settings = settings_from_mapping({"LLM_API_KEY": "key", "LLM_BASE_URL": address})
+    assert settings.llm_base_url == "http://localhost:8080/v1/"
 
 
 def test_values_from_env_file(env_file):
     env_file.write_text(
-        "GEMINI_API_KEY=abc\nDB_PATH=/srv/kanji/x.db\nREASONING_EFFORT_CHAT=\nMAX_UPLOAD_MB=3\nGEMINI_MODEL_CHAT=m\n",
+        "LLM_API_KEY=abc\nDB_PATH=/srv/kanji/x.db\nREASONING_EFFORT_CHAT=\nMAX_UPLOAD_MB=3\nLLM_MODEL_CHAT=m\n",
         encoding="utf-8",
     )
     settings = load_settings(env_file)
-    assert settings.gemini_api_key == "abc"
+    assert settings.llm_api_key == "abc"
     assert settings.db_path == Path("/srv/kanji/x.db")
     assert settings.reasoning_effort_chat is None
     assert settings.max_upload_mb == 3
@@ -83,12 +86,12 @@ def test_missing_api_key(env_file):
         ("REASONING_EFFORT_RECOGNITION", "extreme", "REASONING_EFFORT_RECOGNITION"),
         ("JOTOBA_BASE_URL", "jotoba.de", "JOTOBA_BASE_URL"),
         ("GEMINI_NATIVE_BASE_URL", "", "GEMINI_NATIVE_BASE_URL"),
-        ("GEMINI_BASE_URL", "generativelanguage.googleapis.com", "GEMINI_BASE_URL"),
-        ("GEMINI_BASE_URL", "", "GEMINI_BASE_URL"),
-        ("GEMINI_MODEL_RECOGNITION", "", "GEMINI_MODEL_RECOGNITION"),
-        ("GEMINI_MODEL_CHAT", " ", "GEMINI_MODEL_CHAT"),
-        ("GEMINI_MODEL_CORRECTION", "", "GEMINI_MODEL_CORRECTION"),
-        ("GEMINI_MODEL_CONVERSATION", "", "GEMINI_MODEL_CONVERSATION"),
+        ("LLM_BASE_URL", "generativelanguage.googleapis.com", "LLM_BASE_URL"),
+        ("LLM_BASE_URL", "", "LLM_BASE_URL"),
+        ("LLM_MODEL_RECOGNITION", "", "LLM_MODEL_RECOGNITION"),
+        ("LLM_MODEL_CHAT", " ", "LLM_MODEL_CHAT"),
+        ("LLM_MODEL_CORRECTION", "", "LLM_MODEL_CORRECTION"),
+        ("LLM_MODEL_CONVERSATION", "", "LLM_MODEL_CONVERSATION"),
         ("GEMINI_MODEL_TRANSCRIPTION", "", "GEMINI_MODEL_TRANSCRIPTION"),
         ("DB_PATH", " ", "DB_PATH"),
         ("MAX_RECORDING_MB", "0", "positive"),
@@ -96,16 +99,16 @@ def test_missing_api_key(env_file):
     ],
 )
 def test_invalid_values(env_file, monkeypatch, name, value, message):
-    monkeypatch.setenv("GEMINI_API_KEY", "key")
+    monkeypatch.setenv("LLM_API_KEY", "key")
     monkeypatch.setenv(name, value)
     with pytest.raises(ConfigError, match=message):
         load_settings(env_file)
 
 
 def test_settings_from_mapping_ignores_the_environment(monkeypatch):
-    monkeypatch.setenv("GEMINI_MODEL_CHAT", "from-environment")
+    monkeypatch.setenv("LLM_MODEL_CHAT", "from-environment")
     cookie_value = "abc-123"
-    settings = settings_from_mapping({"GEMINI_API_KEY": "key", "DB_PATH": "/data/app.db"}, access_token=cookie_value)
+    settings = settings_from_mapping({"LLM_API_KEY": "key", "DB_PATH": "/data/app.db"}, access_token=cookie_value)
     assert settings.model_chat == "gemini-3.5-flash-lite"
     assert settings.db_path == Path("/data/app.db")
     assert settings.access_token == cookie_value
@@ -113,9 +116,36 @@ def test_settings_from_mapping_ignores_the_environment(monkeypatch):
 
 
 def test_no_access_token_from_env(env_file, monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "key")
+    monkeypatch.setenv("LLM_API_KEY", "key")
     assert load_settings(env_file).access_token is None
 
 
 def test_api_key_is_not_in_the_representation():
-    assert "key-value" not in repr(Settings(gemini_api_key="key-value"))
+    assert "key-value" not in repr(Settings(llm_api_key="key-value"))
+
+
+def test_names_of_version_1_0_are_still_valid():
+    settings = settings_from_mapping(
+        {"GEMINI_API_KEY": "key", "GEMINI_BASE_URL": "http://localhost:8080/v1", "GEMINI_MODEL_CHAT": "m"}
+    )
+    assert (settings.llm_api_key, settings.speech_api_key) == ("key", "key")
+    assert (settings.llm_base_url, settings.model_chat) == ("http://localhost:8080/v1/", "m")
+    assert settings_from_mapping({"GEMINI_MODEL_CHAT": "old", "LLM_MODEL_CHAT": "new"}).model_chat == "new"
+    with pytest.raises(ConfigError, match="GEMINI_MODEL_CHAT"):
+        settings_from_mapping({"GEMINI_MODEL_CHAT": ""})
+
+
+@pytest.mark.parametrize(
+    ("values", "llm_key", "speech_key"),
+    [
+        ({"LLM_API_KEY": "a"}, "a", "a"),
+        ({"LLM_API_KEY": "", "GEMINI_API_KEY": "g"}, "g", "g"),
+        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g"}, "a", "g"),
+        ({"LLM_API_KEY": "a", "LLM_BASE_URL": "https://example.com"}, "a", ""),
+        ({"GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "", "g"),
+        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "a", "g"),
+    ],
+)
+def test_no_key_is_sent_to_another_provider(values, llm_key, speech_key):
+    settings = settings_from_mapping(values)
+    assert (settings.llm_api_key, settings.speech_api_key) == (llm_key, speech_key)

@@ -1,4 +1,4 @@
-"""Text correction: Gemini call, checks of the answer, and storing the result."""
+"""Text correction: request to the model, checks of the answer, and storing the result."""
 
 import logging
 import sqlite3
@@ -79,7 +79,7 @@ def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionRes
 
     Raises:
         NotJapaneseError: If the text is not Japanese.
-        LLMError: If the Gemini call fails or both answers are unusable.
+        LLMError: If the request to the model fails or both answers are unusable.
     """
     if not contains_japanese(text):
         raise NotJapaneseError(NOT_JAPANESE)
@@ -104,7 +104,7 @@ def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionRes
             logger.info("Second correction: %s", second_fit.name)
             result = second if second_fit >= fit else result
     if result is None:
-        logger.error("Gemini returned no usable correction twice (model %s)", model)
+        logger.error("The model returned no usable correction twice (%s)", model)
         raise LLMError(UNUSABLE)
     return result
 

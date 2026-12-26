@@ -57,17 +57,17 @@ def test_changes_apply_at_once_and_after_a_restart(client, used, settings):
     assert state["llm"]["chat"] == {"model": "other", "effort": ""}
     assert KEY not in response.get_data(as_text=True) + client.get("/api/settings").get_data(as_text=True)
     for result in (used(), create_app(settings).extensions[RUNTIME_KEY].current().settings):
-        assert (result.gemini_api_key, result.model_chat, result.model_correction) == (KEY, "other", "all")
+        assert (result.llm_api_key, result.model_chat, result.model_correction) == (KEY, "other", "all")
         assert result.reasoning_effort_chat is None
 
 
 def test_key_is_kept_until_it_is_removed(client, used):
     _put(client, api_key=KEY)
     _put(client, llm={"model": "m"})
-    assert used().gemini_api_key == KEY
+    assert used().llm_api_key == KEY
     state = _put(client, api_key="").get_json()
     assert (state["key_source"], state["llm"]) == ("env", NOTHING)
-    assert (used().gemini_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
+    assert (used().llm_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
 
 
 @pytest.mark.parametrize(
@@ -105,7 +105,7 @@ def test_failed_write_restores_the_key(client, used, folder, monkeypatch):
     monkeypatch.setattr(SettingsStore, "save", fail)
     response = _put(client, api_key=KEY)
     assert (response.status_code, response.get_json()) == (500, {"error": "Disk full"})
-    assert used().gemini_api_key == "old-key"
+    assert used().llm_api_key == "old-key"
     assert KEY not in (folder / "secrets.json").read_text(encoding="utf-8")
 
 
@@ -154,6 +154,6 @@ def test_foreign_host_name_on_this_computer_has_no_access(app, client):
 
 def test_page_asks_for_the_setup_only_without_a_key(client, settings):
     assert "data-needs-setup" not in client.get("/").get_data(as_text=True)
-    other = create_app(replace(settings, gemini_api_key="")).test_client()
+    other = create_app(replace(settings, llm_api_key="", speech_api_key="")).test_client()
     assert "data-needs-setup" in other.get("/").get_data(as_text=True)
     assert "data-needs-setup" not in other.get("/", environ_base={"REMOTE_ADDR": "192.168.1.7"}).get_data(as_text=True)

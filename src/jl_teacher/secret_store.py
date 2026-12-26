@@ -3,11 +3,11 @@
 import threading
 from pathlib import Path
 from typing import Protocol
-from urllib.parse import urlsplit
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError
 
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
+from jl_teacher.urls import host
 
 FILE_NAME = "secrets.json"
 
@@ -17,7 +17,7 @@ _SECRETS = TypeAdapter(dict[str, str], config=ConfigDict(hide_input_in_errors=Tr
 
 def llm_key_name(base_url: str) -> str:
     """Name of the API key for an endpoint. It contains the host, so a key is never sent to another server."""
-    return f"llm_api_key@{urlsplit(base_url).netloc.lower()}"
+    return f"llm_api_key@{host(base_url)}"
 
 
 class SecretStore(Protocol):

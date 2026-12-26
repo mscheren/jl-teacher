@@ -32,7 +32,7 @@ def without_key(monkeypatch) -> None:
     """The app has no API key. To be requested before `app_url`."""
 
     def create(settings, *clients):
-        return create_app(replace(settings, gemini_api_key=""), *clients)
+        return create_app(replace(settings, llm_api_key="", speech_api_key=""), *clients)
 
     monkeypatch.setattr("tests.conftest.create_app", create)
 
@@ -66,7 +66,7 @@ def test_save_and_reset(opened: Page, used):
     chat.get_by_label("Reasoning effort").select_option("Off (for models that reject it)")
     opened.get_by_role("button", name="Save").click()
     _status(opened, "Saved.")
-    assert (used().gemini_api_key, used().model_correction, used().model_chat) == ("new-key", "all", "other")
+    assert (used().llm_api_key, used().model_correction, used().model_chat) == ("new-key", "all", "other")
     assert used().reasoning_effort_chat is None
 
     opened.reload()
@@ -78,7 +78,7 @@ def test_save_and_reset(opened: Page, used):
     opened.once("dialog", lambda dialog: dialog.accept())
     opened.get_by_role("button", name="Reset").click()
     _status(opened, "The stored settings were removed.")
-    assert (used().gemini_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
+    assert (used().llm_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
 
 
 def test_error_is_shown_at_the_field(opened: Page, used):
@@ -118,7 +118,7 @@ def test_keyboard(opened: Page, used):
     expect(opened.get_by_role("group", name="Recognition of images").get_by_label("Model")).to_be_focused()
     opened.keyboard.press("Enter")
     _status(opened, "Saved.")
-    assert (used().gemini_api_key, used().model_chat) == ("typed-key", "typed-model")
+    assert (used().llm_api_key, used().model_chat) == ("typed-key", "typed-model")
     expect(opened.locator("#settings-status")).to_be_in_viewport()
     expect(opened.get_by_role("button", name="Save")).to_be_focused()
     expect(opened.locator("details")).to_have_attribute("open", "")

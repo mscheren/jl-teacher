@@ -27,7 +27,7 @@ def _client(handler_or_transport, **settings) -> JotobaClient:
     transport = handler_or_transport
     if not isinstance(transport, httpx2.BaseTransport):
         transport = httpx2.MockTransport(handler_or_transport)
-    return JotobaClient(Settings(gemini_api_key="k", **settings), transport=transport)
+    return JotobaClient(Settings(llm_api_key="k", **settings), transport=transport)
 
 
 def test_lookup_batches_deduplicates_and_ignores_non_kanji():

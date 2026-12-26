@@ -19,7 +19,8 @@ uv sync
 ```
 
 The app asks for the API key at the first start, see [Settings](#settings). Alternatively set it in a file:
-`cp .env.example .env`, then set `GEMINI_API_KEY`. `.env.example` describes all settings and contains their defaults.
+`cp .env.example .env`, then set `LLM_API_KEY`. `.env.example` describes all settings and contains their defaults.
+The names `GEMINI_API_KEY`, `GEMINI_BASE_URL` and `GEMINI_MODEL_*` of older versions stay valid.
 
 ## Run
 
@@ -33,7 +34,8 @@ Open <http://127.0.0.1:5001>. All sessions with their images and chat messages a
 
 The app accepts only requests for `localhost` and `127.0.0.1`. To use it from another device, start it with
 `uv run jl-teacher --host 0.0.0.0`. **It has no login: everyone in the network can then read, change and delete your
-sessions and use your Gemini quota.** Do this only in a network you trust. `flask run --host` does not work for this.
+sessions and use the quota of your API key.** Do this only in a network you trust. `flask run --host` does not work for
+this.
 
 An update of the app can change the structure of the database. The app then first copies it to `app.db.bak` in the
 same folder, which replaces the last copy. To go back to an older version of the app, stop the app, delete
@@ -49,7 +51,7 @@ then lost.
 - **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the key in plain
   text and can only be read by your user account. On Windows the permissions of the folder apply instead. Neither file
   is part of the export.
-- **Key and address**: the key is only used for the host for which it was entered. If `GEMINI_BASE_URL` changes to
+- **Key and address**: the key is only used for the host for which it was entered. If `LLM_BASE_URL` changes to
   another host, the key has to be entered again.
 - **Android**: the key is encrypted with the Android Keystore instead of being stored in `secrets.json`.
 - **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
@@ -165,7 +167,7 @@ uv run pytest                      # unit and integration tests with coverage (f
 RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against Gemini, Jotoba and Edge TTS
 uv run pytest -m e2e --no-cov      # browser tests (Playwright, headless Chromium, fake LLM, no API calls)
 uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sample images in tests/fixtures
-uv run python -m scripts.evaluate_prompts   # compare answers of Gemini with expected results, see below
+uv run python -m scripts.evaluate_prompts   # compare answers of the model with expected results, see below
 uv run ruff format && uv run ruff check
 uv run mypy src tests && uv run pylint src && uv run bandit -c pyproject.toml -r src
 corepack pnpm check                # JavaScript: Biome and the types in the comments (tsc)
@@ -193,7 +195,7 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
 
 - A run takes at least one request per sample from the quota of the API key. It stops when the quota is exhausted.
 - Answers vary. `--repeat 3` sends every sample three times.
-- The time per request includes retries if Gemini is overloaded.
+- The time per request includes retries if the API is overloaded.
 - Nothing is stored in the database.
 
 ### Adding a Function
@@ -264,7 +266,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
-| `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
+| `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, speech to text with Gemini Transcribe |
 | `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, titles, chat, settings |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |

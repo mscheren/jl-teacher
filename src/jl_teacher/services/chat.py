@@ -138,7 +138,7 @@ def stream_reply(
     """Stream the assistant's answer to the latest user message.
 
     Raises:
-        LLMError: If the Gemini call fails.
+        LLMError: If the request to the model fails.
         ValueError: If sessions of this kind take no questions.
     """
     model, effort = settings.model_chat, settings.reasoning_effort_chat

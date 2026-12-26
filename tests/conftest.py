@@ -19,7 +19,8 @@ FIXTURES = Path(__file__).parent / "fixtures"
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(
-        gemini_api_key="test-key",
+        llm_api_key="test-key",
+        speech_api_key="test-key",
         db_path=tmp_path / "app.db",
         max_upload_mb=1,
         max_recording_mb=1,

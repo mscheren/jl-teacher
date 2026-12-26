@@ -3,12 +3,12 @@
 import pytest
 
 from jl_teacher.config import Settings
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
 from scripts import evaluate_prompts
-from scripts.evaluate_prompts import FUNCTIONS, QUOTA_EXHAUSTED, evaluate, main, with_options
+from scripts.evaluate_prompts import FUNCTIONS, evaluate, main, with_options
 from scripts.evaluation_checks import FIXTURES, check_conversation, check_correction, check_image
 from scripts.evaluation_samples import (
     CORRECTIONS,
@@ -20,7 +20,7 @@ from scripts.evaluation_samples import (
 )
 from tests.fakes import FakeLLMClient, clean_correction, conversation_turn, no_kanji_recognition, not_japanese
 
-SETTINGS = Settings(gemini_api_key="test")
+SETTINGS = Settings(llm_api_key="test")
 TEXT = "昨日は行かないでした。犬が好きです。"
 SAMPLE = CorrectionSample("past", TEXT, (Mistake("行かないでした", ("行きませんでした", "行かなかった")),))
 
@@ -144,7 +144,7 @@ class ExhaustedClient(FakeLLMClient):
 
     def parse(self, *args, **kwargs):
         if len(self.calls) == 3:
-            raise LLMError(QUOTA_EXHAUSTED)
+            raise QuotaError("exhausted")
         return super().parse(*args, **kwargs)
 
 
@@ -197,4 +197,4 @@ def test_nothing_is_sent_without_a_key(monkeypatch, capsys):
     monkeypatch.setattr(evaluate_prompts, "load_settings", Settings)
     assert main([]) == 0
     assert main(["--yes"]) == 2
-    assert "GEMINI_API_KEY is not set" in capsys.readouterr().err
+    assert "LLM_API_KEY is not set" in capsys.readouterr().err

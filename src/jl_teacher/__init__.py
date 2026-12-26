@@ -7,7 +7,7 @@ from flask import Flask
 from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
-from jl_teacher.llm.client import GeminiClient, LLMClient
+from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.secret_store import FileSecretStore, SecretStore
 from jl_teacher.services.settings import SettingsService
@@ -43,7 +43,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
 
     Args:
         settings: Defaults to `load_settings()` (reads .env). Values stored in the UI take precedence.
-        llm: Defaults to the Gemini client; tests pass a fake.
+        llm: Defaults to the client for the endpoint in the settings; tests pass a fake.
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
         transcriber: Defaults to Gemini Transcribe; tests pass a fake.
@@ -61,7 +61,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     def build_runtime(current: Settings) -> Runtime:
         return Runtime(
             settings=current,
-            llm=llm or GeminiClient(current),
+            llm=llm or OpenAICompatibleClient(llm_endpoint(current)),
             transcriber=transcriber or GeminiTranscriber(current),
             dictionary=dictionary or JotobaClient(current),
         )
