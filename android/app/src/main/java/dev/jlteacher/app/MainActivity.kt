@@ -2,6 +2,7 @@ package dev.jlteacher.app
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
@@ -52,6 +53,13 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(FRAGMENT, web.url?.substringAfter('#', ""))
+    }
+
+    /** The theme of the system changed: the page stays open and follows it (static/js/theme.js). */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()  // colour of the system bar icons
+        window.setBackgroundDrawableResource(R.color.panel)
     }
 
     /** Another app covers this one: the page stops recording and playing (static/js/shell.js). */

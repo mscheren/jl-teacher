@@ -17,19 +17,23 @@ export function initTransfer(onImported) {
   const button = $("import-sessions");
   const input = /** @type {HTMLInputElement} */ ($("file-import"));
   const status = $("import-status");
+  const report = (text) => {
+    status.textContent = text;
+    status.scrollIntoView({ block: "nearest" });  // below the visible area on phones
+  };
   button.addEventListener("click", () => input.click());
   input.addEventListener("change", async () => {
     const [file] = input.files;
     input.value = "";  // the same file can be chosen again
     if (!file) return;
     button.toggleAttribute("disabled", true);
-    status.textContent = "Importing...";
+    report("Importing...");
     try {
       const result = await importSessions(file);
-      status.textContent = summary(result);
+      report(summary(result));
       onImported();
     } catch (error) {
-      status.textContent = error.message;
+      report(error.message);
     } finally {
       button.toggleAttribute("disabled", false);
     }

@@ -43,11 +43,13 @@ def test_export_and_import(page: Page, export):
 
 
 def test_invalid_file(page: Page, app_url, tmp_path):
+    page.set_viewport_size({"width": 412, "height": 700})  # the message is below the visible area
     path = tmp_path / "notes.txt"
     path.write_text("no database", encoding="utf-8")
     page.goto(app_url)
     _import(page, path)
     expect(page.locator("#import-status")).to_contain_text("not an export of JL Teacher")
+    expect(page.locator("#import-status")).to_be_in_viewport(ratio=1)
     expect(page.get_by_role("button", name="Import sessions")).to_be_enabled()
 
 

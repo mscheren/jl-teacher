@@ -30,15 +30,16 @@ class SettingsStore(context: Context) {
         get() = preferences.getString(MODEL, "").orEmpty()
         set(value) = preferences.edit { putString(MODEL, value) }
 
-    /** Reasoning effort for the image recognition, one of [EFFORTS]. */
+    /** Reasoning effort for the image recognition, one of [EFFORTS], or [NO_EFFORT] for all functions. */
     var effort: String
         get() = preferences.getString(EFFORT, DEFAULT_EFFORT) ?: DEFAULT_EFFORT
         set(value) = preferences.edit { putString(EFFORT, value) }
 
     /** Values for `options` of jl_teacher.mobile.start(), keys as in .env.example. */
     fun options(): Map<String, String> = buildMap {
-        put("REASONING_EFFORT_RECOGNITION", effort)
-        if (model.isNotEmpty()) MODEL_SETTINGS.forEach { put(it, model) }
+        if (effort == NO_EFFORT) FUNCTIONS.forEach { put("REASONING_EFFORT_$it", "") }
+        else put("REASONING_EFFORT_RECOGNITION", effort)
+        if (model.isNotEmpty()) FUNCTIONS.forEach { put("GEMINI_MODEL_$it", model) }
     }
 
     private fun encrypt(plain: String): String {
@@ -71,8 +72,8 @@ class SettingsStore(context: Context) {
 
     companion object {
         val EFFORTS = listOf("low", "medium", "high")
-        private val MODEL_SETTINGS =
-            listOf("RECOGNITION", "CHAT", "CORRECTION", "CONVERSATION").map { "GEMINI_MODEL_$it" }
+        const val NO_EFFORT = "off"  // for models that reject the option
+        private val FUNCTIONS = listOf("RECOGNITION", "CHAT", "CORRECTION", "CONVERSATION")
         private const val DEFAULT_EFFORT = "medium"
         private const val API_KEY = "api_key"
         private const val MODEL = "model"

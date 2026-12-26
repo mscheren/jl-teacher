@@ -103,8 +103,9 @@ uv run --with fonttools python scripts/make_android_icon.py --font-dir <director
 - **Phone or emulator with adb:** `~/Android/Sdk/platform-tools/adb install -r <apk>`
 
 On the first start the app asks for the Gemini API key. The settings are reachable later through "Settings" at the
-bottom of the drawer: key, model for everything except the speech recognition, and reasoning effort for images. At
-the first recording Android asks for the microphone permission. The first start after an install or update takes about
+bottom of the drawer: key, model for everything except the speech recognition, and reasoning effort for images.
+"off" switches the reasoning effort off for all functions, for models that reject this option. At the first
+recording Android asks for the microphone permission. The first start after an install or update takes about
 15 seconds.
 
 Before you give the APK to others, see [Gemini Quotas and Terms](../README.md#gemini-quotas-and-terms).

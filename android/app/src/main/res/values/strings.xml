@@ -8,7 +8,7 @@
     <string name="api_key_missing">Please enter your Gemini API key.</string>
     <string name="model">Model</string>
     <string name="model_hint">Empty: default model</string>
-    <string name="effort">Reasoning effort for images</string>
+    <string name="effort">Reasoning effort for images (\"off\" applies to all functions)</string>
     <string name="save">Save</string>
     <string name="no_camera">No camera app found.</string>
     <string name="export_saved">Sessions exported.</string>

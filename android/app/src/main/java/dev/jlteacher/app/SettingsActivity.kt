@@ -22,10 +22,11 @@ class SettingsActivity : ComponentActivity() {
         val effort = findViewById<Spinner>(R.id.effort)
         // The stored key is never shown again
         if (store.apiKey != null) key.setHint(R.string.api_key_saved)
-        effort.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, SettingsStore.EFFORTS)
+        val efforts = listOf(SettingsStore.NO_EFFORT) + SettingsStore.EFFORTS
+        effort.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, efforts)
         if (savedInstanceState == null) {
             model.setText(store.model)
-            effort.setSelection(SettingsStore.EFFORTS.indexOf(store.effort))
+            effort.setSelection(efforts.indexOf(store.effort))
         }
 
         findViewById<Button>(R.id.save).setOnClickListener {
