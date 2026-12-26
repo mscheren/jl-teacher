@@ -271,5 +271,5 @@ def test_unexpected_error_returns_json(app, client, monkeypatch):
     assert response.get_json() == {"error": "An unexpected error occurred."}
 
 
-def test_desktop_page_has_no_settings_link(client):
-    assert "sidebar-settings" not in client.get("/").get_data(as_text=True)
+def test_settings_link_leads_to_the_settings_page(client):
+    assert '<a href="#/settings" id="settings-link"' in client.get("/").get_data(as_text=True)

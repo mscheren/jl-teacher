@@ -31,17 +31,19 @@ async function request(method, url, body, { id, signal } = {}) {
     options.body = JSON.stringify(body);
   }
   const response = await connected(fetch(url, options), NOT_REACHABLE, signal);
-  if (!response.ok) throw new Error(await errorMessage(response));
+  if (!response.ok) throw await responseError(response);
   return response.status === 204 ? null : response;
 }
 
-async function errorMessage(response) {
+/** The error of the API. `cause` contains the messages for single fields, if there are any. */
+async function responseError(response) {
+  let data = {};
   try {
-    const data = await response.json();
-    return data.error || `Request failed (${response.status}).`;
+    data = await response.json();
   } catch {
-    return `Request failed (${response.status}).`;
+    // no JSON, for example from a proxy
   }
+  return new Error(data.error || `Request failed (${response.status}).`, { cause: data.fields });
 }
 
 export async function listSessions(kind) {
@@ -67,6 +69,24 @@ export async function deleteSession(id) {
 /** Add the sessions of an exported file. Resolves with {added, skipped}, the numbers of sessions. */
 export async function importSessions(file) {
   return (await request("POST", "/api/import", file)).json();
+}
+
+/** The settings from the UI and the values that apply without them, see SettingsState in services/settings.py. */
+export async function getSettings() {
+  return (await request("GET", "/api/settings")).json();
+}
+
+/**
+ * Store settings, all or none. On invalid values the error has the messages by field name in `cause`.
+ * @param {{llm: Object|null, api_key: string|null}} update - See SettingsUpdate in services/settings.py.
+ */
+export async function saveSettings(update) {
+  return (await request("PUT", "/api/settings", update)).json();
+}
+
+/** Give up stored settings that cannot be read. */
+export async function discardSettings() {
+  return (await request("POST", "/api/settings/discard")).json();
 }
 
 /** Cancel a request to the model. Returns false if its result is already stored. */

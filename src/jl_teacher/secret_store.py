@@ -3,16 +3,21 @@
 import threading
 from pathlib import Path
 from typing import Protocol
+from urllib.parse import urlsplit
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError
 
-from jl_teacher.files import StoreError, read_private, write_private
+from jl_teacher.files import StoreError, read_private, set_aside, write_private
 
 FILE_NAME = "secrets.json"
-LLM_API_KEY = "llm_api_key"
 
 # without the option, the messages of pydantic and therefore the logs contain the secrets
 _SECRETS = TypeAdapter(dict[str, str], config=ConfigDict(hide_input_in_errors=True))
+
+
+def llm_key_name(base_url: str) -> str:
+    """Name of the API key for an endpoint. It contains the host, so a key is never sent to another server."""
+    return f"llm_api_key@{urlsplit(base_url).netloc.lower()}"
 
 
 class SecretStore(Protocol):
@@ -26,6 +31,9 @@ class SecretStore(Protocol):
 
     def delete(self, name: str) -> None:
         """Remove the secret, if it is set."""
+
+    def discard(self) -> None:
+        """Start with an empty store if the present one is not usable."""
 
 
 class FileSecretStore:
@@ -62,3 +70,11 @@ class FileSecretStore:
             secrets = self._load()
             if secrets.pop(name, None) is not None:
                 self._save(secrets)
+
+    def discard(self) -> None:
+        """See SecretStore. The unusable file is set aside."""
+        with self._lock:
+            try:
+                self._load()
+            except StoreError:
+                set_aside(self._path)

@@ -45,12 +45,14 @@ def test_running_answer_keeps_its_settings(settings):
         clients.append(RecordingClient())
         return Runtime(current, clients[-1], FakeTranscriber(), FakeDictionary())
 
-    holder = RuntimeHolder(replace(settings, model_chat="old"), build)
+    used = [replace(settings, model_chat="old")]
+    holder = RuntimeHolder(lambda: used[-1], build)
     app.extensions[RUNTIME_KEY] = holder
 
     def change_settings():
         if len(clients) == 1:
-            holder.replace(replace(settings, model_chat="new"))
+            used.append(replace(settings, model_chat="new"))
+            holder.replace()
 
     clients[0].on_piece = change_settings
     client = app.test_client()
@@ -63,15 +65,18 @@ def test_running_answer_keeps_its_settings(settings):
 
 
 def test_failed_replacement_keeps_the_runtime(settings):
+    used = [settings]
+
     def build(current):
         if current.model_chat == "broken":
             raise ValueError
         return Runtime(current, FakeLLMClient(), FakeTranscriber(), FakeDictionary())
 
-    holder = RuntimeHolder(settings, build)
+    holder = RuntimeHolder(lambda: used[-1], build)
     before = holder.current()
+    used.append(replace(settings, model_chat="broken"))
     with pytest.raises(ValueError):
-        holder.replace(replace(settings, model_chat="broken"))
+        holder.replace()
     assert holder.current() is before
 
 

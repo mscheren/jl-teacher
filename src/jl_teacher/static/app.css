@@ -85,6 +85,14 @@ body.resizing { cursor: col-resize; user-select: none; }
 .feature-item:hover { background: var(--bg); }
 .feature-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .session-list { overflow-y: auto; flex: 1; padding: 8px; }
+.sidebar-settings {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: auto 16px calc(12px + env(safe-area-inset-bottom));
+  text-decoration: none;
+}
+.sidebar-settings[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
 .session-item {
   display: flex;
   align-items: center;
@@ -157,6 +165,36 @@ body.resizing { cursor: col-resize; user-select: none; }
 .feature-card p { margin: 0; color: var(--muted); }
 .transfer { margin-top: 32px; }
 .transfer .button { display: inline-flex; align-items: center; margin: 4px; text-decoration: none; }
+
+/* Settings page and form fields (static/js/form.js) */
+.settings-page { max-width: 640px; margin: 0 auto; }
+.settings-form { display: flex; flex-direction: column; gap: 18px; }
+.settings-form p { margin: 0; }
+.settings-form summary { cursor: pointer; }
+.settings-form a { color: var(--accent-text); }
+.settings-function {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 12px 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.settings-function legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 600; }
+.settings-buttons { display: flex; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field input, .field select {
+  width: 100%;
+  font: inherit;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+}
+.field [aria-invalid="true"] { border-color: var(--accent); }
+.field .form-error:empty { display: none; }
 
 /* Dropzone */
 .dropzone {

@@ -8,7 +8,10 @@ from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
-from jl_teacher.runtime import Runtime, RuntimeHolder, with_stored
+from jl_teacher.runtime import Runtime, RuntimeHolder
+from jl_teacher.secret_store import FileSecretStore
+from jl_teacher.services.settings import SettingsService
+from jl_teacher.settings_store import SettingsStore
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
 from jl_teacher.web import (
@@ -23,9 +26,9 @@ from jl_teacher.web import (
     speech,
     transfer,
 )
+from jl_teacher.web import settings as settings_api
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
-LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
 def create_app(
@@ -49,7 +52,9 @@ def create_app(
         MigrationError: If the database cannot be used.
     """
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    settings = with_stored(settings or load_settings())
+    settings = settings or load_settings()
+    folder = settings.db_path.parent
+    service = SettingsService(settings, SettingsStore(folder), FileSecretStore(folder))
 
     def build_runtime(current: Settings) -> Runtime:
         return Runtime(
@@ -67,8 +72,9 @@ def create_app(
     app.config["MAX_CONTENT_LENGTH"] = largest + 1024 * 1024
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
-    app.config["TRUSTED_HOSTS"] = list(LOCAL_HOSTS)
-    app.extensions[common.RUNTIME_KEY] = RuntimeHolder(settings, build_runtime)
+    app.config["TRUSTED_HOSTS"] = list(common.LOCAL_HOSTS)
+    app.extensions[common.RUNTIME_KEY] = RuntimeHolder(service.effective, build_runtime)
+    app.extensions[common.SETTINGS_KEY] = service
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
@@ -76,6 +82,17 @@ def create_app(
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)
-    for module in (pages, sessions, render, correction, conversation, speech, chat, cancellation, transfer):
+    for module in (
+        pages,
+        sessions,
+        render,
+        correction,
+        conversation,
+        speech,
+        chat,
+        cancellation,
+        transfer,
+        settings_api,
+    ):
         app.register_blueprint(module.bp)
     return app

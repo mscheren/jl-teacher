@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import ipaddress
 import logging
 import sqlite3
 from collections.abc import Callable
@@ -18,6 +19,7 @@ from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.runtime import Runtime, RuntimeHolder
+from jl_teacher.services.settings import SettingsService
 from jl_teacher.speech.synthesis import SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber
 from jl_teacher.web.cancellation import CancellableLLM
@@ -25,15 +27,31 @@ from jl_teacher.web.cancellation import CancellableLLM
 logger = logging.getLogger(__name__)
 
 RUNTIME_KEY = "jl_runtime"
+SETTINGS_KEY = "jl_settings"
 SYNTHESIZER_KEY = "jl_synthesizer"
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
 ACCESS_COOKIE = "jl_token"
 SESSION_NOT_FOUND = "Session not found."
+
+
+def _holder() -> RuntimeHolder:
+    return cast(RuntimeHolder, current_app.extensions[RUNTIME_KEY])
+
+
+def apply_settings() -> None:
+    """Use the changed settings from the next request on."""
+    _holder().replace()
+
+
+def settings_service() -> SettingsService:
+    """Access to the settings from the UI."""
+    return cast(SettingsService, current_app.extensions[SETTINGS_KEY])
 
 
 def _runtime() -> Runtime:
     """The runtime from the start of the current request."""
     if "runtime" not in g:
-        g.runtime = cast(RuntimeHolder, current_app.extensions[RUNTIME_KEY]).current()
+        g.runtime = _holder().current()
     return cast(Runtime, g.runtime)
 
 
@@ -81,6 +99,19 @@ def check_origin() -> None:
     origin = request.headers.get("Origin")
     if origin is not None and urlsplit(origin).netloc != request.host:
         abort(403, description="Requests from other websites are not allowed.")
+
+
+def is_local_request() -> bool:
+    """True if the browser runs on the same computer and opened the app through one of LOCAL_HOSTS.
+
+    The name matters with `--host`: a website could otherwise point its own name to this computer (DNS rebinding).
+    """
+    try:
+        address = ipaddress.ip_address(request.remote_addr or "")
+    except ValueError:
+        return False
+    mapped = address.ipv4_mapped if isinstance(address, ipaddress.IPv6Address) else None
+    return (mapped or address).is_loopback and urlsplit(f"//{request.host}").hostname in LOCAL_HOSTS
 
 
 def check_access_token() -> None:

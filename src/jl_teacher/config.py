@@ -8,8 +8,8 @@ from typing import Any, get_args
 
 from dotenv import load_dotenv
 
-from jl_teacher.secret_store import LLM_API_KEY, SecretStore
-from jl_teacher.settings_store import Effort, FunctionSettings, StoredSettings
+from jl_teacher.secret_store import SecretStore, llm_key_name
+from jl_teacher.settings_store import Effort, LLMSettings, StoredSettings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
@@ -158,12 +158,12 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         StoreError: If the secrets cannot be read.
     """
     changes: dict[str, Any] = {}
-    if api_key := secrets.get(LLM_API_KEY):
+    if api_key := secrets.get(llm_key_name(settings.gemini_base_url)):
         changes["gemini_api_key"] = api_key
-    functions: dict[str, FunctionSettings] = dict(stored.llm) if stored.llm else {}
-    for name, function in functions.items():
-        if function.model is not None:
-            changes[f"model_{name}"] = function.model
+    llm = stored.llm or LLMSettings()
+    for name, function in llm.functions().items():
+        if model := function.model or llm.model:
+            changes[f"model_{name}"] = model
         if function.effort is not None:
             changes[f"reasoning_effort_{name}"] = function.effort or None
     return replace(settings, **changes)

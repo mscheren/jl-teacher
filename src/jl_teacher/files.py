@@ -23,6 +23,18 @@ def read_private(path: Path) -> bytes | None:
         raise StoreError(f"The file {path} cannot be read: {exc.strerror}") from exc
 
 
+def set_aside(path: Path) -> None:
+    """Rename the file to `<name>.bak`, replacing an older copy.
+
+    Raises:
+        StoreError: If the file cannot be renamed.
+    """
+    try:
+        path.replace(path.with_name(f"{path.name}.bak"))
+    except OSError as exc:
+        raise StoreError(f"The file {path} cannot be renamed: {exc.strerror}") from exc
+
+
 def write_private(path: Path, content: bytes) -> None:
     """Replace the file as a whole, so an interrupted write leaves the old one.
 

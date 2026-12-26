@@ -1,0 +1,167 @@
+"""Settings page (settings-page.js, form.js)"""
+
+from collections.abc import Callable
+from dataclasses import replace
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from jl_teacher import create_app
+from jl_teacher.web.common import RUNTIME_KEY
+
+pytestmark = pytest.mark.e2e
+
+FORM = ".settings-form"
+
+
+@pytest.fixture
+def used(app) -> Callable:
+    return lambda: app.extensions[RUNTIME_KEY].current().settings
+
+
+@pytest.fixture
+def opened(page: Page, app_url) -> Page:
+    page.goto(app_url)
+    page.get_by_role("link", name="Settings").click()
+    page.wait_for_selector(FORM)
+    return page
+
+
+@pytest.fixture
+def without_key(monkeypatch) -> None:
+    """The app has no API key. To be requested before `app_url`."""
+
+    def create(settings, *clients):
+        return create_app(replace(settings, gemini_api_key=""), *clients)
+
+    monkeypatch.setattr("tests.conftest.create_app", create)
+
+
+def _status(page: Page, text: str) -> None:
+    expect(page.locator("#settings-status")).to_have_text(text)
+
+
+def test_page_has_an_address_and_a_title(opened: Page):
+    assert opened.url.endswith("#/settings")
+    expect(opened).to_have_title("Settings - JL Teacher")
+    expect(opened.locator("#start-page")).to_be_hidden()
+    expect(opened.get_by_role("link", name="Settings")).to_have_attribute("aria-current", "page")
+    opened.locator(".feature-item", has_text="Kanji Renderer").click()
+    expect(opened.locator(FORM)).to_be_hidden()
+    expect(opened.locator("[data-start=kanji]")).to_be_visible()
+    opened.go_back()
+    expect(opened.locator(FORM)).to_be_visible()
+
+
+def test_save_and_reset(opened: Page, used):
+    expect(opened.get_by_label("API key")).to_have_attribute("type", "password")
+    expect(opened.locator(FORM)).to_contain_text("Set in .env.")
+    model = opened.get_by_label("Model", exact=True).first
+    expect(model).to_have_attribute("placeholder", "gemini-3.5-flash-lite (default)")
+    opened.get_by_label("API key").fill("new-key")
+    model.fill("all")
+    opened.get_by_text("Advanced").click()
+    chat = opened.get_by_role("group", name="Questions in the chat")
+    chat.get_by_label("Model").fill("other")
+    chat.get_by_label("Reasoning effort").select_option("Off (for models that reject it)")
+    opened.get_by_role("button", name="Save").click()
+    _status(opened, "Saved.")
+    assert (used().gemini_api_key, used().model_correction, used().model_chat) == ("new-key", "all", "other")
+    assert used().reasoning_effort_chat is None
+
+    opened.reload()
+    expect(chat.get_by_label("Model")).to_have_value("other")
+    expect(chat.get_by_label("Reasoning effort")).to_have_value("")
+    expect(opened.get_by_label("API key")).to_have_value("")
+    expect(opened.locator(FORM)).to_contain_text("Stored.")
+
+    opened.once("dialog", lambda dialog: dialog.accept())
+    opened.get_by_role("button", name="Reset").click()
+    _status(opened, "The stored settings were removed.")
+    assert (used().gemini_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
+
+
+def test_error_is_shown_at_the_field(opened: Page, used):
+    opened.get_by_label("API key").fill("a b")
+    opened.get_by_text("Advanced").click()
+    opened.get_by_role("group", name="Text correction").get_by_label("Model").fill("m")
+    opened.get_by_label("API key").press("Enter")
+    _status(opened, "The settings are not valid. Nothing was saved.")
+    key = opened.get_by_label("API key")
+    expect(key).to_have_accessible_description(
+        "Set in .env. Enter a key to use another one. This is not an API key. Please copy it again."
+    )
+    expect(key).to_be_focused()
+    assert used().model_correction == "gemini-3.5-flash-lite"
+    key.fill("ab")
+    key.press("Enter")
+    _status(opened, "Saved.")
+
+
+def test_error_in_a_closed_section_opens_it(opened: Page):
+    model = opened.get_by_role("group", name="Text correction").get_by_label("Model")
+    opened.get_by_text("Advanced").click()
+    model.fill("m" * 201)
+    opened.get_by_text("Advanced").click()
+    opened.get_by_role("button", name="Save").click()
+    expect(model).to_be_focused()
+
+
+def test_keyboard(opened: Page, used):
+    opened.get_by_label("API key").focus()
+    opened.keyboard.type("typed-key")
+    opened.keyboard.press("Tab")
+    opened.keyboard.type("typed-model")
+    opened.keyboard.press("Tab")
+    opened.keyboard.press("Enter")  # opens the section
+    opened.keyboard.press("Tab")
+    expect(opened.get_by_role("group", name="Recognition of images").get_by_label("Model")).to_be_focused()
+    opened.keyboard.press("Enter")
+    _status(opened, "Saved.")
+    assert (used().gemini_api_key, used().model_chat) == ("typed-key", "typed-model")
+    expect(opened.locator("#settings-status")).to_be_in_viewport()
+    expect(opened.get_by_role("button", name="Save")).to_be_focused()
+    expect(opened.locator("details")).to_have_attribute("open", "")
+
+
+def test_first_start_opens_the_settings(without_key, page: Page, app_url):
+    page.goto(app_url)
+    expect(page.get_by_role("link", name="Google AI Studio")).to_be_visible()
+    page.get_by_label("API key").fill("first-key")
+    page.get_by_role("button", name="Save").click()
+    _status(page, "Saved.")
+    expect(page.get_by_role("link", name="Google AI Studio")).to_be_hidden()
+    page.goto(app_url)
+    expect(page.locator("#start-page")).to_be_visible()
+
+
+def test_start_page_is_available_without_a_key(without_key, page: Page, app_url):
+    page.goto(app_url)
+    page.wait_for_selector(FORM)
+    page.locator(".sidebar .brand").click()
+    expect(page.locator("#start-page")).to_be_visible()
+
+
+def test_unusable_file(page: Page, app_url, settings):
+    path = settings.db_path.parent / "settings.json"
+    path.write_text("{", encoding="utf-8")
+    page.goto(f"{app_url}/#/settings")
+    expect(page.locator("#settings-area")).to_contain_text("are damaged. They are not used")
+    page.get_by_role("button", name="Start with empty settings").click()
+    expect(page.locator(FORM)).to_be_visible()
+    assert not path.exists()
+
+
+def test_phone_layout(page: Page, app_url):
+    page.set_viewport_size({"width": 360, "height": 700})
+    page.goto(app_url)
+    page.locator("#drawer-toggle").click()
+    page.get_by_role("link", name="Settings").click()
+    page.wait_for_selector(FORM)
+    expect(page.locator("body")).not_to_have_class("drawer-open")
+    page.get_by_text("Advanced").click()
+    assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
+    page.get_by_role("button", name="Save").scroll_into_view_if_needed()
+    expect(page.get_by_role("button", name="Save")).to_be_in_viewport()
+    assert page.evaluate("window.jlTeacher.back()")
+    expect(page.locator("#start-page")).to_be_visible()

@@ -3,6 +3,7 @@
 //   start()     draw the start page of the function (optional)
 //   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
 //   leave()     drop unsent input before another session or function is opened
+// Pages that belong to no function (data-page) are drawn by `open()`.
 
 import * as api from "./api.js";
 import { initChat } from "./chat.js";
@@ -16,6 +17,7 @@ import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
 import { finishedRequests } from "./running.js";
+import { settingsPage } from "./settings-page.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
@@ -23,9 +25,10 @@ import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
+const pages = { settings: settingsPage };
 const LIST_FAILED = "The list could not be loaded.";
-// feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
-const state = { feature: null, sessions: [], listFailed: false, current: null };
+// page: see router.js, feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
+const state = { page: null, feature: null, sessions: [], listFailed: false, current: null };
 
 const currentId = () => state.current?.session.id ?? null;
 const currentView = () => views[state.feature?.id] ?? null;
@@ -33,6 +36,7 @@ const currentView = () => views[state.feature?.id] ?? null;
 function drawSidebar() {
   const { feature } = state;
   drawMenu(feature?.id ?? null);
+  $("settings-link").setAttribute("aria-current", state.page === "settings" ? "page" : "false");
   $("new-session").hidden = $("session-list").hidden = feature === null;
   if (feature === null) return;
   $("new-session").textContent = feature.newLabel;
@@ -45,7 +49,7 @@ function drawSidebar() {
 }
 
 function drawTitle() {
-  const name = state.current?.session.name ?? state.feature?.title;
+  const name = state.current?.session.name ?? state.feature?.title ?? pages[state.page]?.title;
   $("session-title").textContent = state.current?.session.name ?? "";
   document.title = name ? `${name} - ${APP_NAME}` : APP_NAME;
 }
@@ -53,15 +57,17 @@ function drawTitle() {
 function drawMain() {
   const featureId = state.feature?.id;
   const open = state.current !== null;
-  $("start-page").hidden = state.feature !== null;
+  $("start-page").hidden = state.feature !== null || state.page !== null;
   $("session-view").hidden = !open;
   for (const section of all("[data-start]")) {
     section.hidden = open || section.dataset.start !== featureId;
   }
+  for (const section of all("[data-page]")) section.hidden = section.dataset.page !== state.page;
   for (const section of all("[data-features]")) {
     section.hidden = !section.dataset.features.split(" ").includes(featureId);
   }
   drawTitle();
+  pages[state.page]?.open();
   if (open) currentView().draw(state.current);
   else currentView()?.start?.();
 }
@@ -143,8 +149,8 @@ let routeCount = 0;
 async function openRoute() {
   routeCount += 1;
   const count = routeCount;
-  const { feature, id } = parseRoute(location.hash);
-  if (feature === null && location.hash) history.replaceState(null, "", location.pathname);
+  const { page, feature, id } = parseRoute(location.hash);
+  if (feature === null && page === null && location.hash) history.replaceState(null, "", location.pathname);
   if (id !== null && id === currentId() && feature === state.feature) return;  // opened by openNew()
   const loadList = feature !== state.feature || state.listFailed;
   let sessions = [];
@@ -161,6 +167,7 @@ async function openRoute() {
   }
   if (count !== routeCount) return;  // another address was opened while loading
   currentView()?.leave();
+  state.page = page;
   state.feature = feature;
   state.current = current;
   if (loadList) state.sessions = sessions;
@@ -237,6 +244,7 @@ function init() {
   initSheet();
   initTransfer(reloadList);
   initShell();
+  if (document.body.hasAttribute("data-needs-setup") && !location.hash) history.replaceState(null, "", "#/settings");
   openRoute();
 }
 

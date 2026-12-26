@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
-from jl_teacher.files import StoreError, read_private, write_private
+from jl_teacher.files import StoreError, read_private, set_aside, write_private
 
 logger = logging.getLogger(__name__)
 
@@ -14,7 +14,7 @@ FILE_NAME = "settings.json"
 FORMAT_VERSION = 1  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
-ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class _Section(BaseModel):
@@ -25,16 +25,21 @@ class FunctionSettings(_Section):
     """Model and reasoning effort of one function. None: not set in the UI."""
 
     model: ModelName | None = None
-    effort: Effort | Literal[""] | None = None  # empty: the parameter is not sent
+    effort: Literal["", Effort] | None = None  # empty: the parameter is not sent
 
 
 class LLMSettings(_Section):
-    """The language model. The field names are the functions in the names of `Settings`, for example `model_chat`."""
+    """The language model. A model of a function takes precedence over the one for all functions."""
 
+    model: ModelName | None = None
     recognition: FunctionSettings = FunctionSettings()
     chat: FunctionSettings = FunctionSettings()
     correction: FunctionSettings = FunctionSettings()
     conversation: FunctionSettings = FunctionSettings()
+
+    def functions(self) -> dict[str, FunctionSettings]:
+        """The settings by function, named as in `Settings`, for example `chat` for `model_chat`."""
+        return {name: value for name, value in self if isinstance(value, FunctionSettings)}
 
 
 class StoredSettings(_Section):
@@ -79,3 +84,10 @@ class SettingsStore:
         """
         self.load()
         write_private(self.path, settings.model_dump_json(indent=2, exclude_none=True).encode())
+
+    def discard(self) -> None:
+        """Set a file aside that `load()` rejects. A usable one stays. Raises StoreError if this fails."""
+        try:
+            self.load()
+        except StoreError:
+            set_aside(self.path)

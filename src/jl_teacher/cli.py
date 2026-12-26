@@ -4,9 +4,10 @@ import argparse
 import logging
 import sys
 
-from jl_teacher import LOCAL_HOSTS, create_app
+from jl_teacher import create_app
 from jl_teacher.config import ConfigError
 from jl_teacher.db import MigrationError
+from jl_teacher.web.common import LOCAL_HOSTS
 
 logger = logging.getLogger(__name__)
 

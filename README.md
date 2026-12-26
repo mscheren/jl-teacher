@@ -15,11 +15,11 @@ Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) (ins
 Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) and internet access.
 
 ```bash
-cp .env.example .env   # then set GEMINI_API_KEY
 uv sync
 ```
 
-`.env.example` describes all settings and contains their defaults.
+The app asks for the API key at the first start, see [Settings](#settings). Alternatively set it in a file:
+`cp .env.example .env`, then set `GEMINI_API_KEY`. `.env.example` describes all settings and contains their defaults.
 
 ## Run
 
@@ -39,6 +39,21 @@ An update of the app can change the structure of the database. The app then firs
 same folder, which replaces the last copy. To go back to an older version of the app, stop the app, delete
 `app.db-wal` and `app.db-shm` if they exist and replace `app.db` with the copy. Sessions created after the update are
 then lost.
+
+## Settings
+
+"Settings" in the sidebar contains the API key, the models and the reasoning effort. Changes apply at once.
+
+- **Order**: a value from this page takes precedence over `.env`, and `.env` over the default. An empty field uses the
+  value that is shown in grey. "Reset" removes the key and all values that were entered on this page.
+- **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the key in plain
+  text and can only be read by your user account. On Windows the permissions of the folder apply instead. Neither file
+  is part of the export.
+- **Key and address**: the key is only used for the host for which it was entered. If `GEMINI_BASE_URL` changes to
+  another host, the key has to be entered again.
+- **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
+- **Damaged file**: the app then uses `.env` and the defaults, and the page shows the reason. "Start with empty
+  settings" renames the file to `<name>.bak`.
 
 ## Usage
 
@@ -236,7 +251,9 @@ next build, without changes in `android/`.
 
 | Path | Purpose |
 | --- | --- |
-| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup |
+| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup, combined with the ones from the UI |
+| `src/jl_teacher/settings_store.py`, `secret_store.py` | Files with the settings and the API key from the UI |
+| `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py` | Entry point for the Android app: server with access token |
 | `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
@@ -246,11 +263,12 @@ next build, without changes in `android/`.
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Gemini client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, speech to text with Gemini Transcribe |
-| `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, title inference, chat |
+| `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, titles, chat, settings |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
+| `src/jl_teacher/static/js/settings-page.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |

@@ -19,4 +19,11 @@ def index() -> str:
         "text": correction.MAX_TEXT_LENGTH,
         "turn": conversation.MAX_TURN_LENGTH,
     }
-    return render_template("index.html", settings_url=common.settings().settings_url, voices=VOICES, limits=limits)
+    settings = common.settings()
+    return render_template(
+        "index.html",
+        settings_url=settings.settings_url,
+        needs_setup=not settings.gemini_api_key and common.is_local_request(),
+        voices=VOICES,
+        limits=limits,
+    )

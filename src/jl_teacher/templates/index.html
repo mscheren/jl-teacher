@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
-<body data-limits='{{ limits | tojson }}'>
+<body data-limits='{{ limits | tojson }}'{% if needs_setup %} data-needs-setup{% endif %}>
   <header class="topbar">
     <button type="button" id="drawer-toggle" class="icon-button" title="Menu" aria-label="Menu"
             aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
@@ -31,15 +31,14 @@
       <button type="button" id="new-session" class="button primary" hidden></button>
     </div>
     <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
-    {% if settings_url %}
-    <a href="{{ settings_url }}" class="button sidebar-settings">Settings</a>
-    {% endif %}
+    <a href="{{ settings_url or '#/settings' }}" id="settings-link" class="button sidebar-settings">Settings</a>
   </aside>
   <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
        aria-controls="sidebar" aria-label="Resize sidebar" title="Drag to resize, double click to reset"
        tabindex="0"></div>
 
-  <!-- data-start: start page of a function. data-features: parts of the session view used by these functions. -->
+  <!-- data-start: start page of a function. data-page: page that belongs to no function.
+       data-features: parts of the session view used by these functions. -->
   <main class="main">
     <section id="start-page" class="start-page" hidden>
       <h1>JL Teacher</h1>
@@ -50,6 +49,12 @@
         <p class="hint">The file contains all your sessions with images and is not encrypted.</p>
         <p id="import-status" role="status"></p>
       </div>
+    </section>
+
+    <section class="settings-page" data-page="settings" hidden>
+      <h1>Settings</h1>
+      <div id="settings-area"></div>
+      <p id="settings-status" role="status"></p>
     </section>
 
     <section class="empty-state" data-start="kanji" hidden>
