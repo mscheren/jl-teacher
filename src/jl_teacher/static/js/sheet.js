@@ -1,6 +1,8 @@
 // Bottom sheet for touch devices, a native modal <dialog>: focus stays inside, Escape and a tap outside close it.
 
-const sheet = () => document.getElementById("sheet");
+import { $ } from "./dom.js";
+
+const sheet = () => $("sheet");
 
 /**
  * Show the sheet.
@@ -10,7 +12,7 @@ const sheet = () => document.getElementById("sheet");
 export function openSheet(label, children) {
   const dialog = sheet();
   dialog.setAttribute("aria-label", label);
-  document.getElementById("sheet-content").replaceChildren(...children);
+  $("sheet-content").replaceChildren(...children);
   if (!dialog.open) dialog.showModal();
 }
 
@@ -23,7 +25,7 @@ export function closeSheet() {
 }
 
 export function initSheet() {
-  document.getElementById("sheet-close").addEventListener("click", closeSheet);
+  $("sheet-close").addEventListener("click", closeSheet);
   // The panel fills the dialog, so only a tap on the backdrop has the dialog itself as target
   sheet().addEventListener("click", (event) => { if (event.target === sheet()) closeSheet(); });
 }

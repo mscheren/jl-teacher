@@ -69,10 +69,10 @@ def test_images_are_scoped_to_their_session(conn):
 def test_set_render_replaces_and_deletes_previous_image(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     old_image = renders.add_image(conn, session_id, _image())
-    renders.set_render(conn, session_id, old_image, {"status": "no_kanji"})
+    renders.set_render(conn, session_id, old_image, {"status": "no_kanji"})  # type: ignore[arg-type]  # shortened
 
     new_image = renders.add_image(conn, session_id, _image(JPEG))
-    renders.set_render(conn, session_id, new_image, {"status": "kanji"})
+    renders.set_render(conn, session_id, new_image, {"status": "kanji"})  # type: ignore[arg-type]  # shortened
     assert renders.get_render(conn, session_id) == {
         "image_id": new_image,
         "sha256": _image(JPEG).sha256,
@@ -102,7 +102,7 @@ def test_messages_with_attachments_and_limit(conn):
 def test_delete_session_cascades(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, _image())
-    renders.set_render(conn, session_id, image_id, {"status": "no_kanji"})
+    renders.set_render(conn, session_id, image_id, {"status": "no_kanji"})  # type: ignore[arg-type]  # shortened
     messages.add_message(conn, session_id, "user", "Hi", [image_id])
     sessions.delete_session(conn, session_id)
     for table in ("images", "renders", "messages", "message_images"):

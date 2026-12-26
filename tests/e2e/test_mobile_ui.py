@@ -5,7 +5,7 @@ import struct
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import FilePayload, Page, expect
 
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
 from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT
@@ -41,7 +41,7 @@ def rendered(page: Page, kanji_url) -> Page:
     return page
 
 
-def _jpeg(page: Page, width: int, height: int, orientation: int = 1) -> dict:
+def _jpeg(page: Page, width: int, height: int, orientation: int = 1) -> FilePayload:
     """A JPEG as a phone camera writes it: sensor pixels plus an EXIF orientation."""
     data = base64.b64decode(page.evaluate(MAKE_JPEG, [width, height]))
     tiff = b"MM\x00\x2a\x00\x00\x00\x08\x00\x01" + struct.pack(">HHIHH", 0x0112, 3, 1, orientation, 0) + bytes(4)
@@ -266,7 +266,7 @@ def test_back_closes_sheet_then_drawer_then_session(rendered: Page):
     assert _back(rendered) is False  # nothing left: the Android app closes
 
 
-def _upload(page: Page, photo: dict | Path) -> tuple[int, int]:
+def _upload(page: Page, photo: FilePayload | Path) -> tuple[int, int]:
     """Upload on the start page and return the size of the stored image."""
     with page.expect_file_chooser() as chooser:
         page.locator("[data-start=kanji]").get_by_role("button", name="Take photo").tap()

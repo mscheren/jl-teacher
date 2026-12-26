@@ -2,14 +2,13 @@
 
 import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
-import { showError } from "./dom.js";
+import { $, showError } from "./dom.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
 import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
 import { createRequests } from "./running.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
-const $ = (id) => document.getElementById(id);
 let app = null;  // see main.js
 let uploads = null;  // requests to recognize an image
 
@@ -55,9 +54,10 @@ export const kanjiView = {
     setupDropTarget($("render-area"), uploadRender);
     // Paste outside the chat input: the image becomes the render (the chat input stops its own paste events)
     document.addEventListener("paste", (event) => {
+      const target = /** @type {Element} */ (event.target);
       if (!app.isActive("kanji")) return;
       const files = pastedImages(event);
-      if (files.length > 0 && event.target.tagName !== "INPUT") {
+      if (files.length > 0 && target.tagName !== "INPUT") {
         event.preventDefault();
         uploadRender(files);
       }

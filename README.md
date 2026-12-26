@@ -140,12 +140,16 @@ RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against Gemini, 
 uv run pytest -m e2e --no-cov      # browser tests (Playwright, headless Chromium, fake LLM, no API calls)
 uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sample images in tests/fixtures
 uv run ruff format && uv run ruff check
-uv run mypy src && uv run pylint src && uv run bandit -c pyproject.toml -r src
+uv run mypy src tests && uv run pylint src && uv run bandit -c pyproject.toml -r src
+corepack pnpm check                # JavaScript: Biome and the types in the comments (tsc)
 ```
 
 The browser tests need Chromium once: `uv run playwright install chromium`. On a bare Linux/WSL system Chromium
 also needs the system library libnss3 (`sudo apt-get install -y libnss3`).
 Add `--headed` to watch a run, or `--screenshot on --output <dir>` to keep a screenshot per test.
+
+The checks of the JavaScript files need [Node.js](https://nodejs.org) 24 with Corepack and once
+`corepack pnpm install`. The app itself needs neither Node.js nor a build step.
 
 `uv run pre-commit install` sets up a Git hook that runs the formatting and the static checks before every commit.
 
@@ -229,6 +233,7 @@ next build, without changes in `android/`.
 | `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
 | `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
 | `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
+| `package.json`, `tsconfig.json` | Checks of the JavaScript files |
 | `tests/unit/`, `integration/`, `e2e/` | Tests of modules, of the API (also live) and in the browser |
 
 ## Data Sources and Licences

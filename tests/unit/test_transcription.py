@@ -2,12 +2,12 @@
 
 import base64
 import json
+import time
 
 import httpx2
 import pytest
 
 from jl_teacher.audio import Recording
-from jl_teacher.llm import transport as transport_module
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.speech.transcription import GeminiTranscriber, normalize
 from tests.fakes import WEBM
@@ -18,7 +18,7 @@ RECORDING = Recording(data=WEBM, mime="audio/webm")
 @pytest.fixture
 def transcribe(settings, monkeypatch):
     """Transcribe RECORDING with the given response of the API. Returns the text and the request."""
-    monkeypatch.setattr(transport_module.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
 
     def run(response):
         requests = []

@@ -5,14 +5,13 @@ import { drawMessages, resetComposer } from "./chat.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { correctionNode } from "./correction-text.js";
 import { isTouch } from "./device.js";
-import { el, loadingNode } from "./dom.js";
+import { $, el, loadingNode } from "./dom.js";
 import { icon } from "./icons.js";
 import { limits } from "./limits.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
 import { createVoiceBar } from "./voice-bar.js";
 
-const $ = (id) => document.getElementById(id);
 let app = null;  // see main.js
 let checks = null;  // requests with the text as input
 let voiceBar = null;  // of the current form

@@ -1,7 +1,7 @@
 """Render upload (kanji-view.js, upload.js, render.js) and the Kanji hover box (popover.js)."""
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Dialog, Page, expect
 
 from jl_teacher.llm.schemas.kanji import KanjiRecognition
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
@@ -53,7 +53,12 @@ def test_replacing_the_image_asks_first(page: Page, kanji_url, upload, llm):
     page.goto(kanji_url)
     upload()
     messages = []
-    page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.dismiss()))
+
+    def dismiss(dialog: Dialog) -> None:
+        messages.append(dialog.message)
+        dialog.dismiss()
+
+    page.once("dialog", dismiss)
     with page.expect_file_chooser() as chooser:
         page.click("text=Replace image")
     chooser.value.set_files(KANJI_IMAGE)

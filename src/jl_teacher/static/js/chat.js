@@ -4,14 +4,13 @@
 import { getSession, INTERRUPTED, repeatMessage, sendMessage } from "./api.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
-import { el, showError } from "./dom.js";
+import { $, el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
 import { pastedImages, setupDropTarget } from "./upload.js";
 
-const $ = (id) => document.getElementById(id);
 
 const nodes = new WeakMap();  // stored message -> its element, kept so that images are not loaded again
 let app = null;  // see main.js
@@ -143,7 +142,7 @@ function focusInput() {
  * Send a question and keep its state up to date while the answer arrives.
  * @param {number} sessionId
  * @param {{content: string, images: {file: File, url: string}[], stored: Object|null, answer: string,
- *   node: HTMLElement}} question - stored: the question as message of the session, answer: the text received so far,
+ *   node?: HTMLElement}} question - stored: the question as message of the session, answer: the text received so far,
  *   node: the element of the answer, see pendingNodes().
  * @param {(onEvent: (event: Object) => void) => Promise<void>} send - See api.js.
  * @returns {Promise<Object>} The event with the stored answer.

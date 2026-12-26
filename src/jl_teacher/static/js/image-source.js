@@ -1,14 +1,14 @@
 // Where images come from: the file picker, on touch devices also the camera.
 
 import { isTouch } from "./device.js";
-import { el } from "./dom.js";
+import { $, el } from "./dom.js";
 import { icon } from "./icons.js";
 import { closeSheet, openSheet } from "./sheet.js";
 import { pickFiles } from "./upload.js";
 
 /** Open the camera and call onFiles with the photo. */
 export function takePhoto(onFiles) {
-  pickFiles(document.getElementById("file-camera"), onFiles);
+  pickFiles($("file-camera"), onFiles);
 }
 
 /** Buttons "Take photo" and "Choose image". */

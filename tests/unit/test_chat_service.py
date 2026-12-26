@@ -21,7 +21,7 @@ from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, PNG, FakeLLMClient
 def _session_with_render(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, validate_image(PNG, 10_000))
-    renders.set_render(conn, session_id, image_id, {"status": "kanji", "title": "駅"})
+    renders.set_render(conn, session_id, image_id, {"status": "kanji", "title": "駅"})  # type: ignore[arg-type]
     return session_id
 
 

@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from jl_teacher.llm.schemas.correction import Edit
@@ -7,7 +9,8 @@ from jl_teacher.services.edits import Fit, build_segments, comparable
 def _place(text, edits, target):
     """Segments in the compact form before[removed|added]after, and the fit."""
     edits = [Edit(original=old, corrected=new, kind="error", explanation="説明です。") for old, new in edits]
-    segments, fit = build_segments(text, edits, target)
+    result: Any = build_segments(text, edits, target)
+    segments, fit = result
     if segments:
         assert "".join(s.get("text") or s["before"] + s["removed"] + s["after"] for s in segments) == text
     marked = "".join(s.get("text") or f"{s['before']}[{s['removed']}|{s['added']}]{s['after']}" for s in segments)

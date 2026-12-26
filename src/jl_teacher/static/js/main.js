@@ -8,7 +8,7 @@ import * as api from "./api.js";
 import { initChat } from "./chat.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
-import { inlineEdit, showError } from "./dom.js";
+import { $, all, inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
 import { fillIcons } from "./icons.js";
 import { kanjiView } from "./kanji-view.js";
@@ -21,7 +21,6 @@ import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
 
 const APP_NAME = "JL Teacher";
-const $ = (id) => document.getElementById(id);
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
 const state = { feature: null, sessions: [], current: null };  // feature: see features.js, current: {session, ...}
 
@@ -52,10 +51,10 @@ function drawMain() {
   const open = state.current !== null;
   $("start-page").hidden = state.feature !== null;
   $("session-view").hidden = !open;
-  for (const section of document.querySelectorAll("[data-start]")) {
+  for (const section of all("[data-start]")) {
     section.hidden = open || section.dataset.start !== featureId;
   }
-  for (const section of document.querySelectorAll("[data-features]")) {
+  for (const section of all("[data-features]")) {
     section.hidden = !section.dataset.features.split(" ").includes(featureId);
   }
   drawTitle();

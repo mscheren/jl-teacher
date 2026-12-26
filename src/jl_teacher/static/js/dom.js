@@ -3,11 +3,28 @@
 import { limits } from "./limits.js";
 
 /**
+ * An element of the page. Without a type, because the id does not tell which kind of element it is.
+ * @param {string} id
+ * @returns {any}
+ */
+export const $ = (id) => document.getElementById(id);
+
+/**
+ * All elements that match a selector.
+ * @param {string} selector
+ * @param {ParentNode} [root]
+ * @returns {NodeListOf<HTMLElement>}
+ */
+export const all = (selector, root = document) => root.querySelectorAll(selector);
+
+/**
  * Create an element.
- * @param {string} tag
- * @param {Object} [props] - className, text, attributes (attrs) and event handlers (on: {click: fn}).
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {{className?: string, text?: string, attrs?: Object, on?: Object}} [props] - attrs: attributes,
+ *   on: event handlers ({click: fn}).
  * @param {Array<Node|string|null>} [children]
- * @returns {HTMLElement}
+ * @returns {HTMLElementTagNameMap[K]}
  */
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);

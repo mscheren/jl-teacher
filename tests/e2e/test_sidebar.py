@@ -1,7 +1,7 @@
 """Session list (sidebar.js, main.js): create, rename, delete."""
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Dialog, Page, expect
 
 from jl_teacher.repository.sessions import DEFAULT_NAMES, Kind
 
@@ -38,7 +38,12 @@ def test_delete_after_confirmation(page: Page, kanji_url):
     page.goto(kanji_url)
     page.click("#new-session")
     messages = []
-    page.once("dialog", lambda dialog: (messages.append(dialog.message), dialog.accept()))
+
+    def accept(dialog: Dialog) -> None:
+        messages.append(dialog.message)
+        dialog.accept()
+
+    page.once("dialog", accept)
     item = page.locator(".session-item")
     item.hover()
     item.get_by_role("button", name=f"Delete {DEFAULT_NAME}").click()

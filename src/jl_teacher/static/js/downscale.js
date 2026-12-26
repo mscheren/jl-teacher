@@ -33,7 +33,7 @@ export async function downscale(file) {
     if (pixels <= MAX_PIXELS) return file;
     const canvas = drawScaled(bitmap, Math.sqrt(MAX_PIXELS / pixels));
     const blob = await new Promise((resolve) => { canvas.toBlob(resolve, "image/jpeg", JPEG_QUALITY); });
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+    return blob ? new File([blob], `${file.name.replace(/\.\w+$/, "")}.jpg`, { type: "image/jpeg" }) : file;
   } finally {
     bitmap.close();
   }

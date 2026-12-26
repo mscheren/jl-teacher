@@ -26,6 +26,7 @@
 
   const systemTheme = () => (system.matches ? "dark" : "light");
   let choice = stored();
+  /** @returns {NodeListOf<HTMLElement>} */
   const toggles = () => document.querySelectorAll(".theme-toggle");  // sidebar and, on phones, top bar
   const current = () => choice ?? systemTheme();
 

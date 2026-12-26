@@ -54,6 +54,12 @@ plugins = ["pydantic.mypy"]
 [[tool.mypy.overrides]]
 module = "tests.*"
 disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+warn_return_any = false
+# a missing value or key fails the test anyway
+disable_error_code = ["index", "union-attr", "typeddict-item", "var-annotated", "func-returns-value"]
 
 [tool.pylint.format]
 max-line-length = 120

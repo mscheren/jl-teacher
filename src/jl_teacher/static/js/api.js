@@ -15,6 +15,13 @@ async function connected(promise, message, signal) {
   }
 }
 
+/**
+ * @param {string} method
+ * @param {string} url
+ * @param {FormData|Object} [body] - An object is sent as JSON.
+ * @param {{id?: string, signal?: AbortSignal}} [options]
+ * @returns {Promise<Response|null>} Null if the answer has no content.
+ */
 async function request(method, url, body, { id, signal } = {}) {
   const options = { method, headers: id ? { "X-Request-Id": id } : {}, signal };
   if (body instanceof FormData) {

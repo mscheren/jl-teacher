@@ -22,5 +22,5 @@ function pause() {
 }
 
 export function initShell() {
-  window.jlTeacher = { back, pause };
+  Object.assign(window, { jlTeacher: { back, pause } });
 }

@@ -45,8 +45,8 @@ def delays(monkeypatch) -> list[float]:
     """Record the waiting times instead of sleeping. The clock goes on as if the time had passed."""
     recorded: list[float] = []
     clock = time.monotonic
-    monkeypatch.setattr(transport_module.time, "sleep", recorded.append)
-    monkeypatch.setattr(transport_module.time, "monotonic", lambda: clock() + sum(recorded))
+    monkeypatch.setattr(time, "sleep", recorded.append)
+    monkeypatch.setattr(time, "monotonic", lambda: clock() + sum(recorded))
     return recorded
 
 
@@ -246,6 +246,8 @@ def silent_server(settings, monkeypatch):
     requests: list[str] = []
 
     class Handler(BaseHTTPRequestHandler):
+        chunks: tuple[bytes, ...] = ()
+
         def do_POST(self):  # pylint: disable=invalid-name
             requests.append(self.path)
             self.rfile.read(int(self.headers["Content-Length"]))

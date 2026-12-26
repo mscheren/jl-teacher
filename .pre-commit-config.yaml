@@ -13,7 +13,7 @@ repos:
         types: [python]
       - id: mypy
         name: mypy
-        entry: uv run mypy src
+        entry: uv run mypy src tests
         language: system
         pass_filenames: false
         types: [python]
@@ -29,3 +29,9 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      - id: javascript
+        name: biome and tsc
+        entry: corepack pnpm check
+        language: system
+        pass_filenames: false
+        types: [javascript]

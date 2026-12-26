@@ -1,6 +1,8 @@
 // Line icons (24 x 24, stroked with currentColor), drawn for this app: no icon library and no licence notice.
 // Static buttons in the template name their icons in data-icon (space separated); fillIcons() inserts them.
 
+import { all } from "./dom.js";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Icon shapes: [tag, attributes] per SVG child element. */
@@ -72,9 +74,9 @@ export function icon(name) {
   return svg;
 }
 
-/** Insert the icons named in the data-icon attribute of every element below `root`. */
-export function fillIcons(root = document) {
-  for (const element of root.querySelectorAll("[data-icon]")) {
+/** Insert the icons named in the data-icon attribute of every element of the page. */
+export function fillIcons() {
+  for (const element of all("[data-icon]")) {
     element.replaceChildren(...element.dataset.icon.split(" ").map(icon));
   }
 }

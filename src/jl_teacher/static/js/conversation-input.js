@@ -5,12 +5,12 @@
 
 import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
+import { $, all } from "./dom.js";
 import { loadChoice, saveChoice } from "./storage.js";
 import { createVoiceBar } from "./voice-bar.js";
 
 const MODE_KEY = "jl-teacher-input";
 const AUTO_SEND_KEY = "jl-teacher-auto-send";
-const $ = (id) => document.getElementById(id);
 
 let onSend = null;  // see initInput()
 let mode = "voice";  // or "text"
@@ -24,7 +24,7 @@ function currentState() {
 
 function draw() {
   const state = currentState();
-  for (const part of $("conversation-form").querySelectorAll("[data-states]")) {
+  for (const part of all("[data-states]", $("conversation-form"))) {
     part.hidden = !part.dataset.states.split(" ").includes(state);
   }
 }

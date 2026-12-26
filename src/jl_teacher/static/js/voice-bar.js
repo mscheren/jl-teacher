@@ -28,8 +28,8 @@ export const cancelRecording = () => cancelCurrent?.();
  * @param {() => void} options.onState - The state has changed.
  * @param {(text: string) => void} options.onText - Takes the recognized text. The bar is idle again.
  * @param {() => void} [options.onCancelBusy] - Cancel what setBusy() waits for.
- * @param {Node[]} [options.idleStart] - Shown to the left of the button while idle and not busy.
- * @param {Node[]} [options.idleEnd] - Shown to the right of the button while idle and not busy.
+ * @param {HTMLElement[]} [options.idleStart] - Shown to the left of the button while idle and not busy.
+ * @param {HTMLElement[]} [options.idleEnd] - Shown to the right of the button while idle and not busy.
  */
 export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], idleEnd = [] }) {
   let state = "idle";
