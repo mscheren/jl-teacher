@@ -1,0 +1,102 @@
+"""What the learner did in the recent sessions, as the basis for the learning focus."""
+
+import json
+import sqlite3
+from collections.abc import Collection, Iterator
+from typing import TypedDict, assert_never
+
+from jl_teacher.repository.conversations import get_situation
+from jl_teacher.repository.corrections import get_correction
+from jl_teacher.repository.renders import get_render
+from jl_teacher.repository.sessions import Kind
+
+
+class Mistake(TypedDict):
+    """A corrected passage of a text. A suggestion is a passage that is correct but unnatural."""
+
+    original: str
+    corrected: str
+    kind: str  # "error" or "suggestion"
+    explanation: str
+
+
+class SessionFacts(TypedDict):
+    """The content of a session without images and answers of the model to questions."""
+
+    session: int
+    function: Kind
+    name: str
+    context: str  # summary of a correction or scenario of a conversation
+    texts: list[str]  # lines of an image or sentences of the learner in a conversation, oldest first
+    mistakes: list[Mistake]
+    questions: list[str]  # oldest first
+
+
+def _user_messages(conn: sqlite3.Connection, session_id: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT content FROM messages WHERE session_id = ? AND role = 'user' ORDER BY id", (session_id,)
+    )
+    return [row["content"] for row in rows if row["content"].strip()]
+
+
+def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mistake]]:
+    """Summary and mistakes of a correction."""
+    correction = get_correction(conn, session_id)
+    if correction is None:
+        return "", []
+    mistakes: list[Mistake] = [
+        {
+            "original": segment["before"] + segment["removed"] + segment["after"],
+            "corrected": segment["before"] + segment["added"] + segment["after"],
+            "kind": segment["kind"],
+            "explanation": segment["explanation"],
+        }
+        for segment in correction["result"]["segments"]
+        if segment["kind"] != "correct"
+    ]
+    return correction["result"]["summary"], mistakes
+
+
+def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
+    render = get_render(conn, session_id)
+    if render is None or render["result"]["status"] != "kanji":
+        return []
+    return ["".join(word["text"] for word in line) for line in render["result"]["lines"]]
+
+
+def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> SessionFacts:
+    facts: SessionFacts = {
+        "session": session_id,
+        "function": kind,
+        "name": name,
+        "context": "",
+        "texts": [],
+        "mistakes": [],
+        "questions": [],
+    }
+    messages = _user_messages(conn, session_id)
+    match kind:
+        case Kind.KANJI:
+            facts["texts"], facts["questions"] = _lines(conn, session_id), messages
+        case Kind.CORRECTION:
+            facts["context"], facts["mistakes"] = _mistakes(conn, session_id)
+            facts["questions"] = messages
+        case Kind.CONVERSATION:
+            situation = get_situation(conn, session_id)
+            facts["context"], facts["texts"] = situation["scenario"] if situation else "", messages
+        case _:
+            assert_never(kind)
+    return facts
+
+
+def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) -> Iterator[SessionFacts]:
+    """The sessions with content that were changed since a time (UTC, as in the database), newest first."""
+    rows = conn.execute(
+        "SELECT id, kind, name FROM sessions WHERE updated_at >= ? AND kind IN (SELECT value FROM json_each(?)) "
+        "ORDER BY updated_at DESC, id DESC",
+        (since, json.dumps(sorted(kinds))),
+    ).fetchall()
+    for row in rows:
+        facts = _facts(conn, row["id"], Kind(row["kind"]), row["name"])
+        if facts["context"] or facts["texts"] or facts["mistakes"] or facts["questions"]:
+            yield facts

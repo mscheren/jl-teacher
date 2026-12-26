@@ -14,6 +14,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
+from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint
 from jl_teacher.speech.synthesis import SpeechError
 
 T = TypeVar("T", bound=BaseModel)
@@ -111,6 +112,30 @@ def conversation_turn(**values: Any) -> ConversationTurn:
     return ConversationTurn(**(fields | values))
 
 
+def learning_focus(*sessions: int) -> LearningFocus:
+    """Two points. The numbers of the sessions are only right if the test gives them."""
+    return LearningFocus(
+        title="Particles and past forms",
+        notification="Practise に for destinations and the negative past today.",
+        points=[
+            LearningPoint(
+                topic="Particle に",
+                reason="You wrote 学校行く without a particle.",
+                example="毎日学校に行きます。",
+                exercise="Write three sentences about places you go to.",
+                sessions=list(sessions),
+            ),
+            LearningPoint(
+                topic="Negative past",
+                reason="You wrote 行かないでした.",
+                example="昨日は行きませんでした。",
+                exercise="Say what you did not do yesterday.",
+                sessions=[],
+            ),
+        ],
+    )
+
+
 class FakeLLMClient:
     """Deterministic offline client. Records every call as (kind, messages) in `calls`."""
 
@@ -124,6 +149,7 @@ class FakeLLMClient:
             KanjiRecognition: kanji_recognition,
             Correction: correction,
             ConversationTurn: conversation_turn,
+            LearningFocus: learning_focus,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})

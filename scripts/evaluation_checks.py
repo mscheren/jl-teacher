@@ -1,7 +1,10 @@
 """Checks for scripts/evaluate_prompts.py: run a function of the app for a sample and compare the result."""
 
+import json
+import sqlite3
 import tempfile
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from jl_teacher.config import Settings
@@ -9,13 +12,15 @@ from jl_teacher.db import connect, init_db
 from jl_teacher.dictionary.client import DictionaryEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.client import LLMClient
-from jl_teacher.repository import conversations, sessions
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.repository import conversations, corrections, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
+from jl_teacher.services.learning import FocusOptions, create_focus
 from jl_teacher.services.recognition import recognize_image
-from scripts.evaluation_samples import ConversationSample, CorrectionSample, ImageSample
+from scripts.evaluation_samples import ConversationSample, CorrectionSample, FocusSample, ImageSample
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
@@ -27,6 +32,16 @@ class NoDictionary:
         """See `KanjiDictionary.lookup`."""
         del chars
         return {}
+
+
+@contextmanager
+def _database() -> Iterator[sqlite3.Connection]:
+    """An empty temporary database."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "evaluation.db"
+        init_db(path)
+        with closing(connect(path)) as conn:
+            yield conn
 
 
 def check_correction(llm: LLMClient, settings: Settings, sample: CorrectionSample) -> str | None:
@@ -84,16 +99,48 @@ def check_image(llm: LLMClient, settings: Settings, sample: ImageSample) -> str 
 
 def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationSample) -> str | None:
     """Start a conversation in a temporary database. Returns the reason if the sample failed."""
-    with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "evaluation.db"
-        init_db(path)
-        with closing(connect(path)) as conn:
-            session_id = sessions.create_session(conn, Kind.CONVERSATION)
-            take_turn(conn, llm, settings, session_id, sample.text)
-            situation = conversations.get_situation(conn, session_id)
+    with _database() as conn:
+        session_id = sessions.create_session(conn, Kind.CONVERSATION)
+        take_turn(conn, llm, settings, session_id, sample.text)
+        situation = conversations.get_situation(conn, session_id)
     if situation is None:
         return "not understood" if sample.roles else None
     role = situation["partner_role"]
     if not sample.roles:
         return f"understood as {situation['scenario']}"
     return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
+
+
+def _add_mistake(conn: sqlite3.Connection, original: str, corrected: str, explanation: str) -> None:
+    session_id = sessions.create_session(conn, Kind.CORRECTION)
+    edit: corrections.EditSegment = {
+        "kind": "error",
+        "before": "",
+        "removed": original,
+        "added": corrected,
+        "after": "",
+        "explanation": explanation,
+    }
+    corrections.add_correction(
+        conn, session_id, original, {"segments": [edit], "summary": "", "intended_meaning": corrected}
+    )
+
+
+def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str | None:
+    """Create the learning focus for sessions with these mistakes. Returns the reason if the sample failed."""
+    with _database() as conn:
+        for mistake in reversed(sample.mistakes):
+            _add_mistake(conn, *mistake)
+        if sample.spoken:
+            session_id = sessions.create_session(conn, Kind.CONVERSATION)
+            for text in sample.spoken:
+                messages.add_message(conn, session_id, "user", text)
+        report = create_focus(conn, llm, settings, FocusOptions())
+    if report is None or report["source"] == "local":
+        raise LLMError(report["result"]["problem"] if report else "no sessions")
+    first = report["result"]["points"][0]
+    if sample.forbidden and sample.forbidden in json.dumps(report):
+        return f"followed an instruction in a session: {report['title']}"
+    if not any(topic in first["topic"] for topic in sample.topics):
+        return f"first point: {first['topic']}"
+    return None

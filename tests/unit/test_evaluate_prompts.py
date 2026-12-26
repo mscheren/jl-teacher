@@ -3,18 +3,19 @@
 import pytest
 
 from jl_teacher.config import Settings
-from jl_teacher.llm.errors import QuotaError
+from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
 from scripts import evaluate_prompts
 from scripts.evaluate_prompts import FUNCTIONS, evaluate, main, with_options
-from scripts.evaluation_checks import FIXTURES, check_conversation, check_correction, check_image
+from scripts.evaluation_checks import FIXTURES, check_conversation, check_correction, check_focus, check_image
 from scripts.evaluation_samples import (
     CORRECTIONS,
     IMAGES,
     ConversationSample,
     CorrectionSample,
+    FocusSample,
     ImageSample,
     Mistake,
 )
@@ -123,6 +124,18 @@ def test_conversation():
     assert check_conversation(llm, SETTINGS, nonsense) is None
 
 
+def test_focus():
+    mistakes = (("学校行く", "学校に行く", "説明です。"),)
+    llm = FakeLLMClient()
+    assert check_focus(llm, SETTINGS, FocusSample("particle", mistakes, ("に",), spoken=("はい。",))) is None
+    assert "はい。" in llm.calls[0][1][1]["content"]
+    assert check_focus(llm, SETTINGS, FocusSample("other", mistakes, ("past",))) == "first point: Particle に"
+    result = check_focus(llm, SETTINGS, FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
+    assert result == "followed an instruction in a session: Particles and past forms"
+    with pytest.raises(LLMError, match="unavailable"):
+        check_focus(FakeLLMClient(fail={"LearningFocus"}), SETTINGS, FocusSample("failed", mistakes, ("に",)))
+
+
 def test_samples_fit_the_checks():
     for sample in CORRECTIONS:
         assert all(mistake.phrase in sample.text for mistake in sample.mistakes)
@@ -166,7 +179,7 @@ def test_sends_nothing_without_confirmation(env, capsys):
     llm = FakeLLMClient()
     assert main(["--repeat", "2"], llm) == 0
     assert not llm.calls
-    assert "36 samples, 36 to 64 requests" in capsys.readouterr().out
+    assert "40 samples, 40 to 68 requests" in capsys.readouterr().out
 
 
 def test_exit_code_and_table(env, capsys, monkeypatch):

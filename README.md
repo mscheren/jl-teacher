@@ -243,7 +243,8 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
 
 1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py`.
 2. Add tables for its content with a migration, see [Changing the Database](#changing-the-database).
-3. Add its content to `SessionPayload` and `session_payload()` in `web/payloads.py`.
+3. Add its content to `SessionPayload` and `session_payload()` in `web/payloads.py`, and what the learning focus should
+   know about it to `repository/learning.py`.
 4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
    `uv run mypy src` reports the places of steps 3 and 4 that lack the new kind.
 5. Describe it in `static/js/features.js` with the kind as `id`.
@@ -303,13 +304,13 @@ next build, without changes in `android/`.
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py`, `shell.py` | Entry point for the Android app, functions of Android that Python uses |
 | `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
-| `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
+| `src/jl_teacher/repository/` | Data access for sessions and their content, and for the learning focus |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
-| `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, titles, chat, settings |
+| `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |

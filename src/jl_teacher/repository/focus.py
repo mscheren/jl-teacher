@@ -1,0 +1,69 @@
+"""Stored reports with the learning focus."""
+
+import json
+import sqlite3
+from typing import Literal, TypedDict
+
+
+class FocusPoint(TypedDict):
+    """One thing to practise. Without the model, the exercise is empty."""
+
+    topic: str
+    reason: str
+    example: str
+    exercise: str
+    sessions: list[int]  # the source, some may have been deleted since
+
+
+class FocusResult(TypedDict):
+    """The content of a report."""
+
+    points: list[FocusPoint]
+    problem: str  # why the model gave no answer, empty if it did
+
+
+class NewReport(TypedDict):
+    """A report before it is stored."""
+
+    since: str  # start of the period in UTC
+    title: str
+    notification: str
+    result: FocusResult
+    source: Literal["model", "local"]
+    facts_hash: str
+
+
+class FocusReport(NewReport):
+    """A stored report, the time is in UTC."""
+
+    id: int
+    created_at: str
+
+
+def _report(row: sqlite3.Row | None) -> FocusReport | None:
+    if row is None:
+        return None
+    report: FocusReport = {**dict(row), "result": json.loads(row["result"])}  # type: ignore[typeddict-item]
+    return report
+
+
+def get_report(conn: sqlite3.Connection, report_id: int) -> FocusReport | None:
+    """One report, or None if it does not exist."""
+    return _report(conn.execute("SELECT * FROM focus_reports WHERE id = ?", (report_id,)).fetchone())
+
+
+def latest_report(conn: sqlite3.Connection) -> FocusReport | None:
+    """The newest report, or None if there is none."""
+    return _report(conn.execute("SELECT * FROM focus_reports ORDER BY id DESC LIMIT 1").fetchone())
+
+
+def save_report(conn: sqlite3.Connection, report: NewReport, report_id: int | None = None) -> int:
+    """Store a report and return its id. With `report_id` it replaces this one."""
+    cursor = conn.execute(
+        "INSERT OR REPLACE INTO focus_reports (id, since, title, notification, result, source, facts_hash) "
+        "VALUES (:id, :since, :title, :notification, :result, :source, :facts_hash)",
+        {**report, "id": report_id, "result": json.dumps(report["result"], ensure_ascii=False)},
+    )
+    if cursor.lastrowid is None:
+        raise RuntimeError("INSERT into focus_reports returned no id")
+    return cursor.lastrowid
