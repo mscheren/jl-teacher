@@ -1,6 +1,7 @@
 """Test doubles: deterministic offline LLM, dictionary and speech clients with sample answers."""
 
 import io
+import json
 import re
 import wave
 from collections.abc import Callable, Iterator
@@ -269,11 +270,50 @@ class FakeVault:
         self.values.pop(name, None)
 
 
+class FakeAlerts:
+    """Alarms and notifications of Android. `fail` raises an error in every method, like a Java exception."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[int, bool]] = []
+        self.is_exact = False
+        self.shown: list[tuple[int, str, str, bool]] = []
+        self.found = ["battery", "exact", "notifications"]
+        self.questions = 0
+        self.opened: list[str] = []
+        self.fail = False
+
+    def _check(self) -> None:
+        if self.fail:
+            raise RuntimeError("java.lang.SecurityException")
+
+    def schedule(self, events: str, is_exact: bool) -> None:
+        self._check()
+        self.events = [(time, can_wait) for time, can_wait in json.loads(events)]
+        self.is_exact = is_exact
+
+    def show(self, report_id: int, title: str, text: str, is_public: bool) -> None:
+        self._check()
+        self.shown.append((report_id, title, text, is_public))
+
+    def problems(self) -> list[str]:
+        self._check()
+        return self.found
+
+    def ask(self) -> None:
+        self._check()
+        self.questions += 1
+
+    def open(self, problem: str) -> None:
+        self._check()
+        self.opened.append(problem)
+
+
 class FakeShell:
     """The functions of Android. Version 1.0 kept its settings in the same place as the secrets."""
 
     def __init__(self, **old: str):
         self.vault = FakeVault()
+        self.alerts = FakeAlerts()
         self.vault.values.update(old)
 
     def old(self, name: str) -> str | None:

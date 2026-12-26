@@ -18,6 +18,7 @@ import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
 import { finishedRequests } from "./running.js";
+import { initAlertProblems } from "./settings-alerts.js";
 import { settingsPage } from "./settings-page.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
@@ -28,7 +29,8 @@ const APP_NAME = "JL Teacher";
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
 const pages = { settings: settingsPage, focus: focusPage };
 const LIST_FAILED = "The list could not be loaded.";
-// page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
+// page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,
+// current: {session, ...}
 const state = { page: null, pageItem: null, feature: null, sessions: [], listFailed: false, current: null };
 
 const currentId = () => state.current?.session.id ?? null;
@@ -244,6 +246,7 @@ function init() {
   initChat(app);
   for (const view of Object.values(views)) view.init(app);
   focusPage.init();
+  initAlertProblems();
   initSidebarResize();
   initDrawer();
   initSheet();

@@ -1,5 +1,6 @@
 package dev.jlteacher.app
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -19,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import com.chaquo.python.PyException
 import java.util.concurrent.Executors
 
@@ -28,11 +30,16 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private var address: PythonServer.Address? = null
     private var fragment: String? = null
+    private val question = { runOnUiThread { if (!isDestroyed) askUser.launch(POST_NOTIFICATIONS) } }
+    private val askUser = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        web.evaluateJavascript("window.jlTeacher && window.jlTeacher.updateAlertProblems()", null)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        fragment = savedInstanceState?.getString(FRAGMENT)
+        fragment = if (savedInstanceState == null) focusFragment(intent) else savedInstanceState.getString(FRAGMENT)
+        Alerts.question = question
         container = FrameLayout(this).apply { padForSystemBarsAndKeyboard() }
         setContentView(container)
         web = createWebView()
@@ -40,6 +47,13 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = goBack()
         })
         startServer()
+    }
+
+    /** The user tapped a notification while the app is open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val target = focusFragment(intent) ?: return
+        if (web.url == null) fragment = target else web.evaluateJavascript("location.hash = '$target'", null)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -61,6 +75,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (Alerts.question === question) Alerts.question = null
         web.destroy()
         super.onDestroy()
     }
@@ -146,10 +161,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
-        const val FRAGMENT = "fragment"
+    /** The address of the learning focus that a notification belongs to, null for other starts of the app. */
+    private fun focusFragment(intent: Intent): String? =
+        intent.getIntExtra(FOCUS_ID, 0).takeIf { it > 0 }?.let { "/focus/$it" }
+
+    companion object {
+        /** Number of the learning focus to open */
+        const val FOCUS_ID = "focus_id"
+        private const val FRAGMENT = "fragment"
 
         // One thread for all activity instances: two starts never overlap
-        val worker = Executors.newSingleThreadExecutor()!!
+        private val worker = Executors.newSingleThreadExecutor()!!
     }
 }

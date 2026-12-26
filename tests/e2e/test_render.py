@@ -24,6 +24,7 @@ def test_upload_renders_kanji_with_katakana_readings(page: Page, kanji_url, uplo
 @pytest.mark.parametrize("kind", ["paste", "drop"])
 def test_paste_and_drop_upload(page: Page, kanji_url, dispatch_files, kind):
     page.goto(kanji_url)
+    expect(page.locator("#kanji-dropzone")).to_be_visible()
     dispatch_files("body" if kind == "paste" else "#kanji-dropzone", kind)
     page.wait_for_selector(RENDERED)
     expect(page.locator(".kanji").first).to_have_text("日")

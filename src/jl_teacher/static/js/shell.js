@@ -3,6 +3,7 @@
 import { closeDrawer } from "./drawer.js";
 import { stopAudio } from "./player.js";
 import { parentRoute } from "./router.js";
+import { updateAlertProblems } from "./settings-alerts.js";
 import { closeSheet } from "./sheet.js";
 import { cancelRecording } from "./voice-bar.js";
 
@@ -22,5 +23,5 @@ function pause() {
 }
 
 export function initShell() {
-  Object.assign(window, { jlTeacher: { back, pause } });
+  Object.assign(window, { jlTeacher: { back, pause, updateAlertProblems } });
 }

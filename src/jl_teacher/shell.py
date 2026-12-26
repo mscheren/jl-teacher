@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from typing import Protocol, TypeVar
 
+from jl_teacher.alerts import AlertPlatform
 from jl_teacher.config import DEFAULT_BASE_URL, REASONING_EFFORTS, Settings
 from jl_teacher.files import StoreError
 from jl_teacher.secret_store import SecretStore, llm_key_name
@@ -39,6 +40,10 @@ class Shell(Protocol):
     @property
     def vault(self) -> Vault:
         """The storage for secrets."""
+
+    @property
+    def alerts(self) -> AlertPlatform:
+        """Alarms and notifications."""
 
     def old(self, name: str) -> str | None:
         """A setting that version 1.0 stored without encryption."""

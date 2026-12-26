@@ -1,45 +1,65 @@
-"""Creates the learning focus according to the schedule."""
+"""Creates the learning focus and selects the alerts according to the schedule."""
 
 import sqlite3
-from datetime import datetime, tzinfo
+from dataclasses import dataclass
+from datetime import datetime
 
 from jl_teacher.config import Settings
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import reminders as state
-from jl_teacher.repository.focus import FocusReport
+from jl_teacher.repository.focus import FocusReport, latest_report
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
-from jl_teacher.services.schedule import due_events
+from jl_teacher.services.schedule import Event, Schedule
 
 
-def run_summary(
-    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, now: datetime, zone: tzinfo | None = None
-) -> FocusReport | None:
-    """Create the learning focus once if its time has passed today since the last check. Commits.
+@dataclass(frozen=True)
+class Outcome:
+    """What a run did."""
 
-    If the process ends during the request, a later call repeats it.
+    summary: FocusReport | None = None  # the result of `create_focus`
+    alert: FocusReport | None = None  # to be shown as a notification
 
-    Args:
-        conn: The database.
-        llm: The client for the request.
-        settings: The settings with the schedule.
-        now: The current time with a time zone.
-        zone: The local time zone. None: the one of the computer.
 
-    Returns:
-        The report as from `create_focus`. None if nothing is due or another process creates it.
+def _alert(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> FocusReport | None:
+    """The report for an alert. With `skip_unchanged` only if it was created since the last time of a summary."""
+    report = latest_report(conn)
+    if report is None or not schedule.settings.skip_unchanged:
+        return report
+    summary_time = schedule.last_summary(now)
+    created = datetime.fromisoformat(f"{report['created_at']}+00:00")
+    return report if summary_time and created >= summary_time else None
+
+
+def run_due(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, schedule: Schedule, now: datetime) -> Outcome:
+    """Handle the events of today since the last run once, several alerts as one. Commits.
+
+    If the process ends during the request, a later call repeats it. Nothing happens while another process does it.
     """
     after = state.checked_until(conn, now)
-    events = due_events(settings.reminders, after, now, has_alerts=settings.has_alerts, zone=zone)
-    is_claimed = any(event.kind == "summary" for event in events) and state.claim(conn, after, now)
+    kinds = {event.kind for event in schedule.due(after, now)}
+    is_claimed = bool(kinds) and state.claim(conn, after, now)
     conn.commit()
     if not is_claimed:
-        return None
+        return Outcome()
     try:
-        with CREATION_LOCK:
-            report = create_focus(conn, llm, settings)
-            conn.commit()
-        return report
+        summary = None
+        if "summary" in kinds:
+            with CREATION_LOCK:
+                summary = create_focus(conn, llm, settings)
+                conn.commit()
+        return Outcome(summary, _alert(conn, schedule, now) if "alert" in kinds else None)
     finally:
         conn.rollback()
         state.finish(conn, now)
         conn.commit()
+
+
+def planned_events(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> list[Event]:
+    """The next events up to the first alert, which can be handled without a network. Missed ones are in the past."""
+    events = schedule.due(state.checked_until(conn, now), now)
+    conn.commit()
+    for event in schedule.upcoming(now):
+        if events and events[-1].kind == "alert":
+            break
+        events.append(event)
+    return events

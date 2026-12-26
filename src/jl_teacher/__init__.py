@@ -1,9 +1,11 @@
 """JL Teacher web app. Start with `uv run jl-teacher`."""
 
 import logging
+from dataclasses import replace
 
 from flask import Flask
 
+from jl_teacher.alerts import AlertPlatform, Alerts
 from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
@@ -15,6 +17,7 @@ from jl_teacher.services.settings import SettingsService
 from jl_teacher.settings_store import SettingsStore
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber, create_transcriber
+from jl_teacher.web import alerts as alerts_api
 from jl_teacher.web import (
     cancellation,
     chat,
@@ -40,6 +43,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     synthesizer: SpeechSynthesizer | None = None,
     transcriber: Transcriber | None = None,
     secrets: SecretStore | None = None,
+    alerts: AlertPlatform | None = None,
 ) -> Flask:
     """Build the Flask app.
 
@@ -50,6 +54,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         synthesizer: Defaults to Edge TTS; tests pass a fake.
         transcriber: Defaults to the service in the settings; tests pass a fake.
         secrets: Store for the API keys from the UI. Defaults to a file next to the database.
+        alerts: Alarms and notifications of the platform. Without it, there are only hints in the app.
 
     Raises:
         ConfigError: If the settings are invalid.
@@ -57,6 +62,8 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     """
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = settings or load_settings()
+    if alerts:
+        settings = replace(settings, has_alerts=True)
     folder = settings.db_path.parent
     service = SettingsService(settings, SettingsStore(folder), secrets or FileSecretStore(folder))
 
@@ -79,7 +86,8 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
     app.config["TRUSTED_HOSTS"] = list(common.LOCAL_HOSTS)
-    app.extensions[common.RUNTIME_KEY] = RuntimeHolder(service.effective, build_runtime)
+    app.extensions[common.RUNTIME_KEY] = runtime = RuntimeHolder(service.effective, build_runtime)
+    app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime) if alerts else None
     app.extensions[common.SETTINGS_KEY] = service
     app.extensions[common.CAPABILITIES_KEY] = memory
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
@@ -101,6 +109,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         transfer,
         settings_api,
         focus,
+        alerts_api,
     ):
         app.register_blueprint(module.bp)
     return app

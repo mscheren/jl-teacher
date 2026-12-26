@@ -3,7 +3,7 @@
 Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
 APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
 on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, saving the export, microphone permission, encryption of the API keys, links and the back button.
+chooser, saving the export, microphone permission, encryption of the API keys, reminders, links and the back button.
 
 Requirements: Android 8.0 (API 26) or later, an API key of a [provider](../README.md#providers), internet access.
 
@@ -109,6 +109,27 @@ the first recording Android asks for the microphone permission. The first start 
 
 Before you give the APK to others, see [Gemini Quotas and Terms](../README.md#gemini-quotas-and-terms).
 
+## Reminders
+
+"Create a summary automatically" in the settings creates the [learning focus](../README.md#learning-focus) at its time
+and shows it at the times of the alerts, also while the app is closed. A tap on the notification opens it.
+
+| Situation | Behaviour |
+| --- | --- |
+| Default | Android can start an alarm up to one hour late, in battery saver mode even later |
+| "Punctual alerts" | On time. From Android 14 on, the permission "Alarms & reminders" is needed |
+| No network for the summary | It waits for a network. At the time of the alert the app creates a simpler one itself |
+| No new sessions | No alert, unless "Skip without new sessions" is off |
+| Phone off, restarted or app updated | Missed events of the same day are made up for |
+| App rarely used | Android allows only few alarms, so the summary is created at the time of the alert |
+| App stopped with "Force stop" | No reminders until the app is opened again |
+
+- The lock screen shows "New learning focus" without content if the phone hides sensitive notifications. "Show the text
+  on the lock screen" shows the content there, too.
+- The settings page shows which permissions are missing and opens the matching page of the system settings.
+- Python calculates the times (`services/schedule.py`), decides what is due and what is shown (`alerts.py`).
+  `Alarms.kt` stores the next events and sets the alarm, `ReminderWorker.kt` runs Python in the background.
+
 ## Emulator (optional)
 
 Needs `/dev/kvm` access (user in group `kvm`). One-time setup:
@@ -149,6 +170,8 @@ Gradle daemon after each build.
   wheels for the new version.
 - **"The microphone is blocked"**: the permission was denied. Allow it in the Android settings (Apps, JL Teacher,
   Permissions, Microphone).
+- **No or late notifications**: see the hints below the weekdays in the settings of the app. Some manufacturers
+  stop apps in the background. In this case set the battery use of the app to "Unrestricted".
 - **"The secure storage of the phone cannot be used"**: the Android Keystore failed, the reason is in
   `adb logcat -s python.stderr`. Restart the phone and enter the key again.
 - **"The app could not start" with a Python error**: the full log is in `adb logcat -s python.stderr`.

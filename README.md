@@ -208,6 +208,8 @@ links to the sessions they come from.
 - **On the desktop**: the summary is created while the app runs, or when it is started later on the same day. Missed
   summaries of earlier days are left out. "New" in the sidebar and a link on the start page point to the result. There
   are no notifications of the operating system.
+- **On Android**: the summary and the notifications also work while the app is closed. Alerts have their own times and
+  show the summary of the day. See [Reminders](android/README.md#reminders).
 
 ## Gemini Quotas and Terms
 
@@ -324,7 +326,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py`, `shell.py` | Entry point for the Android app, functions of Android that Python uses |
-| `src/jl_teacher/reminder_thread.py` | Creates the learning focus on the desktop according to the schedule |
+| `src/jl_teacher/reminder_thread.py`, `alerts.py` | Scheduled learning focus on the desktop and on Android |
 | `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
 | `src/jl_teacher/repository/` | Data access for sessions and their content, the learning focus and its schedule |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |

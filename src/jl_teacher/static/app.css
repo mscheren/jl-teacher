@@ -92,7 +92,8 @@ body.resizing { cursor: col-resize; user-select: none; }
   margin: auto 16px calc(12px + env(safe-area-inset-bottom));
 }
 .sidebar-pages .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
-.badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.75rem; }
+.badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; }
+.badge { background: var(--accent); color: #fff; }
 .sidebar-pages [aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
 .session-item {
   display: flex;
@@ -174,6 +175,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .settings-form p { margin: 0; }
 .settings-form summary { cursor: pointer; }
 .settings-form a { color: var(--accent-text); }
+.alert-problems, .alert-problems > div { display: grid; gap: 12px; justify-items: start; }
+.alert-problems:empty { display: none; }
 .settings-function {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));

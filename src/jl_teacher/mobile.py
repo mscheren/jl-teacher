@@ -7,13 +7,17 @@ import socket
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
+from flask import Flask
 from werkzeug.serving import BaseWSGIServer, make_server
 
 from jl_teacher import create_app
+from jl_teacher.alerts import Alerts
 from jl_teacher.config import ConfigError, settings_from_mapping
 from jl_teacher.settings_store import SettingsStore
 from jl_teacher.shell import Shell, ShellSecretStore, take_over_settings
+from jl_teacher.web.common import ALERTS_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +29,7 @@ PREFERRED_PORT = 47814
 
 @dataclass(frozen=True)
 class _Running:
+    app: Flask
     server: BaseWSGIServer
     thread: threading.Thread
     token: str
@@ -53,6 +58,29 @@ def _listen() -> socket.socket:
     raise OSError(f"No free port on {HOST}")
 
 
+def _create_app(data_dir: str, ca_bundle: str, shell: Shell, token: str | None) -> Flask:
+    """The app with the functions of Android. Arguments and errors as in `start`."""
+    if not Path(ca_bundle).is_file():
+        raise ConfigError(f"CA bundle not found: {ca_bundle}")
+    os.environ["SSL_CERT_FILE"] = ca_bundle
+    settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
+    secret_store = ShellSecretStore(shell.vault)
+    take_over_settings(shell, SettingsStore(Path(data_dir)), secret_store)
+    return create_app(settings, secrets=secret_store, alerts=shell.alerts)
+
+
+def _alerts(app: Flask) -> Alerts:
+    return cast(Alerts, app.extensions[ALERTS_KEY])
+
+
+def run_reminders(data_dir: str, ca_bundle: str, shell: Shell) -> None:
+    """Handle the reminders that are due, without a server. Arguments and errors as in `start`."""
+    with _lock:
+        running = _state.get("server")
+        app = running.app if running else _create_app(data_dir, ca_bundle, shell, token=None)
+    _alerts(app).run()
+
+
 def start(data_dir: str, ca_bundle: str, shell: Shell) -> dict[str, int | str]:
     """Start the server. If it already runs, return its data.
 
@@ -71,20 +99,15 @@ def start(data_dir: str, ca_bundle: str, shell: Shell) -> dict[str, int | str]:
     with _lock:
         if running := _state.get("server"):
             return running.info()
-        if not Path(ca_bundle).is_file():
-            raise ConfigError(f"CA bundle not found: {ca_bundle}")
-        os.environ["SSL_CERT_FILE"] = ca_bundle
         token = secrets.token_urlsafe(32)
-        settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
-        secret_store = ShellSecretStore(shell.vault)
-        take_over_settings(shell, SettingsStore(Path(data_dir)), secret_store)
-        app = create_app(settings, secrets=secret_store)
+        app = _create_app(data_dir, ca_bundle, shell, token)
         with _listen() as sock:  # the server works on a duplicate of the socket
             server = make_server(HOST, 0, app, threaded=True, fd=sock.fileno())
         thread = threading.Thread(target=server.serve_forever, name="jl-teacher", daemon=True)
         thread.start()
-        _state["server"] = _Running(server, thread, token)
+        _state["server"] = _Running(app, server, thread, token)
         logger.info("Server started on port %d", server.port)
+        _alerts(app).plan()  # the system drops the alarms if the user stops the app
         return _state["server"].info()
 
 

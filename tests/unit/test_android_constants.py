@@ -5,6 +5,8 @@ import re
 
 import pytest
 
+from jl_teacher import mobile
+from jl_teacher.alerts import PROBLEMS, AlertPlatform
 from jl_teacher.config import PROJECT_ROOT
 from jl_teacher.shell import Shell, Vault
 from jl_teacher.web.common import ACCESS_COOKIE
@@ -27,7 +29,9 @@ def test_export_path(app):
     assert [rule.endpoint for rule in app.url_map.iter_rules() if rule.rule == path] == ["transfer.export_file"]
 
 
-@pytest.mark.parametrize(("file", "protocol"), [("Shell.kt", Shell), ("SecretVault.kt", Vault)])
+@pytest.mark.parametrize(
+    ("file", "protocol"), [("Shell.kt", Shell), ("SecretVault.kt", Vault), ("Alerts.kt", AlertPlatform)]
+)
 def test_functions_for_python(file, protocol):
     """Kotlin has a function for each method of the protocol, with the same number of parameters."""
     methods = {name: value for name, value in vars(protocol).items() if inspect.isfunction(value) and name[0] != "_"}
@@ -37,6 +41,16 @@ def test_functions_for_python(file, protocol):
         assert parameters.count(":") == len(inspect.signature(method).parameters) - 1
 
 
-def test_vault_is_a_field():
+@pytest.mark.parametrize("kotlin_class", ["SecretVault", "Alerts"])
+def test_fields_of_the_shell(kotlin_class):
     """Chaquopy offers a property of Kotlin only as a method, unless it is a field."""
-    assert isinstance(vars(Shell)[_find("Shell.kt", r"@JvmField val (\w+) = SecretVault\(")], property)
+    assert isinstance(vars(Shell)[_find("Shell.kt", rf"@JvmField val (\w+) = {kotlin_class}\(")], property)
+
+
+def test_alert_problems():
+    code = (KOTLIN / "Alerts.kt").read_text(encoding="utf-8")
+    assert tuple(re.findall(r'"(\w+)"\.takeUnless', code)) == PROBLEMS
+
+
+def test_function_for_the_reminders():
+    assert hasattr(mobile, _find("PythonServer.kt", r'fun runReminders.*?\n        call\("(\w+)"'))

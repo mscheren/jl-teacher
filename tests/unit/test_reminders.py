@@ -12,10 +12,11 @@ from jl_teacher.db import connect
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import latest_entry, latest_report, list_reports
 from jl_teacher.repository.messages import add_message
-from jl_teacher.repository.sessions import Kind, create_session
+from jl_teacher.repository.sessions import Kind, create_session, delete_session
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.services.correction import set_session_correction
-from jl_teacher.services.reminders import run_summary
+from jl_teacher.services.reminders import planned_events, run_due
+from jl_teacher.services.schedule import Schedule
 from jl_teacher.settings_store import ReminderSettings
 from tests.fakes import LEARNER_TEXT, UNAVAILABLE, FakeDictionary, FakeLLMClient
 
@@ -24,6 +25,10 @@ BERLIN = ZoneInfo("Europe/Berlin")
 
 def _at(text):
     return datetime.fromisoformat(text).replace(tzinfo=BERLIN)
+
+
+def _schedule(has_alerts=True, **values):
+    return Schedule(ReminderSettings(is_on=True, **values), has_alerts, BERLIN)
 
 
 @pytest.fixture
@@ -43,10 +48,21 @@ def corrected(conn, settings):
 
 @pytest.fixture
 def run(conn, llm, settings, corrected):
-    """`run(time)` looks for a due summary. The last check was on 2026-12-20 at 12:00."""
+    """`run(time)` returns the summary of a run. The last one was on 2026-12-20 at 12:00."""
     state.restart(conn, _at("2026-12-20T12:00"))
     conn.commit()
-    return lambda time, **changes: run_summary(conn, llm, replace(settings, **changes), _at(time), BERLIN)
+    return lambda time: run_due(conn, llm, settings, _schedule(has_alerts=False), _at(time)).summary
+
+
+@pytest.fixture
+def alert(conn, llm, settings, run):
+    """`alert(time)` returns the title of the alert of a run, None without one."""
+
+    def run_alert(time, **values):
+        report = run_due(conn, llm, settings, _schedule(**values), _at(time)).alert
+        return report and report["title"]
+
+    return run_alert
 
 
 def test_summary_is_created_once_after_its_time(conn, llm, run):
@@ -77,11 +93,12 @@ def test_nothing_new_costs_no_request(conn, llm, run):
     assert latest_entry(conn) == {name: first[name] for name in ("id", "created_at", "title")}
 
 
-def test_first_check_and_changed_schedule_skip_the_past(conn, llm, settings, corrected):
-    assert run_summary(conn, llm, settings, _at("2026-12-21T09:00"), BERLIN) is None
-    assert run_summary(conn, llm, settings, _at("2026-12-22T06:00"), BERLIN)
+def test_first_check_and_changed_schedule_skip_the_past(conn, run):
+    conn.execute("DELETE FROM reminder_state")
+    assert run("2026-12-21T09:00") is None
+    assert run("2026-12-22T06:00")
     state.restart(conn, _at("2026-12-23T09:00"))
-    assert run_summary(conn, llm, settings, _at("2026-12-23T09:01"), BERLIN) is None
+    assert run("2026-12-23T09:01") is None
 
 
 def test_small_steps_back_of_the_clock_repeat_nothing(conn, llm, corrected, run):
@@ -133,6 +150,50 @@ def test_unexpected_error_is_not_repeated(monkeypatch, llm, run):
     with pytest.raises(ZeroDivisionError):
         run("2026-12-21T07:00")
     assert run("2026-12-21T07:01") is None
+
+
+def test_alert_shows_the_summary_of_the_day(llm, alert):
+    title = "Particles and past forms"
+    assert alert("2026-12-21T06:00") is None
+    assert alert("2026-12-21T08:10") == title
+    assert alert("2026-12-21T08:11") is None
+    assert len(llm.calls) == 1
+
+
+def test_missed_summary_and_alerts_give_one_alert(llm, alert):
+    assert alert("2026-12-21T21:00", alert_times=("08:00", "19:00")) == "Particles and past forms"
+    assert len(llm.calls) == 1
+
+
+def test_alert_without_new_sessions(conn, alert):
+    assert alert("2026-12-21T09:00")
+    conn.execute("UPDATE focus_reports SET created_at = '2026-12-21 08:00:00'")
+    assert alert("2026-12-22T09:00") is None
+    assert alert("2026-12-23T09:00", skip_unchanged=False) == "Particles and past forms"
+
+
+def test_no_alert_without_a_report(conn, corrected, alert):
+    delete_session(conn, corrected)
+    assert alert("2026-12-21T09:00", skip_unchanged=False) is None
+
+
+def _planned(conn, now, **values):
+    events = planned_events(conn, _schedule(**values), _at(now))
+    return [f"{event.kind} {event.time.astimezone(BERLIN):%m-%d %H:%M}" for event in events]
+
+
+def test_planned_events_end_with_an_alert(conn):
+    state.restart(conn, _at("2026-12-21T05:00"))
+    assert _planned(conn, "2026-12-21T05:01") == ["summary 12-21 06:00", "alert 12-21 08:00"]
+    assert _planned(conn, "2026-12-21T05:01", alert_times=("05:30",)) == ["alert 12-21 05:30"]
+    assert _planned(conn, "2026-12-21T07:00") == ["summary 12-21 06:00", "alert 12-21 08:00"], "missed"
+    assert _planned(conn, "2026-12-21T09:00") == ["summary 12-21 06:00", "alert 12-21 08:00"], "missed"
+    assert _planned(conn, "2026-12-22T05:00") == ["summary 12-22 06:00", "alert 12-22 08:00"], (
+        "earlier days are dropped"
+    )
+    state.restart(conn, _at("2026-12-21T07:00"))
+    assert _planned(conn, "2026-12-21T07:01") == ["alert 12-21 08:00"]
+    assert planned_events(conn, Schedule(ReminderSettings(), True, BERLIN), _at("2026-12-21T05:00")) == []
 
 
 class _Holder(RuntimeHolder):

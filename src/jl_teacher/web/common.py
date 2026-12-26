@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from flask import Flask, Response, abort, current_app, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from jl_teacher.alerts import Alerts
 from jl_teacher.config import Settings
 from jl_teacher.db import connect
 from jl_teacher.dictionary.client import KanjiDictionary
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 RUNTIME_KEY = "jl_runtime"
 SETTINGS_KEY = "jl_settings"
+ALERTS_KEY = "jl_alerts"
 SYNTHESIZER_KEY = "jl_synthesizer"
 CAPABILITIES_KEY = "jl_capabilities"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
@@ -41,9 +43,16 @@ def runtime_holder(app: Flask) -> RuntimeHolder:
     return cast(RuntimeHolder, app.extensions[RUNTIME_KEY])
 
 
+def alerts() -> Alerts | None:
+    """The alarms and notifications, None if the platform has none."""
+    return cast(Alerts | None, current_app.extensions.get(ALERTS_KEY))
+
+
 def apply_settings() -> None:
-    """Use the changed settings from the next request on."""
+    """Use the changed settings for the alarms, and from the next request on."""
     runtime_holder(current_app).replace()
+    if service := alerts():
+        service.plan()
 
 
 def settings_service() -> SettingsService:

@@ -2,9 +2,12 @@
 
 import { el } from "./dom.js";
 import { checkbox, checkboxGroup, field, textInput } from "./form.js";
+import { alertProblems } from "./settings-alerts.js";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, index) => [String(index), name]);
-const KINDS = [["kanji", "Kanji Renderer"], ["correction", "Text Correction"], ["conversation", "Conversation Partner"]];
+const KINDS = [
+  ["kanji", "Kanji Renderer"], ["correction", "Text Correction"], ["conversation", "Conversation Partner"],
+];
 const MAX_ALERTS = 10;  // see ReminderSettings in settings_store.py
 const QUESTION = "The app then sends excerpts of your sessions to the provider of the language model by itself. " +
   "Every run costs one request. Switch this on?";
@@ -45,6 +48,7 @@ function scheduleFields(reminders, hasAlerts) {
       : "The summary is created when the app is started after this time."),
     hasAlerts ? alertFields(reminders.alert_times) : null,
     checkboxGroup("Weekdays", "reminders.weekdays", WEEKDAYS, reminders.weekdays.map(String)),
+    hasAlerts && reminders.is_on ? alertProblems() : null,
   ]);
 }
 
@@ -59,7 +63,8 @@ function detailFields(focus, reminders, hasAlerts, isOpen) {
       field("Number of points", numberInput("focus.points", focus.points, 10)),
       checkboxGroup("Functions", "focus.kinds", KINDS, focus.kinds),
       field("Language of the summary", textInput("focus.language", focus.language)),
-      field("Your learning goal", goal, "For example an exam or a topic. It takes precedence in the choice of the points."),
+      field("Your learning goal", goal,
+        "For example an exam or a topic. It takes precedence in the choice of the points."),
       checkbox("reminders.skip_unchanged", "Skip without new sessions", reminders.skip_unchanged),
       hasAlerts ? checkbox("reminders.show_text", "Show the text on the lock screen", reminders.show_text) : null,
       hasAlerts ? checkbox("reminders.is_exact", "Punctual alerts", reminders.is_exact,

@@ -4,5 +4,8 @@
     <string name="no_browser">No browser found.</string>
     <string name="export_saved">Sessions exported.</string>
     <string name="export_failed">The sessions could not be exported.</string>
+    <string name="focus_channel">Learning focus</string>
+    <string name="focus_hidden">New learning focus</string>
+    <string name="work_channel">Preparing the learning focus</string>
     <string name="start_failed">The app could not start.\n\n%1$s</string>
 </resources>

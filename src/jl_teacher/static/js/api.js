@@ -126,6 +126,16 @@ export async function createFocus(options) {
   return (await request("POST", "/api/focus", undefined, options)).json();
 }
 
+/** What prevents the notifications on this device: "notifications", "exact", "battery". */
+export async function listAlertProblems() {
+  return (await (await request("GET", "/api/alerts")).json()).problems;
+}
+
+/** Open the system settings for one of these problems. */
+export async function openAlertSettings(problem) {
+  await request("POST", `/api/alerts/${problem}`);
+}
+
 /** Cancel a request to the model. Returns false if its result is already stored. */
 export async function cancelRequest(requestId) {
   return (await (await request("POST", `/api/requests/${requestId}/cancel`)).json()).cancelled;

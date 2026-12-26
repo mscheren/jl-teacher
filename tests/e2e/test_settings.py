@@ -12,6 +12,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
 from jl_teacher.services.connection_test import IMAGE_TEXT
 from jl_teacher.web.common import RUNTIME_KEY
+from tests.fakes import FakeAlerts
 
 pytestmark = pytest.mark.e2e
 
@@ -236,14 +237,38 @@ def test_errors_of_the_reminders(opened: Page):
 
 
 @pytest.fixture
-def with_alerts(monkeypatch) -> None:
-    """The app shows notifications, as on Android. To be requested before `app_url`."""
+def platform(monkeypatch) -> FakeAlerts:
+    """The app has the alerts of Android. To be requested before `app_url`."""
+    alerts = FakeAlerts()
     monkeypatch.setattr(
-        "tests.conftest.create_app", lambda settings, *clients: create_app(replace(settings, has_alerts=True), *clients)
+        "tests.conftest.create_app",
+        lambda *clients: create_app(*clients, alerts=alerts),  # type: ignore[misc]
     )
+    return alerts
 
 
-def test_alerts_on_android(with_alerts, opened: Page, used):
+def test_problems_with_alerts(platform, opened: Page):
+    section = _section(opened)
+    opened.once("dialog", lambda dialog: dialog.accept())
+    section.get_by_label("Create a summary automatically").click()
+    expect(section.locator(".alert-problems")).to_have_count(0)
+    _save(opened)
+    allow = section.get_by_role("button", name="Allow notifications")
+    expect(allow).to_be_visible()
+    assert platform.questions == 1
+    expect(section.get_by_role("button", name="Allow punctual alerts")).to_have_count(0)
+    allow.click()
+    platform.found = ["battery"]
+    opened.evaluate("window.jlTeacher.updateAlertProblems()")
+    expect(allow).to_have_count(0)
+    section.get_by_role("button", name="Open app settings").click()
+    platform.found = []
+    opened.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(section.locator(".alert-problems")).to_be_empty()
+    assert platform.opened == ["notifications", "battery"]
+
+
+def test_alerts_on_android(platform, opened: Page, used):
     section = _section(opened)
     opened.once("dialog", lambda dialog: dialog.accept())
     section.get_by_label("Create a summary automatically").click()

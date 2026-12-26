@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 
 from jl_teacher.db import connect
 from jl_teacher.runtime import RuntimeHolder
-from jl_teacher.services.reminders import run_summary
+from jl_teacher.services.reminders import run_due
+from jl_teacher.services.schedule import Schedule
 
 logger = logging.getLogger(__name__)
 
@@ -17,12 +18,14 @@ INTERVAL_SECONDS = 60.0
 def check(runtime: RuntimeHolder) -> None:
     """Create the learning focus if it is due."""
     current = runtime.current()
-    if not current.settings.reminders.is_on:
+    settings = current.settings
+    if not settings.reminders.is_on:
         return
-    with closing(connect(current.settings.db_path)) as conn:
-        report = run_summary(conn, current.llm, current.settings, datetime.now(UTC))
-    if report:
-        logger.info("Learning focus %d is up to date", report["id"])
+    schedule = Schedule(settings.reminders, settings.has_alerts)
+    with closing(connect(settings.db_path)) as conn:
+        outcome = run_due(conn, current.llm, settings, schedule, datetime.now(UTC))
+    if outcome.summary:
+        logger.info("Learning focus %d is up to date", outcome.summary["id"])
 
 
 def _run(runtime: RuntimeHolder, stop: threading.Event) -> None:

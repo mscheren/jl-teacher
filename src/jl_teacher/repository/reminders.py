@@ -40,6 +40,11 @@ def claim(conn: sqlite3.Connection, after: datetime, now: datetime) -> bool:
     return cursor.rowcount == 1
 
 
+def release(conn: sqlite3.Connection) -> None:
+    """Drop the claim of a process that has ended."""
+    conn.execute("UPDATE reminder_state SET claimed_at = NULL")
+
+
 def finish(conn: sqlite3.Connection, now: datetime) -> None:
     """Mark the events up to `now` as handled, the time of the claim. Without effect after `restart`."""
     now_text = _text(now)

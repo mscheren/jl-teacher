@@ -7,6 +7,8 @@ from typing import Literal
 
 from jl_teacher.settings_store import ReminderSettings
 
+WEEK = 8  # days, so that the same weekday is included twice
+
 
 @dataclass(frozen=True, order=True)
 class Event:
@@ -17,46 +19,49 @@ class Event:
     kind: Literal["summary", "alert"]
 
 
-def _instant(day: date, clock: str, zone: tzinfo | None) -> datetime:
-    """A local time in UTC. If it does not exist on this day, it is moved forward, if it occurs twice, the first counts.
-
-    Without a zone, the one of the computer applies.
-    """
-    return datetime.combine(day, time.fromisoformat(clock), zone).astimezone(UTC)
-
-
-def _events(settings: ReminderSettings, day: date, has_alerts: bool, zone: tzinfo | None) -> Iterator[Event]:
-    """The events of a local day in their order."""
-    if not settings.is_on or day.weekday() not in settings.weekdays:
-        return
-    events = {Event(_instant(day, settings.summary_time, zone), 0, "summary")}
-    if has_alerts:
-        events |= {Event(_instant(day, clock, zone), 1, "alert") for clock in settings.alert_times}
-    yield from sorted(events)
-
-
-def next_event(
-    settings: ReminderSettings, after: datetime, *, has_alerts: bool, zone: tzinfo | None = None
-) -> Event | None:
-    """The first event after a time, None if the reminders are off.
+@dataclass(frozen=True)
+class Schedule:
+    """The events of the settings.
 
     Args:
-        settings: The schedule.
-        after: A time with a time zone.
+        settings: The times and weekdays.
         has_alerts: False if the platform shows no notifications.
         zone: The local time zone. None: the one of the computer.
     """
-    today = after.astimezone(zone).date()
-    for days in range(8):
-        for event in _events(settings, today + timedelta(days=days), has_alerts, zone):
-            if event.time > after:
-                return event
-    return None
 
+    settings: ReminderSettings
+    has_alerts: bool
+    zone: tzinfo | None = None
 
-def due_events(
-    settings: ReminderSettings, after: datetime, now: datetime, *, has_alerts: bool, zone: tzinfo | None = None
-) -> list[Event]:
-    """The events after a time up to now. Missed ones of earlier days are left out. See `next_event`."""
-    today = now.astimezone(zone).date()
-    return [event for event in _events(settings, today, has_alerts, zone) if after < event.time <= now]
+    def _instant(self, day: date, clock: str) -> datetime:
+        """A local time in UTC. One that does not exist is moved forward, of one that occurs twice the first counts."""
+        return datetime.combine(day, time.fromisoformat(clock), self.zone).astimezone(UTC)
+
+    def _events(self, day: date) -> list[Event]:
+        """The events of a local day in their order."""
+        if not self.settings.is_on or day.weekday() not in self.settings.weekdays:
+            return []
+        events = {Event(self._instant(day, self.settings.summary_time), 0, "summary")}
+        if self.has_alerts:
+            events |= {Event(self._instant(day, clock), 1, "alert") for clock in self.settings.alert_times}
+        return sorted(events)
+
+    def _day(self, now: datetime) -> date:
+        return now.astimezone(self.zone).date()
+
+    def upcoming(self, after: datetime) -> Iterator[Event]:
+        """The events of the next week after a time, none if the reminders are off."""
+        for days in range(WEEK):
+            yield from (event for event in self._events(self._day(after) + timedelta(days=days)) if event.time > after)
+
+    def due(self, after: datetime, now: datetime) -> list[Event]:
+        """The events after a time up to now. Missed ones of earlier days are left out."""
+        return [event for event in self._events(self._day(now)) if after < event.time <= now]
+
+    def last_summary(self, now: datetime) -> datetime | None:
+        """The latest time of a summary up to now, None if there was none in the last week."""
+        for days in range(WEEK):
+            for event in self._events(self._day(now) - timedelta(days=days)):
+                if event.kind == "summary" and event.time <= now:
+                    return event.time
+        return None

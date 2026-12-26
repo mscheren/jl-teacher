@@ -15,6 +15,7 @@ from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
 from jl_teacher.speech.transcription import create_transcriber
 from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
 from jl_teacher.web.common import (
+    alerts,
     apply_settings,
     capability_memory,
     db,
@@ -68,10 +69,14 @@ def put_settings() -> Response:
     """Store the values, all or none, and use the provider. Body: SettingsUpdate. Returns the new state."""
     update = _update()
     settings_service().update(update)
-    if update.reminders != settings().reminders:  # times that have already passed do not count as missed
+    old = settings().reminders
+    if update.reminders != old:  # times that have already passed do not count as missed
         reminders.restart(db(), datetime.now(UTC))
         db().commit()
     apply_settings()
+    service = alerts()
+    if service and update.reminders.is_on and not old.is_on:
+        service.ask()
     return get_settings()
 
 

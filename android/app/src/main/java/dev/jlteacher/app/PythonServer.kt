@@ -1,6 +1,7 @@
 package dev.jlteacher.app
 
 import android.content.Context
+import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import java.io.File
@@ -14,13 +15,21 @@ object PythonServer {
 
     /** Start the server, or return the address of the running one. */
     fun start(context: Context): Address {
-        val app = context.applicationContext
-        if (!Python.isStarted()) Python.start(AndroidPlatform(app))
-        // Chaquopy unpacks its CA certificates here
-        val caBundle = File(app.filesDir, "chaquopy/cacert.pem")
-        val info = Python.getInstance().getModule("jl_teacher.mobile")
-            .callAttr("start", app.filesDir.path, caBundle.path, Shell(app))
+        val info = checkNotNull(call("start", context.applicationContext))
         val port = info.callAttr("__getitem__", "port").toInt()
         return Address("http://127.0.0.1:$port/", info.callAttr("__getitem__", "token").toString())
+    }
+
+    /** Handle the reminders that are due. The server is not needed for this. */
+    fun runReminders(context: Context) {
+        call("run_reminders", context.applicationContext)
+    }
+
+    private fun call(function: String, app: Context): PyObject? {
+        synchronized(this) { if (!Python.isStarted()) Python.start(AndroidPlatform(app)) }
+        // Chaquopy unpacks its CA certificates here
+        val caBundle = File(app.filesDir, "chaquopy/cacert.pem")
+        return Python.getInstance().getModule("jl_teacher.mobile")
+            .callAttr(function, app.filesDir.path, caBundle.path, Shell(app))
     }
 }
