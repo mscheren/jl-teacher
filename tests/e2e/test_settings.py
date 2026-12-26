@@ -173,6 +173,95 @@ def test_available_models_are_suggested(opened: Page, monkeypatch):
     expect(button).to_be_hidden()
 
 
+def _section(page: Page):
+    return page.get_by_role("group", name="Learning focus", exact=True).last
+
+
+def test_reminders_on_the_desktop(opened: Page, used):
+    section = _section(opened)
+    toggle = section.get_by_label("Create a summary automatically")
+    expect(section.get_by_label("Time of the summary")).to_be_hidden()
+    messages = []
+
+    def dismiss(dialog):
+        messages.append(dialog.message)
+        dialog.dismiss()
+
+    opened.once("dialog", dismiss)
+    toggle.click()
+    expect(toggle).not_to_be_checked()
+    assert "Every run costs one request." in messages[0]
+    opened.once("dialog", lambda dialog: dialog.accept())
+    toggle.click()
+    expect(section).to_contain_text("The summary is created when the app is started after this time.")
+    section.get_by_label("Time of the summary").fill("05:30")
+    section.get_by_label("Sun").uncheck()
+    expect(section.get_by_label("Alert", exact=True)).to_have_count(0)
+    section.get_by_text("Details of the summary").click()
+    expect(section.get_by_label("Punctual alerts")).to_have_count(0)
+    section.get_by_label("Period in days").fill("14")
+    section.get_by_label("Kanji Renderer").uncheck()
+    section.get_by_label("Your learning goal").fill("JLPT N4")
+    _save(opened)
+    assert used().reminders.is_on
+    assert (used().reminders.summary_time, used().reminders.weekdays) == ("05:30", (0, 1, 2, 3, 4, 5))
+    assert used().reminders.alert_times == ("08:00",)
+    assert (used().focus.days, used().focus.kinds) == (14, ("correction", "conversation"))
+    opened.reload()
+    expect(toggle).to_be_checked()
+    expect(section.get_by_label("Time of the summary")).to_have_value("05:30")
+    opened.get_by_role("link", name="Learning Focus").click()
+    expect(opened.locator("#focus-hint")).to_contain_text("from the last 14 days")
+
+
+def test_errors_of_the_reminders(opened: Page):
+    section = _section(opened)
+    opened.once("dialog", lambda dialog: dialog.accept())
+    section.get_by_label("Create a summary automatically").click()
+    section.get_by_label("Time of the summary").fill("")
+    section.get_by_text("Details of the summary").click()
+    for name in ("Kanji Renderer", "Text Correction", "Conversation Partner"):
+        section.get_by_label(name).uncheck()
+    section.get_by_label("Number of points").fill("11")
+    section.get_by_text("Details of the summary").click()
+    opened.get_by_role("button", name="Save").click()
+    time = section.get_by_label("Time of the summary")
+    expect(time).to_be_focused()
+    expect(time).to_have_accessible_description(
+        "The summary is created when the app is started after this time. Please enter a time."
+    )
+    section.get_by_text("Details of the summary").click()
+    expect(section.get_by_role("group", name="Functions")).to_contain_text("Please select at least one.")
+    expect(section.get_by_label("Number of points")).to_have_attribute("aria-invalid", "true")
+
+
+@pytest.fixture
+def with_alerts(monkeypatch) -> None:
+    """The app shows notifications, as on Android. To be requested before `app_url`."""
+    monkeypatch.setattr(
+        "tests.conftest.create_app", lambda settings, *clients: create_app(replace(settings, has_alerts=True), *clients)
+    )
+
+
+def test_alerts_on_android(with_alerts, opened: Page, used):
+    section = _section(opened)
+    opened.once("dialog", lambda dialog: dialog.accept())
+    section.get_by_label("Create a summary automatically").click()
+    expect(section.get_by_label("Alert", exact=True)).to_have_value("08:00")
+    section.get_by_role("button", name="Add alert").click()
+    expect(section.get_by_label("Alert 2", exact=True)).to_be_focused()
+    section.get_by_label("Alert 2", exact=True).fill("19:00")
+    section.get_by_role("button", name="Add alert").click()
+    section.get_by_label("Alert 3", exact=True).fill("21:00")
+    section.get_by_role("button", name="Remove alert 1").click()
+    section.get_by_text("Details of the summary").click()
+    section.get_by_label("Punctual alerts").check()
+    section.get_by_label("Show the text on the lock screen").check()
+    _save(opened)
+    assert used().reminders.alert_times == ("19:00", "21:00")
+    assert (used().reminders.is_exact, used().reminders.show_text) == (True, True)
+
+
 def _save(page: Page) -> None:
     page.get_by_role("button", name="Save").click()
     _status(page, "Saved.")
@@ -242,6 +331,7 @@ def test_connection_test(tested, opened: Page, used):
             "OK Questions in the chat",
             "OK Text correction",
             "OK Conversation partner",
+            "OK Learning focus",
             "Warning Recognition of images: The model did not read the Kanji in the test image.",
             "OK Voice input",
         ]
@@ -279,7 +369,7 @@ def test_keyboard(opened: Page, used):
     assert (used().llm_api_key, used().model_chat) == ("typed-key", "typed-model")
     expect(opened.locator("#settings-status")).to_be_in_viewport()
     expect(opened.get_by_role("button", name="Save")).to_be_focused()
-    expect(opened.locator("details")).to_have_attribute("open", "")
+    expect(opened.locator("details").first).to_have_attribute("open", "")
 
 
 def test_first_start_opens_the_settings(without_key, page: Page, app_url):

@@ -9,7 +9,7 @@ from typing import Any, get_args
 from dotenv import load_dotenv
 
 from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
-from jl_teacher.settings_store import Effort
+from jl_teacher.settings_store import Effort, FocusSettings, ReminderSettings
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, default_choice
 from jl_teacher.urls import GEMINI_HOST, host
 
@@ -39,11 +39,16 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     model_chat: str = DEFAULT_MODEL
     model_correction: str = DEFAULT_MODEL
     model_conversation: str = DEFAULT_MODEL
+    model_focus: str = DEFAULT_MODEL
     model_transcription: str = SPEECH_SERVICES["gemini"].model
     reasoning_effort_recognition: str | None = "medium"
     reasoning_effort_chat: str | None = "low"
     reasoning_effort_correction: str | None = "medium"
     reasoning_effort_conversation: str | None = "medium"
+    reasoning_effort_focus: str | None = "low"
+    focus: FocusSettings = FocusSettings()
+    reminders: ReminderSettings = ReminderSettings()
+    has_alerts: bool = False  # the platform shows notifications while the app is closed
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
     max_recording_mb: int = 5
@@ -171,17 +176,21 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
     base_url = _url(values, _llm_name(values, "BASE_URL"), DEFAULT_BASE_URL) + "/"
     provider = provider_of(base_url)
     default_model = PROVIDERS[provider].model or DEFAULT_MODEL
+    model_chat = _text(values, _llm_name(values, "MODEL_CHAT"), default_model)
+    effort_chat = _effort(values, "REASONING_EFFORT_CHAT", "low")
     return Settings(
         **_speech(values, base_url),
         llm_api_key=_llm_key(values, base_url),
         llm_provider=provider,
         llm_base_url=base_url,
         model_recognition=_text(values, _llm_name(values, "MODEL_RECOGNITION"), default_model),
-        model_chat=_text(values, _llm_name(values, "MODEL_CHAT"), default_model),
+        model_chat=model_chat,
+        model_focus=model_chat,
         model_correction=_text(values, _llm_name(values, "MODEL_CORRECTION"), default_model),
         model_conversation=_text(values, _llm_name(values, "MODEL_CONVERSATION"), default_model),
         reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "medium"),
-        reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
+        reasoning_effort_chat=effort_chat,
+        reasoning_effort_focus=effort_chat,
         reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
         reasoning_effort_conversation=_effort(values, "REASONING_EFFORT_CONVERSATION", "medium"),
         db_path=_path(_text(values, "DB_PATH", "data/app.db")),

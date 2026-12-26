@@ -1,7 +1,14 @@
 import pytest
 
 from jl_teacher.files import StoreError
-from jl_teacher.settings_store import FORMAT_VERSION, FunctionSettings, LLMSettings, SettingsStore, StoredSettings
+from jl_teacher.settings_store import (
+    FORMAT_VERSION,
+    FunctionSettings,
+    LLMSettings,
+    SettingsStore,
+    SpeechSettings,
+    StoredSettings,
+)
 
 LLM = LLMSettings(chat=FunctionSettings(model="m", effort="high"), correction=FunctionSettings(effort=""))
 STORED = StoredSettings(provider="openai", providers={"gemini": LLM, "openai": LLMSettings(model="n")})
@@ -79,6 +86,12 @@ def test_file_of_version_1_is_taken_over(store, content, providers):
     store.save(store.load())
     assert store.load() == StoredSettings(providers=providers)
     assert f'"version": {FORMAT_VERSION}' in store.path.read_text(encoding="utf-8")
+
+
+def test_file_of_version_2_is_taken_over(store):
+    store.path.parent.mkdir()
+    store.path.write_text('{"version": 2, "provider": "openai", "speech": {"service": "off"}}', encoding="utf-8")
+    assert store.load() == StoredSettings(provider="openai", speech=SpeechSettings(service="off"))
 
 
 def test_unreadable_file(store):

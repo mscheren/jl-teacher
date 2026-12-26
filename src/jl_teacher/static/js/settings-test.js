@@ -9,11 +9,10 @@ const LABELS = { ok: "OK", warning: "Warning", error: "Error" };
 
 /**
  * A button that tests the provider, and the results by function.
- * @param {HTMLElement} root - Contains the fields.
  * @param {() => Object} read - Returns the values of the form.
  * @param {Object<string, string>} names - The names of the functions.
  */
-export function connectionTest(root, read, names) {
+export function connectionTest(read, names) {
   const status = el("p", { attrs: { role: "status" } });
   const results = el("ul", { className: "settings-checks" });
   let running = null;  // {id, controller}
@@ -31,10 +30,10 @@ export function connectionTest(root, read, names) {
         el("strong", { className: `check-${check.status}`, text: LABELS[check.status] }),
         ` ${names[check.function]}${check.message ? `: ${check.message}` : ""}`,
       ])));
-      showFieldErrors(root, {});
+      showFieldErrors(button.closest("form"), {});
     } catch (error) {
       status.textContent = running.controller.signal.aborted ? "The test was cancelled." : error.message;
-      if (error.cause) showFieldErrors(root, error.cause);
+      if (error.cause) showFieldErrors(button.closest("form"), error.cause);
     }
     running = null;
     button.textContent = "Test connection";
@@ -53,7 +52,7 @@ export function connectionTest(root, read, names) {
     button,
     el("p", {
       className: "hint",
-      text: "Sends about 4 small requests to the providers, more if the model rejects a parameter. Nothing is saved.",
+      text: "Sends about 5 small requests to the providers, more if the model rejects a parameter. Nothing is saved.",
     }),
     status, results,
   ]);

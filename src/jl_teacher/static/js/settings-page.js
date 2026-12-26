@@ -1,8 +1,9 @@
 // Settings page. Empty fields use the value from .env or the default.
 
 import * as api from "./api.js";
-import { $, el } from "./dom.js";
+import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
+import { focusFields, readFocus } from "./settings-focus.js";
 import { FUNCTIONS, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
 import { connectionTest } from "./settings-test.js";
@@ -37,7 +38,7 @@ async function change(root, send, done) {
 }
 
 function reset(form) {
-  if (!confirm("Remove the API keys and the settings of all providers that are stored in the app?")) return;
+  if (!confirm("Remove the API keys and all settings that are stored in the app?")) return;
   change(form, api.resetSettings, () => "The stored settings were removed.");
 }
 
@@ -78,11 +79,15 @@ function draw(state) {
   }
   const { providers, speech } = state;
   let form = null;
-  const isOpen = $("settings-area").querySelector("details")?.open ?? false;
+  const sections = /** @type {NodeListOf<HTMLDetailsElement>} */ (all("details", $("settings-area")));
+  const [isOpen = false, isFocusOpen = false] = Array.from(sections, (section) => section.open);
   const selection = select("provider", Object.entries(providers).map(([id, { label }]) => [id, label]), state.provider);
   const read = () => {
     const provider = providers[selection.value];
-    return { provider: selection.value, ...readProvider(form, provider), ...readSpeech(form, speech, provider.speech) };
+    return {
+      provider: selection.value, ...readProvider(form, provider), ...readSpeech(form, speech, provider.speech),
+      ...readFocus(form, state),
+    };
   };
   const fields = () => {
     const llm = providerFields(providers[selection.value], read, isOpen);
@@ -106,7 +111,8 @@ function draw(state) {
     isReady ? null : introduction(),
     field("Provider", selection),
     provider,
-    connectionTest(provider, read, { ...FUNCTIONS, speech: "Voice input" }),
+    connectionTest(read, { ...FUNCTIONS, speech: "Voice input" }),
+    focusFields(state, isFocusOpen),
     el("div", { className: "settings-buttons" }, [
       el("button", { className: "button primary", text: "Save", attrs: { type: "submit" } }),
       el("button", { className: "button", text: "Reset", attrs: { type: "button" }, on: { click: () => reset(form) } }),

@@ -1,6 +1,7 @@
 """Learning focus: facts of the sessions, request, checks of the answer and the summary without the model."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -11,7 +12,8 @@ from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import set_session_correction
-from jl_teacher.services.learning import MAX_LENGTH, MAX_SESSION_LENGTH, UNUSABLE, FocusOptions, create_focus
+from jl_teacher.services.learning import MAX_LENGTH, MAX_SESSION_LENGTH, UNUSABLE, create_focus
+from jl_teacher.settings_store import FocusSettings
 from tests.fakes import LEARNER_TEXT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
 
 ALWAYS = "2000-01-01 00:00:00"
@@ -55,7 +57,7 @@ def _facts(conn, kinds=tuple(Kind)):
 @pytest.fixture
 def create(conn, settings):
     def run(llm=None, **options):
-        return create_focus(conn, llm or FakeLLMClient(), settings, FocusOptions(**options))
+        return create_focus(conn, llm or FakeLLMClient(), replace(settings, focus=FocusSettings(**options)))
 
     return run
 
@@ -115,7 +117,7 @@ def test_selection_of_sessions(conn, create):
     assert [session["session"] for session in _sent(llm)] == [second, image, first]
     create(llm, days=30, kinds=(Kind.CONVERSATION,))
     assert [session["session"] for session in _sent(llm)] == [second, first, old]
-    create(llm, sessions=1)
+    create(llm, max_sessions=1)
     assert [session["session"] for session in _sent(llm)] == [second]
 
 
@@ -126,7 +128,7 @@ def test_request_is_limited(conn, create):
     llm = FakeLLMClient()
     create(llm)
     assert MAX_LENGTH - MAX_SESSION_LENGTH < len(llm.calls[0][1][1]["content"]) <= MAX_LENGTH
-    create(llm, sessions=11, days=1, kinds=(Kind.CONVERSATION,), goal="x")
+    create(llm, max_sessions=11, days=1, kinds=(Kind.CONVERSATION,), goal="x")
     assert len(_sent(llm)) < 11
 
 

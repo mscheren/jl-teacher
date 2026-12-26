@@ -1,21 +1,23 @@
 """Settings from the UI, stored as JSON next to the database. Secrets are kept separately, see secret_store.py."""
 
 import logging
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
 from pydantic_core import PydanticCustomError
 
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.speech.services import SpeechChoice, SpeechServiceId
 from jl_teacher.urls import normalized_base_url
 
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 2  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 3  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -29,6 +31,22 @@ def _check_url(value: str) -> str:
 
 
 BaseUrl = Annotated[str, StringConstraints(max_length=500), AfterValidator(_check_url)]
+
+
+def _check_time(value: str) -> str:
+    if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
+        raise PydanticCustomError("time", "Please enter a time.")
+    return value
+
+
+def _check_choice[T](values: tuple[T, ...]) -> tuple[T, ...]:
+    if not values:
+        raise PydanticCustomError("choice", "Please select at least one.")
+    return tuple(dict.fromkeys(values))
+
+
+Time = Annotated[str, AfterValidator(_check_time)]  # local time, for example 06:00
+Weekday = Annotated[int, Field(ge=0, le=6)]  # 0: Monday
 
 
 class _Section(BaseModel):
@@ -51,6 +69,7 @@ class LLMSettings(_Section):
     chat: FunctionSettings = FunctionSettings()
     correction: FunctionSettings = FunctionSettings()
     conversation: FunctionSettings = FunctionSettings()
+    focus: FunctionSettings = FunctionSettings()  # not set: as for the chat
 
     def functions(self) -> dict[str, FunctionSettings]:
         """The settings by function, named as in `Settings`, for example `chat` for `model_chat`."""
@@ -71,6 +90,29 @@ class SpeechSettings(_Section):
     services: dict[SpeechServiceId, SpeechServiceSettings] = {}
 
 
+class FocusSettings(_Section):
+    """What the learning focus is made of and how it is written."""
+
+    days: int = Field(default=7, ge=1, le=90)
+    max_sessions: int = Field(default=20, ge=1, le=50)
+    kinds: Annotated[tuple[Kind, ...], AfterValidator(_check_choice)] = tuple(Kind)
+    points: int = Field(default=3, ge=1, le=10)
+    language: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)] = "English"
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class ReminderSettings(_Section):
+    """When the learning focus is created automatically and shown as a notification."""
+
+    is_on: bool = False
+    summary_time: Time = "06:00"
+    alert_times: tuple[Time, ...] = Field(default=("08:00",), min_length=1, max_length=10)
+    weekdays: Annotated[tuple[Weekday, ...], AfterValidator(_check_choice)] = tuple(range(7))
+    skip_unchanged: bool = True  # no alert without new sessions
+    show_text: bool = False  # on the lock screen
+    is_exact: bool = False  # alerts on time, needs a permission
+
+
 class StoredSettings(_Section):
     """Content of the settings file."""
 
@@ -78,6 +120,8 @@ class StoredSettings(_Section):
     provider: ProviderId | None = None  # the one in use, None: not selected in the UI
     providers: dict[ProviderId, LLMSettings] = {}
     speech: SpeechSettings = SpeechSettings()
+    focus: FocusSettings = FocusSettings()
+    reminders: ReminderSettings = ReminderSettings()
 
 
 class _Header(BaseModel):
@@ -92,7 +136,7 @@ def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
     if version == 1:
         llm = content.get("llm")
         return {"providers": {} if llm is None else {"gemini": llm}}
-    return content
+    return {**content, "version": FORMAT_VERSION}
 
 
 class SettingsStore:

@@ -6,7 +6,6 @@ import logging
 import sqlite3
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from itertools import islice
 from typing import Any
@@ -18,8 +17,8 @@ from jl_teacher.llm.prompts.learning import FOCUS_GOAL, FOCUS_SYSTEM
 from jl_teacher.llm.schemas.learning import LearningFocus
 from jl_teacher.repository.focus import FocusPoint, FocusReport, NewReport, get_report, latest_report, save_report
 from jl_teacher.repository.learning import Mistake, SessionFacts, recent_facts
-from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.titles import clean_title
+from jl_teacher.settings_store import FocusSettings
 
 logger = logging.getLogger(__name__)
 
@@ -28,18 +27,6 @@ MAX_SESSION_LENGTH = 3_000  # so that a long session does not displace all other
 MAX_TEXT_LENGTH = 400
 MAX_NOTIFICATION_LENGTH = 200
 UNUSABLE = "The model returned no usable learning focus."
-
-
-@dataclass(frozen=True)
-class FocusOptions:
-    """What the focus is made of and how it is written."""
-
-    days: int = 7
-    sessions: int = 20
-    kinds: tuple[Kind, ...] = tuple(Kind)
-    points: int = 3
-    language: str = "English"
-    goal: str = ""
 
 
 def _cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
@@ -62,7 +49,7 @@ def _session_json(facts: SessionFacts) -> str:
         max(lists.values(), key=lambda items: len(str(items))).pop(0)
 
 
-def _messages(facts: Sequence[SessionFacts], options: FocusOptions) -> list[dict[str, str]]:
+def _messages(facts: Sequence[SessionFacts], options: FocusSettings) -> list[dict[str, str]]:
     """The request with as many sessions as fit in."""
     sessions: list[str] = []
     length = 0
@@ -98,17 +85,17 @@ def _model_report(
     llm: LLMClient, settings: Settings, messages: list[dict[str, str]], facts: Sequence[SessionFacts], limit: int
 ) -> tuple[str, str, list[FocusPoint]]:
     """Title, notification and points from the model. Raises LLMError if there is no usable answer."""
-    answer = llm.parse(settings.model_chat, messages, LearningFocus, settings.reasoning_effort_chat)
+    answer = llm.parse(settings.model_focus, messages, LearningFocus, settings.reasoning_effort_focus)
     points = _points(answer, facts, limit)
     if not points:
-        logger.error("The learning focus contains no usable points (%s)", settings.model_chat)
+        logger.error("The learning focus contains no usable points (%s)", settings.model_focus)
         raise LLMError(UNUSABLE)
     topics = ", ".join(point["topic"] for point in points)
     notification = _cut(answer.notification, MAX_NOTIFICATION_LENGTH) or _cut(topics, MAX_NOTIFICATION_LENGTH)
     return clean_title(answer.title) or clean_title(topics) or topics, notification, points
 
 
-def _local_report(facts: Sequence[SessionFacts], options: FocusOptions) -> tuple[str, str, list[FocusPoint]]:
+def _local_report(facts: Sequence[SessionFacts], options: FocusSettings) -> tuple[str, str, list[FocusPoint]]:
     """Title, notification and points without the model: the most frequent mistakes, then the latest sessions."""
     sources: dict[tuple[str, str], list[int]] = {}
     examples: dict[tuple[str, str], Mistake] = {}
@@ -140,9 +127,7 @@ def _local_report(facts: Sequence[SessionFacts], options: FocusOptions) -> tuple
     return f"{sessions} in the last {days}", _cut(f"Review: {topics}", MAX_NOTIFICATION_LENGTH), points
 
 
-def create_focus(
-    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, options: FocusOptions
-) -> FocusReport | None:
+def create_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -> FocusReport | None:
     """Create a report about the recent sessions with one request to the model. The caller commits.
 
     If the request fails, the app makes a simpler report itself. A later call for the same sessions replaces it.
@@ -150,8 +135,9 @@ def create_focus(
     Returns:
         The report. The last one if the model has already seen the same content, None if there are no sessions.
     """
+    options = settings.focus
     since = (datetime.now(UTC) - timedelta(days=options.days)).strftime("%Y-%m-%d %H:%M:%S")
-    facts = list(islice(recent_facts(conn, since, options.kinds), options.sessions))
+    facts = list(islice(recent_facts(conn, since, options.kinds), options.max_sessions))
     if not facts:
         return None
     messages = _messages(facts, options)

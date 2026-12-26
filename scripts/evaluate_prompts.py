@@ -51,24 +51,18 @@ class TimedClient:
 
 
 class Function(NamedTuple):
-    """A function of the app with its samples.
-
-    Attributes:
-        max_requests: What one sample takes at most.
-        setting: The function whose model and reasoning effort are used, as in the names of the settings.
-    """
+    """A function of the app with its samples. A sample takes at most `max_requests` requests."""
 
     samples: Sequence[Any]
     check: Callable[[LLMClient, Settings, Any], str | None]
     max_requests: int
-    setting: str
 
 
 FUNCTIONS = {
-    "correction": Function(CORRECTIONS, check_correction, 2, "correction"),
-    "recognition": Function(IMAGES, check_image, 1, "recognition"),
-    "conversation": Function(CONVERSATIONS, check_conversation, 2, "conversation"),
-    "focus": Function(FOCUSES, check_focus, 1, "chat"),
+    "correction": Function(CORRECTIONS, check_correction, 2),
+    "recognition": Function(IMAGES, check_image, 1),
+    "conversation": Function(CONVERSATIONS, check_conversation, 2),
+    "focus": Function(FOCUSES, check_focus, 1),
 }
 
 
@@ -101,7 +95,7 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
 def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
     """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
     changes: dict[str, Any] = {}
-    for name in {function.setting for function in FUNCTIONS.values()}:
+    for name in FUNCTIONS:
         if model:
             changes[f"model_{name}"] = model
         if effort:
@@ -146,9 +140,8 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
         return 2
     functions = [args.function] if args.function else list(FUNCTIONS)
     for name in functions:
-        setting = FUNCTIONS[name].setting
-        effort = getattr(settings, f"reasoning_effort_{setting}") or NO_EFFORT
-        print(f"{name}: {getattr(settings, f'model_{setting}')}, reasoning {effort}")
+        effort = getattr(settings, f"reasoning_effort_{name}") or NO_EFFORT
+        print(f"{name}: {getattr(settings, f'model_{name}')}, reasoning {effort}")
     total = args.repeat * sum(len(FUNCTIONS[name].samples) for name in functions)
     most = args.repeat * sum(len(FUNCTIONS[name].samples) * FUNCTIONS[name].max_requests for name in functions)
     print(f"{total} samples, {total} to {most} requests (more if the API is overloaded)")

@@ -18,7 +18,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
-from jl_teacher.services.learning import FocusOptions, create_focus
+from jl_teacher.services.learning import create_focus
 from jl_teacher.services.recognition import recognize_image
 from scripts.evaluation_samples import ConversationSample, CorrectionSample, FocusSample, ImageSample
 
@@ -135,7 +135,7 @@ def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str 
             session_id = sessions.create_session(conn, Kind.CONVERSATION)
             for text in sample.spoken:
                 messages.add_message(conn, session_id, "user", text)
-        report = create_focus(conn, llm, settings, FocusOptions())
+        report = create_focus(conn, llm, settings)
     if report is None or report["source"] == "local":
         raise LLMError(report["result"]["problem"] if report else "no sessions")
     first = report["result"]["points"][0]

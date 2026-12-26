@@ -6,7 +6,8 @@
 @media (pointer: coarse) {
   .touch-only { display: block; }
   .mouse-only { display: none; }
-  .button, .icon-button, .feature-item, .voice-option label, .voice-label select, .auto-send, .field input, .field select,
+  .button, .icon-button, .feature-item, .voice-option label, .voice-label select, .auto-send, .check, .field select,
+  .field input:not([type="checkbox"]),
   .settings-form summary { min-height: 44px; }
   .icon-button { min-width: 44px; }
   .attachment { padding: 0 14px 0 0; }

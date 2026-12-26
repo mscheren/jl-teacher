@@ -13,6 +13,7 @@ from jl_teacher.services.connection_test import IMAGE_TEXT, ConnectionTest
 from tests.fakes import UNAVAILABLE, FakeTranscriber
 
 KEY = "secret-key"
+FUNCTIONS = ("chat", "correction", "conversation", "focus", "recognition")
 
 
 class Provider:
@@ -79,7 +80,7 @@ def memory():
 @pytest.fixture
 def run(base_url, memory):
     def test(transcriber=None, **values):
-        values = {f"model_{name}": "m" for name in ("chat", "correction", "conversation", "recognition")} | values
+        values = {f"model_{name}": "m" for name in FUNCTIONS} | values
         settings = Settings(llm_api_key=KEY, llm_provider="other", llm_base_url=base_url, **values)
         client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
         checks = ConnectionTest(client, transcriber, memory, settings).run()
@@ -92,14 +93,14 @@ OK = ("ok", "")
 
 
 def test_everything_works(run, provider, memory, base_url):
-    assert run() == {"chat": OK, "correction": OK, "conversation": OK, "recognition": OK}
-    assert len(provider.requests) == 3
+    assert run() == dict.fromkeys(FUNCTIONS, OK)
+    assert len(provider.requests) == 4  # the learning focus has another effort than the correction
     assert memory.get(base_url, "m") is None
 
 
 def test_different_models_are_tested_separately(run, provider):
     assert set(run(model_conversation="other").values()) == {OK}
-    assert [body["model"] for body in provider.requests] == ["m", "m", "other", "m"]
+    assert [body["model"] for body in provider.requests] == ["m", "m", "other", "m", "m"]
 
 
 def test_nothing_else_is_tested_if_the_first_check_fails(run, provider):

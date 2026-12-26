@@ -7,13 +7,11 @@ from flask import Blueprint, Response, abort, jsonify
 from jl_teacher.repository import focus as focus_repo
 from jl_teacher.repository.focus import FocusReport, ReportEntry
 from jl_teacher.repository.sessions import get_session
-from jl_teacher.services.learning import FocusOptions, create_focus
+from jl_teacher.services.learning import create_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, llm, settings
 
 bp = Blueprint("focus", __name__, url_prefix="/api/focus")
-
-OPTIONS = FocusOptions()
 
 
 class Source(TypedDict):
@@ -53,7 +51,7 @@ def _payload(report: FocusReport | None) -> FocusPayload:
         "reports": focus_repo.list_reports(db()),
         "report": report,
         "sources": [_source(session_id) for session_id in ids],
-        "days": OPTIONS.days,
+        "days": settings().focus.days,
     }
 
 
@@ -77,7 +75,7 @@ def post_report() -> Response | tuple[Response, int]:
     """Create a report about the recent sessions. Returns the latest one as CreatedPayload."""
     conn = db()
     last = focus_repo.latest_report(conn)
-    report = create_focus(conn, llm(), settings(), OPTIONS)
+    report = create_focus(conn, llm(), settings())
     if not keep_result():
         return json_error(409, CANCELLED)
     conn.commit()

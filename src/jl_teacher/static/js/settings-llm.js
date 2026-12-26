@@ -11,10 +11,12 @@ export const FUNCTIONS = {
   chat: "Questions in the chat",
   correction: "Text correction",
   conversation: "Conversation partner",
+  focus: "Learning focus",
 };
 const EFFORTS = { "": "Off (for models that reject it)", low: "Low", medium: "Medium", high: "High" };
 const UNSET = "unset";  // an empty effort is a value of its own
 const MODEL_LIST = "model-list";
+const LIKE_CHAT = "As for the chat";
 
 const fallbackText = ({ value, source }, names = {}) => (value ? `${names[value] ?? value} (${SOURCES[source]})` : "");
 const effortText = (fallback) => `${EFFORTS[fallback.value]} (${SOURCES[fallback.source]})`;
@@ -54,8 +56,9 @@ function addressFields({ template, placeholders, llm, base_url: fallback }) {
 
 function functionFields(name, { llm, fallback }) {
   const { model, effort } = llm[name];
-  const efforts = [[UNSET, effortText(fallback[name].effort)], ...Object.entries(EFFORTS)];
-  const placeholder = llm.model ?? fallbackText(fallback[name].model);
+  const isLikeChat = name === "focus";
+  const efforts = [[UNSET, isLikeChat ? LIKE_CHAT : effortText(fallback[name].effort)], ...Object.entries(EFFORTS)];
+  const placeholder = isLikeChat ? LIKE_CHAT : llm.model ?? fallbackText(fallback[name].model);
   return el("fieldset", { className: "settings-function" }, [
     el("legend", { text: FUNCTIONS[name] }),
     field("Model", modelInput(`llm.${name}.model`, model ?? "", placeholder)),
@@ -74,10 +77,10 @@ function modelListButton(root, read) {
       const options = models.map((id) => el("option", { attrs: { value: id } }));
       root.querySelector(`#${MODEL_LIST}`).replaceChildren(...options);
       status.textContent = `${models.length} models. They are suggested when you type in a model field.`;
-      showFieldErrors(root, {});
+      showFieldErrors(button.closest("form"), {});
     } catch (error) {
       status.textContent = error.message;
-      if (error.cause) showFieldErrors(root, error.cause);
+      if (error.cause) showFieldErrors(button.closest("form"), error.cause);
     }
     button.disabled = false;
   };

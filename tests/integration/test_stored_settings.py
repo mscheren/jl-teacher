@@ -55,6 +55,7 @@ def test_stored_values_take_precedence(settings, folder):
         model_recognition="m1",
         reasoning_effort_recognition="low",
         model_chat="m2",
+        model_focus="m2",
         reasoning_effort_correction=None,
         model_conversation="m3",
         reasoning_effort_conversation="high",

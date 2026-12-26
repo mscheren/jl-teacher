@@ -46,12 +46,12 @@ then lost.
 
 ## Settings
 
-"Settings" in the sidebar contains the provider, its address and API key, the models and the reasoning effort. Changes
-apply at once.
+"Settings" in the sidebar contains the provider, its address and API key, the models, the reasoning effort and the
+options of the [learning focus](#learning-focus). Changes apply at once.
 
 - **Order**: a value from this page takes precedence over `.env`, and `.env` over the default. An empty field uses the
   value that is shown in grey. Every provider keeps its own values. Values from `.env` only apply to the provider that
-  `LLM_BASE_URL` belongs to. "Reset" removes the keys and values of all providers that were entered on this page.
+  `LLM_BASE_URL` belongs to. "Reset" removes all keys and values that were entered on this page.
 - **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the keys in plain
   text and can only be read by your user account. On Windows the permissions of the folder apply instead. Neither file
   is part of the export.
@@ -193,14 +193,18 @@ A mistake that the service corrects silently does not show up in the text correc
 "Learning Focus" in the sidebar shows what to practise next: a few points with the reason, an example, an exercise and
 links to the sessions they come from.
 
-- **Create now**: sends one request with excerpts of at most 20 sessions from the last 7 days to the language model:
-  corrected passages, what you said in conversations, recognized text and your questions, but no images. The request is
-  limited to about 12,000 characters, the newest sessions first. If nothing has changed since the last focus, no request
-  is sent.
+- **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages,
+  what you said in conversations, recognized text and your questions, but no images. The request is limited to about
+  12,000 characters, the newest sessions first. If nothing has changed since the last focus, no request is sent.
+- **Options** ("Settings", "Details of the summary"): period (default 7 days with at most 20 sessions), functions,
+  number of points, language and your learning goal. The model and the effort are part of "Advanced".
 - **Without the model**: if the request fails, the app shows the most frequent corrections and the latest sessions
   instead. "Create now" replaces them later.
 - **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
   The export contains them, the import ignores them.
+- **Schedule**: "Create a summary automatically" in the settings, off by default. Every run sends one request to the
+  provider. The time is the local time of the device, also after a change of the time zone. With "Skip without new
+  sessions" days on which nothing has changed are left out. The settings only apply to this device.
 
 ## Gemini Quotas and Terms
 

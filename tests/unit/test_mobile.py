@@ -57,7 +57,14 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
     url = f"http://127.0.0.1:{info['port']}"
     with httpx2.Client(base_url=url, cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
         assert "data-needs-setup" in client.get("/").text
-        body = {"provider": "gemini", "llm": {"model": "m"}, "speech": {}, "api_key": "new-key"}
+        body = {
+            "provider": "gemini",
+            "llm": {"model": "m"},
+            "speech": {},
+            "focus": {},
+            "reminders": {},
+            "api_key": "new-key",
+        }
         state = client.put("/api/settings", json=body).json()["providers"]["gemini"]
         assert (state["key_source"], state["llm"]["model"]) == ("ui", "m")
         assert "data-needs-setup" not in client.get("/").text

@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, TypedDict, get_args
 
 from jl_teacher.audio import Recording
 from jl_teacher.config import Settings
@@ -24,7 +24,7 @@ SAMPLES = Path(__file__).parents[1] / "samples"
 IMAGE_TEXT = "駅"  # in samples/kanji.png
 
 Status = Literal["ok", "warning", "error"]
-Function = Literal["chat", "correction", "conversation", "recognition"]
+Function = Literal["chat", "correction", "conversation", "focus", "recognition"]
 Tested = Function | Literal["speech"]
 
 
@@ -52,7 +52,7 @@ class ConnectionTest:
 
     def run(self) -> list[Check]:
         """The results by function. Without a text answer, the other functions of the language model are not tested."""
-        for function in ("chat", "correction", "conversation", "recognition"):
+        for function in get_args(Function):
             self._memory.forget(self._settings.llm_base_url, self._model(function))
         checks = [self._check("chat", "error", self._text)]
         if checks[0]["status"] != "error":
@@ -62,11 +62,15 @@ class ConnectionTest:
         return checks
 
     def _structured_checks(self) -> list[Check]:
-        correction = self._check("correction", "error", self._structured)
-        conversation: Check = {**correction, "function": "conversation"}
-        if self._options("correction") != self._options("conversation"):
-            conversation = self._check("conversation", "error", self._structured)
-        return [correction, conversation, self._check("recognition", "warning", self._image)]
+        checks: list[Check] = []
+        known: dict[tuple[str, str | None], Check] = {}  # functions with the same options need only one request
+        structured: tuple[Function, ...] = ("correction", "conversation", "focus")
+        for function in structured:
+            options = self._options(function)
+            if options not in known:
+                known[options] = self._check(function, "error", self._structured)
+            checks.append({**known[options], "function": function})
+        return [*checks, self._check("recognition", "warning", self._image)]
 
     @staticmethod
     def _speech(transcriber: Transcriber) -> Check:

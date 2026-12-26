@@ -107,10 +107,16 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         "speech_base_url": speech.speech_base_url,
         "speech_api_key": speech.speech_api_key,
         "model_transcription": speech.model_transcription,
+        "focus": stored.focus,
+        "reminders": stored.reminders,
     }
     for name, function in llm.functions().items():
         if model := function.model or llm.model:
             changes[f"model_{name}"] = model
         if function.effort is not None:
             changes[f"reasoning_effort_{name}"] = function.effort or None
+    if not llm.focus.model and "model_chat" in changes:
+        changes["model_focus"] = changes["model_chat"]
+    if llm.focus.effort is None and "reasoning_effort_chat" in changes:
+        changes["reasoning_effort_focus"] = changes["reasoning_effort_chat"]
     return replace(base, **changes)

@@ -77,15 +77,15 @@ export async function getSettings() {
 }
 
 /**
- * Store the settings of a provider, all or none, and use it. On invalid values the error has the messages by field
+ * Store the settings, all or none, and use the provider. On invalid values the error has the messages by field
  * name in `cause`.
- * @param {{provider: string, llm: Object, api_key: string|null}} update - See SettingsUpdate in services/settings.py.
+ * @param {Object} update - See SettingsUpdate in services/settings.py.
  */
 export async function saveSettings(update) {
   return (await request("PUT", "/api/settings", update)).json();
 }
 
-/** Remove the settings and the keys of all providers. */
+/** Remove all settings and keys. */
 export async function resetSettings() {
   return (await request("POST", "/api/settings/reset")).json();
 }

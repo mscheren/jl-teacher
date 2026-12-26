@@ -18,6 +18,7 @@ from jl_teacher.web.speech import SWITCHED_OFF
 from tests.fakes import WEBM
 
 KEY = "new-key-123"
+SECTIONS = {"llm": {}, "speech": {}, "focus": {}, "reminders": {}}
 UNSET = {"model": None, "effort": None}
 NOTHING = {
     "base_url": None,
@@ -26,6 +27,7 @@ NOTHING = {
     "chat": UNSET,
     "correction": UNSET,
     "conversation": UNSET,
+    "focus": UNSET,
 }
 
 
@@ -41,7 +43,7 @@ def used(app):
 
 
 def _put(client, provider="gemini", **values):
-    return client.put("/api/settings", json={"provider": provider, "llm": {}, "speech": {}, **values})
+    return client.put("/api/settings", json={"provider": provider, **SECTIONS, **values})
 
 
 def _gemini(state) -> dict:
@@ -188,6 +190,52 @@ def test_voice_input_can_be_switched_off(client):
     assert is_on()
 
 
+def test_reminders(client, used):
+    state = client.get("/api/settings").get_json()
+    assert (state["reminders"]["is_on"], state["focus"]["points"], state["has_alerts"]) == (False, 3, False)
+    reminders = {"is_on": True, "summary_time": "05:30", "alert_times": ["07:00", "19:00"], "weekdays": [0, 4, 0]}
+    focus = {"days": "14", "kinds": ["correction"], "language": " German ", "goal": "JLPT N4"}
+    state = _put(client, reminders=reminders, focus=focus).get_json()
+    assert state["reminders"] == {**state["reminders"], **reminders, "weekdays": [0, 4]}
+    assert (used().reminders.alert_times, used().reminders.is_on) == (("07:00", "19:00"), True)
+    assert (used().focus.days, used().focus.language, used().focus.kinds) == (14, "German", ("correction",))
+    client.post("/api/settings/reset")
+    assert (used().reminders.is_on, used().focus.days) == (False, 7)
+
+
+@pytest.mark.parametrize(
+    ("section", "values", "field"),
+    [
+        ("reminders", {"summary_time": "24:00"}, "reminders.summary_time"),
+        ("reminders", {"summary_time": ""}, "reminders.summary_time"),
+        ("reminders", {"alert_times": ["08:00", "8:00"]}, "reminders.alert_times.1"),
+        ("reminders", {"alert_times": []}, "reminders.alert_times"),
+        ("reminders", {"weekdays": []}, "reminders.weekdays"),
+        ("reminders", {"weekdays": [7]}, "reminders.weekdays.0"),
+        ("focus", {"days": "0"}, "focus.days"),
+        ("focus", {"days": ""}, "focus.days"),
+        ("focus", {"points": "11"}, "focus.points"),
+        ("focus", {"kinds": []}, "focus.kinds"),
+        ("focus", {"language": " "}, "focus.language"),
+        ("focus", {"goal": "a" * 501}, "focus.goal"),
+    ],
+)
+def test_invalid_reminders(client, section, values, field):
+    assert list(_put(client, **{section: values}).get_json()["fields"]) == [field]
+
+
+def test_model_of_the_learning_focus(client, used):
+    def options(**llm):
+        _put(client, llm=llm)
+        return used().model_focus, used().reasoning_effort_focus
+
+    assert options() == ("gemini-3.5-flash-lite", "low")
+    assert options(model="all") == ("all", "low")
+    assert options(model="all", chat={"model": "chat", "effort": "high"}) == ("chat", "high")
+    assert options(chat={"effort": ""}) == ("gemini-3.5-flash-lite", None)
+    assert options(chat={"model": "chat"}, focus={"model": "own", "effort": "medium"}) == ("own", "medium")
+
+
 def test_new_host_needs_its_key_again(client, used, folder):
     _put(client, "other", api_key="a", llm={"base_url": "https://a.example.com/v1/chat/completions", "model": "m"})
     assert (used().llm_base_url, used().llm_api_key) == ("https://a.example.com/v1/", "a")
@@ -223,7 +271,7 @@ def listed(monkeypatch):
 
 
 def _models(client, provider="gemini", **values):
-    return client.post("/api/settings/models", json={"provider": provider, "llm": {}, "speech": {}, **values})
+    return client.post("/api/settings/models", json={"provider": provider, **SECTIONS, **values})
 
 
 def test_models_of_values_that_are_not_saved(client, listed, used, folder):
@@ -289,10 +337,7 @@ def test_foreign_host_name_on_this_computer_has_no_access(app, client):
     app.config["TRUSTED_HOSTS"] = None  # as with --host
     assert client.get("/", headers={"Host": "example.com"}).status_code == 200
     headers = {"Host": "example.com", "Origin": "http://example.com"}
-    assert (
-        client.put("/api/settings", json={"provider": "gemini", "llm": {}, "speech": {}}, headers=headers).status_code
-        == 403
-    )
+    assert client.put("/api/settings", json={"provider": "gemini", **SECTIONS}, headers=headers).status_code == 403
 
 
 def test_page_asks_for_the_setup_only_without_a_key(client, settings):
@@ -314,7 +359,7 @@ def test_connection_test_uses_values_that_are_not_saved(client, used, folder, mo
         lambda endpoint, memory: OpenAICompatibleClient(endpoint, httpx2.MockTransport(handle), memory),
     )
     response = client.post(
-        "/api/settings/test", json={"provider": "openai", "llm": {}, "speech": {"service": "off"}, "api_key": KEY}
+        "/api/settings/test", json={"provider": "openai", **SECTIONS, "speech": {"service": "off"}, "api_key": KEY}
     )
     assert response.get_json()["checks"] == [
         {
@@ -326,9 +371,7 @@ def test_connection_test_uses_values_that_are_not_saved(client, used, folder, mo
     assert requests[0].headers["Authorization"] == f"Bearer {KEY}"
     assert used().llm_provider == "gemini"
     assert not list(folder.glob("*.json"))
-    assert list(
-        client.post("/api/settings/test", json={"provider": "other", "llm": {}, "speech": {}}).get_json()["fields"]
-    ) == [
+    assert list(client.post("/api/settings/test", json={"provider": "other", **SECTIONS}).get_json()["fields"]) == [
         "llm.base_url",
         "llm.model",
     ]
@@ -342,7 +385,7 @@ def test_cancelled_connection_test_sends_nothing_more(client, app, llm, transcri
     monkeypatch.setattr(llm, "stream", stream)
     monkeypatch.setattr("jl_teacher.web.settings.OpenAICompatibleClient", lambda _endpoint, memory: llm)
     monkeypatch.setattr("jl_teacher.web.settings.create_transcriber", lambda _settings: transcriber)
-    body = {"provider": "gemini", "llm": {}, "speech": {}}
+    body = {"provider": "gemini", **SECTIONS}
     checks = client.post("/api/settings/test", json=body, headers={REQUEST_ID_HEADER: "request-1"}).get_json()["checks"]
     assert [check["function"] for check in checks if check["message"] == CANCELLED] == ["chat", "speech"]
     assert not llm.calls

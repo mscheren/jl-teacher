@@ -54,7 +54,7 @@ def get_settings() -> Response:
 
 @bp.put("")
 def put_settings() -> Response:
-    """Store the values of a provider, all or none, and use it. Body: SettingsUpdate. Returns the new state."""
+    """Store the values, all or none, and use the provider. Body: SettingsUpdate. Returns the new state."""
     settings_service().update(_update())
     apply_settings()
     return get_settings()
@@ -62,7 +62,7 @@ def put_settings() -> Response:
 
 @bp.post("/reset")
 def reset() -> Response:
-    """Remove the values and the keys of all providers. Returns the new state."""
+    """Remove all values and keys. Returns the new state."""
     settings_service().reset()
     apply_settings()
     return get_settings()

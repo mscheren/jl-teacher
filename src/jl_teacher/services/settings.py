@@ -14,7 +14,14 @@ from jl_teacher.llm.providers import ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
 from jl_teacher.services.settings_state import SettingsState, settings_state
 from jl_teacher.settings_merge import key_names, merge_stored
-from jl_teacher.settings_store import LLMSettings, SettingsStore, SpeechSettings, StoredSettings
+from jl_teacher.settings_store import (
+    FocusSettings,
+    LLMSettings,
+    ReminderSettings,
+    SettingsStore,
+    SpeechSettings,
+    StoredSettings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +48,15 @@ class IncompleteSettings(ValueError):
 
 
 class SettingsUpdate(BaseModel):
-    """New values from the UI for speech to text and for one provider, which is then used."""
+    """New values from the UI: all sections, and of the providers the one that is then used."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     provider: ProviderId
     llm: LLMSettings
     speech: SpeechSettings
+    focus: FocusSettings
+    reminders: ReminderSettings
     api_key: ApiKey | None = None  # for the address of the provider. None: keep the stored key, empty: remove it
     speech_api_key: ApiKey | None = None  # for the address of the speech service
 
@@ -103,8 +112,13 @@ class SettingsService:
     @staticmethod
     def _changed(stored: StoredSettings, update: SettingsUpdate) -> StoredSettings:
         providers = {**stored.providers, update.provider: update.llm}
-        changes = {"provider": update.provider, "providers": providers, "speech": update.speech}
-        return stored.model_copy(update=changes)
+        return StoredSettings(
+            provider=update.provider,
+            providers=providers,
+            speech=update.speech,
+            focus=update.focus,
+            reminders=update.reminders,
+        )
 
     def state(self) -> SettingsState:
         """The stored values and the ones that apply without them."""
@@ -129,10 +143,9 @@ class SettingsService:
         self._save(new, keys | _entered_keys(update, settings))
 
     def reset(self) -> None:
-        """Remove the values and the keys of all providers and of speech to text. Raises StoreError if this fails."""
+        """Remove all values and keys. Raises StoreError if this fails."""
         stored = self._store.load()
-        new = stored.model_copy(update={"provider": None, "providers": {}, "speech": SpeechSettings()})
-        self._save(new, dict.fromkeys(key_names(self._base, stored), ""))
+        self._save(StoredSettings(), dict.fromkeys(key_names(self._base, stored), ""))
 
     def _save(self, settings: StoredSettings, keys: dict[str, str]) -> None:
         """Store the settings and the keys by name (empty: remove the key), all or none."""

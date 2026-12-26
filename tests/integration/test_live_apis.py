@@ -49,7 +49,7 @@ def test_connection_test_finds_no_problems(live):
     memory = CapabilityMemory()
     client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
     checks = ConnectionTest(client, GeminiTranscriber(settings), memory, settings).run()
-    assert [(check["status"], check["message"]) for check in checks] == [("ok", "")] * 5
+    assert [(check["status"], check["message"]) for check in checks] == [("ok", "")] * 6
 
 
 def test_kanji_image_is_rendered(live):

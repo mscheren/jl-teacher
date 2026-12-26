@@ -27,7 +27,7 @@ def _take_over(shell: FakeShell, store: SettingsStore) -> LLMSettings | None:
         ("", "medium", None),
         ("m", "medium", LLMSettings(model="m")),
         ("", "high", LLMSettings(recognition=FunctionSettings(effort="high"))),
-        ("m", "off", LLMSettings(model="m", recognition=OFF, chat=OFF, correction=OFF, conversation=OFF)),
+        ("m", "off", LLMSettings(model="m", recognition=OFF, chat=OFF, correction=OFF, conversation=OFF, focus=OFF)),
         ("", "unknown", None),
     ],
 )
