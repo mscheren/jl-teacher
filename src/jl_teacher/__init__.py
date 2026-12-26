@@ -9,7 +9,7 @@ from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
 from jl_teacher.runtime import Runtime, RuntimeHolder
-from jl_teacher.secret_store import FileSecretStore
+from jl_teacher.secret_store import FileSecretStore, SecretStore
 from jl_teacher.services.settings import SettingsService
 from jl_teacher.settings_store import SettingsStore
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
@@ -31,12 +31,13 @@ from jl_teacher.web import settings as settings_api
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 
 
-def create_app(
+def create_app(  # pylint: disable=too-many-arguments,too-many-positional-arguments  # one per service
     settings: Settings | None = None,
     llm: LLMClient | None = None,
     dictionary: KanjiDictionary | None = None,
     synthesizer: SpeechSynthesizer | None = None,
     transcriber: Transcriber | None = None,
+    secrets: SecretStore | None = None,
 ) -> Flask:
     """Build the Flask app.
 
@@ -46,6 +47,7 @@ def create_app(
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
         transcriber: Defaults to Gemini Transcribe; tests pass a fake.
+        secrets: Store for the API key from the UI. Defaults to a file next to the database.
 
     Raises:
         ConfigError: If the settings are invalid.
@@ -54,7 +56,7 @@ def create_app(
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = settings or load_settings()
     folder = settings.db_path.parent
-    service = SettingsService(settings, SettingsStore(folder), FileSecretStore(folder))
+    service = SettingsService(settings, SettingsStore(folder), secrets or FileSecretStore(folder))
 
     def build_runtime(current: Settings) -> Runtime:
         return Runtime(

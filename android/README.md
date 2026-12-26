@@ -3,7 +3,7 @@
 Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
 APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
 on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, saving the export, microphone permission, settings and the back button.
+chooser, saving the export, microphone permission, encryption of the API key, links and the back button.
 
 Requirements: Android 8.0 (API 26) or later, a Gemini API key, internet access.
 
@@ -102,10 +102,9 @@ uv run --with fonttools python scripts/make_android_icon.py --font-dir <director
   the installation from this source.
 - **Phone or emulator with adb:** `~/Android/Sdk/platform-tools/adb install -r <apk>`
 
-On the first start the app asks for the Gemini API key. The settings are reachable later through "Settings" at the
-bottom of the drawer: key, model for everything except the speech recognition, and reasoning effort for images.
-"off" switches the reasoning effort off for all functions, for models that reject this option. At the first
-recording Android asks for the microphone permission. The first start after an install or update takes about
+On the first start the app asks for the Gemini API key. The settings are the same page as on the desktop, see
+[Settings](../README.md#settings). An update from version 1.0 takes over the key, the model and the reasoning effort. At
+the first recording Android asks for the microphone permission. The first start after an install or update takes about
 15 seconds.
 
 Before you give the APK to others, see [Gemini Quotas and Terms](../README.md#gemini-quotas-and-terms).
@@ -132,8 +131,9 @@ Gradle daemon after each build.
 - The local server accepts only requests with a random token per start (cookie `jl_token`). Other apps on the phone
   can reach `127.0.0.1`, but cannot use the server or the API key without it.
 - The API key is encrypted with AES-GCM and a key in the Android Keystore. It is never logged, never shown again
-  and excluded from backups.
-- The WebView loads only pages from the local server. Plain HTTP is allowed only for `127.0.0.1`.
+  and excluded from backups. While it is entered, it passes through the WebView and the local server.
+- The WebView loads only pages from the local server. Plain HTTP is allowed only for `127.0.0.1`. A tap on a link to
+  another website opens the browser of the phone.
 - The page gets access to the microphone only on the address of the local server and only for audio. When the app goes
   to the background, a running recording is dropped and playback stops.
 - Photos are taken by the camera app (no camera permission) and deleted from the app cache on the next start. The
@@ -149,6 +149,8 @@ Gradle daemon after each build.
   wheels for the new version.
 - **"The microphone is blocked"**: the permission was denied. Allow it in the Android settings (Apps, JL Teacher,
   Permissions, Microphone).
+- **"The secure storage of the phone cannot be used"**: the Android Keystore failed, the reason is in
+  `adb logcat -s python.stderr`. Restart the phone and enter the key again.
 - **"The app could not start" with a Python error**: the full log is in `adb logcat -s python.stderr`.
 - **"The app could not start" with `MigrationError`**: the database is unchanged. Install a corrected version over the
   app. Do not uninstall it, because this deletes the data.

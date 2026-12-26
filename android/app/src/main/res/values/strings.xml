@@ -1,16 +1,7 @@
 <resources>
     <string name="app_name">JL Teacher</string>
-    <string name="settings">Settings</string>
-    <string name="settings_intro">Images, texts and recordings are sent to Google Gemini with your own API key.
-        The key is stored encrypted on this device only. Spoken messages are created by Microsoft Edge.</string>
-    <string name="api_key">Gemini API key</string>
-    <string name="api_key_saved">Saved. Leave empty to keep it.</string>
-    <string name="api_key_missing">Please enter your Gemini API key.</string>
-    <string name="model">Model</string>
-    <string name="model_hint">Empty: default model</string>
-    <string name="effort">Reasoning effort for images (\"off\" applies to all functions)</string>
-    <string name="save">Save</string>
     <string name="no_camera">No camera app found.</string>
+    <string name="no_browser">No browser found.</string>
     <string name="export_saved">Sessions exported.</string>
     <string name="export_failed">The sessions could not be exported.</string>
     <string name="start_failed">The app could not start.\n\n%1$s</string>

@@ -1,9 +1,12 @@
 """Values that the Kotlin code shares with Python. Adapt the patterns if the Kotlin code is written differently."""
 
+import inspect
 import re
 
-from jl_teacher.config import PROJECT_ROOT, REASONING_EFFORTS, settings_from_mapping
-from jl_teacher.mobile import SETTINGS_URL
+import pytest
+
+from jl_teacher.config import PROJECT_ROOT
+from jl_teacher.shell import Shell, Vault
 from jl_teacher.web.common import ACCESS_COOKIE
 
 KOTLIN = PROJECT_ROOT / "android/app/src/main/java/dev/jlteacher/app"
@@ -24,22 +27,16 @@ def test_export_path(app):
     assert [rule.endpoint for rule in app.url_map.iter_rules() if rule.rule == path] == ["transfer.export_file"]
 
 
-def test_settings_address():
-    assert _find("MainActivity.kt", r'SETTINGS_URL = "(.+)"') == SETTINGS_URL
+@pytest.mark.parametrize(("file", "protocol"), [("Shell.kt", Shell), ("SecretVault.kt", Vault)])
+def test_functions_for_python(file, protocol):
+    """Kotlin has a function for each method of the protocol, with the same number of parameters."""
+    methods = {name: value for name, value in vars(protocol).items() if inspect.isfunction(value) and name[0] != "_"}
+    assert methods
+    for name, method in methods.items():
+        parameters = _find(file, rf"\n    fun {name}\((.*?)\)")
+        assert parameters.count(":") == len(inspect.signature(method).parameters) - 1
 
 
-def test_reasoning_efforts():
-    assert tuple(re.findall(r'"(\w+)"', _find("SettingsStore.kt", r"EFFORTS = listOf\((.+)\)"))) == REASONING_EFFORTS
-
-
-def test_functions_with_a_model_and_an_effort():
-    """The names that SettingsStore.kt puts together are settings of the Python app."""
-    functions = re.findall(r'"(\w+)"', _find("SettingsStore.kt", r"FUNCTIONS = listOf\((.+)\)"))
-    values = {"GEMINI_API_KEY": "key"}
-    values |= {_find("SettingsStore.kt", r'"(GEMINI_MODEL_)\$it"') + name: "other" for name in functions}
-    values |= {_find("SettingsStore.kt", r'"(REASONING_EFFORT_)\$it"') + name: "" for name in functions}
-    settings = settings_from_mapping(values)
-    efforts = {name: value for name, value in vars(settings).items() if name.startswith("reasoning_effort_")}
-    models = {name: value for name, value in vars(settings).items() if name.startswith("model_")}
-    assert set(efforts.values()) == {None}
-    assert {name for name, value in models.items() if value != "other"} == {"model_transcription"}
+def test_vault_is_a_field():
+    """Chaquopy offers a property of Kotlin only as a method, unless it is a field."""
+    assert isinstance(vars(Shell)[_find("Shell.kt", r"@JvmField val (\w+) = SecretVault\(")], property)

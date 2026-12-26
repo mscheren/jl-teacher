@@ -217,3 +217,38 @@ class FakeTranscriber:
         if self.fail:
             raise LLMError(UNAVAILABLE)
         return self.text
+
+
+class FakeVault:
+    """Secrets in a dictionary. `fail` raises an error in every method, like a Java exception."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+        self.fail = False
+
+    def _check(self) -> None:
+        if self.fail:
+            raise RuntimeError("java.security.ProviderException")
+
+    def get(self, name: str) -> str | None:
+        self._check()
+        return self.values.get(name)
+
+    def set(self, name: str, value: str) -> None:
+        self._check()
+        self.values[name] = value
+
+    def delete(self, name: str) -> None:
+        self._check()
+        self.values.pop(name, None)
+
+
+class FakeShell:
+    """The functions of Android. Version 1.0 kept its settings in the same place as the secrets."""
+
+    def __init__(self, **old: str):
+        self.vault = FakeVault()
+        self.vault.values.update(old)
+
+    def old(self, name: str) -> str | None:
+        return self.vault.values.get(name)

@@ -1,4 +1,4 @@
-"""Settings from the UI, the environment (.env) or, on Android, from the app shell. Validated once at startup."""
+"""Settings from the environment (.env), validated at startup and combined with the ones from the UI."""
 
 import os
 from collections.abc import Mapping
@@ -49,7 +49,6 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     dictionary_timeout_seconds: int = 10
     dictionary_max_kanji: int = 100  # per render; Kanji beyond this keep the model's data (Jotoba fair use)
     access_token: str | None = field(default=None, repr=False)  # if set, every request must carry it as a cookie
-    settings_url: str | None = None  # address of a settings screen outside the web app (Android), linked in the sidebar
 
     @property
     def max_upload_bytes(self) -> int:
@@ -112,15 +111,12 @@ def load_settings(env_file: Path | None = None) -> Settings:
     return settings_from_mapping(os.environ)
 
 
-def settings_from_mapping(
-    values: Mapping[str, str], access_token: str | None = None, settings_url: str | None = None
-) -> Settings:
+def settings_from_mapping(values: Mapping[str, str], access_token: str | None = None) -> Settings:
     """Validate raw values (keys as in .env.example) and build the settings.
 
     Args:
         values: Setting names and values; missing names get their default.
         access_token: Cookie value required on every request, see `Settings.access_token`.
-        settings_url: See `Settings.settings_url`.
 
     Raises:
         ConfigError: See `load_settings`.
@@ -147,7 +143,6 @@ def settings_from_mapping(
         dictionary_timeout_seconds=_positive_int(values, "DICTIONARY_TIMEOUT_SECONDS", "10"),
         dictionary_max_kanji=_positive_int(values, "DICTIONARY_MAX_KANJI", "100"),
         access_token=access_token,
-        settings_url=settings_url,
     )
 
 

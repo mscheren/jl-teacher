@@ -22,7 +22,6 @@ def index() -> str:
     settings = common.settings()
     return render_template(
         "index.html",
-        settings_url=settings.settings_url,
         needs_setup=not settings.gemini_api_key and common.is_local_request(),
         voices=VOICES,
         limits=limits,

@@ -9,6 +9,7 @@ import pytest
 from jl_teacher import mobile
 from jl_teacher.config import ConfigError
 from jl_teacher.web.common import ACCESS_COOKIE
+from tests.fakes import FakeShell
 
 
 @pytest.fixture
@@ -20,12 +21,17 @@ def ca_bundle(tmp_path, monkeypatch) -> str:
 
 
 @pytest.fixture
-def start(tmp_path, ca_bundle, monkeypatch):
+def shell() -> FakeShell:
+    return FakeShell()
+
+
+@pytest.fixture
+def start(tmp_path, ca_bundle, shell, monkeypatch):
     # the clients would load the (empty) CA bundle when they are created
     monkeypatch.setattr("jl_teacher.GeminiClient", lambda settings: settings)
     monkeypatch.setattr("jl_teacher.JotobaClient", lambda settings: settings)
     monkeypatch.setattr("jl_teacher.GeminiTranscriber", lambda settings: settings)
-    yield lambda **kwargs: mobile.start("key", str(tmp_path), ca_bundle, **kwargs)
+    yield lambda: mobile.start(str(tmp_path), ca_bundle, shell)
     mobile.stop()
 
 
@@ -45,9 +51,26 @@ def test_start_serves_the_app_only_with_token(start, tmp_path, ca_bundle):
     assert os.environ["SSL_CERT_FILE"] == ca_bundle
 
 
-def test_start_without_a_key(tmp_path, start, ca_bundle):
-    info = mobile.start("", str(tmp_path), ca_bundle)
-    assert _get(info, token=info["token"]) == 200
+def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
+    info = start()
+    cookies = {ACCESS_COOKIE: str(info["token"])}
+    url = f"http://127.0.0.1:{info['port']}"
+    with httpx2.Client(base_url=url, cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
+        assert "data-needs-setup" in client.get("/").text
+        state = client.put("/api/settings", json={"llm": {"model": "m"}, "api_key": "new-key"}).json()
+        assert (state["key_source"], state["llm"]["model"]) == ("ui", "m")
+        assert "data-needs-setup" not in client.get("/").text
+    assert list(shell.vault.values.values()) == ["new-key"]
+    assert (tmp_path / "settings.json").is_file()
+    assert not (tmp_path / "secrets.json").exists()
+
+
+def test_settings_of_version_1_0_are_used(start, shell):
+    shell.vault.values.update(api_key="old-key", model="", effort="medium")
+    info = start()
+    cookies = {ACCESS_COOKIE: str(info["token"])}
+    with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
+        assert client.get(f"http://127.0.0.1:{info['port']}/api/settings").json()["key_source"] == "ui"
 
 
 def test_start_twice_returns_the_running_server(start):
@@ -59,7 +82,7 @@ def test_stop_and_restart_with_new_token(start):
     mobile.stop()
     with pytest.raises(httpx2.ConnectError):
         _get(first)
-    second = start(options={"REASONING_EFFORT_CHAT": "high"})
+    second = start()
     assert second["token"] != first["token"]
 
 
@@ -86,23 +109,10 @@ def test_no_free_port(monkeypatch):
         mobile._listen()
 
 
-def test_page_links_the_settings_of_the_app(start):
-    info = start()
-    cookies = {ACCESS_COOKIE: str(info["token"])}
-    with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
-        assert f'href="{mobile.SETTINGS_URL}"' in client.get(f"http://127.0.0.1:{info['port']}/").text
-
-
 def test_stop_without_server_does_nothing():
     mobile.stop()
 
 
-@pytest.mark.parametrize("options", [{"MAX_UPLOAD_MB": "x"}, {"REASONING_EFFORT_CHAT": "extreme"}])
-def test_invalid_options(start, options):
-    with pytest.raises(ConfigError):
-        start(options=options)
-
-
-def test_missing_ca_bundle(tmp_path):
+def test_missing_ca_bundle(tmp_path, shell):
     with pytest.raises(ConfigError, match="CA bundle"):
-        mobile.start("key", str(tmp_path), str(tmp_path / "missing.pem"))
+        mobile.start(str(tmp_path), str(tmp_path / "missing.pem"), shell)

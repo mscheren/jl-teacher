@@ -5,7 +5,6 @@ import os
 import secrets
 import socket
 import threading
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +12,8 @@ from werkzeug.serving import BaseWSGIServer, make_server
 
 from jl_teacher import create_app
 from jl_teacher.config import ConfigError, settings_from_mapping
+from jl_teacher.settings_store import SettingsStore
+from jl_teacher.shell import Shell, ShellSecretStore, take_over_settings
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +21,6 @@ HOST = "127.0.0.1"
 DB_NAME = "app.db"
 # Fixed, because the WebView keeps the theme choice per address including the port
 PREFERRED_PORT = 47814
-SETTINGS_URL = "jl-teacher://settings"  # intercepted by MainActivity.kt
 
 
 @dataclass(frozen=True)
@@ -53,22 +53,19 @@ def _listen() -> socket.socket:
     raise OSError(f"No free port on {HOST}")
 
 
-def start(
-    api_key: str, data_dir: str, ca_bundle: str, options: Mapping[str, str] | None = None
-) -> dict[str, int | str]:
-    """Start the server. If it already runs, return its data; call `stop()` first to apply new values.
+def start(data_dir: str, ca_bundle: str, shell: Shell) -> dict[str, int | str]:
+    """Start the server. If it already runs, return its data.
 
     Args:
-        api_key: Gemini API key.
-        data_dir: Private directory of the app for the database.
+        data_dir: Private directory of the app for the database and the settings.
         ca_bundle: PEM file with CA certificates. Needed because httpx2 only searches Linux system paths.
-        options: Further settings, keys as in .env.example.
+        shell: The functions of Android.
 
     Returns:
         `port` and `token`; the token is required as cookie `common.ACCESS_COOKIE` on every request.
 
     Raises:
-        ConfigError: If a value is invalid or the CA bundle is missing.
+        ConfigError: If the CA bundle is missing.
         MigrationError: If the database cannot be used.
     """
     with _lock:
@@ -78,8 +75,10 @@ def start(
             raise ConfigError(f"CA bundle not found: {ca_bundle}")
         os.environ["SSL_CERT_FILE"] = ca_bundle
         token = secrets.token_urlsafe(32)
-        values = {**(options or {}), "GEMINI_API_KEY": api_key, "DB_PATH": str(Path(data_dir) / DB_NAME)}
-        app = create_app(settings_from_mapping(values, access_token=token, settings_url=SETTINGS_URL))
+        settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
+        secret_store = ShellSecretStore(shell.vault)
+        take_over_settings(shell, SettingsStore(Path(data_dir)), secret_store)
+        app = create_app(settings, secrets=secret_store)
         with _listen() as sock:  # the server works on a duplicate of the socket
             server = make_server(HOST, 0, app, threaded=True, fd=sock.fileno())
         thread = threading.Thread(target=server.serve_forever, name="jl-teacher", daemon=True)

@@ -1,6 +1,7 @@
 package dev.jlteacher.app
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
@@ -14,10 +15,10 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import com.chaquo.python.PyException
 import java.util.concurrent.Executors
 
@@ -25,21 +26,12 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private lateinit var container: FrameLayout
     private lateinit var web: WebView
-    private lateinit var store: SettingsStore
     private var address: PythonServer.Address? = null
     private var fragment: String? = null
-
-    private val settings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        when {
-            result.resultCode == RESULT_OK -> startServer(restart = true)
-            store.apiKey == null -> finish()  // first start, left without a key
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        store = SettingsStore(this)
         fragment = savedInstanceState?.getString(FRAGMENT)
         container = FrameLayout(this).apply { padForSystemBarsAndKeyboard() }
         setContentView(container)
@@ -47,7 +39,7 @@ class MainActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
         })
-        if (store.apiKey != null) startServer() else if (savedInstanceState == null) openSettings()
+        startServer()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -85,8 +77,10 @@ class MainActivity : ComponentActivity() {
         webChromeClient = PageChromeClient(files, Microphone(this@MainActivity), ::isOwnPage)
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                if (request.url.toString() == SETTINGS_URL) openSettings()
-                if (!isOwnPage(request.url)) return true
+                if (!isOwnPage(request.url)) {
+                    if (request.hasGesture() && request.url.scheme == "https") openBrowser(request.url)
+                    return true
+                }
                 val isExport = request.url.path == SessionExport.PATH
                 if (isExport) export.start()
                 return isExport
@@ -99,16 +93,19 @@ class MainActivity : ComponentActivity() {
         return url.scheme == own.scheme && url.authority == own.authority
     }
 
-    private fun openSettings() = settings.launch(Intent(this, SettingsActivity::class.java))
+    private fun openBrowser(url: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show()
+        }
+    }
 
-    private fun startServer(restart: Boolean = false) {
-        val apiKey = store.apiKey ?: return openSettings()
-        val options = store.options()
+    private fun startServer() {
         show(ProgressBar(this), FrameLayout.LayoutParams.WRAP_CONTENT)
         worker.execute {
             try {
-                if (restart) PythonServer.stop()
-                val address = PythonServer.start(applicationContext, apiKey, options)
+                val address = PythonServer.start(applicationContext)
                 runOnUiThread { if (!isDestroyed) open(address) }
             } catch (e: PyException) {
                 runOnUiThread { if (!isDestroyed) showError(e) }
@@ -150,10 +147,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val SETTINGS_URL = "jl-teacher://settings"
         const val FRAGMENT = "fragment"
 
-        // One thread for all activity instances: start and stop never overlap
+        // One thread for all activity instances: two starts never overlap
         val worker = Executors.newSingleThreadExecutor()!!
     }
 }

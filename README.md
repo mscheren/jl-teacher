@@ -51,6 +51,7 @@ then lost.
   is part of the export.
 - **Key and address**: the key is only used for the host for which it was entered. If `GEMINI_BASE_URL` changes to
   another host, the key has to be entered again.
+- **Android**: the key is encrypted with the Android Keystore instead of being stored in `secrets.json`.
 - **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
 - **Damaged file**: the app then uses `.env` and the defaults, and the page shows the reason. "Start with empty
   settings" renames the file to `<name>.bak`.
@@ -235,10 +236,12 @@ Desktop and Android use the same Python package and the same frontend. A change 
 next build, without changes in `android/`.
 
 - Functions go into `src/jl_teacher`, never into `android/`. `android/` contains only what the browser does on the
-  desktop: start-up, file chooser, saving the export, microphone permission, settings and back button.
+  desktop: start-up, file chooser, saving the export, microphone permission, encryption of the API key, links and back
+  button.
 - Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
   checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Differences in the backend come
-  from `Settings` (`access_token`, `settings_url`), which only `mobile.py` sets.
+  from `mobile.py`: the access token in `Settings` and the store for secrets.
+- Python uses functions of Android only through the protocol in `src/jl_teacher/shell.py`, implemented in `Shell.kt`.
 - The Android app calls `window.jlTeacher.back()` for the back button and `window.jlTeacher.pause()` when it goes to the
   background (`static/js/shell.js`).
 - After a dependency change, run `scripts/build_android.sh`: it updates `android/requirements.txt` and builds the
@@ -255,7 +258,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/settings_store.py`, `secret_store.py` | Files with the settings and the API key from the UI |
 | `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
-| `src/jl_teacher/mobile.py` | Entry point for the Android app: server with access token |
+| `src/jl_teacher/mobile.py`, `shell.py` | Entry point for the Android app, functions of Android that Python uses |
 | `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
 | `src/jl_teacher/repository/` | Data access for sessions, renders, corrections, conversations and messages |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |

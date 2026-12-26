@@ -13,23 +13,14 @@ object PythonServer {
     }
 
     /** Start the server, or return the address of the running one. */
-    fun start(context: Context, apiKey: String, options: Map<String, String>): Address {
-        if (!Python.isStarted()) Python.start(AndroidPlatform(context.applicationContext))
-        val python = Python.getInstance()
-        val pythonOptions = python.builtins.callAttr("dict")
-        options.forEach { (name, value) -> pythonOptions.callAttr("__setitem__", name, value) }
+    fun start(context: Context): Address {
+        val app = context.applicationContext
+        if (!Python.isStarted()) Python.start(AndroidPlatform(app))
         // Chaquopy unpacks its CA certificates here
-        val caBundle = File(context.filesDir, "chaquopy/cacert.pem")
-        val info = python.getModule(MODULE)
-            .callAttr("start", apiKey, context.filesDir.path, caBundle.path, pythonOptions)
+        val caBundle = File(app.filesDir, "chaquopy/cacert.pem")
+        val info = Python.getInstance().getModule("jl_teacher.mobile")
+            .callAttr("start", app.filesDir.path, caBundle.path, Shell(app))
         val port = info.callAttr("__getitem__", "port").toInt()
         return Address("http://127.0.0.1:$port/", info.callAttr("__getitem__", "token").toString())
     }
-
-    /** Stop the server, so that the next start uses new settings. */
-    fun stop() {
-        if (Python.isStarted()) Python.getInstance().getModule(MODULE).callAttr("stop")
-    }
-
-    private const val MODULE = "jl_teacher.mobile"
 }
