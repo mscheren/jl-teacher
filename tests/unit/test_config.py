@@ -52,6 +52,12 @@ def test_jotoba_url_trailing_slash_is_removed(env_file, monkeypatch):
     assert load_settings(env_file).jotoba_base_url == "http://localhost:8080"
 
 
+@pytest.mark.parametrize("address", ["http://localhost:8080/v1", "http://localhost:8080/v1/"])
+def test_gemini_url_ends_with_a_slash(address):
+    settings = settings_from_mapping({"GEMINI_API_KEY": "key", "GEMINI_BASE_URL": address})
+    assert settings.gemini_base_url == "http://localhost:8080/v1/"
+
+
 def test_values_from_env_file(env_file):
     env_file.write_text(
         "GEMINI_API_KEY=abc\nDB_PATH=/srv/kanji/x.db\nREASONING_EFFORT_CHAT=\nMAX_UPLOAD_MB=3\nGEMINI_MODEL_CHAT=m\n",
@@ -78,6 +84,14 @@ def test_missing_api_key(env_file):
         ("REASONING_EFFORT_RECOGNITION", "extreme", "REASONING_EFFORT_RECOGNITION"),
         ("JOTOBA_BASE_URL", "jotoba.de", "JOTOBA_BASE_URL"),
         ("GEMINI_NATIVE_BASE_URL", "", "GEMINI_NATIVE_BASE_URL"),
+        ("GEMINI_BASE_URL", "generativelanguage.googleapis.com", "GEMINI_BASE_URL"),
+        ("GEMINI_BASE_URL", "", "GEMINI_BASE_URL"),
+        ("GEMINI_MODEL_RECOGNITION", "", "GEMINI_MODEL_RECOGNITION"),
+        ("GEMINI_MODEL_CHAT", " ", "GEMINI_MODEL_CHAT"),
+        ("GEMINI_MODEL_CORRECTION", "", "GEMINI_MODEL_CORRECTION"),
+        ("GEMINI_MODEL_CONVERSATION", "", "GEMINI_MODEL_CONVERSATION"),
+        ("GEMINI_MODEL_TRANSCRIPTION", "", "GEMINI_MODEL_TRANSCRIPTION"),
+        ("DB_PATH", " ", "DB_PATH"),
         ("MAX_RECORDING_MB", "0", "positive"),
         ("DICTIONARY_MAX_KANJI", "-1", "positive"),
     ],

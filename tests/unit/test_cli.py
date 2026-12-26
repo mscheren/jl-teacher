@@ -19,6 +19,22 @@ def test_main_runs_app_with_arguments(monkeypatch):
     app.run.assert_called_once_with(host="127.0.0.1", port=5077, debug=True)
 
 
+@pytest.mark.parametrize(("host", "status"), [("127.0.0.1", 400), ("localhost", 400), ("192.168.1.5", 200)])
+def test_other_host_names_are_accepted_only_in_the_network(monkeypatch, app, client, host, status):
+    monkeypatch.setattr(cli, "create_app", lambda: app)
+    monkeypatch.setattr(app, "run", MagicMock())
+    assert cli.main(["--host", host]) == 0
+    address = "http://192.168.1.5:5001"
+    assert client.get("/", headers={"Host": "192.168.1.5:5001", "Origin": address}).status_code == status
+    assert client.get("/", headers={"Host": "192.168.1.5:5001", "Origin": "https://example.com"}).status_code != 200
+
+
+def test_help_warns_about_access_from_the_network(capsys):
+    with pytest.raises(SystemExit):
+        cli.parse_args(["--help"])
+    assert "everyone in the network can read the sessions" in " ".join(capsys.readouterr().out.split())
+
+
 @pytest.mark.parametrize(
     ("error", "exit_code"), [(ConfigError("GEMINI_API_KEY is not set"), 2), (MigrationError("Disk full"), 1)]
 )

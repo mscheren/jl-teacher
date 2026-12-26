@@ -31,6 +31,10 @@ uv run jl-teacher --port 5002     # other options: --host, --debug (auto-reload)
 Open <http://127.0.0.1:5001>. All sessions with their images and chat messages are stored in the SQLite file set by
 `DB_PATH` (default `data/app.db`).
 
+The app accepts only requests for `localhost` and `127.0.0.1`. To use it from another device, start it with
+`uv run jl-teacher --host 0.0.0.0`. **It has no login: everyone in the network can then read, change and delete your
+sessions and use your Gemini quota.** Do this only in a network you trust. `flask run --host` does not work for this.
+
 An update of the app can change the structure of the database. The app then first copies it to `app.db.bak` in the
 same folder, which replaces the last copy. To go back to an older version of the app, stop the app, delete
 `app.db-wal` and `app.db-shm` if they exist and replace `app.db` with the copy. Sessions created after the update are

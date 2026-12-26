@@ -4,7 +4,7 @@ import argparse
 import logging
 import sys
 
-from jl_teacher import create_app
+from jl_teacher import LOCAL_HOSTS, create_app
 from jl_teacher.config import ConfigError
 from jl_teacher.db import MigrationError
 
@@ -17,7 +17,12 @@ DEFAULT_PORT = 5001
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line (`--host`, `--port`, `--debug`)."""
     parser = argparse.ArgumentParser(prog="jl-teacher", description="Start the JL Teacher web app.")
-    parser.add_argument("--host", default=DEFAULT_HOST, help=f"interface to bind (default: {DEFAULT_HOST})")
+    parser.add_argument(
+        "--host",
+        default=DEFAULT_HOST,
+        help=f"interface to bind (default: {DEFAULT_HOST}); with any other than {' or '.join(LOCAL_HOSTS)} everyone in "
+        "the network can read the sessions and use your Gemini quota",
+    )
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"port (default: {DEFAULT_PORT})")
     parser.add_argument("--debug", action="store_true", help="auto-reload and debugger (never on a shared network)")
     return parser.parse_args(argv)
@@ -38,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     except MigrationError as exc:
         logger.error("%s", exc)
         return 1
+    if args.host not in LOCAL_HOSTS:
+        app.config["TRUSTED_HOSTS"] = None  # other devices use the name or address of this computer
     app.run(host=args.host, port=args.port, debug=args.debug)
     return 0
 

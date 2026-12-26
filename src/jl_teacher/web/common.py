@@ -6,6 +6,7 @@ import logging
 import sqlite3
 from collections.abc import Callable
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, current_app, g, jsonify, request
 from werkzeug.exceptions import HTTPException
@@ -68,6 +69,13 @@ def close_db(_exc: BaseException | None = None) -> None:
     conn = g.pop("db", None)
     if conn is not None:
         conn.close()
+
+
+def check_origin() -> None:
+    """Reject requests that a page of another website sends. Browsers name that website in the `Origin` header."""
+    origin = request.headers.get("Origin")
+    if origin is not None and urlsplit(origin).netloc != request.host:
+        abort(403, description="Requests from other websites are not allowed.")
 
 
 def check_access_token() -> None:

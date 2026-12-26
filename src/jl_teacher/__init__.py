@@ -13,6 +13,7 @@ from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
 from jl_teacher.web import cancellation, chat, common, conversation, correction, pages, render, sessions, speech
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
 
 def create_app(
@@ -44,6 +45,8 @@ def create_app(
     largest = max(settings.max_upload_bytes * MAX_ATTACHMENTS, settings.max_recording_bytes)
     app.config["MAX_CONTENT_LENGTH"] = largest + 1024 * 1024
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
+    # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
+    app.config["TRUSTED_HOSTS"] = list(LOCAL_HOSTS)
     app.extensions[common.SETTINGS_KEY] = settings
     app.extensions[common.LLM_KEY] = llm or GeminiClient(settings)
     app.extensions[common.DICTIONARY_KEY] = dictionary or JotobaClient(settings)
@@ -51,6 +54,7 @@ def create_app(
     app.extensions[common.TRANSCRIBER_KEY] = transcriber or GeminiTranscriber(settings)
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
+    app.before_request(common.check_origin)
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)

@@ -58,6 +58,13 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
         return self.max_recording_mb * 1024 * 1024
 
 
+def _text(values: Mapping[str, str], name: str, default: str) -> str:
+    value = values.get(name, default).strip()
+    if not value:
+        raise ConfigError(f"{name} must not be empty")
+    return value
+
+
 def _path(value: str) -> Path:
     path = Path(value)
     return path if path.is_absolute() else PROJECT_ROOT / path
@@ -117,21 +124,20 @@ def settings_from_mapping(
     api_key = values.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise ConfigError("GEMINI_API_KEY is not set (see .env.example)")
-    env = values.get
     return Settings(
         gemini_api_key=api_key,
-        gemini_base_url=env("GEMINI_BASE_URL", DEFAULT_BASE_URL).strip(),
+        gemini_base_url=_url(values, "GEMINI_BASE_URL", DEFAULT_BASE_URL) + "/",
         gemini_native_base_url=_url(values, "GEMINI_NATIVE_BASE_URL", DEFAULT_NATIVE_BASE_URL),
-        model_recognition=env("GEMINI_MODEL_RECOGNITION", DEFAULT_MODEL).strip(),
-        model_chat=env("GEMINI_MODEL_CHAT", DEFAULT_MODEL).strip(),
-        model_correction=env("GEMINI_MODEL_CORRECTION", DEFAULT_MODEL).strip(),
-        model_conversation=env("GEMINI_MODEL_CONVERSATION", DEFAULT_MODEL).strip(),
-        model_transcription=env("GEMINI_MODEL_TRANSCRIPTION", DEFAULT_TRANSCRIPTION_MODEL).strip(),
+        model_recognition=_text(values, "GEMINI_MODEL_RECOGNITION", DEFAULT_MODEL),
+        model_chat=_text(values, "GEMINI_MODEL_CHAT", DEFAULT_MODEL),
+        model_correction=_text(values, "GEMINI_MODEL_CORRECTION", DEFAULT_MODEL),
+        model_conversation=_text(values, "GEMINI_MODEL_CONVERSATION", DEFAULT_MODEL),
+        model_transcription=_text(values, "GEMINI_MODEL_TRANSCRIPTION", DEFAULT_TRANSCRIPTION_MODEL),
         reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "medium"),
         reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
         reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
         reasoning_effort_conversation=_effort(values, "REASONING_EFFORT_CONVERSATION", "medium"),
-        db_path=_path(env("DB_PATH", "data/app.db")),
+        db_path=_path(_text(values, "DB_PATH", "data/app.db")),
         max_upload_mb=_positive_int(values, "MAX_UPLOAD_MB", "10"),
         max_recording_mb=_positive_int(values, "MAX_RECORDING_MB", "5"),
         chat_history_limit=_positive_int(values, "CHAT_HISTORY_LIMIT", "20"),
