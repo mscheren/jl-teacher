@@ -78,7 +78,8 @@ then lost.
   [Jotoba](https://jotoba.de) dictionary (one request per 10 distinct Kanji, at most `DICTIONARY_MAX_KANJI` per render).
   If Jotoba has no entry or cannot be reached, the model's data is shown instead. The details always name their source.
 - **Chat**: ask about the image in English or Japanese. Paste, drop or attach images (up to 4 per message). On touch
-  devices Enter writes a new line and the button sends.
+  devices Enter writes a new line and the button sends. The model always sees the analysed image and the images of the
+  current question, older images only up to 14 MB in total, the newest first.
 
 ### Text Correction
 

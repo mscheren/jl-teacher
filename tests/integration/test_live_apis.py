@@ -1,7 +1,10 @@
 """Smoke tests against Gemini, Jotoba and Edge TTS. Run: RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov"""
 
 import asyncio
+import json
 import os
+import struct
+import zlib
 
 import edge_tts
 import pytest
@@ -9,12 +12,13 @@ import pytest
 from jl_teacher.audio import Recording
 from jl_teacher.config import load_settings
 from jl_teacher.dictionary.client import JotobaClient
-from jl_teacher.images import validate_image
+from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
+from jl_teacher.llm import transport
 from jl_teacher.llm.client import GeminiClient
-from jl_teacher.repository import conversations, messages, sessions
+from jl_teacher.repository import conversations, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.chat import stream_reply
+from jl_teacher.services.chat import MAX_IMAGE_BYTES, OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
@@ -113,6 +117,35 @@ def test_english_question_is_answered_in_japanese(live, conn):
     set_session_correction(conn, llm, settings, session_id, "学校行く時、バス乗ります。")
     messages.add_message(conn, session_id, "user", "Why do I need に here? Please explain it in English.")
     assert is_japanese_text("".join(stream_reply(conn, llm, settings, session_id, Kind.CORRECTION)))
+
+
+def _noise(width: int, height: int) -> ImageData:
+    """A PNG of random pixels, which cannot be compressed (3 bytes per pixel)."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    rows = b"".join(b"\x00" + os.urandom(width * 3) for _ in range(height))
+    data = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return validate_image(data, 10_000_000)
+
+
+def test_question_with_the_largest_images_is_answered(live, conn, monkeypatch):
+    monkeypatch.setattr(transport, "MAX_RETRIES", 0)  # every attempt uploads almost 20 MB
+    settings, llm, _ = live
+    session_id = sessions.create_session(conn, Kind.KANJI)
+    analysed = renders.add_image(conn, session_id, validate_image((FIXTURES / "kanji.png").read_bytes(), 10_000_000))
+    renders.set_render(conn, session_id, analysed, {"status": "no_kanji", "message": "", "title": ""})
+    noise = [renders.add_image(conn, session_id, _noise(1240, 1236)) for _ in range(4)]
+    messages.add_message(conn, session_id, "user", "These images show noise.", noise)
+    messages.add_message(conn, session_id, "assistant", "OK.")
+    messages.add_message(conn, session_id, "user", "Which train station is named in the analysed image?")
+    request = json.dumps(kanji_messages(conn, settings, session_id))
+    assert request.count(OMITTED_IMAGE_LABEL) == 1
+    assert MAX_IMAGE_BYTES * 4 / 3 * 0.97 < len(request) < 20_000_000
+    answer = "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI))
+    assert "東京" in answer or "Tokyo" in answer
 
 
 def test_partner_takes_the_role_and_keeps_it(live, conn):

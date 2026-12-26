@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -7,7 +8,9 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.services import chat
 from jl_teacher.services.chat import (
+    OMITTED_IMAGE_LABEL,
     RENDER_IMAGE_LABEL,
     correction_messages,
     japanese_only,
@@ -46,6 +49,72 @@ def test_kanji_messages_without_render(conn, settings):
     result = kanji_messages(conn, settings, session_id)
     assert CHAT_NO_RENDER in result[0]["content"]
     assert result[1] == {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
+
+
+@pytest.fixture
+def ask(conn):
+    """Stores a question with one image per given size."""
+
+    def store(session_id: int, text: str, *sizes: int) -> None:
+        images = [validate_image(JPEG.ljust(size, b"\x00"), 10_000) for size in sizes]
+        image_ids = [renders.add_image(conn, session_id, image) for image in images]
+        messages.add_message(conn, session_id, "user", text, image_ids)
+
+    return store
+
+
+def _sent(conn, settings, session_id):
+    """The user messages of the request: texts and the size of each image."""
+
+    def value(part):
+        if part["type"] == "text":
+            return part["text"]
+        return len(base64.b64decode(part["image_url"]["url"].partition(",")[2]))
+
+    context = kanji_messages(conn, settings, session_id)
+    return [[value(part) for part in message["content"]] for message in context if message["role"] == "user"]
+
+
+def test_oldest_images_are_omitted_above_the_limit(conn, settings, ask, monkeypatch):
+    session_id = _session_with_render(conn)
+    ask(session_id, "q0", 50)
+    ask(session_id, "q1", 300, 301)
+    ask(session_id, "q2", 200)
+    ask(session_id, "q3", 100)
+    analysed = [RENDER_IMAGE_LABEL, len(PNG)]
+    monkeypatch.setattr(chat, "MAX_IMAGE_BYTES", len(PNG) + 600)
+    # the smaller image of q0 would fit, but is older than an omitted one
+    assert _sent(conn, settings, session_id) == [
+        [*analysed, "q0", OMITTED_IMAGE_LABEL],
+        ["q1", 300, OMITTED_IMAGE_LABEL],
+        ["q2", 200],
+        ["q3", 100],
+    ]
+    monkeypatch.setattr(chat, "MAX_IMAGE_BYTES", len(PNG) + 599)
+    assert _sent(conn, settings, session_id)[1] == ["q1", OMITTED_IMAGE_LABEL, OMITTED_IMAGE_LABEL]
+
+
+def test_analysed_image_and_images_of_the_question_are_always_sent(conn, settings, ask, monkeypatch):
+    monkeypatch.setattr(chat, "MAX_IMAGE_BYTES", 10)
+    session_id = _session_with_render(conn)
+    ask(session_id, "q0", 50)
+    ask(session_id, "q1", 300, 301)
+    assert _sent(conn, settings, session_id) == [
+        [RENDER_IMAGE_LABEL, len(PNG), "q0", OMITTED_IMAGE_LABEL],
+        ["q1", 300, 301],
+    ]
+
+
+def test_images_are_limited_without_an_analysed_image(conn, settings, ask, monkeypatch):
+    monkeypatch.setattr(chat, "MAX_IMAGE_BYTES", 400)
+    session_id = sessions.create_session(conn, Kind.KANJI)
+    ask(session_id, "q0", 101)
+    ask(session_id, "", 300)
+    assert _sent(conn, settings, session_id) == [["q0", OMITTED_IMAGE_LABEL], [300]]
+
+
+def test_largest_images_fit_into_a_gemini_request():
+    assert len(base64.b64encode(bytes(chat.MAX_IMAGE_BYTES))) < 19_000_000  # leaves 1 MB for the texts
 
 
 def test_history_window_starts_with_user_turn(conn, settings):

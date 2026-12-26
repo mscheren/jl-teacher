@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator
 from typing import Any, assert_never
 
 from jl_teacher.config import Settings
+from jl_teacher.images import ImageData
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
@@ -17,22 +18,45 @@ from jl_teacher.repository.messages import Message
 from jl_teacher.repository.sessions import Kind
 
 RENDER_IMAGE_LABEL = "[Analysed image]"
+OMITTED_IMAGE_LABEL = "[An image that is no longer attached]"
+MAX_IMAGE_BYTES = 14_000_000  # Gemini accepts requests up to 20 MB and Base64 adds a third to the images
 LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
 
 
-def _image_part(conn: sqlite3.Connection, session_id: int, image_id: int) -> dict[str, Any] | None:
-    image = renders.get_image(conn, session_id, image_id)
-    return {"type": "image_url", "image_url": {"url": image.data_url()}} if image else None
+def _image_part(image: ImageData) -> dict[str, Any]:
+    return {"type": "image_url", "image_url": {"url": image.data_url()}}
 
 
-def _user_content(conn: sqlite3.Connection, session_id: int, message: Message) -> list[dict[str, Any]]:
+def _images_to_send(
+    conn: sqlite3.Connection, session_id: int, analysed_id: int | None, history: list[Message]
+) -> dict[int, ImageData]:
+    """The images for a request by id: the analysed one, those of the latest message and older ones up to the limit.
+
+    Older images are added from the newest message to the oldest until one exceeds `MAX_IMAGE_BYTES`.
+    """
+    latest = [image_id for message in history[-1:] for image_id in message["image_ids"]]
+    older = [image_id for message in reversed(history[:-1]) for image_id in message["image_ids"]]
+    always = latest if analysed_id is None else [analysed_id, *latest]
+    images: dict[int, ImageData] = {}
+    size = 0
+    for index, image_id in enumerate([*always, *older]):
+        image = renders.get_image(conn, session_id, image_id)
+        if image is None:
+            continue
+        size += len(image.data)
+        if index >= len(always) and size > MAX_IMAGE_BYTES:
+            break
+        images[image_id] = image
+    return images
+
+
+def _user_content(message: Message, images: dict[int, ImageData]) -> list[dict[str, Any]]:
     parts: list[dict[str, Any]] = []
     if message["content"]:
         parts.append({"type": "text", "text": message["content"]})
     for image_id in message["image_ids"]:
-        part = _image_part(conn, session_id, image_id)
-        if part:
-            parts.append(part)
+        image = images.get(image_id)
+        parts.append(_image_part(image) if image else {"type": "text", "text": OMITTED_IMAGE_LABEL})
     return parts
 
 
@@ -45,15 +69,15 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
     result: list[dict[str, Any]] = [{"role": "system", "content": CHAT_SYSTEM.format(recognition=recognition)}]
     history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
+    images = _images_to_send(conn, session_id, render["image_id"] if render else None, history)
     for index, message in enumerate(history):
         if message["role"] == "assistant":
             result.append({"role": "assistant", "content": message["content"]})
             continue
-        content = _user_content(conn, session_id, message)
-        if index == 0 and render:
-            render_part = _image_part(conn, session_id, render["image_id"])
-            if render_part:
-                content = [{"type": "text", "text": RENDER_IMAGE_LABEL}, render_part, *content]
+        content = _user_content(message, images)
+        if index == 0 and render and render["image_id"] in images:
+            analysed = _image_part(images[render["image_id"]])
+            content = [{"type": "text", "text": RENDER_IMAGE_LABEL}, analysed, *content]
         result.append({"role": "user", "content": content})
     return result
 
