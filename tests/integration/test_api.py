@@ -272,4 +272,4 @@ def test_unexpected_error_returns_json(app, client, monkeypatch):
 
 
 def test_settings_link_leads_to_the_settings_page(client):
-    assert '<a href="#/settings" id="settings-link"' in client.get("/").get_data(as_text=True)
+    assert '<a href="#/settings" class="button"' in client.get("/").get_data(as_text=True)

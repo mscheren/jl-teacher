@@ -3,7 +3,7 @@
 //   start()     draw the start page of the function (optional)
 //   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
 //   leave()     drop unsent input before another session or function is opened
-// Pages that belong to no function (data-page) are drawn by `open()`.
+// Pages that belong to no function (data-page) are drawn by `open(id)`, the id is null without an item.
 
 import * as api from "./api.js";
 import { initChat } from "./chat.js";
@@ -11,6 +11,7 @@ import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
 import { $, all, inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
+import { focusPage } from "./focus-view.js";
 import { fillIcons } from "./icons.js";
 import { kanjiView } from "./kanji-view.js";
 import { drawCards, drawMenu } from "./menu.js";
@@ -25,10 +26,10 @@ import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
-const pages = { settings: settingsPage };
+const pages = { settings: settingsPage, focus: focusPage };
 const LIST_FAILED = "The list could not be loaded.";
-// page: see router.js, feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
-const state = { page: null, feature: null, sessions: [], listFailed: false, current: null };
+// page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
+const state = { page: null, pageItem: null, feature: null, sessions: [], listFailed: false, current: null };
 
 const currentId = () => state.current?.session.id ?? null;
 const currentView = () => views[state.feature?.id] ?? null;
@@ -36,7 +37,9 @@ const currentView = () => views[state.feature?.id] ?? null;
 function drawSidebar() {
   const { feature } = state;
   drawMenu(feature?.id ?? null);
-  $("settings-link").setAttribute("aria-current", state.page === "settings" ? "page" : "false");
+  for (const link of all("[data-page-link]")) {
+    link.setAttribute("aria-current", link.dataset.pageLink === state.page ? "page" : "false");
+  }
   $("new-session").hidden = $("session-list").hidden = feature === null;
   if (feature === null) return;
   $("new-session").textContent = feature.newLabel;
@@ -67,7 +70,7 @@ function drawMain() {
     section.hidden = !section.dataset.features.split(" ").includes(featureId);
   }
   drawTitle();
-  pages[state.page]?.open();
+  pages[state.page]?.open(state.pageItem);
   if (open) currentView().draw(state.current);
   else currentView()?.start?.();
 }
@@ -168,6 +171,7 @@ async function openRoute() {
   if (count !== routeCount) return;  // another address was opened while loading
   currentView()?.leave();
   state.page = page;
+  state.pageItem = page ? id : null;
   state.feature = feature;
   state.current = current;
   if (loadList) state.sessions = sessions;
@@ -239,6 +243,7 @@ function init() {
   };
   initChat(app);
   for (const view of Object.values(views)) view.init(app);
+  focusPage.init();
   initSidebarResize();
   initDrawer();
   initSheet();

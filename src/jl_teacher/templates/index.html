@@ -32,7 +32,10 @@
       <button type="button" id="new-session" class="button primary" hidden></button>
     </div>
     <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
-    <a href="#/settings" id="settings-link" class="button sidebar-settings">Settings</a>
+    <nav class="sidebar-pages" aria-label="Pages">
+      <a href="#/focus" class="button" data-page-link="focus">Learning Focus</a>
+      <a href="#/settings" class="button" data-page-link="settings">Settings</a>
+    </nav>
   </aside>
   <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
        aria-controls="sidebar" aria-label="Resize sidebar" title="Drag to resize, double click to reset"
@@ -56,6 +59,15 @@
       <h1>Settings</h1>
       <div id="settings-area"></div>
       <p id="settings-status" role="status"></p>
+    </section>
+
+    <section id="focus-page" class="focus-page" data-page="focus" hidden>
+      <h1>Learning Focus</h1>
+      <p>What to practise next, based on your recent sessions.</p>
+      <button type="button" id="focus-create" class="button primary">Create now</button>
+      <p id="focus-hint" class="hint"></p>
+      <p id="focus-status" role="status"></p>
+      <div id="focus-area" class="focus-area"></div>
     </section>
 
     <section class="empty-state" data-start="kanji" hidden>

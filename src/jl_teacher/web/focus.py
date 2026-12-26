@@ -1,0 +1,86 @@
+"""Learning focus API: the reports and the creation of a new one."""
+
+from typing import Literal, TypedDict
+
+from flask import Blueprint, Response, abort, jsonify
+
+from jl_teacher.repository import focus as focus_repo
+from jl_teacher.repository.focus import FocusReport, ReportEntry
+from jl_teacher.repository.sessions import get_session
+from jl_teacher.services.learning import FocusOptions, create_focus
+from jl_teacher.web.cancellation import CANCELLED, keep_result
+from jl_teacher.web.common import db, json_error, llm, settings
+
+bp = Blueprint("focus", __name__, url_prefix="/api/focus")
+
+OPTIONS = FocusOptions()
+
+
+class Source(TypedDict):
+    """A session that a point refers to. Kind and name are None if it was deleted."""
+
+    id: int
+    kind: str | None
+    name: str | None
+
+
+class FocusPayload(TypedDict):
+    """The history and the report to show, None if there is none."""
+
+    reports: list[ReportEntry]
+    report: FocusReport | None
+    sources: list[Source]
+    days: int  # the period of a new report
+
+
+class CreatedPayload(FocusPayload):
+    """The answer to a request for a new report."""
+
+    status: Literal["new", "unchanged", "no_sessions"]
+
+
+def _source(session_id: int) -> Source:
+    session = get_session(db(), session_id)
+    if session is None:
+        return {"id": session_id, "kind": None, "name": None}
+    return {"id": session_id, "kind": session["kind"], "name": session["name"]}
+
+
+def _payload(report: FocusReport | None) -> FocusPayload:
+    points = report["result"]["points"] if report else []
+    ids = sorted({session_id for point in points for session_id in point["sessions"]})
+    return {
+        "reports": focus_repo.list_reports(db()),
+        "report": report,
+        "sources": [_source(session_id) for session_id in ids],
+        "days": OPTIONS.days,
+    }
+
+
+@bp.get("")
+def get_latest() -> Response:
+    """The latest report with the history as FocusPayload."""
+    return jsonify(_payload(focus_repo.latest_report(db())))
+
+
+@bp.get("/<int:report_id>")
+def get_report(report_id: int) -> Response:
+    """One report with the history as FocusPayload."""
+    report = focus_repo.get_report(db(), report_id)
+    if report is None:
+        abort(404, description="Learning focus not found.")
+    return jsonify(_payload(report))
+
+
+@bp.post("")
+def post_report() -> Response | tuple[Response, int]:
+    """Create a report about the recent sessions. Returns the latest one as CreatedPayload."""
+    conn = db()
+    last = focus_repo.latest_report(conn)
+    report = create_focus(conn, llm(), settings(), OPTIONS)
+    if not keep_result():
+        return json_error(409, CANCELLED)
+    conn.commit()
+    status: Literal["new", "unchanged", "no_sessions"] = "unchanged" if report == last else "new"
+    payload: CreatedPayload = {**_payload(report or last), "status": status if report else "no_sessions"}
+    return jsonify(payload)

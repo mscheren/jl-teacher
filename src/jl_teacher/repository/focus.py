@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, cast
 
 
 class FocusPoint(TypedDict):
@@ -40,16 +40,29 @@ class FocusReport(NewReport):
     created_at: str
 
 
+class ReportEntry(TypedDict):
+    """A report in the history."""
+
+    id: int
+    created_at: str
+    title: str
+
+
 def _report(row: sqlite3.Row | None) -> FocusReport | None:
     if row is None:
         return None
-    report: FocusReport = {**dict(row), "result": json.loads(row["result"])}  # type: ignore[typeddict-item]
-    return report
+    return cast(FocusReport, {**dict(row), "result": json.loads(row["result"])})
 
 
 def get_report(conn: sqlite3.Connection, report_id: int) -> FocusReport | None:
     """One report, or None if it does not exist."""
     return _report(conn.execute("SELECT * FROM focus_reports WHERE id = ?", (report_id,)).fetchone())
+
+
+def list_reports(conn: sqlite3.Connection) -> list[ReportEntry]:
+    """All reports, newest first."""
+    rows = conn.execute("SELECT id, created_at, title FROM focus_reports ORDER BY id DESC")
+    return [cast(ReportEntry, dict(row)) for row in rows]
 
 
 def latest_report(conn: sqlite3.Connection) -> FocusReport | None:

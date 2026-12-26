@@ -85,14 +85,14 @@ body.resizing { cursor: col-resize; user-select: none; }
 .feature-item:hover { background: var(--bg); }
 .feature-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .session-list { overflow-y: auto; flex: 1; padding: 8px; }
-.sidebar-settings {
+.sidebar-pages {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
   margin: auto 16px calc(12px + env(safe-area-inset-bottom));
-  text-decoration: none;
 }
-.sidebar-settings[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
+.sidebar-pages .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.sidebar-pages [aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
 .session-item {
   display: flex;
   align-items: center;
@@ -206,6 +206,23 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .field [aria-invalid="true"] { border-color: var(--accent); }
 .field .form-error:empty { display: none; }
+
+/* Learning focus */
+.focus-page { max-width: 760px; margin: 0 auto; }
+.focus-page a { color: var(--accent-text); overflow-wrap: anywhere; }
+.focus-area { display: flex; flex-direction: column; gap: 24px; }
+.focus-report { overflow-wrap: anywhere; }
+.focus-report h2 { margin: 0; font-size: 1.3rem; }
+.focus-report h3 { margin: 0; font-size: 1.05rem; }
+.focus-report ol { margin: 20px 0 0; padding-left: 1.4em; display: grid; gap: 20px; }
+.focus-report li p { margin: 6px 0 0; }
+.focus-example { font-family: var(--font-jp); font-size: 1.15rem; }
+.focus-sources { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
+.focus-sources { font-size: 0.85rem; color: var(--muted); }
+.focus-history h2 { font-size: 1.1rem; }
+.focus-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.focus-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.focus-history [aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
 
 /* Dropzone */
 .dropzone {

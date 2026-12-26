@@ -1,8 +1,9 @@
-// Addresses: "" (start page), "#/kanji" (a function), "#/kanji/5" (a session of the function), "#/settings" (a page).
+// Addresses: "" (start page), "#/kanji" (a function), "#/kanji/5" (a session of the function), "#/settings" (a page),
+// "#/focus/2" (an item of a page).
 
 import { featureById } from "./features.js";
 
-const PAGES = ["settings"];
+const PAGES = { settings: { hasItems: false }, focus: { hasItems: true } };
 
 /**
  * Read an address.
@@ -10,19 +11,18 @@ const PAGES = ["settings"];
  * @returns {{page: string|null, feature: Object|null, id: number|null}} Unknown addresses lead to the start page.
  */
 export function parseRoute(hash) {
-  const page = PAGES.find((name) => hash === `#/${name}`) ?? null;
-  const match = hash.match(/^#\/([a-z]+)(?:\/(\d+))?$/);
-  const feature = match ? featureById(match[1]) : null;
-  return { page, feature, id: feature && match[2] ? Number(match[2]) : null };
+  const [, name, number] = hash.match(/^#\/([a-z]+)(?:\/(\d+))?$/) ?? [];
+  const page = Object.hasOwn(PAGES, name) && (!number || PAGES[name].hasItems) ? name : null;
+  const feature = featureById(name);
+  return { page, feature, id: (page || feature) && number ? Number(number) : null };
 }
 
-/** The address of a function, or of one of its sessions. */
-export const routeTo = (featureId, id = null) => (id === null ? `#/${featureId}` : `#/${featureId}/${id}`);
+/** The address of a function or page, or of one of its sessions or items. */
+export const routeTo = (name, id = null) => (id === null ? `#/${name}` : `#/${name}/${id}`);
 
 /** The address one level up, or null on the start page. */
 export function parentRoute(hash) {
   const { page, feature, id } = parseRoute(hash);
-  if (page) return "";
-  if (!feature) return null;
-  return id === null ? "" : routeTo(feature.id);
+  if (!page && !feature) return null;
+  return id === null ? "" : routeTo(page ?? feature.id);
 }

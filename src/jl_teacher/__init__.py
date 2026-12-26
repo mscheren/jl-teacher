@@ -21,6 +21,7 @@ from jl_teacher.web import (
     common,
     conversation,
     correction,
+    focus,
     pages,
     render,
     sessions,
@@ -99,6 +100,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         cancellation,
         transfer,
         settings_api,
+        focus,
     ):
         app.register_blueprint(module.bp)
     return app

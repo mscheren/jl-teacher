@@ -188,6 +188,20 @@ A mistake that the service corrects silently does not show up in the text correc
   store it (`store: false`), for other services their terms apply. The text of a message is sent to Microsoft Edge TTS
   when it is played. This audio is generated on request and kept only in the browser cache.
 
+### Learning Focus
+
+"Learning Focus" in the sidebar shows what to practise next: a few points with the reason, an example, an exercise and
+links to the sessions they come from.
+
+- **Create now**: sends one request with excerpts of at most 20 sessions from the last 7 days to the language model:
+  corrected passages, what you said in conversations, recognized text and your questions, but no images. The request is
+  limited to about 12,000 characters, the newest sessions first. If nothing has changed since the last focus, no request
+  is sent.
+- **Without the model**: if the request fails, the app shows the most frequent corrections and the latest sessions
+  instead. "Create now" replaces them later.
+- **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
+  The export contains them, the import ignores them.
+
 ## Gemini Quotas and Terms
 
 - **Quotas**: they apply per Google project and are shared by all apps that use a key of this project. Daily quotas
@@ -315,6 +329,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
+| `src/jl_teacher/static/js/focus-view.js` | Page of the learning focus |
 | `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |

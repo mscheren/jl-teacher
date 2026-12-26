@@ -16,7 +16,7 @@ export const finishedRequests = () => finished;
 
 /**
  * The requests of a view, at most one per session.
- * @param {Object} app - See main.js.
+ * @param {{currentId: () => *}} app - See main.js. A page without sessions uses its name as the id.
  * @param {() => void} redraw - Draw the state of the open session. Shows a failure and returns its input to the user.
  */
 export function createRequests(app, redraw) {
@@ -44,7 +44,7 @@ export function createRequests(app, redraw) {
 
     /**
      * Send a request for the open session.
-     * @param {number} sessionId
+     * @param {number|string} sessionId
      * @param {*} input - What the request sends, for the view.
      * @param {(options: Object) => Promise<Object>} send - Takes the options for api.js.
      * @returns {Promise<Object|null>} The answer, or null if the request failed or was cancelled.

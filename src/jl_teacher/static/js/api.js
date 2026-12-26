@@ -108,6 +108,19 @@ export async function discardSettings() {
   return (await request("POST", "/api/settings/discard")).json();
 }
 
+/**
+ * A report with the learning focus and the history, see FocusPayload in web/focus.py.
+ * @param {number|null} id - Null for the latest report.
+ */
+export async function getFocus(id) {
+  return (await request("GET", id === null ? "/api/focus" : `/api/focus/${id}`)).json();
+}
+
+/** Create a report about the recent sessions, see CreatedPayload in web/focus.py. */
+export async function createFocus(options) {
+  return (await request("POST", "/api/focus", undefined, options)).json();
+}
+
 /** Cancel a request to the model. Returns false if its result is already stored. */
 export async function cancelRequest(requestId) {
   return (await (await request("POST", `/api/requests/${requestId}/cancel`)).json()).cancelled;
