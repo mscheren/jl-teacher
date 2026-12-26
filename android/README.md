@@ -3,9 +3,9 @@
 Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
 APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
 on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, saving the export, microphone permission, encryption of the API key, links and the back button.
+chooser, saving the export, microphone permission, encryption of the API keys, links and the back button.
 
-Requirements: Android 8.0 (API 26) or later, a Gemini API key, internet access.
+Requirements: Android 8.0 (API 26) or later, an API key of a [provider](../README.md#providers), internet access.
 
 ## Toolchain (Linux or WSL, once)
 
@@ -102,7 +102,7 @@ uv run --with fonttools python scripts/make_android_icon.py --font-dir <director
   the installation from this source.
 - **Phone or emulator with adb:** `~/Android/Sdk/platform-tools/adb install -r <apk>`
 
-On the first start the app asks for the Gemini API key. The settings are the same page as on the desktop, see
+On the first start the app asks for the API key. The settings are the same page as on the desktop, see
 [Settings](../README.md#settings). An update from version 1.0 takes over the key, the model and the reasoning effort. At
 the first recording Android asks for the microphone permission. The first start after an install or update takes about
 15 seconds.
@@ -130,8 +130,8 @@ Gradle daemon after each build.
 
 - The local server accepts only requests with a random token per start (cookie `jl_token`). Other apps on the phone
   can reach `127.0.0.1`, but cannot use the server or the API key without it.
-- The API key is encrypted with AES-GCM and a key in the Android Keystore. It is never logged, never shown again
-  and excluded from backups. While it is entered, it passes through the WebView and the local server.
+- API keys are encrypted with AES-GCM and a key in the Android Keystore. They are never logged, never shown again
+  and excluded from backups. While a key is entered, it passes through the WebView and the local server.
 - The WebView loads only pages from the local server. Plain HTTP is allowed only for `127.0.0.1`. A tap on a link to
   another website opens the browser of the phone.
 - The page gets access to the microphone only on the address of the local server and only for audio. When the app goes

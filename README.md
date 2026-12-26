@@ -185,8 +185,8 @@ A mistake that the service corrects silently does not show up in the text correc
 - **Microphone**: browsers offer it only on `localhost` and `127.0.0.1` or with HTTPS, so not when the app is opened
   from another device with `--host`.
 - **Data**: a recording is sent once to the service for voice input and not stored by the app. Gemini is asked not to
-  store it (`store: false`), for other services their terms apply. The text of a message is sent to Microsoft Edge TTS when it is played. This audio is generated on request and kept only in
-  the browser cache.
+  store it (`store: false`), for other services their terms apply. The text of a message is sent to Microsoft Edge TTS
+  when it is played. This audio is generated on request and kept only in the browser cache.
 
 ## Gemini Quotas and Terms
 
@@ -267,7 +267,7 @@ to new and to existing databases. `PRAGMA user_version` is the number of the las
 ## Android Version
 
 `android/` builds a standalone APK: the Python package from `src/` runs on the phone, the UI is the same page in a
-WebView. Every phone has its own database and needs its own Gemini API key. Setup, build and installation:
+WebView. Every phone has its own database and needs its own API key. Setup, build and installation:
 [android/README.md](android/README.md).
 
 ```bash

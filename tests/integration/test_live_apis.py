@@ -15,11 +15,13 @@ from jl_teacher.dictionary.client import JotobaClient
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm import transport
+from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import conversations, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
+from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
@@ -40,6 +42,14 @@ pytestmark = [
 def live():
     settings = load_settings()
     return settings, OpenAICompatibleClient(llm_endpoint(settings)), JotobaClient(settings)
+
+
+def test_connection_test_finds_no_problems(live):
+    settings, _, _ = live
+    memory = CapabilityMemory()
+    client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
+    checks = ConnectionTest(client, GeminiTranscriber(settings), memory, settings).run()
+    assert [(check["status"], check["message"]) for check in checks] == [("ok", "")] * 5
 
 
 def test_kanji_image_is_rendered(live):
