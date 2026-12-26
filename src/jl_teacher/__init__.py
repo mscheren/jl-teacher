@@ -29,10 +29,10 @@ from jl_teacher.web import (
     render,
     sessions,
     speech,
-    storage,
     transfer,
 )
 from jl_teacher.web import settings as settings_api
+from jl_teacher.web import storage as storage_api
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 
@@ -97,7 +97,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.before_request(common.check_origin)
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
-    synchronizer = storage.init_app(app, runtime)
+    synchronizer = storage_api.init_app(app, runtime, service)
     app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime, synchronizer.run_and_wait) if alerts else None
     common.register_error_handlers(app)
     for module in (
@@ -113,7 +113,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         settings_api,
         focus,
         alerts_api,
-        storage,
+        storage_api,
     ):
         app.register_blueprint(module.bp)
     return app

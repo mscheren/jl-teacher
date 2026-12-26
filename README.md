@@ -225,6 +225,7 @@ in the storage before it starts. Nothing is deleted by the first synchronization
 | Storage | Data | Available on |
 | --- | --- | --- |
 | Folder on this computer | Path of an existing folder, for example in the folder of OneDrive or Dropbox | Desktop |
+| Google Drive | Own OAuth client, see [Google Drive](#google-drive) | Desktop |
 
 - **What is transferred**: all sessions with images and chats. The files are **not encrypted**, so the provider of the
   storage can read them. API keys, settings and the learning focus stay on the device.
@@ -240,6 +241,26 @@ in the storage before it starts. Nothing is deleted by the first synchronization
   the app. Disconnect all other devices first, because they upload their sessions again.
 - **Different versions of the app**: sessions of a newer version are left out until the app is updated.
 - The section is only available on the computer that runs the app, not on other devices in the network.
+
+#### Google Drive
+
+The app has no access to Google of its own. You create an OAuth client once and use it on all your devices:
+
+1. [Create a project](https://console.cloud.google.com/projectcreate) in the Google Cloud Console.
+2. [Activate the Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) for the project.
+3. [Set up the consent screen](https://console.cloud.google.com/auth/overview) and publish the app under "Audience". In
+   the state "Testing" the login ends after 7 days.
+4. [Create a client](https://console.cloud.google.com/auth/clients) of type "Desktop app" and download its JSON file.
+5. Select the file on the settings page, press "Sign in with Google" and agree. Then press "Connect".
+
+- **Access**: the app only sees the files that it created itself (scope `drive.file`). They are in the visible folder
+  "JL Teacher". You can move or rename the folder.
+- **Same client on every device**: the app does not see the files of another client. With a new client it creates a new
+  folder and uploads everything again.
+- **Client secret and login** are stored like the API keys, see [Settings](#settings). "Disconnect" and "Reset" remove
+  them. To withdraw the access completely, remove the app in the
+  [Google account](https://myaccount.google.com/connections).
+- **"Sign in again"** appears if the login was withdrawn or not used for six months.
 
 ## Gemini Quotas and Terms
 
@@ -367,8 +388,9 @@ next build, without changes in `android/`.
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
 | `src/jl_teacher/services/sync*.py` | Synchronization of the sessions with a storage that several devices use |
+| `src/jl_teacher/services/drive_login.py` | Login at Google Drive, from the client to the account |
 | `src/jl_teacher/services/synchronizer.py` | Runs the synchronization in the background, state for the UI |
-| `src/jl_teacher/storage/` | Cloud storages: folder of the computer |
+| `src/jl_teacher/storage/` | Cloud storages: folder of the computer, Google Drive with its login |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |

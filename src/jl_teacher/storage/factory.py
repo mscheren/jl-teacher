@@ -1,12 +1,32 @@
 """Creates the storage for a connection."""
 
+from collections.abc import Callable
 from pathlib import Path
 
+from jl_teacher.storage import http
 from jl_teacher.storage.base import CloudStorage
-from jl_teacher.storage.connection import Connection
+from jl_teacher.storage.connection import Connection, FolderConnection
+from jl_teacher.storage.drive_api import DriveApi
 from jl_teacher.storage.folder import FolderStorage
+from jl_teacher.storage.google_drive import GoogleDriveStorage
+from jl_teacher.storage.oauth import AccessTokens, client_secret_name, refresh_token_name
 
 
-def open_storage(connection: Connection) -> CloudStorage:
-    """The storage of a connection. Nothing is transferred yet."""
-    return FolderStorage(Path(connection.path).expanduser())
+def open_storage(connection: Connection, get_secret: Callable[[str], str | None]) -> CloudStorage:
+    """The storage of a connection. Nothing is transferred yet.
+
+    Args:
+        connection: From the settings or the UI.
+        get_secret: Returns a secret by its name, see `secret_names`. Called when the storage needs it.
+    """
+    if isinstance(connection, FolderConnection):
+        return FolderStorage(Path(connection.path).expanduser())
+    client = http.http_client()
+    return GoogleDriveStorage(connection, DriveApi(client, AccessTokens(client, connection.client_id, get_secret)))
+
+
+def secret_names(connection: Connection | None) -> set[str]:
+    """The names of all secrets that belong to a connection."""
+    if connection is None or isinstance(connection, FolderConnection):
+        return set()
+    return {client_secret_name(connection.client_id), refresh_token_name(connection.client_id)}

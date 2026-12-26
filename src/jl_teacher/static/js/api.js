@@ -134,6 +134,19 @@ export async function getStorage(since) {
   return (await request("GET", since === null ? "/api/storage" : `/api/storage?since=${since}`)).json();
 }
 
+/**
+ * Start the login at Google. Resolves with the address of its page.
+ * @param {Object} [client] - {type, client_id, client_secret}. Without it, the client of the connected storage.
+ */
+export async function startLogin(client) {
+  return (await (await request("POST", "/api/storage/login", client)).json()).url;
+}
+
+/** Drop a login that is not connected. Resolves with the state as in `getStorage`. */
+export async function cancelLogin() {
+  return (await request("DELETE", "/api/storage/login")).json();
+}
+
 /** Check a storage that is not connected yet. Resolves with the numbers of sessions as {here, storage, both}. */
 export async function previewStorage(connection) {
   return (await request("POST", "/api/storage/preview", connection)).json();

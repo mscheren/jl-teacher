@@ -11,6 +11,11 @@ from flask.testing import FlaskClient
 from jl_teacher import create_app
 from jl_teacher.config import Settings
 from jl_teacher.db import connect, init_db
+from jl_teacher.storage import http
+from jl_teacher.storage.connection import DriveConnection
+from jl_teacher.storage.factory import open_storage
+from jl_teacher.storage.oauth import client_secret_name, refresh_token_name
+from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL, FakeDrive
 from tests.fakes import FakeDictionary, FakeLLMClient, FakeSynthesizer, FakeTranscriber
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -71,3 +76,30 @@ def app(
 @pytest.fixture
 def client(app: Flask) -> FlaskClient:
     return app.test_client()
+
+
+@pytest.fixture
+def drive(monkeypatch: pytest.MonkeyPatch) -> FakeDrive:
+    """A simulated Google Drive, which gets all requests of the storages."""
+    fake = FakeDrive()
+    monkeypatch.setattr(http, "http_client", fake.client)
+    return fake
+
+
+@pytest.fixture
+def drive_secrets(drive: FakeDrive) -> dict[str, str]:
+    """The secrets of a login."""
+    drive.refresh_tokens.add("refresh-0")
+    return {client_secret_name(CLIENT_ID): CLIENT_SECRET, refresh_token_name(CLIENT_ID): "refresh-0"}
+
+
+@pytest.fixture
+def open_drive(drive: FakeDrive, drive_secrets: dict[str, str]):
+    """Opens the storage like another device with the same login."""
+    connection = DriveConnection(type="google_drive", client_id=CLIENT_ID, account_id=drive.account, email=EMAIL)
+    return lambda get_secret=drive_secrets.get: open_storage(connection, get_secret)
+
+
+@pytest.fixture
+def drive_storage(open_drive):
+    return open_drive()

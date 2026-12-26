@@ -1,0 +1,96 @@
+"""Google Drive on the settings page with a simulated login page."""
+
+import json
+
+import pytest
+from playwright.sync_api import expect
+
+from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL
+
+pytestmark = pytest.mark.e2e
+
+
+@pytest.fixture
+def google(page, drive):
+    """The user agrees on the login page at once."""
+
+    def agree(route):
+        address = json.dumps(drive.agree(route.request.url))
+        route.fulfill(content_type="text/html", body=f"<script>location.replace({address})</script>")
+
+    page.route("https://accounts.google.com/**", agree)
+    return drive
+
+
+@pytest.fixture
+def form(page, app_url):
+    page.goto(f"{app_url}/#/settings")
+    page.get_by_label("Storage", exact=True).select_option("google_drive")
+    return page.locator("#storage-area")
+
+
+def _file(content):
+    return {"name": "client_secret.json", "mimeType": "application/json", "buffer": content.encode()}
+
+
+def _press(page, name):
+    page.get_by_role("button", name=name, exact=True).click()
+
+
+def _sign_in(page, form):
+    content = json.dumps({"installed": {"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}})
+    form.get_by_label("JSON file").set_input_files(_file(content))
+    expect(form.get_by_label("Client id")).to_have_value(CLIENT_ID)
+    _press(page, "Sign in with Google")
+    expect(form).to_contain_text(f"Signed in at Google Drive as {EMAIL}")
+
+
+def test_login_and_connection(page, form, google):
+    page.on("dialog", lambda dialog: dialog.accept())
+    _sign_in(page, form)
+    expect(page.locator("#storage-section")).to_be_in_viewport()
+    assert google.files == {}
+    _press(page, "Connect")
+    expect(form).to_contain_text(f"Google Drive: {EMAIL}")
+    expect(page.locator("#sync-state")).to_have_text("Synchronized")
+    google.revoke()
+    _press(page, "Synchronize now")
+    expect(form.locator(".form-error")).to_contain_text("sign in again")
+    _press(page, "Sign in again")
+    expect(page.locator("#sync-state")).to_have_text("Synchronized")
+    expect(page.get_by_role("button", name="Sign in again")).to_have_count(0)
+
+
+def test_cancel_after_the_login(page, form, google):
+    _sign_in(page, form)
+    _press(page, "Cancel")
+    expect(page.get_by_label("Storage", exact=True)).to_be_visible()
+    assert not any("upload" in request for request in google.requests)
+
+
+def test_failed_login(page, form, google):
+    form.get_by_label("Client id").fill(CLIENT_ID)
+    form.get_by_label("Client secret").fill("wrong")
+    _press(page, "Sign in with Google")
+    expect(form).to_contain_text("Google does not accept the client.")
+    expect(page.get_by_label("Storage", exact=True)).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (json.dumps({"web": {"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}}), "another type"),
+        ("{}", "not the JSON file"),
+        ("null", "not the JSON file"),
+        ("x", "not the JSON file"),
+    ],
+)
+def test_wrong_file(form, content, message):
+    form.get_by_label("JSON file").set_input_files(_file(content))
+    expect(form).to_contain_text(message)
+    expect(form.get_by_label("Client id")).to_have_value("")
+
+
+def test_incomplete_client(page, form):
+    _press(page, "Sign in with Google")
+    expect(page.locator("#storage-status")).to_have_text("Please complete the fields of the storage.")

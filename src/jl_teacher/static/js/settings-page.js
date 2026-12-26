@@ -133,11 +133,12 @@ export const settingsPage = {
   async open() {
     $("settings-status").textContent = "";
     $("settings-area").replaceChildren();
-    openStorage();
+    const hasLogin = openStorage();
     try {
       draw(await api.getSettings());
     } catch (error) {
       report(error.message);
     }
+    if (await hasLogin) $("storage-section").scrollIntoView();
   },
 };

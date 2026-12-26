@@ -176,13 +176,13 @@ class Synchronizer:
         logger.info("Synchronization finished: %s", result)
         return result
 
-    def preview(self, conn: sqlite3.Connection, connection: Connection) -> Preview:
-        """Check the access to a storage and count the sessions.
+    @staticmethod
+    def preview(conn: sqlite3.Connection, storage: CloudStorage) -> Preview:
+        """Check the access to a storage that is not connected yet, and count the sessions.
 
         Raises:
             StorageError: If the storage cannot be used.
         """
-        storage = self._open_storage(connection)
         storage.check()
         here = all_uids(conn)
         there = {uid for uid, versions in SyncFiles(storage).versions.items() if versions}

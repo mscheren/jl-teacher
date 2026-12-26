@@ -23,6 +23,7 @@ from jl_teacher.settings_store import (
     StoredSettings,
 )
 from jl_teacher.storage.connection import Connection
+from jl_teacher.storage.factory import secret_names
 
 logger = logging.getLogger(__name__)
 
@@ -144,14 +145,25 @@ class SettingsService:
         keys = dict.fromkeys(key_names(self._base, stored) - key_names(self._base, new), "")
         self._save(new, keys | _entered_keys(update, settings))
 
-    def set_storage(self, connection: Connection | None) -> None:
-        """Store the connection to a cloud storage. Raises StoreError if this fails."""
-        self._store.save(self._store.load().model_copy(update={"storage": connection}))
+    def set_storage(self, connection: Connection | None, secrets: dict[str, str] | None = None) -> None:
+        """Store the connection to a cloud storage and its secrets by name. The previous ones are removed.
+
+        Raises:
+            StoreError: If the stored values cannot be read or written.
+        """
+        stored = self._store.load()
+        new = stored.model_copy(update={"storage": connection})
+        self._save(new, dict.fromkeys(secret_names(stored.storage), "") | (secrets or {}))
+
+    def secret(self, name: str) -> str | None:
+        """A stored secret. Raises StoreError if it cannot be read."""
+        return self._secrets.get(name)
 
     def reset(self) -> None:
         """Remove all values and keys, also the connection to a cloud storage. Raises StoreError if this fails."""
         stored = self._store.load()
-        self._save(StoredSettings(), dict.fromkeys(key_names(self._base, stored), ""))
+        names = key_names(self._base, stored) | secret_names(stored.storage)
+        self._save(StoredSettings(), dict.fromkeys(names, ""))
 
     def _save(self, settings: StoredSettings, keys: dict[str, str]) -> None:
         """Store the settings and the keys by name (empty: remove the key), all or none."""
