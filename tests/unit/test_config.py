@@ -116,3 +116,7 @@ def test_settings_from_mapping_ignores_the_environment(monkeypatch):
 def test_no_access_token_from_env(env_file, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "key")
     assert load_settings(env_file).access_token is None
+
+
+def test_api_key_is_not_in_the_representation():
+    assert "key-value" not in repr(Settings(gemini_api_key="key-value"))

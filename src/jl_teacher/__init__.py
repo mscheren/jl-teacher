@@ -4,10 +4,13 @@ import logging
 
 from flask import Flask
 
-from jl_teacher.config import Settings, load_settings
+from jl_teacher.config import Settings, load_settings, merge_stored
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
+from jl_teacher.files import StoreError
 from jl_teacher.llm.client import GeminiClient, LLMClient
+from jl_teacher.secret_store import FileSecretStore
+from jl_teacher.settings_store import SettingsStore
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
 from jl_teacher.web import (
@@ -26,6 +29,18 @@ from jl_teacher.web import (
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 
+logger = logging.getLogger(__name__)
+
+
+def _with_stored(settings: Settings) -> Settings:
+    """The settings with the values from the UI, or unchanged if these cannot be read."""
+    folder = settings.db_path.parent
+    try:
+        return merge_stored(settings, SettingsStore(folder).load(), FileSecretStore(folder))
+    except StoreError as exc:
+        logger.error("The settings from the UI are not used: %s", exc)
+        return settings
+
 
 def create_app(
     settings: Settings | None = None,
@@ -37,7 +52,7 @@ def create_app(
     """Build the Flask app.
 
     Args:
-        settings: Defaults to `load_settings()` (reads .env).
+        settings: Defaults to `load_settings()` (reads .env). Values stored in the UI take precedence.
         llm: Defaults to the Gemini client; tests pass a fake.
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
@@ -48,7 +63,7 @@ def create_app(
         MigrationError: If the database cannot be used.
     """
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    settings = settings or load_settings()
+    settings = _with_stored(settings or load_settings())
     init_db(settings.db_path)
     app = Flask(__name__)
     app.json.sort_keys = False  # type: ignore[attr-defined]  # keep Kanji in order of appearance

@@ -1,0 +1,48 @@
+"""Private files next to the database, for example the settings from the UI."""
+
+import os
+import tempfile
+from pathlib import Path
+
+
+class StoreError(Exception):
+    """A stored file cannot be read or written. The message is meant for users and contains no stored values."""
+
+
+def read_private(path: Path) -> bytes | None:
+    """The content of the file, None if it does not exist.
+
+    Raises:
+        StoreError: If the file cannot be read.
+    """
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise StoreError(f"The file {path} cannot be read: {exc.strerror}") from exc
+
+
+def write_private(path: Path, content: bytes) -> None:
+    """Replace the file as a whole, so an interrupted write leaves the old one.
+
+    Only the owner can read the file. On Windows the permissions of the folder apply.
+
+    Raises:
+        StoreError: If the file cannot be written.
+    """
+    temporary: Path | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # mkstemp creates the file with mode 0600
+        descriptor, name = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
+        temporary = Path(name)
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        temporary.replace(path)
+    except OSError as exc:
+        if temporary:
+            temporary.unlink(missing_ok=True)
+        raise StoreError(f"The file {path} cannot be written: {exc.strerror}") from exc

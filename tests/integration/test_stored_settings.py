@@ -1,0 +1,65 @@
+"""The app combines the settings from the UI with the ones from .env."""
+
+from dataclasses import replace
+
+import pytest
+
+from jl_teacher import create_app
+from jl_teacher.secret_store import LLM_API_KEY, FileSecretStore
+from jl_teacher.settings_store import FunctionSettings, LLMSettings, SettingsStore, StoredSettings
+from jl_teacher.web.common import SETTINGS_KEY
+
+STORED = StoredSettings(
+    llm=LLMSettings(
+        recognition=FunctionSettings(model="m1", effort="low"),
+        chat=FunctionSettings(model="m2"),
+        correction=FunctionSettings(effort=""),
+        conversation=FunctionSettings(model="m3", effort="high"),
+    )
+)
+
+
+@pytest.fixture
+def folder(settings):
+    return settings.db_path.parent
+
+
+def used(settings):
+    return create_app(settings).extensions[SETTINGS_KEY]
+
+
+def test_without_stored_values_nothing_changes(settings, folder):
+    assert used(settings) == settings
+    assert not list(folder.glob("*.json"))
+
+
+def test_stored_values_take_precedence(settings, folder):
+    SettingsStore(folder).save(STORED)
+    FileSecretStore(folder).set(LLM_API_KEY, "stored-key")
+    assert used(settings) == replace(
+        settings,
+        gemini_api_key="stored-key",
+        model_recognition="m1",
+        reasoning_effort_recognition="low",
+        model_chat="m2",
+        reasoning_effort_correction=None,
+        model_conversation="m3",
+        reasoning_effort_conversation="high",
+    )
+
+
+@pytest.mark.parametrize("name", ["settings.json", "secrets.json"])
+def test_unusable_file_is_reported_and_ignored(settings, folder, caplog, name):
+    SettingsStore(folder).save(STORED)
+    FileSecretStore(folder).set(LLM_API_KEY, "stored-key")
+    (folder / name).write_text("{", encoding="utf-8")
+    assert used(settings) == settings
+    assert name in caplog.text
+    assert "stored-key" not in caplog.text
+
+
+def test_export_contains_no_stored_key(settings, folder):
+    FileSecretStore(folder).set(LLM_API_KEY, "stored-key")
+    export = create_app(settings).test_client().get("/api/export")
+    assert export.status_code == 200
+    assert b"stored-key" not in export.data

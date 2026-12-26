@@ -1,18 +1,22 @@
-"""Settings from the environment (.env) or, on Android, from the app shell. Validated once at startup."""
+"""Settings from the UI, the environment (.env) or, on Android, from the app shell. Validated once at startup."""
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import Any, get_args
 
 from dotenv import load_dotenv
+
+from jl_teacher.secret_store import LLM_API_KEY, SecretStore
+from jl_teacher.settings_store import Effort, FunctionSettings, StoredSettings
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_NATIVE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TRANSCRIPTION_MODEL = "gemini-transcribe-1"
-REASONING_EFFORTS = ("low", "medium", "high")
+REASONING_EFFORTS: tuple[str, ...] = get_args(Effort)
 DEFAULT_JOTOBA_URL = "https://jotoba.de"
 
 
@@ -24,7 +28,7 @@ class ConfigError(RuntimeError):
 class Settings:  # pylint: disable=too-many-instance-attributes  # one per setting
     """All runtime settings. Created by `settings_from_mapping()` or directly in tests."""
 
-    gemini_api_key: str
+    gemini_api_key: str = field(repr=False)
     gemini_base_url: str = DEFAULT_BASE_URL
     gemini_native_base_url: str = DEFAULT_NATIVE_BASE_URL
     model_recognition: str = DEFAULT_MODEL
@@ -148,3 +152,21 @@ def settings_from_mapping(
         access_token=access_token,
         settings_url=settings_url,
     )
+
+
+def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStore) -> Settings:
+    """Replace the values that are set in the UI. The others keep the value from .env or the default.
+
+    Raises:
+        StoreError: If the secrets cannot be read.
+    """
+    changes: dict[str, Any] = {}
+    if api_key := secrets.get(LLM_API_KEY):
+        changes["gemini_api_key"] = api_key
+    functions: dict[str, FunctionSettings] = dict(stored.llm) if stored.llm else {}
+    for name, function in functions.items():
+        if function.model is not None:
+            changes[f"model_{name}"] = function.model
+        if function.effort is not None:
+            changes[f"reasoning_effort_{name}"] = function.effort or None
+    return replace(settings, **changes)
