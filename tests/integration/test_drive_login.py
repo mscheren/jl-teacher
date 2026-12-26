@@ -7,12 +7,14 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from jl_teacher import create_app
 from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import drive_login
+from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.oauth import client_secret_name, refresh_token_name
 from tests.device import Device
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL
-from tests.fakes import FakeLLMClient
+from tests.fakes import FakeDictionary, FakeLLMClient
 
 CLIENT = {"type": "google_drive", "client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}
 DRIVE = {"type": "google_drive"}
@@ -63,7 +65,7 @@ def test_two_devices(a, b, drive):
         "account_id": drive.account,
         "email": EMAIL,
     }
-    assert state["login"] == {"account": None, "error": None}
+    assert state["login"] == {"account": None, "error": None, "is_waiting": False}
     b.sign_in()
     assert b.client.post("/api/storage/preview", json=DRIVE).get_json() == {"here": 0, "storage": 1, "both": 0}
     b.connect_drive()
@@ -120,7 +122,7 @@ def test_other_settings_keep_the_login(a):
 def test_state_is_valid_once(a):
     address = a.drive.agree(a.begin())
     assert a.client.get(address.replace("state=", "state=x")).status_code == 400
-    assert a.state()["login"] == {"account": None, "error": None}
+    assert a.state()["login"] == {"account": None, "error": None, "is_waiting": False}
     assert a.client.get(address).status_code == 302
     assert a.client.get(address).status_code == 400
     assert a.state()["login"]["account"] == EMAIL
@@ -218,3 +220,74 @@ def test_code_is_not_in_the_request_log(a, caplog):
     assert "GET /api/storage/callback HTTP/1.1" in caplog.text
     assert "since=3" in caplog.text
     assert "c1" not in caplog.text
+
+
+@pytest.fixture
+def phone(a):
+    """The app opens the login page in another browser, which has no access token."""
+    a.pages = []
+    settings = replace(a.settings, access_token="token")  # noqa: S106
+    a.app = create_app(settings, a.llm, FakeDictionary(), open_browser=lambda url: a.pages.append(url))
+    a.client = a.app.test_client()
+    a.client.set_cookie("jl_token", "token")
+    a.browser = a.app.test_client()
+    return a
+
+
+def test_login_in_another_browser(phone, drive):
+    assert phone.begin() is None
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": True}
+    address = drive.agree(phone.pages[0])
+    assert phone.browser.get(address.replace("state=", "state=x")).status_code == 400
+    response = phone.browser.get(address)
+    assert (response.status_code, "return to the app" in response.text) == (200, True)
+    assert EMAIL not in response.text
+    assert phone.state()["login"] == {"account": EMAIL, "error": None, "is_waiting": False}
+
+
+def test_other_browser_can_only_finish_the_login(phone):
+    for method, path in (
+        ("GET", ""),
+        ("POST", "/login"),
+        ("POST", "/login/answer"),
+        ("POST", "/callback"),
+        ("PUT", ""),
+    ):
+        assert phone.browser.open(f"/api/storage{path}", method=method, json=CLIENT).status_code == 403
+    assert phone.browser.post("/api/storage/callback").status_code == 403
+
+
+def test_other_browser_shows_the_error(phone, drive):
+    drive.scope = "openid"
+    phone.begin()
+    response = phone.browser.get(drive.agree(phone.pages[0]))
+    assert (response.status_code, "did not get the permission" in response.text) == (200, True)
+
+
+def test_login_is_waiting_until_its_result(phone, drive, monkeypatch):
+    phone.begin()
+    states = []
+    original = drive._token
+    monkeypatch.setattr(drive, "_token", lambda values: (states.append(phone.state()["login"]), original(values))[1])
+    phone.browser.get(drive.agree(phone.pages[0]))
+    assert states[0]["is_waiting"]
+
+
+def test_copied_address(phone, drive):
+    phone.begin()
+    address = drive.agree(phone.pages[0])
+    for wrong in ("", "http://127.0.0.1:5001/", address.replace("state=", "state=x"), "http://[", None):
+        response = phone.client.post("/api/storage/login/answer", json={"address": wrong})
+        assert (response.status_code, "not valid" in response.get_json()["error"]) == (400, True)
+    response = phone.client.post("/api/storage/login/answer", json={"address": f" {address}\n"})
+    assert response.get_json()["login"]["account"] == EMAIL
+
+
+def test_browser_that_cannot_be_opened(a):
+    def fail(_url):
+        raise StorageError("The browser could not be opened.")
+
+    client = create_app(a.settings, a.llm, FakeDictionary(), open_browser=fail).test_client()
+    response = client.post("/api/storage/login", json=CLIENT)
+    assert (response.status_code, response.get_json()["error"]) == (502, "The browser could not be opened.")
+    assert not client.get("/api/storage").get_json()["login"]["is_waiting"]

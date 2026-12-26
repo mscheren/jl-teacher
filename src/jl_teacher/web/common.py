@@ -35,6 +35,7 @@ SYNTHESIZER_KEY = "jl_synthesizer"
 CAPABILITIES_KEY = "jl_capabilities"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 ACCESS_COOKIE = "jl_token"
+WITHOUT_TOKEN = ("drive_login.finish_login",)  # endpoints for the browser of the phone, which has no cookie
 SESSION_NOT_FOUND = "Session not found."
 
 
@@ -137,7 +138,7 @@ def check_access_token() -> None:
     On Android every app on the phone can reach a localhost server; without the token it could use the API key.
     """
     expected = settings().access_token
-    if expected is None:
+    if expected is None or request.endpoint in WITHOUT_TOKEN:
         return
     if not hmac.compare_digest(request.cookies.get(ACCESS_COOKIE, "").encode(), expected.encode()):
         abort(403, description="Access denied.")

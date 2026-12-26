@@ -68,7 +68,12 @@ function question({ here, storage, both }) {
 
 /** Go to the login page. It leads back to the settings. @param {Object} [client] - Default: the connected one. */
 function signIn(client) {
-  run("Opening the login...", async () => { location.assign(await api.startLogin(client)); });
+  run("Opening the login...", async () => {
+    const url = await api.startLogin(client);
+    if (url === null) return api.getStorage(null);
+    location.assign(url);
+    return null;
+  });
 }
 
 function connect(connection) {
@@ -97,6 +102,20 @@ function connectForm(types) {
     field("Storage", type), fields, el("div", { className: "settings-buttons" }, [submit]),
   ]);
   return form;
+}
+
+/** While the browser of the phone shows the login. */
+function waitingNode() {
+  const input = textInput("storage.address", "", "http://127.0.0.1:");
+  return el("div", { className: "settings-form" }, [
+    el("p", { text: "Continue in the browser. Then return to this app." }),
+    el("details", {}, [
+      el("summary", { text: "The browser shows an error" }),
+      field("Address", input, "Copy the address from the browser after you agreed, and insert it here."),
+      button("Use the address", () => run("Signing in...", () => api.sendLoginAddress(input.value))),
+    ]),
+    el("div", { className: "settings-buttons" }, [button("Cancel", () => run("", api.cancelLogin))]),
+  ]);
 }
 
 /** After the login at Google, before the storage is used. */
@@ -163,8 +182,9 @@ function connectedNode(state) {
     el("p", { text: lastTime(state) }),
     ...problems(state).map((text) => el("p", { className: "form-error", text })),
     state.held ? heldNode(state.held) : null,
+    state.login.is_waiting ? waitingNode() : null,
     el("div", { className: "settings-buttons" }, [
-      state.needs_login ? button("Sign in again", () => signIn(), "button primary") : null,
+      state.needs_login && !state.login.is_waiting ? button("Sign in again", () => signIn(), "button primary") : null,
       button("Synchronize now", () => synchronize("ask")),
       button("Disconnect", disconnect),
       button("Delete cloud data", deleteFiles),
@@ -174,6 +194,7 @@ function connectedNode(state) {
 
 function startNode({ types, login }) {
   if (login.account) return [signedInNode(login.account)];
+  if (login.is_waiting) return [waitingNode()];
   return [login.error ? el("p", { className: "form-error", text: login.error }) : null, connectForm(types)];
 }
 

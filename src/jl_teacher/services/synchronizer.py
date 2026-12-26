@@ -89,6 +89,11 @@ class Synchronizer:
         self._error: StorageError | None = None
         self._changes = _Changes()
 
+    @property
+    def is_connected(self) -> bool:
+        """True if the settings contain a storage."""
+        return self._connection() is not None
+
     def _connection(self) -> Connection | None:
         return self._runtime.current().settings.storage
 

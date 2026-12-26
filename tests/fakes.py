@@ -314,10 +314,14 @@ class FakeShell:
     def __init__(self, **old: str):
         self.vault = FakeVault()
         self.alerts = FakeAlerts()
+        self.pages: list[str] = []  # opened in the browser
         self.vault.values.update(old)
 
     def old(self, name: str) -> str | None:
         return self.vault.values.get(name)
+
+    def browse(self, url: str) -> None:
+        self.pages.append(url)
 
 
 class MemoryStorage:

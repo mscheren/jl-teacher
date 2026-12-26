@@ -4,6 +4,7 @@ import hmac
 import logging
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from jl_teacher.storage import http
@@ -33,9 +34,12 @@ class DriveLogin:
 class DriveLogins:
     """At most one login at a time. Nothing is stored before the user connects the storage."""
 
-    def __init__(self) -> None:
+    def __init__(self, open_browser: Callable[[str], None] | None = None) -> None:
+        """`open_browser` opens the login page outside of the app."""
+        self._open_browser = open_browser
         self._lock = threading.Lock()
         self._attempt: tuple[Attempt, str, float] | None = None  # with the page and the end of its validity
+        self._is_finishing = False
         self._done: DriveLogin | None = None
         self._error: str | None = None
 
@@ -47,11 +51,20 @@ class DriveLogins:
             client_secret: Of the OAuth client.
             redirect_uri: To which Google sends the answer.
             page: To which the user returns at the end.
+
+        Raises:
+            StorageError: If the browser cannot be opened.
         """
         attempt = Attempt(client_id, client_secret, redirect_uri)
         with self._lock:
             self._attempt = attempt, page, time.monotonic() + LOGIN_SECONDS
             self._done = self._error = None
+        if self._open_browser:
+            try:
+                self._open_browser(attempt.url)
+            except StorageError:
+                self.forget()
+                raise
         return attempt.url
 
     def finish(self, state: str, code: str | None) -> str:
@@ -70,6 +83,7 @@ class DriveLogins:
             (attempt, page, deadline), self._attempt = self._attempt, None
             if time.monotonic() > deadline:
                 raise UnknownLogin
+            self._is_finishing = True
         done, error = None, None
         try:
             done = self._log_in(attempt, code) if code else None
@@ -77,6 +91,7 @@ class DriveLogins:
         except StorageError as exc:
             error = str(exc)
         with self._lock:
+            self._is_finishing = False
             if self._attempt is None:  # otherwise a new login was started
                 self._done, self._error = done, error
         return page
@@ -94,6 +109,17 @@ class DriveLogins:
         logger.info("Login at Google Drive finished")
         connection = DriveConnection(type="google_drive", client_id=client_id, account_id=account_id, email=email)
         return DriveLogin(connection, secrets)
+
+    @property
+    def is_external(self) -> bool:
+        """True if the login takes place outside of the app."""
+        return self._open_browser is not None
+
+    @property
+    def is_waiting(self) -> bool:
+        """True from the start of a login until its result or its time limit."""
+        with self._lock:
+            return self._is_finishing or (self._attempt is not None and time.monotonic() <= self._attempt[2])
 
     @property
     def done(self) -> DriveLogin | None:

@@ -8,7 +8,10 @@ import pytest
 
 from jl_teacher import mobile
 from jl_teacher.config import ConfigError
+from jl_teacher.shell import open_browser
+from jl_teacher.storage.base import StorageError
 from jl_teacher.web.common import ACCESS_COOKIE
+from tests.fake_drive import CLIENT_ID, CLIENT_SECRET
 from tests.fakes import FakeShell
 
 
@@ -127,3 +130,38 @@ def test_stop_without_server_does_nothing():
 def test_missing_ca_bundle(tmp_path, shell):
     with pytest.raises(ConfigError, match="CA bundle"):
         mobile.start(str(tmp_path), str(tmp_path / "missing.pem"), shell)
+
+
+def test_storages_of_the_phone(start, shell, tmp_path, ca_bundle, drive):
+    paths = str(tmp_path), ca_bundle, shell
+    assert not mobile.has_storage(*paths)
+    info = start()
+    assert not mobile.has_storage(*paths)
+    assert mobile.synchronize(*paths)  # nothing to do
+    client = {"type": "google_drive", "client_id": CLIENT_ID, "client_secret": CLIENT_SECRET}
+    cookies = {ACCESS_COOKIE: str(info["token"])}
+    url = f"http://127.0.0.1:{info['port']}/api/storage"
+    with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as page:  # noqa: S501 - plain http
+        assert page.get(url).json()["types"] == ["google_drive"]
+        page.post(f"{url}/login", json=client)
+        assert _get(info, drive.agree(shell.pages[0]).split(str(info["port"]))[1]) == 200
+        assert page.put(url, json={"type": "google_drive"}).status_code == 200
+    assert len(shell.vault.values) == 2
+    assert mobile.has_storage(*paths)
+    assert mobile.synchronize(*paths)
+    mobile.stop()
+    assert not mobile.has_storage(*paths)
+    drive.failures.append(httpx2.ConnectError("no network"))
+    assert not mobile.synchronize(*paths)
+    drive.revoke()
+    assert mobile.synchronize(*paths)  # a repetition cannot help
+
+
+def test_browser_error_does_not_show_the_address(caplog, shell, monkeypatch):
+    def fail(url):
+        raise RuntimeError(f"ActivityNotFoundException {url}")
+
+    monkeypatch.setattr(shell, "browse", fail)
+    with pytest.raises(StorageError, match="could not be opened"):
+        open_browser(shell, "https://accounts.google.com/?state=s1")
+    assert "s1" not in caplog.text

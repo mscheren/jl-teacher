@@ -135,11 +135,16 @@ export async function getStorage(since) {
 }
 
 /**
- * Start the login at Google. Resolves with the address of its page.
+ * Start the login at Google. Resolves with the address of its page, null if the browser of the phone shows it.
  * @param {Object} [client] - {type, client_id, client_secret}. Without it, the client of the connected storage.
  */
 export async function startLogin(client) {
   return (await (await request("POST", "/api/storage/login", client)).json()).url;
+}
+
+/** Finish the login with the address that the browser shows. Resolves with the state as in `getStorage`. */
+export async function sendLoginAddress(address) {
+  return (await request("POST", "/api/storage/login/answer", { address })).json();
 }
 
 /** Drop a login that is not connected. Resolves with the state as in `getStorage`. */

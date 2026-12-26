@@ -9,6 +9,7 @@ from jl_teacher import mobile
 from jl_teacher.alerts import PROBLEMS, AlertPlatform
 from jl_teacher.config import PROJECT_ROOT
 from jl_teacher.shell import Shell, Vault
+from jl_teacher.storage.oauth import AUTHORIZATION_URL
 from jl_teacher.web.common import ACCESS_COOKIE
 
 KOTLIN = PROJECT_ROOT / "android/app/src/main/java/dev/jlteacher/app"
@@ -52,5 +53,10 @@ def test_alert_problems():
     assert tuple(re.findall(r'"(\w+)"\.takeUnless', code)) == PROBLEMS
 
 
-def test_function_for_the_reminders():
-    assert hasattr(mobile, _find("PythonServer.kt", r'fun runReminders.*?\n        call\("(\w+)"'))
+@pytest.mark.parametrize("function", ["start", "runReminders", "hasStorage", "synchronize"])
+def test_functions_of_the_entry_point(function):
+    assert hasattr(mobile, _find("PythonServer.kt", rf'fun {function}\([^"]*?call\("(\w+)"'))
+
+
+def test_login_page():
+    assert AUTHORIZATION_URL.startswith(_find("Shell.kt", r'startsWith\("(.+?)"\)'))

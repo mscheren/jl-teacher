@@ -9,6 +9,7 @@ from jl_teacher.config import DEFAULT_BASE_URL, REASONING_EFFORTS, Settings
 from jl_teacher.files import StoreError
 from jl_teacher.secret_store import SecretStore, llm_key_name
 from jl_teacher.settings_store import FunctionSettings, LLMSettings, SettingsStore
+from jl_teacher.storage.base import StorageError
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,9 @@ class Shell(Protocol):
     def old(self, name: str) -> str | None:
         """A setting that version 1.0 stored without encryption."""
 
+    def browse(self, url: str) -> None:
+        """Open the login page of Google in the browser of the phone."""
+
 
 class ShellSecretStore:
     """SecretStore in the vault."""
@@ -76,6 +80,15 @@ class ShellSecretStore:
 
     def discard(self) -> None:
         """See SecretStore. The vault leaves out what it cannot decrypt, so it is always usable."""
+
+
+def open_browser(shell: Shell, url: str) -> None:
+    """Open a login page in the browser. Raises StorageError if this fails."""
+    try:
+        shell.browse(url)
+    except Exception as exc:  # pylint: disable=broad-exception-caught  # see ShellSecretStore
+        logger.error("The browser could not be opened: %s", type(exc).__name__)  # the message can contain the address
+        raise StorageError("The browser of the phone could not be opened.") from None
 
 
 def _old_settings(shell: Shell) -> LLMSettings:

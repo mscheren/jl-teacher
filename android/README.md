@@ -3,7 +3,8 @@
 Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
 APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
 on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, saving the export, microphone permission, encryption of the API keys, reminders, links and the back button.
+chooser, saving the export, microphone permission, encryption of the API keys, reminders, the login at Google, links and
+the back button.
 
 Requirements: Android 8.0 (API 26) or later, an API key of a [provider](../README.md#providers), internet access.
 
@@ -130,6 +131,18 @@ and shows it at the times of the alerts, also while the app is closed. A tap on 
 - Python calculates the times (`services/schedule.py`), decides what is due and what is shown (`alerts.py`).
   `Alarms.kt` stores the next events and sets the alarm, `ReminderWorker.kt` runs Python in the background.
 
+## Cloud Storage
+
+The phone offers the storages that need no access to its files, see [Cloud Storage](../README.md#cloud-storage).
+
+- **Google Drive**: use the client of the desktop app (same JSON file). The login opens in the browser of the phone,
+  because Google does not allow it in a WebView. Return to the app after "You are signed in".
+- **The page in the browser keeps loading**: Android has paused the app. Return to the app, then it receives the answer.
+- **The browser shows an error**: copy the address from the browser and insert it in the app under "The browser shows an
+  error". If the app was closed in the meantime, start the login again.
+- **When**: additionally when you leave the app, and before a summary is created in the background. Without a network
+  the job waits for one.
+
 ## Emulator (optional)
 
 Needs `/dev/kvm` access (user in group `kvm`). One-time setup:
@@ -157,6 +170,9 @@ Gradle daemon after each build.
   another website opens the browser of the phone.
 - The page gets access to the microphone only on the address of the local server and only for audio. When the app goes
   to the background, a running recording is dropped and playback stops.
+- Google sends the answer of the login to the local server through the browser, which has no token. The server only
+  accepts it with the random value of the login that was started in the app, once and within 10 minutes. The login uses
+  PKCE, so the answer is worthless for other apps.
 - Photos are taken by the camera app (no camera permission) and deleted from the app cache on the next start. The
   uploaded copies are stored in the app database.
 - Other apps cannot start the reminders. A notification can only open a learning focus.

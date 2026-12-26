@@ -30,7 +30,9 @@ export function applySyncState(state) {
   onState(state);
   clearTimeout(timer);
   if (revision !== null && state.revision > revision) refreshSyncState();
-  else if (state.connection) timer = setTimeout(refreshSyncState, state.is_running ? RUNNING_INTERVAL : INTERVAL);
+  else if (state.connection || state.login.is_waiting) {
+    timer = setTimeout(refreshSyncState, state.is_running || state.login.is_waiting ? RUNNING_INTERVAL : INTERVAL);
+  }
 }
 
 /** Load the state now, and again later while a storage is connected. */

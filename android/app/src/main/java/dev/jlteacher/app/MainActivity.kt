@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.webkit.CookieManager
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
     /** Another app covers this one: the page stops recording and playing (static/js/shell.js). */
     override fun onStop() {
         web.evaluateJavascript("window.jlTeacher && window.jlTeacher.pause()", null)
+        if (address != null) worker.execute { if (hasStorage()) SyncWorker.start(applicationContext) }
         super.onStop()
     }
 
@@ -126,6 +128,13 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { if (!isDestroyed) showError(e) }
             }
         }
+    }
+
+    private fun hasStorage() = try {
+        PythonServer.hasStorage(applicationContext)
+    } catch (e: PyException) {
+        Log.e("MainActivity", "The storage is unknown", e)
+        false
     }
 
     private fun open(address: PythonServer.Address) {

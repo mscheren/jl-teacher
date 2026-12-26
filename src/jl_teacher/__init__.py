@@ -1,6 +1,7 @@
 """JL Teacher web app. Start with `uv run jl-teacher`."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import replace
 
 from flask import Flask
@@ -24,6 +25,7 @@ from jl_teacher.web import (
     common,
     conversation,
     correction,
+    drive_login,
     focus,
     pages,
     render,
@@ -45,6 +47,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     transcriber: Transcriber | None = None,
     secrets: SecretStore | None = None,
     alerts: AlertPlatform | None = None,
+    open_browser: Callable[[str], None] | None = None,
 ) -> Flask:
     """Build the Flask app.
 
@@ -56,6 +59,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         transcriber: Defaults to the service in the settings; tests pass a fake.
         secrets: Store for the API keys from the UI. Defaults to a file next to the database.
         alerts: Alarms and notifications of the platform. Without it, there are only hints in the app.
+        open_browser: Opens the login page of a storage outside of the app. Defaults to the window of the app.
 
     Raises:
         ConfigError: If the settings are invalid.
@@ -65,9 +69,8 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     settings = settings or load_settings()
     if alerts:
         settings = replace(settings, has_alerts=True)
-    folder = settings.db_path.parent
-    service = SettingsService(settings, SettingsStore(folder), secrets or FileSecretStore(folder))
-
+    secrets = secrets or FileSecretStore(settings.db_path.parent)
+    service = SettingsService(settings, SettingsStore(settings.db_path.parent), secrets)
     memory = CapabilityMemory()
 
     def build_runtime(current: Settings) -> Runtime:
@@ -97,7 +100,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.before_request(common.check_origin)
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
-    synchronizer = storage_api.init_app(app, runtime, service)
+    synchronizer = storage_api.init_app(app, runtime, service, open_browser)
     app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime, synchronizer.run_and_wait) if alerts else None
     common.register_error_handlers(app)
     for module in (
@@ -114,6 +117,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         focus,
         alerts_api,
         storage_api,
+        drive_login,
     ):
         app.register_blueprint(module.bp)
     return app

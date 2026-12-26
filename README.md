@@ -225,7 +225,7 @@ in the storage before it starts. Nothing is deleted by the first synchronization
 | Storage | Data | Available on |
 | --- | --- | --- |
 | Folder on this computer | Path of an existing folder, for example in the folder of OneDrive or Dropbox | Desktop |
-| Google Drive | Own OAuth client, see [Google Drive](#google-drive) | Desktop |
+| Google Drive | Own OAuth client, see [Google Drive](#google-drive) | Desktop, Android |
 
 - **What is transferred**: all sessions with images and chats. The files are **not encrypted**, so the provider of the
   storage can read them. API keys, settings and the learning focus stay on the device.
@@ -260,6 +260,7 @@ The app has no access to Google of its own. You create an OAuth client once and 
 - **Client secret and login** are stored like the API keys, see [Settings](#settings). "Disconnect" and "Reset" remove
   them. To withdraw the access completely, remove the app in the
   [Google account](https://myaccount.google.com/connections).
+- **On Android** the login opens in the browser, see [Cloud Storage](android/README.md#cloud-storage).
 - **"Sign in again"** appears if the login was withdrawn or not used for six months.
 
 ## Gemini Quotas and Terms

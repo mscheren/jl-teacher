@@ -25,6 +25,12 @@ object PythonServer {
         call("run_reminders", context.applicationContext)
     }
 
+    /** True if the app is running and synchronizes its sessions with a storage. */
+    fun hasStorage(context: Context) = checkNotNull(call("has_storage", context.applicationContext)).toBoolean()
+
+    /** Synchronize the sessions. The server is not needed for this. Returns false if it has to be repeated. */
+    fun synchronize(context: Context) = checkNotNull(call("synchronize", context.applicationContext)).toBoolean()
+
     private fun call(function: String, app: Context): PyObject? {
         synchronized(this) { if (!Python.isStarted()) Python.start(AndroidPlatform(app)) }
         // Chaquopy unpacks its CA certificates here
