@@ -149,6 +149,7 @@ uv run pytest                      # unit and integration tests with coverage (f
 RUN_LIVE_TESTS=1 uv run pytest -m live --no-cov   # smoke tests against Gemini, Jotoba and Edge TTS
 uv run pytest -m e2e --no-cov      # browser tests (Playwright, headless Chromium, fake LLM, no API calls)
 uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sample images in tests/fixtures
+uv run python -m scripts.evaluate_prompts   # compare answers of Gemini with expected results, see below
 uv run ruff format && uv run ruff check
 uv run mypy src tests && uv run pylint src && uv run bandit -c pyproject.toml -r src
 corepack pnpm check                # JavaScript: Biome and the types in the comments (tsc)
@@ -162,6 +163,22 @@ The checks of the JavaScript files need [Node.js](https://nodejs.org) 24 with Co
 `corepack pnpm install`. The app itself needs neither Node.js nor a build step.
 
 `uv run pre-commit install` sets up a Git hook that runs the formatting and the static checks before every commit.
+
+### Evaluating Prompts and Models
+
+`scripts/evaluate_prompts.py` shows the effect of a change of a prompt, a model or the reasoning effort. It sends the
+samples from `scripts/evaluation_samples.py` one after another and prints which answers match the expected results.
+
+```bash
+uv run python -m scripts.evaluate_prompts         # only shows the number of requests
+uv run python -m scripts.evaluate_prompts --yes   # sends them, with the settings from .env
+uv run python -m scripts.evaluate_prompts --function correction --model gemini-3.5-flash-lite --effort low --yes
+```
+
+- A run takes at least one request per sample from the quota of the API key. It stops when the quota is exhausted.
+- Answers vary. `--repeat 3` sends every sample three times.
+- The time per request includes retries if Gemini is overloaded.
+- Nothing is stored in the database.
 
 ### Adding a Function
 
@@ -243,6 +260,7 @@ next build, without changes in `android/`.
 | `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |
 | `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
 | `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
+| `scripts/evaluate_prompts.py`, `evaluation_*.py` | Evaluation of prompts and models with fixed samples |
 | `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
 | `package.json`, `tsconfig.json` | Checks of the JavaScript files |
 | `tests/unit/`, `integration/`, `e2e/` | Tests of modules, of the API (also live) and in the browser |

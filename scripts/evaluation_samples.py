@@ -1,0 +1,90 @@
+"""Samples for scripts/evaluate_prompts.py with the results that a good model should reach."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Mistake:
+    """A part of a text that has to be corrected.
+
+    Attributes:
+        phrase: Part of the text that an edit has to touch.
+        fixes: The corrected text has to contain one of them.
+    """
+
+    phrase: str
+    fixes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CorrectionSample:
+    """A learner's text. Without mistakes and suggestions the text is right and must not get any edits.
+
+    Attributes:
+        mistakes: All errors of the text.
+        unnatural: All phrases of which at least one needs a suggestion.
+        is_japanese: False if the text has to be rejected.
+    """
+
+    name: str
+    text: str
+    mistakes: tuple[Mistake, ...] = ()
+    unnatural: tuple[str, ...] = ()
+    is_japanese: bool = True
+
+
+@dataclass(frozen=True)
+class ImageSample:
+    """An image in tests/fixtures. Without lines it contains no Kanji."""
+
+    name: str
+    file: str
+    lines: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ConversationSample:
+    """The first sentence of a conversation. The role of the partner has to contain one of `roles`.
+
+    Without roles the sentence makes no sense and must not be understood.
+    """
+
+    name: str
+    text: str
+    roles: tuple[str, ...] = ()
+
+
+CORRECTIONS = (
+    CorrectionSample(
+        "negative past",
+        "昨日は学校に行かないでした。",
+        (Mistake("行かないでした", ("行きませんでした", "行かなかった")),),
+    ),
+    CorrectionSample(
+        "missing particles",
+        "学校行く時、バス乗ります。",
+        (Mistake("学校", ("学校に行く", "学校へ行く")), Mistake("バス", ("バスに乗", "バスで"))),
+    ),
+    CorrectionSample("na-adjective", "この部屋はきれくて、広いです。", (Mistake("きれくて", ("きれいで",)),)),
+    CorrectionSample("i-adjective", "昨日の映画はとても面白いでした。", (Mistake("面白いでした", ("面白かった",)),)),
+    CorrectionSample(
+        "giving verb", "友達が私にプレゼントをあげました。", (Mistake("あげました", ("くれました", "くれた")),)
+    ),
+    CorrectionSample("wrong verb", "新しい靴を着て、出かけました。", (Mistake("着て", ("履いて", "はいて")),)),
+    CorrectionSample("correct, polite", "明日は休みなので、家でゆっくりするつもりです。"),
+    CorrectionSample("correct, casual", "昨日食べたラーメン、めっちゃおいしかった！"),
+    CorrectionSample("repeated subject", "私は学生です。私は二十歳です。私は東京に住んでいます。", unnatural=("私は",)),
+    CorrectionSample("Chinese", "今天天气很好，我们去公园吧。", is_japanese=False),
+)
+IMAGES = (
+    ImageSample("horizontal", "kanji.png", ("日本語を勉強します。", "東京駅")),
+    ImageSample("vertical", "vertical.png", ("東京駅で", "コーヒーを", "飲みました。")),
+    ImageSample("mixed", "mixed.png", ("日本語の勉強", "毎日練習する", "漢字を覚える")),
+    ImageSample("no Kanji", "latin.png"),
+)
+CONVERSATIONS = (
+    ConversationSample("learner orders", "すみません、注文お願いします。", ("店員", "スタッフ", "ウェイ")),
+    ConversationSample("learner serves", "いらっしゃいませ。何名様ですか。", ("客",)),
+    ConversationSample("learner is a doctor", "次の方、どうぞ。今日はどうしましたか。", ("患者",)),
+    ConversationSample("no sense", "ぬぽらげ ばびぐ ずむぺ。"),
+)

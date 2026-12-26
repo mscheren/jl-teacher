@@ -1,0 +1,99 @@
+"""Checks for scripts/evaluate_prompts.py: run a function of the app for a sample and compare the result."""
+
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+from jl_teacher.config import Settings
+from jl_teacher.db import connect, init_db
+from jl_teacher.dictionary.client import DictionaryEntry
+from jl_teacher.images import validate_image
+from jl_teacher.llm.client import LLMClient
+from jl_teacher.repository import conversations, sessions
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.conversation import take_turn
+from jl_teacher.services.correction import NotJapaneseError, correct_text
+from jl_teacher.services.edits import comparable
+from jl_teacher.services.recognition import recognize_image
+from scripts.evaluation_samples import ConversationSample, CorrectionSample, ImageSample
+
+FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+
+
+class NoDictionary:
+    """Knows no Kanji, so that images are evaluated without requests to Jotoba."""
+
+    def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
+        """See `KanjiDictionary.lookup`."""
+        del chars
+        return {}
+
+
+def check_correction(llm: LLMClient, settings: Settings, sample: CorrectionSample) -> str | None:
+    """Correct the text. Returns the reason if the sample failed."""
+    try:
+        segments = correct_text(llm, settings, sample.text)["segments"]
+    except NotJapaneseError:
+        return "rejected as not Japanese" if sample.is_japanese else None
+    if not sample.is_japanese:
+        return "accepted as Japanese"
+    edits: list[tuple[str, range, str]] = []  # kind, place in the text, description
+    corrected, position = "", 0
+    for segment in segments:
+        if segment["kind"] == "correct":
+            corrected += segment["text"]
+            position += len(segment["text"])
+            continue
+        old = segment["before"] + segment["removed"] + segment["after"]
+        new = segment["before"] + segment["added"] + segment["after"]
+        edits.append((segment["kind"], range(position, position + len(old)), f"{old} -> {new}"))
+        corrected += new
+        position += len(old)
+
+    def touches(place: range, phrase: str) -> bool:
+        starts = [start for start in range(len(sample.text)) if sample.text.startswith(phrase, start)]
+        return any(place.start < start + len(phrase) and start < place.stop for start in starts)
+
+    problems = []
+    for mistake in sample.mistakes:
+        if not any(kind == "error" and touches(place, mistake.phrase) for kind, place, _ in edits):
+            problems.append(f"no error at {mistake.phrase}")
+        elif not any(fix in corrected for fix in mistake.fixes):
+            problems.append(f"wrong correction of {mistake.phrase}: {corrected}")
+    phrases = [mistake.phrase for mistake in sample.mistakes]
+    if sample.unnatural and not any(
+        kind == "suggestion" and touches(place, phrase) for kind, place, _ in edits for phrase in sample.unnatural
+    ):
+        problems.append(f"no suggestion at {', '.join(sample.unnatural)}")
+    for kind, place, description in edits:
+        is_expected = any(touches(place, phrase) for phrase in phrases)
+        if not is_expected and (kind == "error" or not sample.unnatural):
+            problems.append(f"unexpected {kind} {description}")
+    return "; ".join(problems) or None
+
+
+def check_image(llm: LLMClient, settings: Settings, sample: ImageSample) -> str | None:
+    """Recognize the image. Returns the reason if the sample failed."""
+    image = validate_image((FIXTURES / sample.file).read_bytes(), settings.max_upload_bytes)
+    result = recognize_image(llm, NoDictionary(), settings, image)
+    lines = ["".join(word["text"] for word in line) for line in result["lines"]] if result["status"] == "kanji" else []
+    if [comparable(line) for line in lines] == [comparable(line) for line in sample.lines]:
+        return None
+    return f"recognized {' / '.join(lines) or 'no Kanji'}"
+
+
+def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationSample) -> str | None:
+    """Start a conversation in a temporary database. Returns the reason if the sample failed."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "evaluation.db"
+        init_db(path)
+        with closing(connect(path)) as conn:
+            session_id = sessions.create_session(conn, Kind.CONVERSATION)
+            take_turn(conn, llm, settings, session_id, sample.text)
+            situation = conversations.get_situation(conn, session_id)
+    if situation is None:
+        return "not understood" if sample.roles else None
+    role = situation["partner_role"]
+    if not sample.roles:
+        return f"understood as {situation['scenario']}"
+    return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"

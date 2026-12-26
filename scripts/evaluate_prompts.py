@@ -1,0 +1,169 @@
+"""Send the samples from evaluation_samples.py to Gemini and compare the answers with the expected results.
+
+uv run python -m scripts.evaluate_prompts                  # only shows the number of requests
+uv run python -m scripts.evaluate_prompts --yes            # settings from .env
+uv run python -m scripts.evaluate_prompts --function correction --model gemini-3.5-flash-lite --effort low --yes
+
+The requests count towards the quota of the API key. Nothing is stored in the database of the app.
+"""
+
+import argparse
+import dataclasses
+import logging
+import sys
+import time
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any, NamedTuple, TypeVar
+
+from pydantic import BaseModel
+
+from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
+from jl_teacher.llm.client import GeminiClient, LLMClient
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.transport import status_message
+from scripts.evaluation_checks import check_conversation, check_correction, check_image
+from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, IMAGES
+
+T = TypeVar("T", bound=BaseModel)
+
+NO_EFFORT = "off"
+QUOTA_EXHAUSTED = status_message(429)
+
+
+class TimedClient:
+    """Passes the requests on to another client and records the seconds of each one in `seconds`."""
+
+    def __init__(self, llm: LLMClient):
+        self._llm = llm
+        self.seconds: list[float] = []
+
+    def parse(
+        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+    ) -> T:
+        """See `LLMClient.parse`."""
+        start = time.monotonic()
+        try:
+            return self._llm.parse(model, messages, schema, effort, temperature=temperature)
+        finally:
+            self.seconds.append(time.monotonic() - start)
+
+    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+        """See `LLMClient.stream`. Not timed, because no sample uses it."""
+        return self._llm.stream(model, messages, effort)
+
+
+class Function(NamedTuple):
+    """A function of the app with its samples. A sample takes at most `max_requests` requests."""
+
+    samples: Sequence[Any]
+    check: Callable[[LLMClient, Settings, Any], str | None]
+    max_requests: int
+
+
+FUNCTIONS = {
+    "correction": Function(CORRECTIONS, check_correction, 2),
+    "recognition": Function(IMAGES, check_image, 1),
+    "conversation": Function(CONVERSATIONS, check_conversation, 2),
+}
+
+
+class Outcome(NamedTuple):
+    """Result of one sample. `reason` is None if it passed."""
+
+    function: str
+    sample: str
+    seconds: list[float]
+    reason: str | None
+
+
+def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repeat: int) -> Iterator[Outcome]:
+    """Yield the outcome of every sample, one after another. Ends early after the quota is exhausted."""
+    for name in functions:
+        function = FUNCTIONS[name]
+        for sample in function.samples:
+            for _ in range(repeat):
+                client = TimedClient(llm)
+                try:
+                    reason = function.check(client, settings, sample)
+                except LLMError as exc:
+                    reason = str(exc)
+                yield Outcome(name, sample.name, client.seconds, reason)
+                if reason == QUOTA_EXHAUSTED:
+                    return
+
+
+def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
+    """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
+    changes: dict[str, Any] = {}
+    for name in FUNCTIONS:
+        if model:
+            changes[f"model_{name}"] = model
+        if effort:
+            changes[f"reasoning_effort_{name}"] = None if effort == NO_EFFORT else effort
+    return dataclasses.replace(settings, **changes)
+
+
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--function", choices=FUNCTIONS, help="evaluate only this function (default: all)")
+    parser.add_argument("--model", help="Gemini model (default: from .env)")
+    parser.add_argument("--effort", choices=(*REASONING_EFFORTS, NO_EFFORT), help="reasoning (default: from .env)")
+    parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")
+    parser.add_argument("--yes", action="store_true", help="send the requests")
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
+    """Run the evaluation and print the table.
+
+    Args:
+        argv: Command line, by default the one of the process.
+        llm: Replaces the Gemini client.
+
+    Returns:
+        Exit code: 0 if all samples passed, 1 if not, 2 if the configuration is invalid.
+    """
+    args = parse_args(argv)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    try:
+        settings = with_options(load_settings(), args.model, args.effort)
+    except ConfigError as exc:
+        print(f"Invalid configuration: {exc}", file=sys.stderr)
+        return 2
+    functions = [args.function] if args.function else list(FUNCTIONS)
+    for name in functions:
+        effort = getattr(settings, f"reasoning_effort_{name}") or NO_EFFORT
+        print(f"{name}: {getattr(settings, f'model_{name}')}, reasoning {effort}")
+    total = args.repeat * sum(len(FUNCTIONS[name].samples) for name in functions)
+    most = args.repeat * sum(len(FUNCTIONS[name].samples) * FUNCTIONS[name].max_requests for name in functions)
+    print(f"{total} samples, {total} to {most} requests (more if Gemini is overloaded)")
+    if not args.yes:
+        print("Nothing sent. Add --yes to start.")
+        return 0
+
+    print(f"\n{'Function':<13} {'Sample':<21} {'Result':<7} {'Requests':>8} {'s/request':>9}  Reason")
+    outcomes = []
+    for outcome in evaluate(llm or GeminiClient(settings), settings, functions, args.repeat):
+        outcomes.append(outcome)
+        count = len(outcome.seconds)
+        average = sum(outcome.seconds) / count if count else 0
+        result = "failed" if outcome.reason else "passed"
+        row = f"{outcome.function:<13} {outcome.sample:<21} {result:<7} {count:>8} {average:>9.1f}"
+        print(f"{row}  {outcome.reason or ''}".rstrip(), flush=True)
+    passed = sum(outcome.reason is None for outcome in outcomes)
+    print(f"\n{passed} of {len(outcomes)} passed, {sum(len(outcome.seconds) for outcome in outcomes)} requests")
+    if len(outcomes) < total:
+        print(f"Stopped because the quota is exhausted, {total - len(outcomes)} samples not evaluated.")
+    return 0 if passed == total else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

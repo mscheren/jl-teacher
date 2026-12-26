@@ -1,0 +1,193 @@
+"""scripts/evaluate_prompts.py with a fake model."""
+
+import pytest
+
+from jl_teacher.config import Settings
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.schemas.conversation import ConversationTurn
+from jl_teacher.llm.schemas.correction import Correction, Edit
+from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
+from scripts import evaluate_prompts
+from scripts.evaluate_prompts import FUNCTIONS, QUOTA_EXHAUSTED, evaluate, main, with_options
+from scripts.evaluation_checks import FIXTURES, check_conversation, check_correction, check_image
+from scripts.evaluation_samples import (
+    CORRECTIONS,
+    IMAGES,
+    ConversationSample,
+    CorrectionSample,
+    ImageSample,
+    Mistake,
+)
+from tests.fakes import FakeLLMClient, clean_correction, conversation_turn, no_kanji_recognition, not_japanese
+
+SETTINGS = Settings(gemini_api_key="test")
+TEXT = "昨日は行かないでした。犬が好きです。"
+SAMPLE = CorrectionSample("past", TEXT, (Mistake("行かないでした", ("行きませんでした", "行かなかった")),))
+
+
+def corrected(*edits, text=TEXT):
+    """A client that answers with these edits, given as (original, corrected, kind)."""
+    result = text
+    for old, new, _ in edits:
+        result = result.replace(old, new, 1)
+    answer = Correction(
+        is_japanese=True,
+        intended_meaning=result,
+        corrected_text=result,
+        edits=[Edit(original=old, corrected=new, kind=kind, explanation="説明です。") for old, new, kind in edits],
+        summary="まとめです。",
+    )
+    return FakeLLMClient({Correction: lambda: answer})
+
+
+@pytest.mark.parametrize(
+    ("edits", "reason"),
+    [
+        ([("行かないでした", "行きませんでした", "error")], None),
+        ([("昨日は行かないでした", "昨日は行かなかったです", "error")], None),
+        ([], "no error at 行かないでした"),
+        ([("行かないでした", "行きませんでした", "suggestion")], "no error at 行かないでした"),
+        ([("行かないでした", "行くでした", "error")], "wrong correction of 行かないでした"),
+        (
+            [("行かないでした", "行きませんでした", "error"), ("犬が", "犬は", "error")],
+            "unexpected error 犬が -> 犬は",
+        ),
+        (
+            [("行かないでした", "行きませんでした", "error"), ("好き", "大好き", "suggestion")],
+            "unexpected suggestion 好き -> 大好き",
+        ),
+    ],
+)
+def test_mistakes(edits, reason):
+    result = check_correction(corrected(*edits), SETTINGS, SAMPLE)
+    assert (result is None) == (reason is None)
+    assert (reason or "") in (result or "")
+
+
+def test_mistake_after_a_longer_correction():
+    sample = CorrectionSample("two", TEXT, (*SAMPLE.mistakes, Mistake("犬", ("猫",))))
+    llm = corrected(("行かないでした", "行きませんでした", "error"), ("犬", "猫", "error"))
+    assert check_correction(llm, SETTINGS, sample) is None
+
+
+def test_text_without_mistakes():
+    sample = CorrectionSample("correct", TEXT)
+    assert check_correction(corrected(), SETTINGS, sample) is None
+    result = check_correction(corrected(("犬が", "犬は", "suggestion")), SETTINGS, sample)
+    assert result == "unexpected suggestion 犬が -> 犬は"
+
+
+def test_unnatural_text():
+    text = "私は学生です。私は東京に住んでいます。"
+    sample = CorrectionSample("unnatural", text, unnatural=("私は",))
+    second = ("。私は東京", "。東京", "suggestion")
+    assert check_correction(corrected(second, text=text), SETTINGS, sample) is None
+    assert check_correction(corrected(text=text), SETTINGS, sample) == "no suggestion at 私は"
+    result = check_correction(corrected(("学生", "大学生", "suggestion"), text=text), SETTINGS, sample)
+    assert result == "no suggestion at 私は"
+    result = check_correction(corrected(second, ("住んで", "すんで", "error"), text=text), SETTINGS, sample)
+    assert result == "unexpected error 住んで -> すんで"
+
+
+def test_language():
+    chinese = CorrectionSample("Chinese", "今天天气很好。", is_japanese=False)
+    rejecting = FakeLLMClient({Correction: not_japanese})
+    assert check_correction(rejecting, SETTINGS, chinese) is None
+    assert check_correction(rejecting, SETTINGS, SAMPLE) == "rejected as not Japanese"
+    accepting = FakeLLMClient({Correction: lambda: clean_correction(chinese.text)})
+    assert check_correction(accepting, SETTINGS, chinese) == "accepted as Japanese"
+
+
+def test_image():
+    lines = [Line(segments=[Segment(text="東京", reading="トウキョウ"), Segment(text="駅！", reading="エキ")])]
+    answer = KanjiRecognition(contains_japanese_kanji=True, title="", lines=lines, kanji=[])
+    llm = FakeLLMClient({KanjiRecognition: lambda: answer})
+    assert check_image(llm, SETTINGS, ImageSample("station", "kanji.png", ("東京駅!",))) is None
+    assert check_image(llm, SETTINGS, ImageSample("other", "kanji.png", ("東京",))) == "recognized 東京駅！"
+    assert check_image(llm, SETTINGS, ImageSample("none", "latin.png")) == "recognized 東京駅！"
+    llm = FakeLLMClient({KanjiRecognition: no_kanji_recognition})
+    assert check_image(llm, SETTINGS, ImageSample("none", "latin.png")) is None
+    assert check_image(llm, SETTINGS, ImageSample("station", "kanji.png", ("東京駅",))) == "recognized no Kanji"
+
+
+def test_conversation():
+    order = ConversationSample("order", "注文お願いします。", ("店員", "スタッフ"))
+    nonsense = ConversationSample("nonsense", "ぬぽらげ。")
+    llm = FakeLLMClient()
+    assert check_conversation(llm, SETTINGS, order) is None
+    assert check_conversation(llm, SETTINGS, nonsense) == "understood as ラーメン屋で食事する"
+    llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(partner_role="客")})
+    assert check_conversation(llm, SETTINGS, order) == "role of the partner: 客"
+    llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(understood=False)})
+    assert check_conversation(llm, SETTINGS, order) == "not understood"
+    assert check_conversation(llm, SETTINGS, nonsense) is None
+
+
+def test_samples_fit_the_checks():
+    for sample in CORRECTIONS:
+        assert all(mistake.phrase in sample.text for mistake in sample.mistakes)
+        assert all(phrase in sample.text for phrase in sample.unnatural)
+        assert not any(fix in sample.text for mistake in sample.mistakes for fix in mistake.fixes)
+    assert all((FIXTURES / sample.file).is_file() for sample in IMAGES)
+    names = [sample.name for function in FUNCTIONS.values() for sample in function.samples]
+    assert len(names) == len(set(names))
+
+
+def test_evaluation_continues_after_a_failure_and_repeats():
+    outcomes = list(evaluate(FakeLLMClient(fail={"ConversationTurn"}), SETTINGS, ["conversation"], 2))
+    assert len(outcomes) == 2 * len(FUNCTIONS["conversation"].samples)
+    assert all(outcome.reason and len(outcome.seconds) == 1 for outcome in outcomes)
+
+
+class ExhaustedClient(FakeLLMClient):
+    """Answers three requests."""
+
+    def parse(self, *args, **kwargs):
+        if len(self.calls) == 3:
+            raise LLMError(QUOTA_EXHAUSTED)
+        return super().parse(*args, **kwargs)
+
+
+@pytest.fixture
+def env(monkeypatch):
+    monkeypatch.setattr(evaluate_prompts, "load_settings", lambda: SETTINGS)
+
+
+def test_stops_when_the_quota_is_exhausted(env, capsys):
+    llm = ExhaustedClient()
+    assert main(["--function", "conversation", "--repeat", "2", "--yes"], llm) == 1
+    assert len(llm.calls) == 3
+    output = capsys.readouterr().out
+    assert "2 of 4 passed, 4 requests" in output  # the third sample expects another role
+    assert "4 samples not evaluated" in output
+
+
+def test_sends_nothing_without_confirmation(env, capsys):
+    llm = FakeLLMClient()
+    assert main(["--repeat", "2"], llm) == 0
+    assert not llm.calls
+    assert "36 samples, 36 to 64 requests" in capsys.readouterr().out
+
+
+def test_exit_code_and_table(env, capsys, monkeypatch):
+    monkeypatch.setitem(FUNCTIONS, "correction", FUNCTIONS["correction"]._replace(samples=(SAMPLE,)))
+    arguments = ["--function", "correction", "--model", "other", "--effort", "off", "--yes"]
+    assert main(arguments, corrected(("行かないでした", "行きませんでした", "error"))) == 0
+    output = capsys.readouterr().out
+    assert "correction: other, reasoning off" in output
+    assert "1 of 1 passed, 1 requests" in output
+    assert main(arguments, corrected()) == 1
+    assert "no error at 行かないでした" in capsys.readouterr().out
+
+
+def test_options():
+    assert with_options(SETTINGS, None, None) == SETTINGS
+    changed = with_options(SETTINGS, "other", "off")
+    assert (changed.model_correction, changed.model_recognition, changed.model_conversation) == ("other",) * 3
+    assert changed.reasoning_effort_correction is None
+    assert with_options(SETTINGS, None, "high").reasoning_effort_conversation == "high"
+
+
+def test_repeat_must_be_positive():
+    with pytest.raises(SystemExit):
+        main(["--repeat", "0"])
