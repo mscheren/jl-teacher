@@ -125,19 +125,21 @@ def test_new_analysis_asks_for_a_text(corrected: Page):
 
 def test_leaving_and_returning_during_a_check(start: Page, hold):
     release = hold()
+    checked, opened = (start.locator(f".session-item[data-id='{session_id}']") for session_id in (1, 2))
     start.fill(START, LEARNER_TEXT)
     start.keyboard.press("Enter")
     expect(start.locator(".loading")).to_be_visible()
     start.click("#new-session")
     expect(start.locator(AREA)).to_have_value("")
-    start.locator(".session-item").nth(1).click()
+    checked.click()
     expect(start.locator("#correction-area .loading")).to_be_visible()
-    start.locator(".session-item").nth(0).click()
+    opened.click()
     expect(start.locator(AREA)).to_be_visible()
     release.set()
-    expect(start.locator(".session-item .name")).to_have_text(["New analysis", re.compile("^昨日学校")])
+    expect(checked.locator(".name")).to_have_text(re.compile("^昨日学校"))
+    expect(opened.locator(".name")).to_have_text("New analysis")
     expect(start.locator(AREA)).to_be_visible()  # the open analysis is not replaced
-    start.locator(".session-item").nth(1).click()
+    checked.click()
     expect(start.locator(".corrected-text")).to_be_visible()
 
 

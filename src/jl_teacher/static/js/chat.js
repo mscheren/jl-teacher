@@ -154,6 +154,7 @@ async function receive(sessionId, question, send) {
     last = event;
     if (event.type === "user") {
       question.stored = event.message;
+      app.updateSession(event.session);
       if (isOpen()) redraw();
       releaseImages(question.images);
     } else if (event.type === "delta") {

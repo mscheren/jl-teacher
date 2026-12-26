@@ -17,7 +17,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository import sessions as session_repo
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
@@ -109,14 +109,15 @@ def repeat_question(session_id: int, message_id: int) -> Response | tuple[Respon
 
 
 def _answer_response(session_id: int, kind: Kind, question_id: int) -> Response:
-    answer = _answer(session_id, kind, _stored_message(session_id, question_id))
+    answer = _answer(require_session(session_id), kind, _stored_message(session_id, question_id))
     return Response(stream_with_context(answer), mimetype="application/x-ndjson")
 
 
-def _answer(session_id: int, kind: Kind, question: MessagePayload) -> Iterator[str]:
+def _answer(session: Session, kind: Kind, question: MessagePayload) -> Iterator[str]:
     """Stream the answer to a stored question, then store it."""
     conn = db()
-    yield _line({"type": "user", "message": question})
+    session_id = session["id"]
+    yield _line({"type": "user", "message": question, "session": session})
     parts: list[str] = []
     try:
         for piece in stream_reply(conn, llm(), settings(), session_id, kind):

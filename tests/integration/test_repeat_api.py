@@ -61,12 +61,13 @@ def during_the_answer(llm, monkeypatch):
 def test_failed_question_is_answered(client, llm, session):
     llm.fail.add("stream")
     assert _ask(client, session, images=[PNG])[-1]["type"] == "error"
-    question = client.get(session).get_json()["messages"]
+    before = client.get(session).get_json()
+    question = before["messages"]
     llm.fail.clear()
     response = _repeat(client, session)
     events = _events(response)
     assert response.mimetype == "application/x-ndjson"
-    assert events[0] == {"type": "user", "message": question[0]}
+    assert events[0] == {"type": "user", "message": question[0], "session": before["session"]}
     assert events[-1]["type"] == "done"
     assert events[-1]["session"]["name"] == "Kanji questions"
     assert client.get(session).get_json()["messages"] == [*question, events[-1]["message"]]

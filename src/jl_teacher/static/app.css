@@ -97,7 +97,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .session-item.active { background: var(--accent-soft); }
 .session-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-item .actions { display: none; }
-.session-item:hover .actions, .session-item.active .actions { display: flex; }
+.session-item:hover .actions, .session-item:focus-within .actions, .session-item.active .actions { display: flex; }
 .session-item input { flex: 1; font: inherit; padding: 2px 4px; }
 
 /* Buttons */

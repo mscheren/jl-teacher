@@ -166,7 +166,8 @@ def test_text_typed_during_the_answer_is_kept(chat: Page, hold):
 
 def test_interrupted_answer_is_an_error(chat: Page):
     question = {"id": 1, "role": "user", "content": QUESTION, "images": []}
-    events = [{"type": "user", "message": question}, {"type": "delta", "text": "This is"}]
+    session = {"id": 1, "kind": "kanji", "name": "New analysis", "updated_at": "2026-01-01 12:00:00"}
+    events = [{"type": "user", "message": question, "session": session}, {"type": "delta", "text": "This is"}]
     body = "".join(json.dumps(event) + "\n" for event in events)
     chat.route("**/messages", lambda route: route.fulfill(body=body))
     _ask(chat)
@@ -213,7 +214,7 @@ def test_second_image_during_the_recognition(page: Page, kanji_url, hold, dispat
     expect(names).to_have_text(["日本語を勉強します。", "New analysis"])
     release.set()
     expect(names).to_have_text(["日本語を勉強します。", "日本語を勉強します。"])
-    _open(page, 1)
+    page.locator(f"{SESSION}[data-id='1']").click()
     expect(page.locator(RENDERED)).to_be_visible()
     assert page.url.endswith("#/kanji/1")
 

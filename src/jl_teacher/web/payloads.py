@@ -51,10 +51,11 @@ class SessionPayload(TypedDict):
 
 
 class UserEvent(TypedDict):
-    """The stored question."""
+    """The stored question and its session."""
 
     type: Literal["user"]
     message: MessagePayload
+    session: Session
 
 
 class DeltaEvent(TypedDict):

@@ -59,12 +59,14 @@ export function showError(message) {
 
 /**
  * Replace the content of an element with an inline text input; resolves with the new value or null (cancelled).
+ * Enter and Escape return the focus to the element that had it before.
  * @param {HTMLElement} target - Element whose text is edited (hidden while editing).
  * @param {string} value - Initial value.
  * @returns {Promise<string|null>}
  */
 export function inlineEdit(target, value) {
   return new Promise((resolve) => {
+    const previous = document.activeElement;
     const input = el("input", { attrs: { type: "text", maxlength: limits.name, "aria-label": "Name" } });
     input.value = value;
     target.hidden = true;
@@ -72,19 +74,22 @@ export function inlineEdit(target, value) {
     input.focus();
     input.select();
     let done = false;
-    const finish = (result) => {
-      if (done) return;
+    const close = (result) => {
       done = true;
       input.remove();
       target.hidden = false;
       resolve(result);
     };
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") finish(input.value.trim() || null);
-      if (event.key === "Escape") finish(null);
       event.stopPropagation();
+      if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+      event.preventDefault();  // Enter would otherwise press the button that gets the focus
+      const result = event.key === "Enter" ? input.value.trim() || null : null;
+      done = true;  // moving the focus fires blur
+      if (previous instanceof HTMLElement) previous.focus();
+      close(result);
     });
     input.addEventListener("click", (event) => event.stopPropagation());
-    input.addEventListener("blur", () => finish(input.value.trim() || null));
+    input.addEventListener("blur", () => { if (!done) close(input.value.trim() || null); });
   });
 }

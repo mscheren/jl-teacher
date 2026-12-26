@@ -22,7 +22,9 @@ import { drawSessions } from "./sidebar.js";
 
 const APP_NAME = "JL Teacher";
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
-const state = { feature: null, sessions: [], current: null };  // feature: see features.js, current: {session, ...}
+const LIST_FAILED = "The list could not be loaded.";
+// feature: see features.js, listFailed: `sessions` is incomplete, current: {session, ...}
+const state = { feature: null, sessions: [], listFailed: false, current: null };
 
 const currentId = () => state.current?.session.id ?? null;
 const currentView = () => views[state.feature?.id] ?? null;
@@ -33,7 +35,8 @@ function drawSidebar() {
   $("new-session").hidden = $("session-list").hidden = feature === null;
   if (feature === null) return;
   $("new-session").textContent = feature.newLabel;
-  drawSessions(state.sessions, currentId(), feature.emptyList, {
+  const hint = state.sessions.length === 0 ? feature.emptyList : null;
+  drawSessions(state.sessions, currentId(), state.listFailed ? LIST_FAILED : hint, {
     onOpen: (id) => { closeDrawer(); location.hash = routeTo(feature.id, id); },
     onRename: rename,
     onDelete: remove,
@@ -62,9 +65,15 @@ function drawMain() {
   else currentView()?.start?.();
 }
 
-/** Replace a session in the list and the header (after a rename or name inference). */
+/** Order of the list as in the API: most recently changed first. */
+function compareSessions(a, b) {
+  if (a.updated_at === b.updated_at) return b.id - a.id;
+  return a.updated_at < b.updated_at ? 1 : -1;
+}
+
+/** Take over the changed name and time of a session in the list and the header. */
 function updateSession(session) {
-  state.sessions = state.sessions.map((item) => (item.id === session.id ? session : item));
+  state.sessions = state.sessions.map((item) => (item.id === session.id ? session : item)).sort(compareSessions);
   if (currentId() === session.id) {
     state.current.session = session;
     drawTitle();
@@ -136,11 +145,13 @@ async function openRoute() {
   const { feature, id } = parseRoute(location.hash);
   if (feature === null && location.hash) history.replaceState(null, "", location.pathname);
   if (id !== null && id === currentId() && feature === state.feature) return;  // opened by openNew()
-  const changed = feature !== state.feature;
+  const loadList = feature !== state.feature || state.listFailed;
   let sessions = [];
+  let listFailed = feature !== null && loadList;  // until it is loaded
   let current = null;
   try {
-    if (feature && changed) sessions = await api.listSessions(feature.id);
+    if (listFailed) sessions = await api.listSessions(feature.id);
+    listFailed = false;
     if (feature && id !== null) current = await loadSession(feature, id);
   } catch (error) {
     if (count !== routeCount) return;
@@ -151,7 +162,8 @@ async function openRoute() {
   currentView()?.leave();
   state.feature = feature;
   state.current = current;
-  if (changed) state.sessions = sessions;
+  if (loadList) state.sessions = sessions;
+  state.listFailed = listFailed;
   drawMain();
   drawSidebar();
 }
