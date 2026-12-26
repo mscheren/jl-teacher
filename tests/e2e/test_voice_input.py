@@ -277,7 +277,7 @@ def test_text_for_the_correction_can_be_dictated(correction_start: Page, transcr
     expect(text).to_have_value(f"今日。{SPOKEN_TEXT}")  # the selection is replaced
     assert llm.calls == []  # only the button checks the text
     correction_start.get_by_role("button", name="Check").click()
-    expect(correction_start.locator(".corrected-text, .form-error")).to_be_visible()
+    expect(correction_start.locator("#correction-area").locator(".corrected-text, .form-error")).to_be_visible()
     assert llm.calls[0][1][1]["content"] == f"今日。{SPOKEN_TEXT}"
 
 

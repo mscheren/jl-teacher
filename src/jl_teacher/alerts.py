@@ -3,7 +3,7 @@
 import json
 import logging
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import closing
 from datetime import UTC, datetime
 from typing import Literal, Protocol
@@ -54,9 +54,11 @@ class AlertPlatform(Protocol):
 class Alerts:
     """Connects the schedule with the platform."""
 
-    def __init__(self, platform: AlertPlatform, runtime: RuntimeHolder):
+    def __init__(self, platform: AlertPlatform, runtime: RuntimeHolder, prepare: Callable[[], object] = lambda: None):
+        """`prepare` is called before a summary is created."""
         self._platform = platform
         self._runtime = runtime
+        self._prepare = prepare
 
     def _schedule(self) -> Schedule:
         settings = self._runtime.current().settings
@@ -85,7 +87,7 @@ class Alerts:
         current = self._runtime.current()
         with closing(connect(current.settings.db_path)) as conn:
             state.release(conn)  # the app has one process, so a claim that is left belongs to an ended one
-            report = run_due(conn, current.llm, current.settings, self._schedule(), _now()).alert
+            report = run_due(conn, current.llm, current.settings, self._schedule(), _now(), self._prepare).alert
         if report:
             is_public = current.settings.reminders.show_text
             self._platform.show(report["id"], report["title"], report["notification"], is_public)

@@ -12,12 +12,13 @@ from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.speech.services import SpeechChoice, SpeechServiceId
+from jl_teacher.storage.connection import Connection
 from jl_teacher.urls import normalized_base_url
 
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 3  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 4  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -122,6 +123,7 @@ class StoredSettings(_Section):
     speech: SpeechSettings = SpeechSettings()
     focus: FocusSettings = FocusSettings()
     reminders: ReminderSettings = ReminderSettings()
+    storage: Connection | None = None  # None: the sessions stay on this device
 
 
 class _Header(BaseModel):

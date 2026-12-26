@@ -30,11 +30,15 @@ def test_main_runs_app_with_arguments(monkeypatch):
     ("arguments", "is_reloader", "is_started"),
     [([], False, True), (["--debug"], False, False), (["--debug"], True, True)],
 )
-def test_reminders_run_in_one_process(monkeypatch, start_reminders, arguments, is_reloader, is_started):
+def test_reminders_and_synchronization_run_in_one_process(
+    monkeypatch, start_reminders, arguments, is_reloader, is_started
+):
+    synchronizer = MagicMock()
     monkeypatch.setattr(cli, "create_app", MagicMock())
+    monkeypatch.setattr("jl_teacher.web.storage.synchronizer", lambda _app: synchronizer)
     monkeypatch.setattr(cli, "is_running_from_reloader", lambda: is_reloader)
     cli.main(arguments)
-    assert start_reminders.called == is_started
+    assert start_reminders.called == synchronizer.request.called == is_started
 
 
 @pytest.mark.parametrize(("host", "status"), [("127.0.0.1", 400), ("localhost", 400), ("192.168.1.5", 200)])

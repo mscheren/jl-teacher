@@ -29,6 +29,7 @@ from jl_teacher.web import (
     render,
     sessions,
     speech,
+    storage,
     transfer,
 )
 from jl_teacher.web import settings as settings_api
@@ -81,13 +82,13 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app = Flask(__name__)
     app.json.sort_keys = False  # type: ignore[attr-defined]  # keep Kanji in order of appearance
     # up to MAX_ATTACHMENTS chat images or one recording, plus form overhead
-    largest = max(settings.max_upload_bytes * MAX_ATTACHMENTS, settings.max_recording_bytes)
-    app.config["MAX_CONTENT_LENGTH"] = largest + 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024 + max(
+        settings.max_upload_bytes * MAX_ATTACHMENTS, settings.max_recording_bytes
+    )
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
     app.config["TRUSTED_HOSTS"] = list(common.LOCAL_HOSTS)
     app.extensions[common.RUNTIME_KEY] = runtime = RuntimeHolder(service.effective, build_runtime)
-    app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime) if alerts else None
     app.extensions[common.SETTINGS_KEY] = service
     app.extensions[common.CAPABILITIES_KEY] = memory
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
@@ -96,6 +97,8 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.before_request(common.check_origin)
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
+    synchronizer = storage.init_app(app, runtime)
+    app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime, synchronizer.run_and_wait) if alerts else None
     common.register_error_handlers(app)
     for module in (
         pages,
@@ -110,6 +113,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         settings_api,
         focus,
         alerts_api,
+        storage,
     ):
         app.register_blueprint(module.bp)
     return app

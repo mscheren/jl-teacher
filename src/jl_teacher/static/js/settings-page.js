@@ -6,7 +6,9 @@ import { field, select, showFieldErrors } from "./form.js";
 import { focusFields, readFocus } from "./settings-focus.js";
 import { FUNCTIONS, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
+import { openStorage } from "./settings-storage.js";
 import { connectionTest } from "./settings-test.js";
+import { refreshSyncState } from "./sync-state.js";
 import { setVoiceInput } from "./voice-setting.js";
 
 /** Show a message below the form. */
@@ -38,8 +40,13 @@ async function change(root, send, done) {
 }
 
 function reset(form) {
-  if (!confirm("Remove the API keys and all settings that are stored in the app?")) return;
-  change(form, api.resetSettings, () => "The stored settings were removed.");
+  if (!confirm("Remove the API keys and all settings that are stored in the app, and disconnect the cloud storage?")) {
+    return;
+  }
+  change(form, api.resetSettings, () => {
+    refreshSyncState();
+    return "The stored settings were removed.";
+  });
 }
 
 function problemNode(problem) {
@@ -126,6 +133,7 @@ export const settingsPage = {
   async open() {
     $("settings-status").textContent = "";
     $("settings-area").replaceChildren();
+    openStorage();
     try {
       draw(await api.getSettings());
     } catch (error) {

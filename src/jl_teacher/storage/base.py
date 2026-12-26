@@ -7,12 +7,19 @@ class StorageError(Exception):
     """The storage cannot be used at the moment. The message is meant for users."""
 
 
+class LoginError(StorageError):
+    """The user has to connect the storage again."""
+
+
 class CloudStorage(Protocol):
     """A flat folder of files. All methods except `id` raise a StorageError if the storage cannot be reached."""
 
     @property
     def id(self) -> str:
         """Identifies the account and the folder."""
+
+    def check(self) -> None:
+        """Test whether the storage can be used, and prepare it for the first use."""
 
     def list(self) -> set[str]:
         """The names of all files."""

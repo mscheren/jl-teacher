@@ -33,6 +33,7 @@
     </div>
     <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
     <nav class="sidebar-pages" aria-label="Pages">
+      <a href="#/settings" id="sync-state" class="sync-state" hidden></a>
       <a href="#/focus" class="button" data-page-link="focus">Learning Focus
         <span id="focus-badge" class="badge" hidden>New</span></a>
       <a href="#/settings" class="button" data-page-link="settings">Settings</a>
@@ -61,6 +62,11 @@
       <h1>Settings</h1>
       <div id="settings-area"></div>
       <p id="settings-status" role="status"></p>
+      <section id="storage-section" class="card storage-section" aria-labelledby="storage-title" hidden>
+        <h2 id="storage-title">Cloud storage</h2>
+        <div id="storage-area" class="settings-form"></div>
+        <p id="storage-status" class="form-error" role="status"></p>
+      </section>
     </section>
 
     <section id="focus-page" class="focus-page" data-page="focus" hidden>

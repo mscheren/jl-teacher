@@ -111,6 +111,13 @@ class SyncFiles:
         for sha256 in sorted(self.images[uid]):
             self._delete("image", uid, sha256)
 
+    def delete_all(self) -> None:
+        """Delete all files of the app."""
+        for kind in ("session", "image", "deleted"):
+            for uid, keys in self._group(kind).items():
+                for key in sorted(keys):
+                    self._delete(kind, uid, key)
+
     def deleted_versions(self, uid: str) -> set[str]:
         """All versions that a marker applies to, including the older ones that a device can still have."""
         deleted = set(self.markers[uid])

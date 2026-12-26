@@ -10,6 +10,7 @@ from jl_teacher.repository.sessions import get_session
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, llm, settings
+from jl_teacher.web.storage import synchronizer
 
 bp = Blueprint("focus", __name__, url_prefix="/api/focus")
 
@@ -81,6 +82,7 @@ def post_report() -> Response | tuple[Response, int]:
     """Create a report about the recent sessions. Returns the latest one as CreatedPayload."""
     conn = db()
     last = focus_repo.latest_report(conn)
+    synchronizer().run_and_wait()
     with CREATION_LOCK:
         report = create_focus(conn, llm(), settings())
         if not keep_result():

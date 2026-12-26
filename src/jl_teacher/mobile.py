@@ -5,7 +5,7 @@ import os
 import secrets
 import socket
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +18,7 @@ from jl_teacher.config import ConfigError, settings_from_mapping
 from jl_teacher.settings_store import SettingsStore
 from jl_teacher.shell import Shell, ShellSecretStore, take_over_settings
 from jl_teacher.web.common import ALERTS_KEY
+from jl_teacher.web.storage import synchronizer
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +65,7 @@ def _create_app(data_dir: str, ca_bundle: str, shell: Shell, token: str | None) 
         raise ConfigError(f"CA bundle not found: {ca_bundle}")
     os.environ["SSL_CERT_FILE"] = ca_bundle
     settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
+    settings = replace(settings, storage_types=())
     secret_store = ShellSecretStore(shell.vault)
     take_over_settings(shell, SettingsStore(Path(data_dir)), secret_store)
     return create_app(settings, secrets=secret_store, alerts=shell.alerts)
@@ -107,6 +109,7 @@ def start(data_dir: str, ca_bundle: str, shell: Shell) -> dict[str, int | str]:
         thread.start()
         _state["server"] = _Running(app, server, thread, token)
         logger.info("Server started on port %d", server.port)
+        synchronizer(app).request()
         _alerts(app).plan()  # the system drops the alarms if the user stops the app
         return _state["server"].info()
 

@@ -328,6 +328,9 @@ class MemoryStorage:
     def __init__(self, files: dict[str, bytes] | None = None):
         self.files = {} if files is None else files
 
+    def check(self) -> None:
+        """See CloudStorage."""
+
     def list(self) -> set[str]:
         """See CloudStorage."""
         return set(self.files)

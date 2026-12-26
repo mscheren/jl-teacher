@@ -17,12 +17,13 @@ import { kanjiView } from "./kanji-view.js";
 import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
-import { finishedRequests } from "./running.js";
+import { finishedRequests, isRunning } from "./running.js";
 import { initAlertProblems } from "./settings-alerts.js";
 import { settingsPage } from "./settings-page.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
+import { initSyncState } from "./sync-state.js";
 import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
@@ -197,6 +198,41 @@ async function reloadList() {
   }
 }
 
+/** True while the open session has an input that a new drawing would remove. */
+function isInUse() {
+  const inputs = /** @type {NodeListOf<HTMLInputElement>} */ (all("textarea, input[type='text']", $("session-view")));
+  return isRunning(currentId()) || Array.from(inputs).some(({ value }) => value !== "") ||
+    all(".attachment, .recording-time:not([hidden])", $("session-view")).length > 0;
+}
+
+let isOutdated = false;  // the open session was changed by a synchronization, but is in use
+
+/** Show the open session again after a synchronization changed it. */
+async function reloadCurrent() {
+  const { feature, current } = state;
+  isOutdated = current !== null && isInUse();
+  if (current === null || isOutdated) return;
+  if (!state.sessions.some(({ id }) => id === current.session.id)) {
+    showError("This session was deleted on another device.");
+    location.hash = routeTo(feature.id);
+    return;
+  }
+  try {
+    const data = await loadSession(feature, current.session.id);
+    if (state.current !== current) return;
+    isOutdated = isInUse();
+    if (!isOutdated) show(data);
+  } catch {
+    isOutdated = true;  // the next attempt may work
+  }
+}
+
+/** Take over what a synchronization changed. @param {number[]} ids - Changed or deleted sessions. */
+async function sessionsChanged(ids) {
+  await reloadList();
+  if (ids.includes(currentId())) reloadCurrent();
+}
+
 async function rename(id, name) {
   try {
     updateSession(await api.renameSession(id, name));
@@ -251,6 +287,8 @@ function init() {
   initDrawer();
   initSheet();
   initTransfer(reloadList);
+  initSyncState(sessionsChanged);
+  setInterval(() => { if (isOutdated) reloadCurrent(); }, 5000);
   initShell();
   if (document.body.hasAttribute("data-needs-setup") && !location.hash) history.replaceState(null, "", "#/settings");
   openRoute();

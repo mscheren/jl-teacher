@@ -195,3 +195,11 @@ def test_database_of_a_newer_app_is_rejected(existing_db):
         db.init_db(existing_db)
     assert (_content(existing_db), _schema(existing_db)) == before
     assert not db.backup_path(existing_db).exists()
+
+
+def test_exclusive_reservation(tmp_path):
+    path = tmp_path / "lock"
+    with db.exclusive(path) as is_first_free, db.exclusive(path) as is_second_free:
+        assert (is_first_free, is_second_free) == (True, False)
+    with db.exclusive(path) as is_free:
+        assert is_free

@@ -92,6 +92,8 @@ body.resizing { cursor: col-resize; user-select: none; }
   margin: auto 16px calc(12px + env(safe-area-inset-bottom));
 }
 .sidebar-pages .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.sync-state { font-size: 0.85rem; color: var(--muted); text-align: center; text-decoration: none; }
+.sync-state.problem { color: var(--accent-text); }
 .badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; }
 .badge { background: var(--accent); color: #fff; }
 .sidebar-pages [aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
@@ -191,7 +193,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .settings-section { border-top: 1px solid var(--border); }
 .settings-section legend { float: left; padding: 0; font-weight: 600; }
 .settings-section legend + * { clear: both; }
-.settings-buttons { display: flex; gap: 8px; }
+.settings-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.storage-section { margin-top: 16px; overflow-wrap: anywhere; }
+.storage-section h2 { margin: 0 0 12px; font-size: 1rem; }
+.storage-section > p { margin: 12px 0 0; }
+.storage-section > p:empty { display: none; }
+.storage-question { display: grid; gap: 12px; }
 .settings-test { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .settings-test > p:empty, .settings-checks:empty { display: none; }
 .settings-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; overflow-wrap: anywhere; }

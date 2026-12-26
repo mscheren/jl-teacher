@@ -42,6 +42,23 @@ def transaction(conn: sqlite3.Connection) -> Iterator[None]:
         raise
 
 
+@contextmanager
+def exclusive(path: Path) -> Iterator[bool]:
+    """Reserve something for the block, across all processes. False if another one has reserved it.
+
+    Args:
+        path: File that stands for it. The system releases it if the process ends.
+    """
+    with closing(sqlite3.connect(path, timeout=0)) as conn:
+        try:
+            conn.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError:
+            is_free = False
+        else:
+            is_free = True
+        yield is_free
+
+
 def backup_path(db_path: Path) -> Path:
     """The copy of the database from before the last migration."""
     return db_path.with_name(f"{db_path.name}.bak")
@@ -81,7 +98,7 @@ def _migrate(conn: sqlite3.Connection, db_path: Path) -> None:
     if version == len(files):
         return
     if conn.execute("SELECT COUNT(*) FROM sqlite_schema").fetchone()[0]:
-        _back_up(db_path)
+        back_up(db_path, backup_path(db_path))
     for file in files[version:]:
         logger.info("Applying migration %s", file.name)
         conn.executescript(file.read_text(encoding="utf-8"))
@@ -90,9 +107,8 @@ def _migrate(conn: sqlite3.Connection, db_path: Path) -> None:
     conn.execute(f"PRAGMA user_version = {len(files)}")
 
 
-def _back_up(db_path: Path) -> None:
-    """Copy the committed content of the database, including the WAL file, over the last backup."""
-    path = backup_path(db_path)
+def back_up(db_path: Path, path: Path) -> None:
+    """Copy the committed content of the database, including the WAL file. An existing file is replaced."""
     path.unlink(missing_ok=True)
     # a separate connection, because SQLite cannot copy from one with a write transaction
     with closing(sqlite3.connect(db_path)) as source, closing(sqlite3.connect(path)) as target:

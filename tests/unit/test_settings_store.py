@@ -9,6 +9,7 @@ from jl_teacher.settings_store import (
     SpeechSettings,
     StoredSettings,
 )
+from jl_teacher.storage.connection import FolderConnection
 
 LLM = LLMSettings(chat=FunctionSettings(model="m", effort="high"), correction=FunctionSettings(effort=""))
 STORED = StoredSettings(provider="openai", providers={"gemini": LLM, "openai": LLMSettings(model="n")})
@@ -92,6 +93,18 @@ def test_file_of_version_2_is_taken_over(store):
     store.path.parent.mkdir()
     store.path.write_text('{"version": 2, "provider": "openai", "speech": {"service": "off"}}', encoding="utf-8")
     assert store.load() == StoredSettings(provider="openai", speech=SpeechSettings(service="off"))
+
+
+def test_file_of_version_3_is_taken_over(store):
+    store.path.parent.mkdir()
+    store.path.write_text('{"version": 3, "provider": "openai"}', encoding="utf-8")
+    assert store.load() == StoredSettings(provider="openai", storage=None)
+
+
+def test_storage(store):
+    settings = StoredSettings(storage=FolderConnection(type="folder", path="/data/shared"))
+    store.save(settings)
+    assert store.load() == settings
 
 
 def test_unreadable_file(store):

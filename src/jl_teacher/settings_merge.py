@@ -109,6 +109,7 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         "model_transcription": speech.model_transcription,
         "focus": stored.focus,
         "reminders": stored.reminders,
+        "storage": stored.storage,
     }
     for name, function in llm.functions().items():
         if model := function.model or llm.model:

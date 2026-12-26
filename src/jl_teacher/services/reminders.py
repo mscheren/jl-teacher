@@ -1,6 +1,7 @@
 """Creates the learning focus and selects the alerts according to the schedule."""
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -30,10 +31,18 @@ def _alert(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> Focus
     return report if summary_time and created >= summary_time else None
 
 
-def run_due(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, schedule: Schedule, now: datetime) -> Outcome:
+def run_due(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+    conn: sqlite3.Connection,
+    llm: LLMClient,
+    settings: Settings,
+    schedule: Schedule,
+    now: datetime,
+    prepare: Callable[[], object] = lambda: None,
+) -> Outcome:
     """Handle the events of today since the last run once, several alerts as one. Commits.
 
     If the process ends during the request, a later call repeats it. Nothing happens while another process does it.
+    `prepare` is called before a summary is created.
     """
     after = state.checked_until(conn, now)
     kinds = {event.kind for event in schedule.due(after, now)}
@@ -44,6 +53,7 @@ def run_due(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, schedu
     try:
         summary = None
         if "summary" in kinds:
+            prepare()
             with CREATION_LOCK:
                 summary = create_focus(conn, llm, settings)
                 conn.commit()

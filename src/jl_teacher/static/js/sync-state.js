@@ -1,0 +1,64 @@
+// State of the synchronization: a short text in the sidebar, details for the settings page, changed sessions.
+
+import { getStorage } from "./api.js";
+import { $ } from "./dom.js";
+
+const INTERVAL = 15_000;
+const RUNNING_INTERVAL = 1_000;
+
+let revision = null;  // up to which `onChange` got all changes, see SyncStatus in services/synchronizer.py
+let shown = 0;  // number of states that were shown
+let timer = null;
+let onChange = (_changed) => {};
+/** @type {(state: Object) => void} */
+let onState = () => {};
+
+function shortText({ is_running: isRunning, error, held, synced_at: syncedAt }) {
+  if (isRunning) return "Synchronizing...";
+  if (error) return "Synchronization failed";
+  if (held) return "Synchronization needs your answer";
+  return syncedAt ? "Synchronized" : "Not synchronized yet";
+}
+
+/** Show a state from the API. */
+export function applySyncState(state) {
+  shown += 1;
+  const link = $("sync-state");
+  link.hidden = state.connection === null;
+  link.textContent = shortText(state);
+  link.classList.toggle("problem", Boolean(state.error || state.held));
+  onState(state);
+  clearTimeout(timer);
+  if (revision !== null && state.revision > revision) refreshSyncState();
+  else if (state.connection) timer = setTimeout(refreshSyncState, state.is_running ? RUNNING_INTERVAL : INTERVAL);
+}
+
+/** Load the state now, and again later while a storage is connected. */
+export async function refreshSyncState() {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  const before = shown;
+  try {
+    const state = await getStorage(revision);
+    if (revision !== null && state.changed.length > 0) onChange(state.changed);
+    revision = Math.max(revision ?? 0, state.revision);
+    if (shown === before) applySyncState(state);  // otherwise an action has a newer state
+  } catch {
+    timer = setTimeout(refreshSyncState, INTERVAL);  // the app was closed, or this is another device
+  }
+}
+
+/** Call `handler` with every state, for the open settings page. Null removes it. */
+export function watchSyncState(handler) {
+  onState = handler ?? (() => {});
+}
+
+/**
+ * Start to observe the synchronization.
+ * @param {(changed: number[]) => void} onSessionsChanged - Called with the ids of sessions that it changed or deleted.
+ */
+export function initSyncState(onSessionsChanged) {
+  onChange = onSessionsChanged;
+  document.addEventListener("visibilitychange", refreshSyncState);
+  refreshSyncState();
+}

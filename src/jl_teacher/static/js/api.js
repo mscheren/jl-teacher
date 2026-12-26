@@ -126,6 +126,39 @@ export async function createFocus(options) {
   return (await request("POST", "/api/focus", undefined, options)).json();
 }
 
+/**
+ * The connected cloud storage and the state of the synchronization, see `get_state` in web/storage.py.
+ * @param {number|null} since - Revision for the ids in `changed`. Null for none.
+ */
+export async function getStorage(since) {
+  return (await request("GET", since === null ? "/api/storage" : `/api/storage?since=${since}`)).json();
+}
+
+/** Check a storage that is not connected yet. Resolves with the numbers of sessions as {here, storage, both}. */
+export async function previewStorage(connection) {
+  return (await request("POST", "/api/storage/preview", connection)).json();
+}
+
+/** Connect a storage and start the first synchronization. Resolves with the state as in `getStorage`. */
+export async function connectStorage(connection) {
+  return (await request("PUT", "/api/storage", connection)).json();
+}
+
+/** Stop the synchronization on this device. Resolves with the state as in `getStorage`. */
+export async function disconnectStorage() {
+  return (await request("DELETE", "/api/storage")).json();
+}
+
+/** Delete all files of the app in the storage and disconnect it. Resolves with the state as in `getStorage`. */
+export async function deleteStorageFiles() {
+  return (await request("DELETE", "/api/storage/files")).json();
+}
+
+/** Synchronize now. @param {string} deletions - "ask", "apply" or "undo" if many sessions were deleted. */
+export async function startSync(deletions) {
+  await request("POST", "/api/storage/sync", { deletions });
+}
+
 /** What prevents the notifications on this device: "notifications", "exact", "battery". */
 export async function listAlertProblems() {
   return (await (await request("GET", "/api/alerts")).json()).problems;

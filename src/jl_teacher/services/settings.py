@@ -22,6 +22,7 @@ from jl_teacher.settings_store import (
     SpeechSettings,
     StoredSettings,
 )
+from jl_teacher.storage.connection import Connection
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +119,7 @@ class SettingsService:
             speech=update.speech,
             focus=update.focus,
             reminders=update.reminders,
+            storage=stored.storage,
         )
 
     def state(self) -> SettingsState:
@@ -142,8 +144,12 @@ class SettingsService:
         keys = dict.fromkeys(key_names(self._base, stored) - key_names(self._base, new), "")
         self._save(new, keys | _entered_keys(update, settings))
 
+    def set_storage(self, connection: Connection | None) -> None:
+        """Store the connection to a cloud storage. Raises StoreError if this fails."""
+        self._store.save(self._store.load().model_copy(update={"storage": connection}))
+
     def reset(self) -> None:
-        """Remove all values and keys. Raises StoreError if this fails."""
+        """Remove all values and keys, also the connection to a cloud storage. Raises StoreError if this fails."""
         stored = self._store.load()
         self._save(StoredSettings(), dict.fromkeys(key_names(self._base, stored), ""))
 

@@ -10,7 +10,7 @@ Local Flask web app for learning Japanese. The same app also runs standalone on 
 | Conversation Partner | Role play in Japanese by voice or text with spoken answers |
 
 The [learning focus](#learning-focus) summarizes from the recent sessions what to practise next, on request or as a
-daily reminder.
+daily reminder. The sessions can be [synchronized](#cloud-storage) between several devices.
 
 ## Setup
 
@@ -214,6 +214,33 @@ links to the sessions they come from.
 - **On Android**: the summary and the notifications also work while the app is closed. Alerts have their own times and
   show the summary of the day. See [Reminders](android/README.md#reminders).
 
+### Cloud Storage
+
+"Cloud storage" on the settings page keeps the sessions the same on several devices. It is off by default.
+
+**Setup**: select a storage, enter its data and press "Connect". The app shows how many sessions are on this device and
+in the storage before it starts. Nothing is deleted by the first synchronization, and the database is copied to
+`app.db.before-sync.bak` before. Connect the same storage on every device.
+
+| Storage | Data | Available on |
+| --- | --- | --- |
+| Folder on this computer | Path of an existing folder, for example in the folder of OneDrive or Dropbox | Desktop |
+
+- **What is transferred**: all sessions with images and chats. The files are **not encrypted**, so the provider of the
+  storage can read them. API keys, settings and the learning focus stay on the device.
+- **When**: at the start of the app, 30 seconds after the last change, before a learning focus is created and with
+  "Synchronize now". After an error the app tries again every 5 minutes. The sidebar shows the state.
+- **Changes on two devices**: if a session was changed on two devices before they synchronized, the newer version keeps
+  the session and the other one becomes a session of its own. Nothing is lost.
+- **Deleted sessions** are deleted on all devices. If more than 5 sessions and more than 20 % of all sessions would be
+  deleted at once, the app asks before. "Restore" brings them back. The images of a deleted session stay in the storage
+  for about a day.
+- **Deleted files**: files that are missing in the storage are uploaded again. They do not delete a session.
+- **Disconnect** keeps the sessions on the device and the files in the storage. "Delete cloud data" removes the files of
+  the app. Disconnect all other devices first, because they upload their sessions again.
+- **Different versions of the app**: sessions of a newer version are left out until the app is updated.
+- The section is only available on the computer that runs the app, not on other devices in the network.
+
 ## Gemini Quotas and Terms
 
 - **Quotas**: they apply per Google project and are shared by all apps that use a key of this project. Daily quotas
@@ -340,6 +367,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
 | `src/jl_teacher/services/sync*.py` | Synchronization of the sessions with a storage that several devices use |
+| `src/jl_teacher/services/synchronizer.py` | Runs the synchronization in the background, state for the UI |
 | `src/jl_teacher/storage/` | Cloud storages: folder of the computer |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
@@ -347,6 +375,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/js/focus-view.js`, `focus-hint.js` | Page of the learning focus, hint at a new one |
 | `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
+| `src/jl_teacher/static/js/sync-state.js` | State of the synchronization in the sidebar, sessions that it changed |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |

@@ -16,7 +16,7 @@ from tests.fakes import FakeAlerts
 
 pytestmark = pytest.mark.e2e
 
-FORM = ".settings-form"
+FORM = "#settings-area form"
 
 
 @pytest.fixture

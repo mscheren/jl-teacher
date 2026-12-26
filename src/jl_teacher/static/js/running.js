@@ -5,11 +5,15 @@ import { cancelRequest } from "./api.js";
 import { showError } from "./dom.js";
 
 let finished = 0;
+const requestsOfViews = [];  // the running requests by session id, one map per view
 
 /** An id for `options` in api.js. crypto.randomUUID() is missing on other devices, because it needs HTTPS. */
 export function newId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join("-");
 }
+
+/** True while a request of a session runs in any view. */
+export const isRunning = (sessionId) => requestsOfViews.some((running) => running.has(sessionId));
 
 /** The number of finished requests. If it changes while a session is loaded, the loaded data can be outdated. */
 export const finishedRequests = () => finished;
@@ -21,6 +25,7 @@ export const finishedRequests = () => finished;
  */
 export function createRequests(app, redraw) {
   const running = new Map();  // session id -> {input, id, controller}
+  requestsOfViews.push(running);
   const failed = new Map();  // session id -> {input, message}
 
   function end(sessionId) {
