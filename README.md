@@ -75,6 +75,10 @@ and a default model, and both can be changed. Only Gemini is tested with the rea
 | Claude API | Anthropic intends this interface for tests and comparisons. The reasoning effort is ignored |
 | Other | Every service with this interface, for example OpenRouter, Mistral, Groq, Ollama or LM Studio |
 
+If a model rejects the temperature, the reasoning effort or the format of structured answers, the app repeats the
+request without it and remembers this until it ends. Without an enforced format, the schema of the answer is part of the
+prompt, and mistakes are more likely.
+
 The model has to support images for the Kanji Renderer. Voice input always uses Gemini and needs a Gemini key. If
 another provider is selected, the app uses the key that is stored for Gemini or `GEMINI_API_KEY`.
 

@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
+from jl_teacher.llm.capabilities import Capabilities
 from jl_teacher.urls import GEMINI_HOST, host
 
 ProviderId = Literal["gemini", "openai", "azure", "bedrock", "anthropic", "other"]
@@ -23,6 +24,7 @@ class Provider:  # pylint: disable=too-many-instance-attributes  # one per prope
     is_key_required: bool = True
     lists_models: bool = True  # GET models works
     time_limit: float = 60.0  # seconds for a request with its retries
+    capabilities: Capabilities = Capabilities()  # start values, corrected by the answers of the API
     max_image_bytes: int = 14_000_000  # images per request: most accept 20 MB and Base64 adds a third
     notes: tuple[str, ...] = ()
 
@@ -87,6 +89,7 @@ PROVIDERS: dict[ProviderId, Provider] = {
         model="claude-sonnet-5-6",
         key_page="https://platform.claude.com/keys/api-keys",
         lists_models=False,
+        capabilities=Capabilities(formats=("json_schema", "prompt"), temperature=False),
         notes=(
             "Anthropic intends this interface for tests and comparisons.",
             "The reasoning effort is ignored.",

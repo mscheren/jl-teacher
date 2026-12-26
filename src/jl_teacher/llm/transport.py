@@ -11,7 +11,8 @@ from typing import Any
 
 import httpx2
 
-from jl_teacher.llm.errors import LLMError, QuotaError
+from jl_teacher.llm.capabilities import Capabilities
+from jl_teacher.llm.errors import InvalidRequestError, LLMError, QuotaError
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ STREAM_PAUSE_SECONDS = 30.0  # a streamed answer may always pause this long, eve
 # 429 and 5xx are retried with exponential back-off, for example Gemini reports overload as 503
 MAX_RETRIES = 5
 RETRY_STATUS = (408, 409, 429)
+INVALID_REQUEST = (400, 422)
 FIRST_RETRY_SECONDS = 0.5
 MAX_RETRY_SECONDS = 8.0
 LOGGED_BODY_CHARS = 500
@@ -36,6 +38,7 @@ class Endpoint:
     base_url: str
     headers: dict[str, str] | None = field(repr=False)
     time_limit: float = 60.0  # seconds for a request with its retries, without the upload of the body
+    capabilities: Capabilities = Capabilities()  # start values for all models
 
 
 def no_answer(label: str) -> str:
@@ -75,6 +78,8 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
         message = f"The {label} API is currently unavailable. Please try again later."
     else:
         message = f"The request to the {label} API failed."
+        if status in INVALID_REQUEST:
+            return InvalidRequestError(message, body)
     return LLMError(message)
 
 
@@ -134,8 +139,18 @@ class ApiTransport:
             response.close()
         return response
 
-    def request(
-        self, method: str, path: str, payload: dict[str, Any] | None = None, stream: bool = False
+    def deadline(self) -> float:
+        """The end of the time limit for a request that starts now, for `request()`."""
+        return time.monotonic() + self._endpoint.time_limit
+
+    def request(  # pylint: disable=too-many-arguments
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        stream: bool = False,
+        deadline: float | None = None,
     ) -> httpx2.Response:
         """Send a request with retries within the time limit. Fails at once if the server asks for a wait beyond it.
 
@@ -146,11 +161,12 @@ class ApiTransport:
             path: Path below the base URL.
             payload: JSON body, with the key `model` if the request is for a model.
             stream: Leave the body unread. The caller closes the response.
+            deadline: Shared by several requests, see `deadline()`. By default the request has its own time limit.
         """
         if self._endpoint.headers is None:
             raise LLMError(NO_API_KEY)
         model = payload["model"] if payload else ""
-        deadline = time.monotonic() + self._endpoint.time_limit
+        deadline = deadline or self.deadline()
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None
             try:

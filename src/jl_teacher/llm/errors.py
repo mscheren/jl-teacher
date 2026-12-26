@@ -7,3 +7,11 @@ class LLMError(RuntimeError):
 
 class QuotaError(LLMError):
     """The quota of the API key is exhausted or it has no credit."""
+
+
+class InvalidRequestError(LLMError):
+    """The API rejected the content of the request. `body` is its response."""
+
+    def __init__(self, message: str, body: str):
+        super().__init__(message)
+        self.body = body

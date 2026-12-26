@@ -7,6 +7,7 @@ from flask import Flask
 from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
 from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
+from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.secret_store import FileSecretStore, SecretStore
@@ -58,10 +59,12 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     folder = settings.db_path.parent
     service = SettingsService(settings, SettingsStore(folder), secrets or FileSecretStore(folder))
 
+    memory = CapabilityMemory()
+
     def build_runtime(current: Settings) -> Runtime:
         return Runtime(
             settings=current,
-            llm=llm or OpenAICompatibleClient(llm_endpoint(current)),
+            llm=llm or OpenAICompatibleClient(llm_endpoint(current), memory=memory),
             transcriber=transcriber or GeminiTranscriber(current),
             dictionary=dictionary or JotobaClient(current),
         )

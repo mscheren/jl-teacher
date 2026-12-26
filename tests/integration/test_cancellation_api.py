@@ -3,11 +3,15 @@
 import io
 import json
 
+import httpx2
 import pytest
 
+from jl_teacher import create_app
+from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
+from jl_teacher.llm.transport import Endpoint
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from tests.fakes import LEARNER_TEXT, PNG
 
@@ -63,6 +67,28 @@ def test_cancelled_result_is_not_stored(client, llm, cancel, kind, schema, send)
     assert send(client, session, headers={REQUEST_ID_HEADER: "request-2"}).status_code == 200
     assert client.post("/api/requests/request-2/cancel").get_json() == {"cancelled": False}
     assert client.get(session).get_json() != before
+
+
+def test_cancelled_while_the_request_is_adapted_to_the_model(settings):
+    """The first request is rejected because of a parameter, the user cancels, and the second one succeeds."""
+    answer = ConversationTurn(understood=True, scenario="店", learner_role="客", partner_role="店員", reply="はい。")
+    requests = []
+
+    def handle(request):
+        requests.append(json.loads(request.content))
+        if len(requests) == 1:
+            app.extensions[EXTENSION_KEY].cancel("request-1")
+            return httpx2.Response(400, json={"error": {"message": "temperature is not supported"}})
+        return httpx2.Response(200, json={"choices": [{"message": {"content": answer.model_dump_json()}}]})
+
+    endpoint = Endpoint("Example", "https://example.com/", {})
+    app = create_app(settings, OpenAICompatibleClient(endpoint, httpx2.MockTransport(handle)))
+    client = app.test_client()
+    session = _create(client, "conversation")
+    before = client.get(session).get_json()
+    assert _say(client, session, headers=HEADERS).status_code == 409
+    assert ("temperature" in requests[0], "temperature" in requests[1]) == (True, False)
+    assert client.get(session).get_json() == before
 
 
 def test_request_cancelled_before_it_arrives(client, llm):

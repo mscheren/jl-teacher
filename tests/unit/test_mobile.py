@@ -28,7 +28,7 @@ def shell() -> FakeShell:
 @pytest.fixture
 def start(tmp_path, ca_bundle, shell, monkeypatch):
     # the clients would load the (empty) CA bundle when they are created
-    monkeypatch.setattr("jl_teacher.OpenAICompatibleClient", lambda endpoint: endpoint)
+    monkeypatch.setattr("jl_teacher.OpenAICompatibleClient", lambda endpoint, memory: endpoint)
     monkeypatch.setattr("jl_teacher.JotobaClient", lambda settings: settings)
     monkeypatch.setattr("jl_teacher.GeminiTranscriber", lambda settings: settings)
     yield lambda: mobile.start(str(tmp_path), ca_bundle, shell)

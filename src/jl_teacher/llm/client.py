@@ -1,15 +1,17 @@
 """LLM access behind a small protocol, implemented for OpenAI-compatible endpoints (fake in tests/fakes.py)."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any, Protocol, TypeVar
 
 import httpx2
 from pydantic import BaseModel, ValidationError
 
 from jl_teacher.config import Settings
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
+from jl_teacher.llm.errors import InvalidRequestError, LLMError
 from jl_teacher.llm.providers import PROVIDERS
+from jl_teacher.llm.structured import extract_json, format_parameters, second_attempt
 from jl_teacher.llm.transport import ApiTransport, Endpoint, blocked, connection_error, status_error
 from jl_teacher.urls import COMPLETIONS_PATH, host
 
@@ -19,6 +21,7 @@ T = TypeVar("T", bound=BaseModel)
 
 STREAM_END = "[DONE]"
 REFUSED = "The model refused to answer. Please change the input."
+NOT_USABLE = "The model returned no usable answer."
 CUT_OFF = "The answer is too long for the model and was cut off. Please try again or shorten the input."
 
 
@@ -55,25 +58,53 @@ class _Completion(BaseModel):
         return self.choices[0] if self.choices else _Choice()
 
 
-def _payload(model: str, messages: list[dict[str, Any]], effort: str | None, **extra: Any) -> dict[str, Any]:
-    """Request body; `reasoning_effort` is left out when not configured."""
-    payload = {"model": model, "messages": messages, **extra}
-    return {**payload, "reasoning_effort": effort} if effort else payload
+def _effort(effort: str | None, capabilities: Capabilities) -> dict[str, str]:
+    """The parameter for the reasoning effort, left out if none is set or the model rejects it."""
+    return {"reasoning_effort": effort} if effort and effort not in capabilities.rejected_efforts else {}
 
 
 def llm_endpoint(settings: Settings) -> Endpoint:
     """The endpoint for the language model."""
     provider = PROVIDERS[settings.llm_provider]
     label = host(settings.llm_base_url) if settings.llm_provider == "other" else provider.label
-    return Endpoint(label, settings.llm_base_url, provider.headers(settings.llm_api_key), provider.time_limit)
+    headers = provider.headers(settings.llm_api_key)
+    return Endpoint(label, settings.llm_base_url, headers, provider.time_limit, provider.capabilities)
 
 
 class OpenAICompatibleClient:
-    """Chat Completions API of a provider. `seed` is not used, because not every provider supports it."""
+    """Chat Completions API of a provider. It leaves out optional parameters that the model rejects."""
 
-    def __init__(self, endpoint: Endpoint, transport: httpx2.BaseTransport | None = None):
+    def __init__(
+        self,
+        endpoint: Endpoint,
+        transport: httpx2.BaseTransport | None = None,
+        memory: CapabilityMemory | None = None,
+    ):
+        """`memory` can be shared by several clients, so that a new one does not have to find out everything again."""
         self._transport = ApiTransport(endpoint, transport)
+        self._endpoint = endpoint
         self._label = endpoint.label
+        self._memory = memory or CapabilityMemory()
+
+    def _request(
+        self, model: str, payload: Callable[[Capabilities], dict[str, Any]], deadline: float, stream: bool = False
+    ) -> tuple[httpx2.Response, Capabilities]:
+        """Send the payload, again without a parameter as long as the API rejects one. Raises LLMError."""
+        capabilities = known = self._memory.get(self._endpoint.base_url, model) or self._endpoint.capabilities
+        while True:
+            body = {"model": model, **payload(capabilities)}
+            try:
+                response = self._transport.request("POST", COMPLETIONS_PATH, body, stream=stream, deadline=deadline)
+            except InvalidRequestError as exc:
+                weaker = capabilities.without_rejected(body, exc.body)
+                if weaker is None:
+                    raise
+                capabilities = weaker
+                logger.warning("%s request is repeated for model %s with %s", self._label, model, capabilities)
+                continue
+            if capabilities != known:
+                self._memory.set(self._endpoint.base_url, model, capabilities)
+            return response, capabilities
 
     def _check(self, choice: _Choice, model: str) -> None:
         """Raise LLMError if the model did not finish its answer."""
@@ -92,23 +123,43 @@ class OpenAICompatibleClient:
         self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         """Structured answer. Raises LLMError on API failures or an unusable answer."""
-        json_schema = {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()}
-        response_format = {"type": "json_schema", "json_schema": json_schema}
-        payload = _payload(model, messages, effort, temperature=temperature, response_format=response_format)
-        response = self._transport.request("POST", COMPLETIONS_PATH, payload)
+
+        def payload(capabilities: Capabilities) -> dict[str, Any]:
+            parameters = format_parameters(messages, schema, capabilities.answer_format)
+            if capabilities.temperature:
+                parameters["temperature"] = temperature
+            return parameters | _effort(effort, capabilities)
+
+        deadline = self._transport.deadline()
+        is_repeated = False
+        while True:
+            response, capabilities = self._request(model, payload, deadline)
+            answer = self._answer(response, model)
+            try:
+                return schema.model_validate_json(extract_json(answer, capabilities.answer_format))
+            except ValidationError as exc:
+                logger.warning("%s returned no usable structured answer (model %s): %s", self._label, model, exc)
+                if is_repeated or capabilities.answer_format == "json_schema":
+                    raise LLMError(NOT_USABLE) from exc
+                messages = second_attempt(messages, answer, exc)
+                is_repeated = True
+
+    def _answer(self, response: httpx2.Response, model: str) -> str:
         try:
             choice = _Completion.model_validate_json(response.content).first
-            self._check(choice, model)
-            return schema.model_validate_json(choice.message.content or "")
         except ValidationError as exc:
-            logger.error("%s returned no usable structured answer (model %s): %s", self._label, model, exc)
-            raise LLMError("The model returned no usable answer.") from exc
+            logger.error("%s returned no completion (model %s): %s", self._label, model, exc)
+            raise LLMError(NOT_USABLE) from exc
+        self._check(choice, model)
+        return choice.message.content or ""
 
     def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
         """Streamed answer text. Raises LLMError on API failures (also mid-stream)."""
-        response = self._transport.request(
-            "POST", COMPLETIONS_PATH, _payload(model, messages, effort, stream=True), stream=True
-        )
+
+        def payload(capabilities: Capabilities) -> dict[str, Any]:
+            return {"messages": messages, "stream": True} | _effort(effort, capabilities)
+
+        response, _ = self._request(model, payload, self._transport.deadline(), stream=True)
         try:
             for event in httpx2.EventSource(response):
                 if event.data == STREAM_END:
