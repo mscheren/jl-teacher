@@ -21,7 +21,8 @@ uv sync
 
 The app asks for the API key at the first start, see [Settings](#settings). Alternatively set it in a file:
 `cp .env.example .env`, then set `LLM_API_KEY`. `.env.example` describes all settings and contains their defaults.
-The names `GEMINI_API_KEY`, `GEMINI_BASE_URL` and `GEMINI_MODEL_*` of older versions stay valid.
+The names `GEMINI_API_KEY`, `GEMINI_BASE_URL`, `GEMINI_NATIVE_BASE_URL` and `GEMINI_MODEL_*` of older versions stay
+valid.
 
 ## Run
 
@@ -82,8 +83,20 @@ prompt, and mistakes are more likely.
 "Test connection" sends a small request per function with the values of the form, also before they are saved. It shows
 which functions work and finds out what the model rejects, so that later requests need no repetition.
 
-The model has to support images for the Kanji Renderer. Voice input always uses Gemini and needs a Gemini key. If
-another provider is selected, the app uses the key that is stored for Gemini or `GEMINI_API_KEY`.
+The model has to support images for the Kanji Renderer.
+
+### Voice Input Services
+
+The service for voice input is independent of the provider for the language model. "Automatic" selects the one that
+fits the provider. The key of the language model is used if both have the same host.
+
+| Service | Selected automatically for | Notes |
+| --- | --- | --- |
+| Gemini Transcribe | Google Gemini | Keeps most mistakes of the speaker. Free tier: 300 recordings per day |
+| OpenAI-compatible | OpenAI | Every service with `audio/transcriptions`. Can correct mistakes of the speaker silently |
+| Off | All others | The microphone is hidden, texts are entered with the keyboard |
+
+A mistake that the service corrects silently does not show up in the text correction.
 
 ## Usage
 
@@ -166,12 +179,13 @@ another provider is selected, the app uses the key that is stored for Gemini or 
   messages are spoken by the other voice. The choice is kept in the browser.
 - **Failures**: if the model fails, nothing is stored and your text returns to the input. If only the audio fails, the
   conversation continues without it.
-- **Recognition**: Gemini Transcribe writes down what it hears in any language. It keeps many mistakes, but corrects
-  some of them, so check the text if a mistake matters. The free tier allows 300 recordings per day.
+- **Recognition**: the [service](#voice-input-services) writes down what it hears in any language. Gemini Transcribe
+  keeps many mistakes, but corrects some of them. Other services can correct more, so check the text if a mistake
+  matters.
 - **Microphone**: browsers offer it only on `localhost` and `127.0.0.1` or with HTTPS, so not when the app is opened
   from another device with `--host`.
-- **Data**: a recording is sent to Google once and stored neither by the app nor in the Gemini API (`store: false`). The
-  text of a message is sent to Microsoft Edge TTS when it is played. This audio is generated on request and kept only in
+- **Data**: a recording is sent once to the service for voice input and not stored by the app. Gemini is asked not to
+  store it (`store: false`), for other services their terms apply. The text of a message is sent to Microsoft Edge TTS when it is played. This audio is generated on request and kept only in
   the browser cache.
 
 ## Gemini Quotas and Terms
@@ -294,13 +308,13 @@ next build, without changes in `android/`.
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
 | `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
-| `src/jl_teacher/speech/` | Text to speech with Edge TTS, speech to text with Gemini Transcribe |
+| `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, dictionary data, correction, conversation, titles, chat, settings |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
-| `src/jl_teacher/static/js/settings-page.js`, `form.js` | Settings page, form fields with error messages |
+| `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |

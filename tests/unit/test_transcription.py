@@ -1,15 +1,22 @@
-"""GeminiTranscriber against a mocked HTTP transport (no network). Retries are tested in test_client.py."""
+"""The transcribers against a mocked HTTP transport (no network). Retries are tested in test_client.py."""
 
 import base64
 import json
 import time
+from dataclasses import replace
 
 import httpx2
 import pytest
 
 from jl_teacher.audio import Recording
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.speech.transcription import GeminiTranscriber, normalize
+from jl_teacher.speech.transcription import (
+    NOT_RECOGNIZED,
+    GeminiTranscriber,
+    OpenAITranscriber,
+    create_transcriber,
+    normalize,
+)
 from tests.fakes import WEBM
 
 RECORDING = Recording(data=WEBM, mime="audio/webm")
@@ -20,14 +27,15 @@ def transcribe(settings, monkeypatch):
     """Transcribe RECORDING with the given response of the API. Returns the text and the request."""
     monkeypatch.setattr(time, "sleep", lambda _seconds: None)
 
-    def run(response):
+    def run(response, used=settings):
         requests = []
 
         def handle(request):
             requests.append(request)
             return response
 
-        return GeminiTranscriber(settings, httpx2.MockTransport(handle)).transcribe(RECORDING), requests[-1]
+        create = OpenAITranscriber if used.speech_service == "openai" else GeminiTranscriber
+        return create(used, httpx2.MockTransport(handle)).transcribe(RECORDING), requests[-1]
 
     return run
 
@@ -70,6 +78,57 @@ def test_silence_is_an_empty_text(transcribe, response):
 def test_errors(transcribe, response, message):
     with pytest.raises(LLMError, match=message):
         transcribe(response)
+
+
+@pytest.fixture
+def openai(settings):
+    return replace(
+        settings,
+        speech_service="openai",
+        speech_api_key="openai-key",
+        speech_base_url="https://api.openai.com/v1/",
+        model_transcription="gpt-transcribe",
+    )
+
+
+def test_openai_request_and_answer(transcribe, openai):
+    text, request = transcribe(httpx2.Response(200, json={"text": " いくらですか? ", "usage": {}}), openai)
+    assert text == "いくらですか？"
+    assert str(request.url) == "https://api.openai.com/v1/audio/transcriptions"
+    assert request.headers["Authorization"] == "Bearer openai-key"
+    assert request.headers["Content-Type"].startswith("multipart/form-data; boundary=")
+    body = request.content
+    assert b'name="model"\r\n\r\ngpt-transcribe\r\n' in body
+    assert b'name="file"; filename="recording.webm"\r\nContent-Type: audio/webm\r\n\r\n' + WEBM in body
+
+
+def test_openai_silence_is_an_empty_text(transcribe, openai):
+    assert transcribe(httpx2.Response(200, json={"text": ""}), openai)[0] == ""
+
+
+@pytest.mark.parametrize(
+    ("response", "message"),
+    [
+        (httpx2.Response(200, text="<html>"), NOT_RECOGNIZED),
+        (httpx2.Response(200, json={"text": None}), NOT_RECOGNIZED),
+        (httpx2.Response(401, json={}), "The OpenAI API key is not valid"),
+        (httpx2.Response(404, json={}), 'model "gpt-transcribe" is not available'),
+    ],
+)
+def test_openai_errors(transcribe, openai, response, message):
+    with pytest.raises(LLMError, match=message):
+        transcribe(response, openai)
+
+
+def test_missing_openai_key_sends_nothing(transcribe, openai):
+    with pytest.raises(LLMError, match="key"):
+        transcribe(httpx2.Response(200, json={"text": "x"}), replace(openai, speech_api_key=""))
+
+
+def test_client_fits_the_service(settings, openai):
+    assert isinstance(create_transcriber(settings), GeminiTranscriber)
+    assert isinstance(create_transcriber(openai), OpenAITranscriber)
+    assert create_transcriber(replace(settings, speech_service="off")) is None
 
 
 @pytest.mark.parametrize(

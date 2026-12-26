@@ -7,8 +7,10 @@ from typing import Any, TypeVar, cast
 from flask import Blueprint, Response, current_app, jsonify, request
 from pydantic import BaseModel
 
+from jl_teacher.audio import Recording
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.speech.transcription import Transcriber
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -83,6 +85,18 @@ class CancellableLLM:
         for piece in self._client.stream(model, messages, effort):
             _check()
             yield piece
+
+
+class CancellableTranscriber:
+    """Transcriber that sends nothing for the current request once it was cancelled."""
+
+    def __init__(self, transcriber: Transcriber):
+        self._transcriber = transcriber
+
+    def transcribe(self, recording: Recording) -> str:
+        """See Transcriber. Raises LLMError if the request was cancelled."""
+        _check()
+        return self._transcriber.transcribe(recording)
 
 
 @bp.post("/cancel")

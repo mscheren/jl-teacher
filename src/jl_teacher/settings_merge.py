@@ -6,7 +6,8 @@ from typing import Any
 from jl_teacher.config import Settings
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
-from jl_teacher.settings_store import LLMSettings, StoredSettings
+from jl_teacher.settings_store import LLMSettings, SpeechServiceSettings, StoredSettings
+from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, SpeechServiceId, default_choice
 from jl_teacher.urls import host
 
 
@@ -22,16 +23,70 @@ def without_ui(settings: Settings, provider: ProviderId) -> Settings:
     return replace(settings, llm_provider=provider, llm_base_url=preset.default_url, llm_api_key="", **values)
 
 
-def key_name(settings: Settings, stored: StoredSettings, provider: ProviderId) -> str:
-    """The name of the stored key for a provider."""
+def speech_without_ui(settings: Settings, provider: ProviderId, choice: SpeechChoice | None = None) -> Settings:
+    """What applies for speech to text without values from the UI, except for the choice of the service.
+
+    Args:
+        settings: The ones from .env.
+        provider: The provider of the language model. Another one than in .env gets the service that fits it.
+        choice: The service. None: automatically.
+    """
+    automatic = settings.speech_service if provider == settings.llm_provider else default_choice(provider)
+    service = choice or automatic
+    if service == settings.speech_service:
+        return settings
+    if service == "off":
+        return replace(settings, speech_service="off", speech_api_key="")
+    preset = SPEECH_SERVICES[service]
+    return replace(
+        settings,
+        speech_service=service,
+        speech_base_url=preset.base_url,
+        speech_api_key=env_key(settings, preset.base_url),
+        model_transcription=preset.model,
+    )
+
+
+def env_key(settings: Settings, base_url: str) -> str:
+    """The key from .env for the host of an address, empty if there is none."""
+    if host(base_url) == host(settings.llm_base_url) and settings.llm_api_key:
+        return settings.llm_api_key
+    return settings.speech_api_key if host(base_url) == host(settings.speech_base_url) else ""
+
+
+def llm_base_url(settings: Settings, stored: StoredSettings, provider: ProviderId) -> str:
+    """The address of a provider, empty if it is not set."""
     llm = stored.providers.get(provider, LLMSettings())
-    return llm_key_name(llm.base_url or without_ui(settings, provider).llm_base_url)
+    return llm.base_url or without_ui(settings, provider).llm_base_url
+
+
+def speech_base_url(settings: Settings, stored: StoredSettings, service: SpeechServiceId) -> str:
+    """The address of a service for speech to text."""
+    values = stored.speech.services.get(service, SpeechServiceSettings())
+    return values.base_url or speech_without_ui(settings, settings.llm_provider, service).speech_base_url
 
 
 def key_names(settings: Settings, stored: StoredSettings) -> set[str]:
     """The names of all stored keys that can be used."""
-    speech = llm_key_name(settings.gemini_native_base_url)
-    return {speech, *(key_name(settings, stored, provider) for provider in PROVIDERS)}
+    urls = [
+        *(llm_base_url(settings, stored, provider) for provider in PROVIDERS),
+        *(speech_base_url(settings, stored, service) for service in SPEECH_SERVICES),
+    ]
+    return {llm_key_name(url) for url in urls}
+
+
+def _merge_speech(settings: Settings, stored: StoredSettings, secrets: SecretStore, provider: ProviderId) -> Settings:
+    base = speech_without_ui(settings, provider, stored.speech.service)
+    if base.speech_service == "off":
+        return base
+    values = stored.speech.services.get(base.speech_service, SpeechServiceSettings())
+    base_url = values.base_url or base.speech_base_url
+    return replace(
+        base,
+        speech_base_url=base_url,
+        speech_api_key=secrets.get(llm_key_name(base_url)) or env_key(settings, base_url),
+        model_transcription=values.model or base.model_transcription,
+    )
 
 
 def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStore) -> Settings:
@@ -41,14 +96,17 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         StoreError: If the secrets cannot be read.
     """
     provider = stored.provider or settings.llm_provider
+    speech = _merge_speech(settings, stored, secrets, provider)
     base = without_ui(settings, provider)
     llm = stored.providers.get(provider, LLMSettings())
     base_url = llm.base_url or base.llm_base_url
-    env_key = base.llm_api_key if host(base_url) == host(base.llm_base_url) else ""
     changes: dict[str, Any] = {
         "llm_base_url": base_url,
-        "llm_api_key": secrets.get(llm_key_name(base_url)) or env_key,
-        "speech_api_key": secrets.get(llm_key_name(settings.gemini_native_base_url)) or settings.speech_api_key,
+        "llm_api_key": secrets.get(llm_key_name(base_url)) or env_key(settings, base_url),
+        "speech_service": speech.speech_service,
+        "speech_base_url": speech.speech_base_url,
+        "speech_api_key": speech.speech_api_key,
+        "model_transcription": speech.model_transcription,
     }
     for name, function in llm.functions().items():
         if model := function.model or llm.model:

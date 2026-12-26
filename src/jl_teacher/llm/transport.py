@@ -149,6 +149,7 @@ class ApiTransport:
         path: str,
         payload: dict[str, Any] | None = None,
         *,
+        files: dict[str, tuple[str, bytes, str]] | None = None,
         stream: bool = False,
         deadline: float | None = None,
     ) -> httpx2.Response:
@@ -160,6 +161,7 @@ class ApiTransport:
             method: HTTP method.
             path: Path below the base URL.
             payload: JSON body, with the key `model` if the request is for a model.
+            files: Uploads as (file name, content, MIME type) by field. The payload is then sent as form fields.
             stream: Leave the body unread. The caller closes the response.
             deadline: Shared by several requests, see `deadline()`. By default the request has its own time limit.
         """
@@ -170,7 +172,14 @@ class ApiTransport:
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None
             try:
-                request = self._client.build_request(method, path, json=payload, timeout=_timeout(deadline))
+                request = self._client.build_request(
+                    method,
+                    path,
+                    timeout=_timeout(deadline),
+                    files=files,
+                    data=payload if files else None,
+                    json=None if files else payload,
+                )
                 response = self._send(request, stream, deadline)
                 if response.is_success:
                     return response

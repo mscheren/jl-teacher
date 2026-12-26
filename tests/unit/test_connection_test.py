@@ -10,6 +10,7 @@ from jl_teacher.config import Settings
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.services.connection_test import IMAGE_TEXT, ConnectionTest
+from tests.fakes import UNAVAILABLE, FakeTranscriber
 
 KEY = "secret-key"
 
@@ -77,10 +78,11 @@ def memory():
 
 @pytest.fixture
 def run(base_url, memory):
-    def test(**values):
+    def test(transcriber=None, **values):
         values = {f"model_{name}": "m" for name in ("chat", "correction", "conversation", "recognition")} | values
         settings = Settings(llm_api_key=KEY, llm_provider="other", llm_base_url=base_url, **values)
-        checks = ConnectionTest(OpenAICompatibleClient(llm_endpoint(settings), memory=memory), memory, settings).run()
+        client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
+        checks = ConnectionTest(client, transcriber, memory, settings).run()
         return {check["function"]: (check["status"], check["message"]) for check in checks}
 
     return test
@@ -170,6 +172,21 @@ def test_missing_image_input_is_a_warning(run, provider):
 def test_ignored_image_is_noticed(run, provider):
     provider.answer = lambda body: "OK" if body.get("stream") else '{"answer": "I see no image"}'
     assert run()["recognition"] == ("warning", "The model did not read the Kanji in the test image.")
+
+
+@pytest.mark.parametrize(
+    ("transcriber", "expected"),
+    [
+        (FakeTranscriber(), OK),
+        (FakeTranscriber(text=""), ("warning", "The service did not understand the test recording.")),
+        (FakeTranscriber(fail=True), ("warning", UNAVAILABLE)),
+    ],
+)
+def test_speech_is_tested_even_if_the_model_fails(run, provider, transcriber, expected):
+    assert run(transcriber)["speech"] == expected
+    provider.reject = lambda body: "This model is not enabled."
+    assert run(transcriber, reasoning_effort_chat=None)["speech"] == expected
+    assert transcriber.calls[0].mime == "audio/mpeg"
 
 
 def test_test_starts_without_earlier_results(run, memory, base_url):

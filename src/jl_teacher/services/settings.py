@@ -14,7 +14,7 @@ from jl_teacher.llm.providers import ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
 from jl_teacher.services.settings_state import SettingsState, settings_state
 from jl_teacher.settings_merge import key_names, merge_stored
-from jl_teacher.settings_store import LLMSettings, SettingsStore, StoredSettings
+from jl_teacher.settings_store import LLMSettings, SettingsStore, SpeechSettings, StoredSettings
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,9 @@ def _check_key(value: str) -> str:
     return key
 
 
+ApiKey = Annotated[str, AfterValidator(_check_key)]
+
+
 class IncompleteSettings(ValueError):
     """Values without a default are missing. `fields` contains messages for users by field name."""
 
@@ -38,13 +41,25 @@ class IncompleteSettings(ValueError):
 
 
 class SettingsUpdate(BaseModel):
-    """New values from the UI for one provider, which is then used."""
+    """New values from the UI for speech to text and for one provider, which is then used."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     provider: ProviderId
     llm: LLMSettings
-    api_key: Annotated[str, AfterValidator(_check_key)] | None = None  # None: keep the stored key, empty: remove it
+    speech: SpeechSettings
+    api_key: ApiKey | None = None  # for the address of the provider. None: keep the stored key, empty: remove it
+    speech_api_key: ApiKey | None = None  # for the address of the speech service
+
+
+def _entered_keys(update: SettingsUpdate, settings: Settings) -> dict[str, str]:
+    """The new keys by name. For a common host, the key of the language model counts."""
+    keys = {}
+    if update.speech_api_key is not None and settings.speech_service != "off":
+        keys[llm_key_name(settings.speech_base_url)] = update.speech_api_key
+    if update.api_key is not None:
+        keys[llm_key_name(settings.llm_base_url)] = update.api_key
+    return keys
 
 
 class SettingsService:
@@ -78,12 +93,18 @@ class SettingsService:
             fields["llm.model"] = "Please enter a model."
         if fields:
             raise IncompleteSettings(fields)
-        return replace(settings, llm_api_key=update.api_key) if update.api_key else settings
+        keys = _entered_keys(update, settings)
+        return replace(
+            settings,
+            llm_api_key=keys.get(llm_key_name(settings.llm_base_url)) or settings.llm_api_key,
+            speech_api_key=keys.get(llm_key_name(settings.speech_base_url)) or settings.speech_api_key,
+        )
 
     @staticmethod
     def _changed(stored: StoredSettings, update: SettingsUpdate) -> StoredSettings:
         providers = {**stored.providers, update.provider: update.llm}
-        return stored.model_copy(update={"provider": update.provider, "providers": providers})
+        changes = {"provider": update.provider, "providers": providers, "speech": update.speech}
+        return stored.model_copy(update=changes)
 
     def state(self) -> SettingsState:
         """The stored values and the ones that apply without them."""
@@ -101,18 +122,16 @@ class SettingsService:
             IncompleteSettings: See `draft()`.
             StoreError: If the stored values cannot be read or written.
         """
-        base_url = self.draft(update).llm_base_url
+        settings = self.draft(update)
         stored = self._store.load()
         new = self._changed(stored, update)
         keys = dict.fromkeys(key_names(self._base, stored) - key_names(self._base, new), "")
-        if update.api_key is not None:
-            keys[llm_key_name(base_url)] = update.api_key
-        self._save(new, keys)
+        self._save(new, keys | _entered_keys(update, settings))
 
     def reset(self) -> None:
-        """Remove the values and the keys of all providers. Raises StoreError if this fails."""
+        """Remove the values and the keys of all providers and of speech to text. Raises StoreError if this fails."""
         stored = self._store.load()
-        new = stored.model_copy(update={"provider": None, "providers": {}})
+        new = stored.model_copy(update={"provider": None, "providers": {}, "speech": SpeechSettings()})
         self._save(new, dict.fromkeys(key_names(self._base, stored), ""))
 
     def _save(self, settings: StoredSettings, keys: dict[str, str]) -> None:

@@ -6,28 +6,32 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
+from jl_teacher.audio import Recording
 from jl_teacher.config import Settings
 from jl_teacher.images import validate_image
+from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
 from jl_teacher.llm.prompts.connection_test import IMAGE_SYSTEM, STRUCTURED_SYSTEM, STRUCTURED_USER, TEXT_USER
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.schemas.connection_test import TestAnswer
+from jl_teacher.speech.transcription import Transcriber
 
 logger = logging.getLogger(__name__)
 
-IMAGE = Path(__file__).parents[1] / "samples" / "kanji.png"
-IMAGE_TEXT = "駅"
+SAMPLES = Path(__file__).parents[1] / "samples"
+IMAGE_TEXT = "駅"  # in samples/kanji.png
 
 Status = Literal["ok", "warning", "error"]
 Function = Literal["chat", "correction", "conversation", "recognition"]
+Tested = Function | Literal["speech"]
 
 
 class Check(TypedDict):
     """The result for one function."""
 
-    function: Function
+    function: Tested
     status: Status
     message: str  # for users, empty if there is nothing to say
 
@@ -39,26 +43,42 @@ class ConnectionTest:
     models that ignore the format of the answer, by leaving out one parameter after the other.
     """
 
-    def __init__(self, llm: LLMClient, memory: CapabilityMemory, settings: Settings):
-        """`llm` has to use `memory`."""
+    def __init__(self, llm: LLMClient, transcriber: Transcriber | None, memory: CapabilityMemory, settings: Settings):
+        """`llm` has to use `memory`. Without `transcriber`, speech input is not tested."""
         self._llm = llm
+        self._transcriber = transcriber
         self._memory = memory
         self._settings = settings
 
     def run(self) -> list[Check]:
-        """The results by function. If the first one fails, the others are not tested."""
+        """The results by function. Without a text answer, the other functions of the language model are not tested."""
         for function in ("chat", "correction", "conversation", "recognition"):
             self._memory.forget(self._settings.llm_base_url, self._model(function))
         checks = [self._check("chat", "error", self._text)]
-        if checks[0]["status"] == "error":
-            return checks
-        checks.append(self._check("correction", "error", self._structured))
-        if self._options("correction") == self._options("conversation"):
-            checks.append({**checks[-1], "function": "conversation"})
-        else:
-            checks.append(self._check("conversation", "error", self._structured))
-        checks.append(self._check("recognition", "warning", self._image))
+        if checks[0]["status"] != "error":
+            checks += self._structured_checks()
+        if self._transcriber is not None:
+            checks.append(self._speech(self._transcriber))
         return checks
+
+    def _structured_checks(self) -> list[Check]:
+        correction = self._check("correction", "error", self._structured)
+        conversation: Check = {**correction, "function": "conversation"}
+        if self._options("correction") != self._options("conversation"):
+            conversation = self._check("conversation", "error", self._structured)
+        return [correction, conversation, self._check("recognition", "warning", self._image)]
+
+    @staticmethod
+    def _speech(transcriber: Transcriber) -> Check:
+        # "駅はどこですか。", spoken by Edge TTS
+        recording = Recording((SAMPLES / "speech.mp3").read_bytes(), "audio/mpeg")
+        try:
+            text = transcriber.transcribe(recording)
+        except LLMError as exc:
+            return {"function": "speech", "status": "warning", "message": str(exc)}
+        is_heard = contains_japanese(text)
+        message = "" if is_heard else "The service did not understand the test recording."
+        return {"function": "speech", "status": "ok" if is_heard else "warning", "message": message}
 
     def _model(self, function: Function) -> str:
         return str(getattr(self._settings, f"model_{function}"))
@@ -100,7 +120,7 @@ class ConnectionTest:
         self._adapted(model, effort, lambda: self._llm.parse(model, messages, TestAnswer, effort), is_structured=True)
 
     def _image(self, model: str, effort: str | None) -> None:
-        image = validate_image(IMAGE.read_bytes(), 100_000)
+        image = validate_image((SAMPLES / "kanji.png").read_bytes(), 100_000)
         content = [{"type": "image_url", "image_url": {"url": image.data_url()}}]
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": IMAGE_SYSTEM},

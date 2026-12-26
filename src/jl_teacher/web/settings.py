@@ -9,7 +9,8 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.models import list_models
 from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
-from jl_teacher.web.cancellation import CancellableLLM
+from jl_teacher.speech.transcription import create_transcriber
+from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
 from jl_teacher.web.common import apply_settings, capability_memory, is_local_request, json_error, settings_service
 
 bp = Blueprint("settings", __name__, url_prefix="/api/settings")
@@ -91,4 +92,6 @@ def test_connection() -> Response:
     settings = settings_service().draft(_update())
     memory = capability_memory()
     client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(settings), memory=memory))
-    return jsonify({"checks": ConnectionTest(client, memory, settings).run()})
+    service = create_transcriber(settings)
+    transcriber = CancellableTranscriber(service) if service else None
+    return jsonify({"checks": ConnectionTest(client, transcriber, memory, settings).run()})

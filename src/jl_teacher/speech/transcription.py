@@ -1,9 +1,9 @@
-"""Speech to text behind a small protocol: Gemini Transcribe through the Interactions API (fake in tests/fakes.py)."""
+"""Speech to text behind a small protocol, with one class per service (fake in tests/fakes.py)."""
 
 import base64
 import logging
 import re
-from typing import Literal, Protocol
+from typing import Literal, Protocol, assert_never
 
 import httpx2
 from pydantic import BaseModel, ValidationError
@@ -12,11 +12,16 @@ from jl_teacher.audio import Recording
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.providers import PROVIDERS, provider_label, provider_of
 from jl_teacher.llm.transport import ApiTransport, Endpoint
+from jl_teacher.urls import TRANSCRIPTIONS_PATH
 
 logger = logging.getLogger(__name__)
 
 INTERACTIONS_PATH = "interactions"
+NOT_RECOGNIZED = "The speech could not be recognized. Please try again."
+# The services recognize the format by the name of the file
+EXTENSIONS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav"}
 _JAPANESE = r"[\u3001-\u30ff\u3400-\u9fff\uff01-\uff5e]"  # punctuation, Kana, Kanji, full-width forms
 _SPACES = re.compile(rf"(?<={_JAPANESE})\s+|\s+(?={_JAPANESE})")
 _FULL_WIDTH = str.maketrans("?!", "？！")
@@ -50,13 +55,14 @@ def normalize(text: str) -> str:
 
 
 class GeminiTranscriber:
-    """Gemini Transcribe. `verbatim` keeps mistakes of the speaker as far as the model hears them."""
+    """Interactions API of Gemini. `verbatim` keeps mistakes of the speaker as far as the model hears them."""
 
     def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None):
         self._model = settings.model_transcription
         key = settings.speech_api_key
         headers = {"x-goog-api-key": key} if key else None
-        self._transport = ApiTransport(Endpoint("Gemini", settings.gemini_native_base_url, headers), transport)
+        endpoint = Endpoint(provider_label(settings.speech_base_url), settings.speech_base_url, headers)
+        self._transport = ApiTransport(endpoint, transport)
 
     def transcribe(self, recording: Recording) -> str:
         """Spoken text, normalized. Raises LLMError on API failures."""
@@ -72,5 +78,44 @@ class GeminiTranscriber:
             interaction = _Interaction.model_validate_json(response.content)
         except ValidationError as exc:
             logger.error("Gemini returned no usable transcript (model %s): %s", self._model, exc)
-            raise LLMError("The speech could not be recognized. Please try again.") from exc
+            raise LLMError(NOT_RECOGNIZED) from exc
         return normalize("".join(content.text for step in interaction.steps for content in step.content))
+
+
+class _Transcription(BaseModel):
+    text: str
+
+
+class OpenAITranscriber:
+    """Transcriptions API of OpenAI, which other services also offer."""
+
+    def __init__(self, settings: Settings, transport: httpx2.BaseTransport | None = None):
+        self._model = settings.model_transcription
+        base_url = settings.speech_base_url
+        headers = PROVIDERS[provider_of(base_url)].headers(settings.speech_api_key)
+        self._label = provider_label(base_url)
+        self._transport = ApiTransport(Endpoint(self._label, base_url, headers), transport)
+
+    def transcribe(self, recording: Recording) -> str:
+        """Spoken text, normalized. Raises LLMError on API failures."""
+        name = f"recording.{EXTENSIONS[recording.mime]}"
+        files = {"file": (name, recording.data, recording.mime)}
+        response = self._transport.request("POST", TRANSCRIPTIONS_PATH, {"model": self._model}, files=files)
+        try:
+            return normalize(_Transcription.model_validate_json(response.content).text)
+        except ValidationError as exc:
+            logger.error("%s returned no usable transcript (model %s): %s", self._label, self._model, exc)
+            raise LLMError(NOT_RECOGNIZED) from exc
+
+
+def create_transcriber(settings: Settings) -> Transcriber | None:
+    """The client for the service in the settings, None if speech to text is switched off."""
+    match settings.speech_service:
+        case "gemini":
+            return GeminiTranscriber(settings)
+        case "openai":
+            return OpenAITranscriber(settings)
+        case "off":
+            return None
+        case _:
+            assert_never(settings.speech_service)

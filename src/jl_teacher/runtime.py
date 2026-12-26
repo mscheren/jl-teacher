@@ -16,7 +16,7 @@ class Runtime:
 
     settings: Settings
     llm: LLMClient
-    transcriber: Transcriber
+    transcriber: Transcriber | None  # None: speech to text is switched off
     dictionary: KanjiDictionary
 
 

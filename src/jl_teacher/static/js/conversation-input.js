@@ -8,6 +8,7 @@ import { isTouch } from "./device.js";
 import { $, all } from "./dom.js";
 import { loadChoice, saveChoice } from "./storage.js";
 import { createVoiceBar } from "./voice-bar.js";
+import { hasVoiceInput, onVoiceSetting } from "./voice-setting.js";
 
 const MODE_KEY = "jl-teacher-input";
 const AUTO_SEND_KEY = "jl-teacher-auto-send";
@@ -17,6 +18,7 @@ let mode = "voice";  // or "text"
 let voiceBar = null;
 
 function currentState() {
+  if (!hasVoiceInput()) return "text";
   if (voiceBar.state() !== "idle") return "voice";
   if (mode === "text") return "text";
   return $("conversation-text").value.trim() ? "confirm" : "voice";
@@ -27,6 +29,7 @@ function draw() {
   for (const part of all("[data-states]", $("conversation-form"))) {
     part.hidden = !part.dataset.states.split(" ").includes(state);
   }
+  if (!hasVoiceInput()) $("use-voice").hidden = true;
 }
 
 /** Focus the main control with a mouse and keyboard, unless the user is busy elsewhere on the page. */
@@ -113,5 +116,6 @@ export function initInput(send, cancel) {
   $("use-voice").addEventListener("click", () => { setMode("voice"); focusInput(); });
   $("auto-send").checked = loadChoice(AUTO_SEND_KEY) === "on";
   $("auto-send").addEventListener("change", (event) => saveChoice(AUTO_SEND_KEY, event.target.checked ? "on" : null));
+  onVoiceSetting(draw);
   draw();
 }

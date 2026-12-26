@@ -11,7 +11,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
-<body data-limits='{{ limits | tojson }}'{% if needs_setup %} data-needs-setup{% endif %}>
+<body data-limits='{{ limits | tojson }}'
+      data-voice-input="{{ 'on' if has_voice_input else 'off' }}"{% if needs_setup %} data-needs-setup{% endif %}>
   <header class="topbar">
     <button type="button" id="drawer-toggle" class="icon-button" title="Menu" aria-label="Menu"
             aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>

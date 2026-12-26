@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 GEMINI_HOST = "generativelanguage.googleapis.com"
 COMPLETIONS_PATH = "chat/completions"
+TRANSCRIPTIONS_PATH = "audio/transcriptions"
 LOCAL_SUFFIXES = (".local", ".localhost")
 
 
@@ -28,7 +29,9 @@ def normalized_base_url(value: str) -> str:
     Raises:
         ValueError: If a key must not be sent to this address. The message is for users.
     """
-    url = value.strip().rstrip("/").removesuffix(f"/{COMPLETIONS_PATH}").rstrip("/")
+    url = value.strip().rstrip("/")
+    for path in (COMPLETIONS_PATH, TRANSCRIPTIONS_PATH):
+        url = url.removesuffix(f"/{path}").rstrip("/")
     if "{" in url or "}" in url:
         raise ValueError("Please replace the part in braces.")
     try:

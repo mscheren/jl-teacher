@@ -12,6 +12,7 @@ from jl_teacher.web.common import db, json_error, require_session, revalidated, 
 bp = Blueprint("speech", __name__, url_prefix="/api")
 
 SAMPLE_TEXT = "こんにちは。今日は何を話しましょうか。"
+SWITCHED_OFF = "Voice input is switched off in the settings."
 NO_SPEECH = "No speech was recognized. Please try again."
 
 
@@ -43,12 +44,15 @@ def get_speech(session_id: int, message_id: int) -> Response | tuple[Response, i
 @bp.post("/transcriptions")
 def post_transcription() -> Response | tuple[Response, int]:
     """Recognize speech. Form field: `audio` (recording). Returns `{"text": str}`, 422 if nothing was said."""
+    service = transcriber()
+    if service is None:
+        return json_error(409, SWITCHED_OFF)
     file = request.files.get("audio")
     if file is None:
         return json_error(400, "No recording was sent.")
     limit = settings().max_recording_bytes
     try:
-        text = transcriber().transcribe(validate_recording(file.stream.read(limit + 1), limit))
+        text = service.transcribe(validate_recording(file.stream.read(limit + 1), limit))
     except AudioError as exc:
         return json_error(400, str(exc))
     except LLMError as exc:

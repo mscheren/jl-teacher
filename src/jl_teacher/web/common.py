@@ -82,8 +82,8 @@ def synthesizer() -> SpeechSynthesizer:
     return cast(SpeechSynthesizer, current_app.extensions[SYNTHESIZER_KEY])
 
 
-def transcriber() -> Transcriber:
-    """The app's speech to text service."""
+def transcriber() -> Transcriber | None:
+    """The app's speech to text service, None if it is switched off."""
     return _runtime().transcriber
 
 

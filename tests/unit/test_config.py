@@ -33,7 +33,9 @@ def test_defaults(env_file, monkeypatch):
     assert (settings.dictionary_timeout_seconds, settings.dictionary_max_kanji) == (10, 100)
 
 
-OLD_NAMES = {"GEMINI_BASE_URL"} | {f"GEMINI_{name[4:]}" for name in ENV_EXAMPLE if name.startswith("LLM_MODEL_")}
+OLD_NAMES = {"GEMINI_API_KEY", "GEMINI_BASE_URL", "GEMINI_NATIVE_BASE_URL", "GEMINI_MODEL_TRANSCRIPTION"} | {
+    f"GEMINI_{name[4:]}" for name in ENV_EXAMPLE if name.startswith("LLM_MODEL_")
+}
 
 
 def test_env_example_contains_all_settings_with_their_defaults():
@@ -85,14 +87,14 @@ def test_missing_api_key(env_file):
         ("CHAT_HISTORY_LIMIT", "0", "positive"),
         ("REASONING_EFFORT_RECOGNITION", "extreme", "REASONING_EFFORT_RECOGNITION"),
         ("JOTOBA_BASE_URL", "jotoba.de", "JOTOBA_BASE_URL"),
-        ("GEMINI_NATIVE_BASE_URL", "", "GEMINI_NATIVE_BASE_URL"),
+        ("SPEECH_BASE_URL", "example.com", "SPEECH_BASE_URL"),
+        ("SPEECH_SERVICE", "whisper", "SPEECH_SERVICE"),
         ("LLM_BASE_URL", "generativelanguage.googleapis.com", "LLM_BASE_URL"),
         ("LLM_BASE_URL", "", "LLM_BASE_URL"),
         ("LLM_MODEL_RECOGNITION", "", "LLM_MODEL_RECOGNITION"),
         ("LLM_MODEL_CHAT", " ", "LLM_MODEL_CHAT"),
         ("LLM_MODEL_CORRECTION", "", "LLM_MODEL_CORRECTION"),
         ("LLM_MODEL_CONVERSATION", "", "LLM_MODEL_CONVERSATION"),
-        ("GEMINI_MODEL_TRANSCRIPTION", "", "GEMINI_MODEL_TRANSCRIPTION"),
         ("DB_PATH", " ", "DB_PATH"),
         ("MAX_RECORDING_MB", "0", "positive"),
         ("DICTIONARY_MAX_KANJI", "-1", "positive"),
@@ -136,6 +138,32 @@ def test_names_of_version_1_0_are_still_valid():
 
 
 @pytest.mark.parametrize(
+    ("values", "service"),
+    [
+        ({}, "gemini"),
+        ({"LLM_BASE_URL": "https://api.openai.com/v1"}, "openai"),
+        ({"LLM_BASE_URL": "https://api.anthropic.com/v1"}, "off"),
+        ({"LLM_BASE_URL": "https://api.anthropic.com/v1", "GEMINI_API_KEY": "g"}, "gemini"),
+        ({"LLM_BASE_URL": "https://api.anthropic.com/v1", "SPEECH_SERVICE": "openai"}, "openai"),
+        ({"SPEECH_SERVICE": "off"}, "off"),
+    ],
+)
+def test_speech_service(values, service):
+    assert settings_from_mapping(values).speech_service == service
+
+
+def test_values_for_speech():
+    old = {"GEMINI_NATIVE_BASE_URL": "http://localhost:1/v1", "GEMINI_MODEL_TRANSCRIPTION": "old"}
+    settings = settings_from_mapping(old)
+    assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:1/v1/", "old")
+    settings = settings_from_mapping({**old, "SPEECH_SERVICE": "openai", "SPEECH_API_KEY": "s"})
+    assert (settings.speech_base_url, settings.model_transcription) == ("https://api.openai.com/v1/", "gpt-transcribe")
+    assert settings.speech_api_key == "s"
+    settings = settings_from_mapping({**old, "SPEECH_BASE_URL": "http://localhost:2/v1", "SPEECH_MODEL": "new"})
+    assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:2/v1/", "new")
+
+
+@pytest.mark.parametrize(
     ("values", "llm_key", "speech_key"),
     [
         ({"LLM_API_KEY": "a"}, "a", "a"),
@@ -144,6 +172,8 @@ def test_names_of_version_1_0_are_still_valid():
         ({"LLM_API_KEY": "a", "LLM_BASE_URL": "https://example.com"}, "a", ""),
         ({"GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "", "g"),
         ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "a", "g"),
+        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g", "SPEECH_SERVICE": "openai"}, "a", ""),
+        ({"LLM_API_KEY": "a", "SPEECH_API_KEY": "s"}, "a", "s"),
     ],
 )
 def test_no_key_is_sent_to_another_provider(values, llm_key, speech_key):

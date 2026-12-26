@@ -14,7 +14,7 @@ from jl_teacher.secret_store import FileSecretStore, SecretStore
 from jl_teacher.services.settings import SettingsService
 from jl_teacher.settings_store import SettingsStore
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
-from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
+from jl_teacher.speech.transcription import Transcriber, create_transcriber
 from jl_teacher.web import (
     cancellation,
     chat,
@@ -47,7 +47,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         llm: Defaults to the client for the endpoint in the settings; tests pass a fake.
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
-        transcriber: Defaults to Gemini Transcribe; tests pass a fake.
+        transcriber: Defaults to the service in the settings; tests pass a fake.
         secrets: Store for the API keys from the UI. Defaults to a file next to the database.
 
     Raises:
@@ -65,7 +65,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         return Runtime(
             settings=current,
             llm=llm or OpenAICompatibleClient(llm_endpoint(current), memory=memory),
-            transcriber=transcriber or GeminiTranscriber(current),
+            transcriber=(current.speech_service != "off" and transcriber) or create_transcriber(current),
             dictionary=dictionary or JotobaClient(current),
         )
 

@@ -6,8 +6,11 @@ from typing import Any, Literal, TypedDict
 from jl_teacher.config import Settings
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import llm_key_name
-from jl_teacher.settings_merge import key_name, without_ui
-from jl_teacher.settings_store import LLMSettings, StoredSettings
+from jl_teacher.settings_merge import env_key, llm_base_url, speech_base_url, speech_without_ui, without_ui
+from jl_teacher.settings_store import LLMSettings, SpeechServiceSettings, StoredSettings
+from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, SpeechServiceId
+
+KeySource = Literal["ui", "env"] | None
 
 
 class Fallback(TypedDict):
@@ -27,10 +30,31 @@ class ProviderState(TypedDict):
     is_key_required: bool
     lists_models: bool
     notes: tuple[str, ...]
-    key_source: Literal["ui", "env"] | None
+    key_source: KeySource
     llm: dict[str, Any]  # the stored LLMSettings
     base_url: str  # applies if none is stored, empty if there is none
+    speech: SpeechChoice  # the service that is used automatically
     fallback: dict[str, dict[Literal["model", "effort"], Fallback]]  # by function
+
+
+class SpeechServiceState(TypedDict):
+    """What the UI shows for a service for speech to text."""
+
+    label: str
+    note: str
+    key_page: str
+    key_source: KeySource
+    stored: dict[str, Any]  # the SpeechServiceSettings
+    base_url: str  # applies if none is stored
+    model: Fallback
+
+
+class SpeechState(TypedDict):
+    """What the UI shows for speech to text."""
+
+    is_on: bool
+    service: SpeechChoice | None  # the stored one, None: automatically
+    services: dict[SpeechServiceId, SpeechServiceState]
 
 
 class SettingsState(TypedDict):
@@ -39,10 +63,17 @@ class SettingsState(TypedDict):
     problem: str | None  # why the stored settings are not used
     provider: ProviderId  # the one in use
     providers: dict[ProviderId, ProviderState]
+    speech: SpeechState
 
 
 def _fallback(value: str | None, default: str | None) -> Fallback:
     return {"value": value or "", "source": "default" if value == default else "env"}
+
+
+def _key_source(settings: Settings, has_key: Mapping[str, bool], base_url: str) -> KeySource:
+    if has_key.get(llm_key_name(base_url)):
+        return "ui"
+    return "env" if env_key(settings, base_url) else None
 
 
 def _provider_state(
@@ -50,12 +81,6 @@ def _provider_state(
 ) -> ProviderState:
     provider, base = PROVIDERS[name], without_ui(settings, name)
     llm = stored.providers.get(name, LLMSettings())
-    stored_key = key_name(settings, stored, name)
-    key_source: Literal["ui", "env"] | None = None
-    if has_key.get(stored_key):
-        key_source = "ui"
-    elif base.llm_api_key and stored_key == llm_key_name(base.llm_base_url):
-        key_source = "env"
     return {
         "label": provider.label,
         "template": provider.base_url,
@@ -64,9 +89,10 @@ def _provider_state(
         "is_key_required": provider.is_key_required,
         "lists_models": provider.lists_models,
         "notes": provider.notes,
-        "key_source": key_source,
+        "key_source": _key_source(settings, has_key, llm_base_url(settings, stored, name)),
         "llm": llm.model_dump(),
         "base_url": base.llm_base_url,
+        "speech": speech_without_ui(settings, name).speech_service,
         "fallback": {
             function: {
                 "model": _fallback(getattr(base, f"model_{function}"), provider.model),
@@ -77,6 +103,25 @@ def _provider_state(
             for function in llm.functions()
         },
     }
+
+
+def _speech_state(
+    settings: Settings, stored: StoredSettings, has_key: Mapping[str, bool], provider: ProviderId
+) -> SpeechState:
+    services: dict[SpeechServiceId, SpeechServiceState] = {}
+    for name, service in SPEECH_SERVICES.items():
+        base = speech_without_ui(settings, settings.llm_provider, name)
+        services[name] = {
+            "label": service.label,
+            "note": service.note,
+            "key_page": service.key_page,
+            "key_source": _key_source(settings, has_key, speech_base_url(settings, stored, name)),
+            "stored": stored.speech.services.get(name, SpeechServiceSettings()).model_dump(),
+            "base_url": base.speech_base_url,
+            "model": _fallback(base.model_transcription, service.model),
+        }
+    used = speech_without_ui(settings, provider, stored.speech.service).speech_service
+    return {"is_on": used != "off", "service": stored.speech.service, "services": services}
 
 
 def settings_state(
@@ -90,8 +135,10 @@ def settings_state(
         has_key: By the name of a key whether it is stored.
         problem: Why the stored settings cannot be used.
     """
+    provider = stored.provider or settings.llm_provider
     return {
         "problem": problem,
-        "provider": stored.provider or settings.llm_provider,
+        "provider": provider,
         "providers": {name: _provider_state(name, settings, stored, has_key) for name in PROVIDERS},
+        "speech": _speech_state(settings, stored, has_key, provider),
     }

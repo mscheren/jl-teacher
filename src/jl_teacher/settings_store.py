@@ -9,6 +9,7 @@ from pydantic_core import PydanticCustomError
 
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
+from jl_teacher.speech.services import SpeechChoice, SpeechServiceId
 from jl_teacher.urls import normalized_base_url
 
 logger = logging.getLogger(__name__)
@@ -56,12 +57,27 @@ class LLMSettings(_Section):
         return {name: value for name, value in self if isinstance(value, FunctionSettings)}
 
 
+class SpeechServiceSettings(_Section):
+    """One service for speech to text."""
+
+    base_url: BaseUrl | None = None
+    model: ModelName | None = None
+
+
+class SpeechSettings(_Section):
+    """Speech to text."""
+
+    service: SpeechChoice | None = None  # None: the one that fits the provider of the language model
+    services: dict[SpeechServiceId, SpeechServiceSettings] = {}
+
+
 class StoredSettings(_Section):
     """Content of the settings file."""
 
     version: int = FORMAT_VERSION
     provider: ProviderId | None = None  # the one in use, None: not selected in the UI
     providers: dict[ProviderId, LLMSettings] = {}
+    speech: SpeechSettings = SpeechSettings()
 
 
 class _Header(BaseModel):

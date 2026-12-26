@@ -3,7 +3,10 @@
 import * as api from "./api.js";
 import { $, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
-import { providerFields, readProvider } from "./settings-llm.js";
+import { FUNCTIONS, providerFields, readProvider } from "./settings-llm.js";
+import { readSpeech, speechFields } from "./settings-speech.js";
+import { connectionTest } from "./settings-test.js";
+import { setVoiceInput } from "./voice-setting.js";
 
 /** Show a message below the form. */
 function report(text) {
@@ -66,24 +69,34 @@ function savedText(entered, { provider, providers }) {
   return isChanged ? `Saved. The address was changed to ${used}` : "Saved.";
 }
 
-/** @param {Object} state - See SettingsState in services/settings_state.py. */
+/** Show the settings. @param {Object} state - See SettingsState in services/settings_state.py. */
 function draw(state) {
+  setVoiceInput(state.speech.is_on);
   if (state.problem) {
     $("settings-area").replaceChildren(problemNode(state.problem));
     return;
   }
-  const { providers } = state;
+  const { providers, speech } = state;
+  let form = null;
   const isOpen = $("settings-area").querySelector("details")?.open ?? false;
   const selection = select("provider", Object.entries(providers).map(([id, { label }]) => [id, label]), state.provider);
-  const read = () => ({ provider: selection.value, ...readProvider(form, providers[selection.value]) });
-  const fields = () => providerFields(providers[selection.value], read, isOpen);
+  const read = () => {
+    const provider = providers[selection.value];
+    return { provider: selection.value, ...readProvider(form, provider), ...readSpeech(form, speech, provider.speech) };
+  };
+  const fields = () => {
+    const llm = providerFields(providers[selection.value], read, isOpen);
+    const choice = form?.elements.namedItem("speech.service")?.value ?? speech.service ?? "";
+    const address = /** @type {HTMLInputElement} */ (llm.querySelector("[name='llm.base_url']"));
+    return [llm, speechFields(speech, providers[selection.value].speech, choice, address)];
+  };
   const isReady = Object.values(providers).some(({ key_source: source, llm }) => source || llm.base_url);
-  const provider = el("div", {}, [fields()]);
+  const provider = el("div", { className: "settings-provider" }, fields());
   selection.addEventListener("change", () => {
-    provider.replaceChildren(fields());
+    provider.replaceChildren(...fields());
     report("");
   });
-  const form = el("form", { className: "card settings-form", attrs: { novalidate: "" }, on: {
+  form = el("form", { className: "card settings-form", attrs: { novalidate: "" }, on: {
     submit: (event) => {
       event.preventDefault();
       const update = read();
@@ -93,6 +106,7 @@ function draw(state) {
     isReady ? null : introduction(),
     field("Provider", selection),
     provider,
+    connectionTest(provider, read, { ...FUNCTIONS, speech: "Voice input" }),
     el("div", { className: "settings-buttons" }, [
       el("button", { className: "button primary", text: "Save", attrs: { type: "submit" } }),
       el("button", { className: "button", text: "Reset", attrs: { type: "button" }, on: { click: () => reset(form) } }),

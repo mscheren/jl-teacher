@@ -3,10 +3,10 @@
 import * as api from "./api.js";
 import { el } from "./dom.js";
 import { field, select, showFieldErrors, textInput } from "./form.js";
-import { connectionTest } from "./settings-test.js";
+import { keyField } from "./settings-key.js";
 
 const SOURCES = { env: "from .env", default: "default" };
-const FUNCTIONS = {
+export const FUNCTIONS = {
   recognition: "Recognition of images",
   chat: "Questions in the chat",
   correction: "Text correction",
@@ -50,20 +50,6 @@ function addressFields({ template, placeholders, llm, base_url: fallback }) {
   };
   for (const input of inputs) input.addEventListener("input", fill);
   return [...names.map((name, index) => field(placeholders[name], inputs[index])), field("Address", address)];
-}
-
-function keyField({ key_source: source, is_key_required: isRequired, key_page: page }) {
-  const states = {
-    ui: "Stored. Enter another key to replace it.",
-    env: "Set in .env. Enter a key to use another one.",
-  };
-  const attrs = { type: "password", autocomplete: "new-password" };
-  const input = textInput("api_key", "", source ? "Key is set" : "", attrs);
-  const link = el("a", { text: "Create a key", attrs: { href: page, target: "_blank", rel: "noopener" } });
-  return el("div", {}, [
-    field("API key", input, states[source] ?? (isRequired ? "No key is set." : "No key is set. It is optional.")),
-    page && !source ? el("p", { className: "hint" }, [link]) : null,
-  ]);
 }
 
 function functionFields(name, { llm, fallback }) {
@@ -114,7 +100,7 @@ export function providerFields(state, read, isOpen) {
   root.append(
     ...state.notes.map((text) => el("p", { className: "hint", text })),
     ...addressFields(state),
-    keyField(state),
+    keyField("api_key", "API key", state),
     field("Model", modelInput("llm.model", llm.model ?? "", commonFallback(fallback)), "Used for all functions."),
     el("datalist", { attrs: { id: MODEL_LIST } }),
     ...(state.lists_models ? [modelListButton(root, read)] : []),
@@ -123,7 +109,6 @@ export function providerFields(state, read, isOpen) {
       el("p", { className: "hint", text: "A model that is set here is used instead of the one for all functions." }),
       ...Object.keys(FUNCTIONS).map((name) => functionFields(name, state)),
     ]),
-    connectionTest(root, read, FUNCTIONS),
   );
   return root;
 }

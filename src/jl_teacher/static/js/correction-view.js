@@ -11,6 +11,7 @@ import { limits } from "./limits.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
 import { createVoiceBar } from "./voice-bar.js";
+import { hasVoiceInput } from "./voice-setting.js";
 
 let app = null;  // see main.js
 let checks = null;  // requests with the text as input
@@ -37,10 +38,10 @@ function drawForm(container, text = "", error = "") {
   bar.element.hidden = true;
   voiceBar = bar;
   const composer = el("div", { className: "composer" }, [
-    el("button", {
+    hasVoiceInput() ? el("button", {
       className: "icon-button record-button", on: { click: bar.listen },
       attrs: { type: "button", title: "Speak", "aria-label": "Speak" },
-    }, [icon("mic")]),
+    }, [icon("mic")]) : null,
     input, el("button", { className: "button primary", text: "Check", attrs: { type: "submit" } }),
   ]);
   const form = el("form", { className: "text-form", on: {

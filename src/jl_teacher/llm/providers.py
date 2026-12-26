@@ -110,3 +110,9 @@ def provider_of(base_url: str) -> ProviderId:
     """The provider an address belongs to."""
     name = host(base_url)
     return next(key for key, provider in PROVIDERS.items() if re.fullmatch(provider.hosts, name))
+
+
+def provider_label(base_url: str) -> str:
+    """The name of the provider for messages, the host if it is not one of the presets."""
+    provider = provider_of(base_url)
+    return host(base_url) if provider == "other" else PROVIDERS[provider].label

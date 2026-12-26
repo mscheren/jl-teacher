@@ -24,6 +24,7 @@ def index() -> str:
     return render_template(
         "index.html",
         needs_setup=llm_endpoint(settings).headers is None and common.is_local_request(),
+        has_voice_input=common.transcriber() is not None,
         voices=VOICES,
         limits=limits,
     )

@@ -53,7 +53,7 @@ export function connectionTest(root, read, names) {
     button,
     el("p", {
       className: "hint",
-      text: "Sends 3 to 4 small requests to the provider, more if the model rejects a parameter. Nothing is saved.",
+      text: "Sends about 4 small requests to the providers, more if the model rejects a parameter. Nothing is saved.",
     }),
     status, results,
   ]);

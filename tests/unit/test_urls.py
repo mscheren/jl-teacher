@@ -9,6 +9,7 @@ from jl_teacher.urls import normalized_base_url
         (" https://example.com/v1 ", "https://example.com/v1/"),
         ("https://example.com/v1/chat/completions", "https://example.com/v1/"),
         ("https://example.com/v1/chat/completions/", "https://example.com/v1/"),
+        ("https://example.com/v1/audio/transcriptions", "https://example.com/v1/"),
         ("https://example.com", "https://example.com/"),
         ("http://localhost:11434/v1/", "http://localhost:11434/v1/"),
         ("http://127.0.0.1:1234/v1", "http://127.0.0.1:1234/v1/"),

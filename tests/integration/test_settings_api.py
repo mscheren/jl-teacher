@@ -1,5 +1,6 @@
 """Settings API: stored values, access only from the same computer, unusable files."""
 
+import io
 import json
 from dataclasses import replace
 
@@ -11,8 +12,10 @@ from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.settings_store import SettingsStore
-from jl_teacher.web.cancellation import EXTENSION_KEY, REQUEST_ID_HEADER
+from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
+from jl_teacher.web.speech import SWITCHED_OFF
+from tests.fakes import WEBM
 
 KEY = "new-key-123"
 UNSET = {"model": None, "effort": None}
@@ -38,7 +41,7 @@ def used(app):
 
 
 def _put(client, provider="gemini", **values):
-    return client.put("/api/settings", json={"provider": provider, "llm": {}, **values})
+    return client.put("/api/settings", json={"provider": provider, "llm": {}, "speech": {}, **values})
 
 
 def _gemini(state) -> dict:
@@ -140,11 +143,49 @@ def test_every_provider_keeps_its_values(client, used, folder):
     state = _put(client, "openai", api_key="o", llm={"chat": {"model": "gpt"}}).get_json()
     assert state["provider"] == "openai"
     assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("openai", "o", "gpt")
-    assert used().speech_api_key == "g"
+    assert (used().speech_service, used().speech_api_key) == ("openai", "o")
     assert _gemini(state)["llm"]["model"] == "gemini-model"
     _put(client, llm=_gemini(state)["llm"])
     assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("gemini", "g", "gemini-model")
     assert _secrets(folder) == {"llm_api_key@generativelanguage.googleapis.com": "g", "llm_api_key@api.openai.com": "o"}
+
+
+def test_speech_service_with_its_own_key(client, used, folder):
+    values = {"base_url": "https://speech.example.com/v1/audio/transcriptions", "model": "whisper"}
+    speech = {"service": "openai", "services": {"openai": values}}
+    response = _put(client, speech=speech, speech_api_key=KEY)
+    assert KEY not in response.get_data(as_text=True)
+    state = response.get_json()["speech"]
+    assert (state["is_on"], state["service"], state["services"]["openai"]["key_source"]) == (True, "openai", "ui")
+    assert (used().speech_base_url, used().model_transcription) == ("https://speech.example.com/v1/", "whisper")
+    assert (used().llm_api_key, used().speech_api_key) == ("test-key", KEY)
+    _put(client)
+    assert (used().speech_service, used().speech_api_key) == ("gemini", "test-key")
+    assert _secrets(folder) == {}
+
+
+def test_common_host_has_one_key(client, used, folder):
+    _put(client, api_key="g", speech_api_key="other")
+    assert (used().llm_api_key, used().speech_api_key) == ("g", "g")
+    assert _secrets(folder) == {"llm_api_key@generativelanguage.googleapis.com": "g"}
+
+
+def test_errors_of_the_speech_service_are_named(client):
+    speech = {"service": "openai", "services": {"openai": {"base_url": "http://example.com"}}}
+    assert list(_put(client, speech=speech).get_json()["fields"]) == ["speech.services.openai.base_url"]
+
+
+def test_voice_input_can_be_switched_off(client):
+    def is_on(address="127.0.0.1"):
+        return 'data-voice-input="on"' in client.get("/", environ_base={"REMOTE_ADDR": address}).get_data(as_text=True)
+
+    assert is_on()
+    assert _put(client, speech={"service": "off"}).get_json()["speech"]["is_on"] is False
+    assert (is_on(), is_on("192.168.1.7")) == (False, False)
+    response = client.post("/api/transcriptions", data={"audio": (io.BytesIO(WEBM), "a.webm")})
+    assert (response.status_code, response.get_json()) == (409, {"error": SWITCHED_OFF})
+    _put(client)
+    assert is_on()
 
 
 def test_new_host_needs_its_key_again(client, used, folder):
@@ -182,7 +223,7 @@ def listed(monkeypatch):
 
 
 def _models(client, provider="gemini", **values):
-    return client.post("/api/settings/models", json={"provider": provider, "llm": {}, **values})
+    return client.post("/api/settings/models", json={"provider": provider, "llm": {}, "speech": {}, **values})
 
 
 def test_models_of_values_that_are_not_saved(client, listed, used, folder):
@@ -248,7 +289,10 @@ def test_foreign_host_name_on_this_computer_has_no_access(app, client):
     app.config["TRUSTED_HOSTS"] = None  # as with --host
     assert client.get("/", headers={"Host": "example.com"}).status_code == 200
     headers = {"Host": "example.com", "Origin": "http://example.com"}
-    assert client.put("/api/settings", json={"provider": "gemini", "llm": {}}, headers=headers).status_code == 403
+    assert (
+        client.put("/api/settings", json={"provider": "gemini", "llm": {}, "speech": {}}, headers=headers).status_code
+        == 403
+    )
 
 
 def test_page_asks_for_the_setup_only_without_a_key(client, settings):
@@ -269,7 +313,9 @@ def test_connection_test_uses_values_that_are_not_saved(client, used, folder, mo
         "jl_teacher.web.settings.OpenAICompatibleClient",
         lambda endpoint, memory: OpenAICompatibleClient(endpoint, httpx2.MockTransport(handle), memory),
     )
-    response = client.post("/api/settings/test", json={"provider": "openai", "llm": {}, "api_key": KEY})
+    response = client.post(
+        "/api/settings/test", json={"provider": "openai", "llm": {}, "speech": {"service": "off"}, "api_key": KEY}
+    )
     assert response.get_json()["checks"] == [
         {
             "function": "chat",
@@ -280,20 +326,24 @@ def test_connection_test_uses_values_that_are_not_saved(client, used, folder, mo
     assert requests[0].headers["Authorization"] == f"Bearer {KEY}"
     assert used().llm_provider == "gemini"
     assert not list(folder.glob("*.json"))
-    assert list(client.post("/api/settings/test", json={"provider": "other", "llm": {}}).get_json()["fields"]) == [
+    assert list(
+        client.post("/api/settings/test", json={"provider": "other", "llm": {}, "speech": {}}).get_json()["fields"]
+    ) == [
         "llm.base_url",
         "llm.model",
     ]
 
 
-def test_cancelled_connection_test_sends_nothing_more(client, app, llm, monkeypatch):
+def test_cancelled_connection_test_sends_nothing_more(client, app, llm, transcriber, monkeypatch):
     def stream(*_args):
         app.extensions[EXTENSION_KEY].cancel("request-1")
         yield "OK"
 
     monkeypatch.setattr(llm, "stream", stream)
     monkeypatch.setattr("jl_teacher.web.settings.OpenAICompatibleClient", lambda _endpoint, memory: llm)
-    body = {"provider": "gemini", "llm": {}}
+    monkeypatch.setattr("jl_teacher.web.settings.create_transcriber", lambda _settings: transcriber)
+    body = {"provider": "gemini", "llm": {}, "speech": {}}
     checks = client.post("/api/settings/test", json=body, headers={REQUEST_ID_HEADER: "request-1"}).get_json()["checks"]
-    assert [check["status"] for check in checks] == ["error"]
+    assert [check["function"] for check in checks if check["message"] == CANCELLED] == ["chat", "speech"]
     assert not llm.calls
+    assert not transcriber.calls

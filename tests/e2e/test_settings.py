@@ -58,11 +58,11 @@ def test_page_has_an_address_and_a_title(opened: Page):
 
 
 def test_save_and_reset(opened: Page, used):
-    expect(opened.get_by_label("API key")).to_have_attribute("type", "password")
+    expect(opened.get_by_label("API key", exact=True)).to_have_attribute("type", "password")
     expect(opened.locator(FORM)).to_contain_text("Set in .env.")
     model = opened.get_by_label("Model", exact=True).first
     expect(model).to_have_attribute("placeholder", "gemini-3.5-flash-lite (default)")
-    opened.get_by_label("API key").fill("new-key")
+    opened.get_by_label("API key", exact=True).fill("new-key")
     model.fill("all")
     opened.get_by_text("Advanced").click()
     chat = opened.get_by_role("group", name="Questions in the chat")
@@ -76,7 +76,7 @@ def test_save_and_reset(opened: Page, used):
     opened.reload()
     expect(chat.get_by_label("Model")).to_have_value("other")
     expect(chat.get_by_label("Reasoning effort")).to_have_value("")
-    expect(opened.get_by_label("API key")).to_have_value("")
+    expect(opened.get_by_label("API key", exact=True)).to_have_value("")
     expect(opened.locator(FORM)).to_contain_text("Stored.")
 
     opened.once("dialog", lambda dialog: dialog.accept())
@@ -86,12 +86,12 @@ def test_save_and_reset(opened: Page, used):
 
 
 def test_error_is_shown_at_the_field(opened: Page, used):
-    opened.get_by_label("API key").fill("a b")
+    opened.get_by_label("API key", exact=True).fill("a b")
     opened.get_by_text("Advanced").click()
     opened.get_by_role("group", name="Text correction").get_by_label("Model").fill("m")
-    opened.get_by_label("API key").press("Enter")
+    opened.get_by_label("API key", exact=True).press("Enter")
     _status(opened, "The settings are not valid. Nothing was saved.")
-    key = opened.get_by_label("API key")
+    key = opened.get_by_label("API key", exact=True)
     expect(key).to_have_accessible_description(
         "Set in .env. Enter a key to use another one. This is not an API key. Please copy it again."
     )
@@ -112,14 +112,14 @@ def test_error_in_a_closed_section_opens_it(opened: Page):
 
 
 def test_providers_keep_their_values(opened: Page, used):
-    opened.get_by_label("API key").fill("gemini-key")
+    opened.get_by_label("API key", exact=True).fill("gemini-key")
     opened.get_by_role("button", name="Save").click()
     _status(opened, "Saved.")
 
     opened.get_by_label("Provider").select_option("Azure / Microsoft Foundry")
-    address = opened.get_by_label("Address")
+    address = opened.get_by_label("Address", exact=True)
     expect(address).to_have_value("https://{resource}.openai.azure.com/openai/v1/")
-    opened.get_by_label("API key").fill("azure-key")
+    opened.get_by_label("API key", exact=True).fill("azure-key")
     opened.get_by_role("button", name="Save").click()
     expect(address).to_be_focused()
     expect(address).to_have_accessible_description("Please replace the part in braces.")
@@ -144,11 +144,11 @@ def test_providers_keep_their_values(opened: Page, used):
 def test_address_can_be_corrected(opened: Page, used):
     opened.get_by_label("Provider").select_option("Other (OpenAI-compatible)")
     expect(opened.locator(FORM)).to_contain_text("It is optional.")
-    opened.get_by_label("Address").fill("http://localhost:11434/v1/chat/completions")
+    opened.get_by_label("Address", exact=True).fill("http://localhost:11434/v1/chat/completions")
     opened.get_by_label("Model", exact=True).first.fill("m")
     opened.get_by_role("button", name="Save").click()
     _status(opened, "Saved. The address was changed to http://localhost:11434/v1/")
-    expect(opened.get_by_label("Address")).to_have_value("http://localhost:11434/v1/")
+    expect(opened.get_by_label("Address", exact=True)).to_have_value("http://localhost:11434/v1/")
     assert used().llm_base_url == "http://localhost:11434/v1/"
 
 
@@ -173,16 +173,67 @@ def test_available_models_are_suggested(opened: Page, monkeypatch):
     expect(button).to_be_hidden()
 
 
+def _save(page: Page) -> None:
+    page.get_by_role("button", name="Save").click()
+    _status(page, "Saved.")
+
+
+def test_voice_input_can_be_switched_off(opened: Page):
+    service = opened.get_by_label("Service")
+    expect(service.locator("option").first).to_have_text("Automatic: Gemini Transcribe")
+    service.select_option("Off")
+    expect(opened.get_by_label("Model for voice input")).to_have_count(0)
+    _save(opened)
+    opened.locator(".feature-item", has_text="Text Correction").click()
+    expect(opened.locator("#correction-start textarea")).to_be_visible()
+    expect(opened.get_by_role("button", name="Speak")).to_have_count(0)
+    opened.locator(".feature-item", has_text="Conversation Partner").click()
+    expect(opened.locator("#conversation-text")).to_be_focused()
+    expect(opened.locator("#conversation-form .voice-button")).to_be_hidden()
+    expect(opened.locator("#use-voice")).to_be_hidden()
+
+    opened.reload()
+    expect(opened.locator("#conversation-text")).to_be_focused()
+    opened.get_by_role("link", name="Settings").click()
+    expect(service).to_have_value("off")
+    service.select_option("Automatic: Gemini Transcribe")
+    _save(opened)
+    opened.locator(".feature-item", has_text="Conversation Partner").click()
+    expect(opened.locator("#conversation-form .voice-button")).to_be_visible()
+
+
+def test_voice_input_with_another_service(opened: Page, used):
+    key = opened.get_by_label("API key for voice input")
+    expect(key).to_be_hidden()
+    expect(opened.locator(FORM)).to_contain_text("Uses the API key of the language model.")
+    opened.get_by_label("Service").select_option("OpenAI-compatible")
+    expect(opened.locator(FORM)).to_contain_text("may correct mistakes of the speaker silently")
+    key.fill("speech-key")
+    address = opened.get_by_label("Address for voice input")
+    address.fill("http://example.com")
+    opened.get_by_role("button", name="Save").click()
+    expect(address).to_be_focused()
+    address.fill("https://speech.example.com/v1")
+    opened.get_by_label("Model for voice input").fill("whisper")
+    _save(opened)
+    assert (used().speech_api_key, used().llm_api_key) == ("speech-key", "test-key")
+    assert (used().speech_base_url, used().model_transcription) == ("https://speech.example.com/v1/", "whisper")
+    opened.get_by_label("Provider").select_option("Claude API")
+    expect(opened.get_by_label("Service")).to_have_value("openai")
+    expect(opened.get_by_label("Service").locator("option").first).to_have_text("Automatic: Off")
+
+
 @pytest.fixture
-def tested(monkeypatch, llm):
-    """The connection test uses the fake client."""
+def tested(monkeypatch, llm, transcriber):
+    """The connection test uses the fake clients."""
     llm.responses[TestAnswer] = lambda: TestAnswer(answer="OK")
     monkeypatch.setattr("jl_teacher.web.settings.OpenAICompatibleClient", lambda _endpoint, memory: llm)
+    monkeypatch.setattr("jl_teacher.web.settings.create_transcriber", lambda _settings: transcriber)
     return llm
 
 
 def test_connection_test(tested, opened: Page, used):
-    opened.get_by_label("API key").fill("other-key")
+    opened.get_by_label("API key", exact=True).fill("other-key")
     opened.get_by_role("button", name="Test connection").click()
     area = opened.locator(".settings-test")
     expect(area).to_contain_text("The test found problems.")
@@ -192,9 +243,10 @@ def test_connection_test(tested, opened: Page, used):
             "OK Text correction",
             "OK Conversation partner",
             "Warning Recognition of images: The model did not read the Kanji in the test image.",
+            "OK Voice input",
         ]
     )
-    expect(opened.get_by_label("API key")).to_have_value("other-key")
+    expect(opened.get_by_label("API key", exact=True)).to_have_value("other-key")
     assert used().llm_api_key == "test-key"
     tested.responses[TestAnswer] = lambda: TestAnswer(answer=IMAGE_TEXT)
     opened.get_by_role("button", name="Test connection").click()
@@ -212,7 +264,7 @@ def test_cancel_connection_test(tested, opened: Page):
 
 
 def test_keyboard(opened: Page, used):
-    opened.get_by_label("API key").focus()
+    opened.get_by_label("API key", exact=True).focus()
     opened.keyboard.type("typed-key")
     opened.keyboard.press("Tab")
     opened.keyboard.type("typed-model")
@@ -233,7 +285,7 @@ def test_keyboard(opened: Page, used):
 def test_first_start_opens_the_settings(without_key, page: Page, app_url):
     page.goto(app_url)
     expect(page.get_by_role("link", name="Create a key")).to_be_visible()
-    page.get_by_label("API key").fill("first-key")
+    page.get_by_label("API key", exact=True).fill("first-key")
     page.get_by_role("button", name="Save").click()
     _status(page, "Saved.")
     expect(page.get_by_role("link", name="Create a key")).to_be_hidden()
