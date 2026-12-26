@@ -13,6 +13,11 @@ from jl_teacher.repository.renders import add_image
 from jl_teacher.repository.sessions import new_session_id
 
 
+def all_uids(conn: sqlite3.Connection) -> set[str]:
+    """The uids of all sessions."""
+    return {row["uid"] for row in conn.execute("SELECT uid FROM sessions")}
+
+
 def find_session(conn: sqlite3.Connection, uid: str) -> int | None:
     """The local id of a session, None if it does not exist here."""
     row = conn.execute("SELECT id FROM sessions WHERE uid = ?", (uid,)).fetchone()

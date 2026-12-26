@@ -339,6 +339,8 @@ next build, without changes in `android/`.
 | `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
+| `src/jl_teacher/services/sync*.py` | Synchronization of the sessions with a storage that several devices use |
+| `src/jl_teacher/storage/` | Cloud storages: folder of the computer |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |

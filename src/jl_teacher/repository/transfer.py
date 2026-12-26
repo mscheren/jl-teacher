@@ -89,7 +89,9 @@ def export_sessions(db_path: Path, target: Path) -> None:
     with closing(connect(db_path)) as conn:
         conn.execute("VACUUM INTO ?", (str(target),))
     with closing(sqlite3.connect(target)) as conn:
-        conn.executescript("PRAGMA secure_delete = ON; DELETE FROM sync_state; DELETE FROM sync_meta;")
+        conn.executescript(
+            "PRAGMA secure_delete = ON; DELETE FROM sync_state; DELETE FROM sync_meta; DELETE FROM sync_orphans;"
+        )
 
 
 def import_sessions(db_path: Path, file: Path) -> ImportResult:

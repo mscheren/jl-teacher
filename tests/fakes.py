@@ -318,3 +318,29 @@ class FakeShell:
 
     def old(self, name: str) -> str | None:
         return self.vault.values.get(name)
+
+
+class MemoryStorage:
+    """Cloud storage in memory. Several devices share it by using the same `files`."""
+
+    id = "memory"
+
+    def __init__(self, files: dict[str, bytes] | None = None):
+        self.files = {} if files is None else files
+
+    def list(self) -> set[str]:
+        """See CloudStorage."""
+        return set(self.files)
+
+    def read(self, name: str, max_bytes: int) -> bytes | None:
+        """See CloudStorage."""
+        data = self.files.get(name)
+        return data if data is not None and len(data) <= max_bytes else None
+
+    def write(self, name: str, data: bytes) -> None:
+        """See CloudStorage."""
+        self.files[name] = data
+
+    def delete(self, name: str) -> None:
+        """See CloudStorage."""
+        self.files.pop(name, None)

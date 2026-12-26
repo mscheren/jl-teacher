@@ -1,0 +1,27 @@
+"""What the synchronization needs from a storage."""
+
+from typing import Protocol
+
+
+class StorageError(Exception):
+    """The storage cannot be used at the moment. The message is meant for users."""
+
+
+class CloudStorage(Protocol):
+    """A flat folder of files. All methods except `id` raise a StorageError if the storage cannot be reached."""
+
+    @property
+    def id(self) -> str:
+        """Identifies the account and the folder."""
+
+    def list(self) -> set[str]:
+        """The names of all files."""
+
+    def read(self, name: str, max_bytes: int) -> bytes | None:
+        """The content of a file, None if it is missing, too large or cannot be read."""
+
+    def write(self, name: str, data: bytes) -> None:
+        """Create a file as a whole. An existing file with this name has the same content and may be kept."""
+
+    def delete(self, name: str) -> None:
+        """Delete a file. A missing one is no error."""

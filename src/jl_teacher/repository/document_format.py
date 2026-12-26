@@ -5,6 +5,7 @@ Documents come from a cloud storage and are untrusted input.
 
 import hashlib
 import json
+from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
@@ -12,7 +13,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import TIME, UID, check_correction, check_render
 
-FORMAT = 1
+FORMAT: Literal[1] = 1
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 
 Version = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
@@ -124,3 +125,16 @@ def parse_document(data: bytes) -> StoredDocument:
     except ValidationError as exc:
         fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors()[:3])
         raise DocumentError(f"The document is invalid: {fields}") from exc
+
+
+def stored(session: SessionDocument, history: Iterable[str]) -> StoredDocument:
+    """A version of a session with the ids of the versions before it."""
+    return StoredDocument(format=FORMAT, history=sorted(history), session=session)
+
+
+def version_id(parents: list[str], content_hash: str) -> str:
+    """The id of a version.
+
+    It depends on the previous versions, because a content can be repeated, for example if a name is changed back.
+    """
+    return hashlib.sha256(json.dumps([parents, content_hash]).encode()).hexdigest()[:32]
