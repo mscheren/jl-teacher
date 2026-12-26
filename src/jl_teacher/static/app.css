@@ -92,6 +92,7 @@ body.resizing { cursor: col-resize; user-select: none; }
   margin: auto 16px calc(12px + env(safe-area-inset-bottom));
 }
 .sidebar-pages .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 0.75rem; }
 .sidebar-pages [aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); }
 .session-item {
   display: flex;
@@ -163,6 +164,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .feature-card .icon { width: 36px; height: 36px; color: var(--accent-text); }
 .feature-card h2 { margin: 12px 0 8px; font-size: 1.15rem; }
 .feature-card p { margin: 0; color: var(--muted); }
+.focus-news a { color: var(--accent-text); overflow-wrap: anywhere; }
 .transfer { margin-top: 32px; }
 .transfer .button { display: inline-flex; align-items: center; margin: 4px; text-decoration: none; }
 

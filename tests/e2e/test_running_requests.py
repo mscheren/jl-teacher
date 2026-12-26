@@ -75,7 +75,7 @@ def test_question_in_another_session_during_an_answer(chat: Page, hold):
     # the first session is named in the background, the open one is not changed
     expect(chat.locator(f"{SESSION} .name")).to_have_text(["Kanji questions", "Kanji questions"])
     expect(chat.locator(".message")).to_have_text(["Second", ANSWER])
-    _open(chat, 1)
+    chat.locator(f"{SESSION}:not(.active)").click()  # a step back of the clock changes the order
     expect(chat.locator(".message")).to_have_text(["First", ANSWER])
 
 

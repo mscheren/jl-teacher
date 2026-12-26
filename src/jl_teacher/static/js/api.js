@@ -116,6 +116,11 @@ export async function getFocus(id) {
   return (await request("GET", id === null ? "/api/focus" : `/api/focus/${id}`)).json();
 }
 
+/** The latest report without its content as {report: {id, created_at, title} | null}. */
+export async function getLatestFocus() {
+  return (await request("GET", "/api/focus/latest")).json();
+}
+
 /** Create a report about the recent sessions, see CreatedPayload in web/focus.py. */
 export async function createFocus(options) {
   return (await request("POST", "/api/focus", undefined, options)).json();

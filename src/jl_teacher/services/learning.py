@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 import sqlite3
+import threading
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -26,6 +27,7 @@ MAX_LENGTH = 12_000  # characters of all sessions in the request
 MAX_SESSION_LENGTH = 3_000  # so that a long session does not displace all others
 MAX_TEXT_LENGTH = 400
 MAX_NOTIFICATION_LENGTH = 200
+CREATION_LOCK = threading.Lock()  # held until the commit, so that nothing is requested twice at the same time
 UNUSABLE = "The model returned no usable learning focus."
 
 
@@ -128,8 +130,9 @@ def _local_report(facts: Sequence[SessionFacts], options: FocusSettings) -> tupl
 
 
 def create_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -> FocusReport | None:
-    """Create a report about the recent sessions with one request to the model. The caller commits.
+    """Create a report about the recent sessions with one request to the model.
 
+    The caller holds CREATION_LOCK and commits.
     If the request fails, the app makes a simpler report itself. A later call for the same sessions replaces it.
 
     Returns:

@@ -7,6 +7,13 @@ from jl_teacher.config import ConfigError
 from jl_teacher.db import MigrationError
 
 
+@pytest.fixture(autouse=True)
+def start_reminders(monkeypatch):
+    start = MagicMock()
+    monkeypatch.setattr(cli, "start_reminders", start)
+    return start
+
+
 def test_parse_args_defaults_to_localhost():
     args = cli.parse_args([])
     assert (args.host, args.port, args.debug) == ("127.0.0.1", 5001, False)
@@ -17,6 +24,17 @@ def test_main_runs_app_with_arguments(monkeypatch):
     monkeypatch.setattr(cli, "create_app", lambda: app)
     assert cli.main(["--port", "5077", "--debug"]) == 0
     app.run.assert_called_once_with(host="127.0.0.1", port=5077, debug=True)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "is_reloader", "is_started"),
+    [([], False, True), (["--debug"], False, False), (["--debug"], True, True)],
+)
+def test_reminders_run_in_one_process(monkeypatch, start_reminders, arguments, is_reloader, is_started):
+    monkeypatch.setattr(cli, "create_app", MagicMock())
+    monkeypatch.setattr(cli, "is_running_from_reloader", lambda: is_reloader)
+    cli.main(arguments)
+    assert start_reminders.called == is_started
 
 
 @pytest.mark.parametrize(("host", "status"), [("127.0.0.1", 400), ("localhost", 400), ("192.168.1.5", 200)])

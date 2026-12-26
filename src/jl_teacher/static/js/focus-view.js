@@ -2,6 +2,7 @@
 
 import * as api from "./api.js";
 import { $, el, loadingNode, showError } from "./dom.js";
+import { initFocusHint, markSeen } from "./focus-hint.js";
 import { routeTo } from "./router.js";
 import { createRequests } from "./running.js";
 
@@ -71,6 +72,7 @@ function draw() {
   if (data?.report) nodes.push(reportNode(data.report, data.sources));
   else if (data && !isRunning) nodes.push(el("p", { text: "No learning focus yet." }));
   if (data?.reports.length > 1) nodes.push(historyNode(data));
+  if (data?.report && data.report.id === data.reports[0].id) markSeen(data.report);
   $("focus-area").replaceChildren(...nodes.filter((node) => node !== null));
 }
 
@@ -89,6 +91,9 @@ export const focusPage = {
   title: "Learning Focus",
   init() {
     $("focus-create").addEventListener("click", create);
+    initFocusHint(() => {
+      if (isOpen() && location.hash === routeTo(PAGE) && !requests.running(PAGE)) focusPage.open(null);
+    });
   },
   /** @param {number|null} id - A report, null for the latest one. */
   async open(id) {

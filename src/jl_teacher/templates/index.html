@@ -33,7 +33,8 @@
     </div>
     <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
     <nav class="sidebar-pages" aria-label="Pages">
-      <a href="#/focus" class="button" data-page-link="focus">Learning Focus</a>
+      <a href="#/focus" class="button" data-page-link="focus">Learning Focus
+        <span id="focus-badge" class="badge" hidden>New</span></a>
       <a href="#/settings" class="button" data-page-link="settings">Settings</a>
     </nav>
   </aside>
@@ -46,6 +47,7 @@
   <main class="main">
     <section id="start-page" class="start-page" hidden>
       <h1>JL Teacher</h1>
+      <p id="focus-news" class="focus-news" role="status" hidden></p>
       <div id="feature-cards" class="feature-cards"></div>
       <div class="transfer">
         <a href="{{ url_for('transfer.export_file') }}" class="button">Export sessions</a>

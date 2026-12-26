@@ -1,5 +1,7 @@
 """Settings API. Only for the browser on the same computer, because the settings decide where the API key is sent."""
 
+from datetime import UTC, datetime
+
 from flask import Blueprint, Response, abort, jsonify, request
 from pydantic import ValidationError
 
@@ -7,11 +9,20 @@ from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.models import list_models
+from jl_teacher.repository import reminders
 from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
 from jl_teacher.speech.transcription import create_transcriber
 from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
-from jl_teacher.web.common import apply_settings, capability_memory, is_local_request, json_error, settings_service
+from jl_teacher.web.common import (
+    apply_settings,
+    capability_memory,
+    db,
+    is_local_request,
+    json_error,
+    settings,
+    settings_service,
+)
 
 bp = Blueprint("settings", __name__, url_prefix="/api/settings")
 
@@ -55,7 +66,11 @@ def get_settings() -> Response:
 @bp.put("")
 def put_settings() -> Response:
     """Store the values, all or none, and use the provider. Body: SettingsUpdate. Returns the new state."""
-    settings_service().update(_update())
+    update = _update()
+    settings_service().update(update)
+    if update.reminders != settings().reminders:  # times that have already passed do not count as missed
+        reminders.restart(db(), datetime.now(UTC))
+        db().commit()
     apply_settings()
     return get_settings()
 
@@ -79,9 +94,9 @@ def discard() -> Response:
 @bp.post("/models")
 def get_models() -> Response | tuple[Response, int]:
     """`{"models": [str]}`, the models that a provider offers. Nothing is stored. Body: SettingsUpdate."""
-    settings = settings_service().draft(_update(), needs_model=False)
+    draft = settings_service().draft(_update(), needs_model=False)
     try:
-        return jsonify({"models": list_models(llm_endpoint(settings))})
+        return jsonify({"models": list_models(llm_endpoint(draft))})
     except LLMError as exc:
         return json_error(502, str(exc))
 
@@ -89,9 +104,9 @@ def get_models() -> Response | tuple[Response, int]:
 @bp.post("/test")
 def test_connection() -> Response:
     """`{"checks": [Check]}`, one per function. Nothing is stored. Body: SettingsUpdate."""
-    settings = settings_service().draft(_update())
+    draft = settings_service().draft(_update())
     memory = capability_memory()
-    client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(settings), memory=memory))
-    service = create_transcriber(settings)
+    client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(draft), memory=memory))
+    service = create_transcriber(draft)
     transcriber = CancellableTranscriber(service) if service else None
-    return jsonify({"checks": ConnectionTest(client, transcriber, memory, settings).run()})
+    return jsonify({"checks": ConnectionTest(client, transcriber, memory, draft).run()})

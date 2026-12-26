@@ -149,3 +149,34 @@ def test_phone_layout(corrected, client, page: Page, app_url):
     expect(page.locator(REPORT)).to_be_visible()
     expect(page.locator("body")).not_to_have_class("drawer-open")
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
+
+
+def test_hint_at_a_new_focus(corrected, client, page: Page, app_url, llm):
+    page.goto(app_url)
+    link, badge = page.get_by_role("link", name="Learning Focus"), page.locator("#focus-badge")
+    expect(link).to_be_visible()
+    expect(badge).to_be_hidden()
+
+    def look():
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+    client.post("/api/focus")
+    look()
+    expect(badge).to_be_visible()
+    news = page.get_by_role("link", name="Particles and past forms")
+    expect(page.locator("#focus-news")).to_have_text("New learning focus: Particles and past forms")
+    news.click()
+    expect(page.locator(REPORT)).to_be_visible()
+    expect(badge).to_be_hidden()
+    page.goto(app_url)
+    page.reload()
+    expect(page.locator("#start-page")).to_be_visible()
+    look()
+    expect(badge).to_be_hidden()
+    link.click()
+    _correct(client)
+    llm.responses[LearningFocus] = lambda: learning_focus().model_copy(update={"title": "Second focus"})
+    client.post("/api/focus")
+    look()
+    expect(page.locator(REPORT).get_by_role("heading", level=2)).to_have_text("Second focus")
+    expect(badge).to_be_hidden()

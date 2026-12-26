@@ -36,13 +36,14 @@ ACCESS_COOKIE = "jl_token"
 SESSION_NOT_FOUND = "Session not found."
 
 
-def _holder() -> RuntimeHolder:
-    return cast(RuntimeHolder, current_app.extensions[RUNTIME_KEY])
+def runtime_holder(app: Flask) -> RuntimeHolder:
+    """The runtime of an app, also for use outside of a request."""
+    return cast(RuntimeHolder, app.extensions[RUNTIME_KEY])
 
 
 def apply_settings() -> None:
     """Use the changed settings from the next request on."""
-    _holder().replace()
+    runtime_holder(current_app).replace()
 
 
 def settings_service() -> SettingsService:
@@ -58,7 +59,7 @@ def capability_memory() -> CapabilityMemory:
 def _runtime() -> Runtime:
     """The runtime from the start of the current request."""
     if "runtime" not in g:
-        g.runtime = _holder().current()
+        g.runtime = runtime_holder(current_app).current()
     return cast(Runtime, g.runtime)
 
 

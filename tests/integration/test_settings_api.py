@@ -3,6 +3,7 @@
 import io
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import httpx2
 import pytest
@@ -201,6 +202,21 @@ def test_reminders(client, used):
     assert (used().focus.days, used().focus.language, used().focus.kinds) == (14, "German", ("correction",))
     client.post("/api/settings/reset")
     assert (used().reminders.is_on, used().focus.days) == (False, 7)
+
+
+def test_passed_times_do_not_count_after_a_change_of_the_schedule(client, conn):
+    def checked_until():
+        row = conn.execute("SELECT checked_until FROM reminder_state").fetchone()
+        return row and row["checked_until"]
+
+    _put(client)
+    assert checked_until() is None
+    before = datetime.now(UTC).isoformat()
+    _put(client, reminders={"is_on": True})
+    changed = checked_until()
+    assert changed > before
+    _put(client, reminders={"is_on": True}, focus={"days": 14})
+    assert checked_until() == changed
 
 
 @pytest.mark.parametrize(

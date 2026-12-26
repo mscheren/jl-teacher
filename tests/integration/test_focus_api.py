@@ -1,5 +1,8 @@
 """Learning focus API"""
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from jl_teacher.repository.transfer import import_sessions
@@ -40,6 +43,31 @@ def test_create_and_read(client, corrected, answers):
     assert {**client.get("/api/focus").get_json(), "status": "new"} == created
     assert client.get(f"/api/focus/{report['id']}").get_json()["report"] == report
     assert client.get("/api/focus/99").status_code == 404
+
+
+def test_latest_entry(client, corrected, answers):
+    assert client.get("/api/focus/latest").get_json() == {"report": None}
+    [entry] = client.post("/api/focus").get_json()["reports"]
+    assert client.get("/api/focus/latest").get_json() == {"report": entry}
+
+
+def test_simultaneous_requests_cost_one(app, llm, corrected):
+    entered, release = threading.Event(), threading.Event()
+
+    def answer():
+        entered.set()
+        assert release.wait(10)
+        return learning_focus(corrected)
+
+    llm.responses[type(learning_focus())] = answer
+    count = len(llm.calls)
+    with ThreadPoolExecutor() as pool:
+        first = pool.submit(lambda: app.test_client().post("/api/focus").get_json())
+        assert entered.wait(10)
+        second = pool.submit(lambda: app.test_client().post("/api/focus").get_json())
+        release.set()
+        assert first.result(10)["reports"] == second.result(10)["reports"]
+    assert len(llm.calls) == count + 1
 
 
 def test_unchanged(client, llm, corrected, answers):

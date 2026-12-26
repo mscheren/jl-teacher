@@ -205,6 +205,9 @@ links to the sessions they come from.
 - **Schedule**: "Create a summary automatically" in the settings, off by default. Every run sends one request to the
   provider. The time is the local time of the device, also after a change of the time zone. With "Skip without new
   sessions" days on which nothing has changed are left out. The settings only apply to this device.
+- **On the desktop**: the summary is created while the app runs, or when it is started later on the same day. Missed
+  summaries of earlier days are left out. "New" in the sidebar and a link on the start page point to the result. There
+  are no notifications of the operating system.
 
 ## Gemini Quotas and Terms
 
@@ -321,8 +324,9 @@ next build, without changes in `android/`.
 | `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py`, `shell.py` | Entry point for the Android app, functions of Android that Python uses |
+| `src/jl_teacher/reminder_thread.py` | Creates the learning focus on the desktop according to the schedule |
 | `src/jl_teacher/db.py`, `migrations/` | SQLite connection, versions of the database structure |
-| `src/jl_teacher/repository/` | Data access for sessions and their content, and for the learning focus |
+| `src/jl_teacher/repository/` | Data access for sessions and their content, the learning focus and its schedule |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
 | `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
@@ -333,7 +337,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
-| `src/jl_teacher/static/js/focus-view.js` | Page of the learning focus |
+| `src/jl_teacher/static/js/focus-view.js`, `focus-hint.js` | Page of the learning focus, hint at a new one |
 | `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |

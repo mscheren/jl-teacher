@@ -41,7 +41,7 @@ class FocusReport(NewReport):
 
 
 class ReportEntry(TypedDict):
-    """A report in the history."""
+    """A report without its content."""
 
     id: int
     created_at: str
@@ -68,6 +68,12 @@ def list_reports(conn: sqlite3.Connection) -> list[ReportEntry]:
 def latest_report(conn: sqlite3.Connection) -> FocusReport | None:
     """The newest report, or None if there is none."""
     return _report(conn.execute("SELECT * FROM focus_reports ORDER BY id DESC LIMIT 1").fetchone())
+
+
+def latest_entry(conn: sqlite3.Connection) -> ReportEntry | None:
+    """The newest report without its content, or None if there is none."""
+    row = conn.execute("SELECT id, created_at, title FROM focus_reports ORDER BY id DESC LIMIT 1").fetchone()
+    return cast(ReportEntry, dict(row)) if row else None
 
 
 def save_report(conn: sqlite3.Connection, report: NewReport, report_id: int | None = None) -> int:

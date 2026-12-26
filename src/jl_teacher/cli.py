@@ -4,10 +4,13 @@ import argparse
 import logging
 import sys
 
+from werkzeug.serving import is_running_from_reloader
+
 from jl_teacher import create_app
 from jl_teacher.config import ConfigError
 from jl_teacher.db import MigrationError
-from jl_teacher.web.common import LOCAL_HOSTS
+from jl_teacher.reminder_thread import start_reminders
+from jl_teacher.web.common import LOCAL_HOSTS, runtime_holder
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.host not in LOCAL_HOSTS:
         app.config["TRUSTED_HOSTS"] = None  # other devices use the name or address of this computer
+    if not args.debug or is_running_from_reloader():  # with --debug, this process only starts another one
+        start_reminders(runtime_holder(app))
     app.run(host=args.host, port=args.port, debug=args.debug)
     return 0
 
