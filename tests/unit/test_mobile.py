@@ -57,7 +57,8 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
     url = f"http://127.0.0.1:{info['port']}"
     with httpx2.Client(base_url=url, cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
         assert "data-needs-setup" in client.get("/").text
-        state = client.put("/api/settings", json={"llm": {"model": "m"}, "api_key": "new-key"}).json()
+        body = {"provider": "gemini", "llm": {"model": "m"}, "api_key": "new-key"}
+        state = client.put("/api/settings", json=body).json()["providers"]["gemini"]
         assert (state["key_source"], state["llm"]["model"]) == ("ui", "m")
         assert "data-needs-setup" not in client.get("/").text
     assert list(shell.vault.values.values()) == ["new-key"]
@@ -70,7 +71,10 @@ def test_settings_of_version_1_0_are_used(start, shell):
     info = start()
     cookies = {ACCESS_COOKIE: str(info["token"])}
     with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
-        assert client.get(f"http://127.0.0.1:{info['port']}/api/settings").json()["key_source"] == "ui"
+        assert (
+            client.get(f"http://127.0.0.1:{info['port']}/api/settings").json()["providers"]["gemini"]["key_source"]
+            == "ui"
+        )
 
 
 def test_start_twice_returns_the_running_server(start):

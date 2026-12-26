@@ -1,10 +1,45 @@
 """Helpers for the addresses of services."""
 
+import ipaddress
 from urllib.parse import urlsplit
 
 GEMINI_HOST = "generativelanguage.googleapis.com"
+COMPLETIONS_PATH = "chat/completions"
+LOCAL_SUFFIXES = (".local", ".localhost")
 
 
 def host(url: str) -> str:
     """The host of an address with its port, for example `localhost:8080`. API keys are bound to it."""
     return urlsplit(url).netloc.lower()
+
+
+def is_private(name: str) -> bool:
+    """True for a host name or IP address of this computer or of the local network."""
+    try:
+        address = ipaddress.ip_address(name)
+    except ValueError:
+        return "." not in name or name.endswith(LOCAL_SUFFIXES)
+    return address.is_private and not address.is_unspecified
+
+
+def normalized_base_url(value: str) -> str:
+    """Check the address of an API that a user entered, and remove the path of a function from its end.
+
+    Raises:
+        ValueError: If a key must not be sent to this address. The message is for users.
+    """
+    url = value.strip().rstrip("/").removesuffix(f"/{COMPLETIONS_PATH}").rstrip("/")
+    if "{" in url or "}" in url:
+        raise ValueError("Please replace the part in braces.")
+    try:
+        parts = urlsplit(url)
+        name, _ = parts.hostname, parts.port  # reading the port checks it
+    except ValueError:
+        name = None
+    if not name or parts.scheme not in ("https", "http") or any(char.isspace() for char in url):
+        raise ValueError("Please enter an address that starts with https://.")
+    if parts.username is not None or parts.query or parts.fragment:
+        raise ValueError("Please enter the address without a user name, ? and #.")
+    if parts.scheme == "http" and not is_private(name):
+        raise ValueError("http:// is only possible in the local network, because the key is not encrypted.")
+    return f"{url}/"

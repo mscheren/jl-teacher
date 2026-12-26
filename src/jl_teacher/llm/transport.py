@@ -1,4 +1,4 @@
-"""HTTP access to the API of a provider with retries, shared by the chat models and the transcription.
+"""HTTP access to the API of a provider with retries, shared by everything that uses a model.
 
 Plain HTTP instead of the OpenAI SDK, because the SDK needs a compiled package (jiter) without Android wheels.
 """
@@ -15,7 +15,6 @@ from jl_teacher.llm.errors import LLMError, QuotaError
 
 logger = logging.getLogger(__name__)
 
-TIME_LIMIT_SECONDS = 60.0  # for a request with its retries. The time to upload the body is not limited.
 CONNECT_SECONDS = 10.0
 STREAM_PAUSE_SECONDS = 30.0  # a streamed answer may always pause this long, even close to the time limit
 # 429 and 5xx are retried with exponential back-off, for example Gemini reports overload as 503
@@ -36,7 +35,7 @@ class Endpoint:
     label: str  # name of the provider in messages
     base_url: str
     headers: dict[str, str] | None = field(repr=False)
-    time_limit: float = TIME_LIMIT_SECONDS
+    time_limit: float = 60.0  # seconds for a request with its retries, without the upload of the body
 
 
 def no_answer(label: str) -> str:
@@ -55,7 +54,7 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
     Args:
         label: Name of the provider.
         status: HTTP status, None if there was no HTTP error status.
-        model: The requested model.
+        model: The requested model, empty if the request is not for a model.
         body: The response. It is only evaluated, never part of the message.
     """
     if status == 429:
@@ -68,6 +67,8 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
         message = blocked(label)
     elif status == 403:
         message = f"The {label} API key has no access. Please check the key and its permissions."
+    elif status == 404 and not model:
+        message = f"The {label} API does not offer this function. Please check the address in the settings."
     elif status == 404:
         message = f'The {label} model "{model}" is not available. Please check the model in the settings.'
     elif status is not None and status >= 500:
@@ -95,6 +96,11 @@ def _retry_delay(attempt: int, response: httpx2.Response | None) -> float:
     return delay * random.uniform(0.75, 1.0)  # noqa: S311  # nosec B311
 
 
+def _timeout(deadline: float) -> httpx2.Timeout:
+    remaining = max(deadline - time.monotonic(), 1.0)
+    return httpx2.Timeout(remaining, connect=min(CONNECT_SECONDS, remaining))
+
+
 def _is_retryable(response: httpx2.Response | None) -> bool:
     if response is None:
         return True
@@ -104,7 +110,7 @@ def _is_retryable(response: httpx2.Response | None) -> bool:
 
 
 class ApiTransport:
-    """POST requests to an endpoint."""
+    """Requests to an endpoint."""
 
     def __init__(self, endpoint: Endpoint, transport: httpx2.BaseTransport | None = None):
         self._endpoint = endpoint
@@ -115,11 +121,8 @@ class ApiTransport:
         """Name of the provider."""
         return self._endpoint.label
 
-    def _send(self, path: str, payload: dict[str, Any], stream: bool, deadline: float) -> httpx2.Response:
+    def _send(self, request: httpx2.Request, stream: bool, deadline: float) -> httpx2.Response:
         """One attempt until the deadline. The body of an error response is read."""
-        remaining = max(deadline - time.monotonic(), 1.0)
-        timeout = httpx2.Timeout(remaining, connect=min(CONNECT_SECONDS, remaining))
-        request = self._client.build_request("POST", path, json=payload, timeout=timeout)
         response = self._client.send(request, stream=stream)
         if response.is_success:
             # the client reads this value when it starts to read the body
@@ -131,27 +134,32 @@ class ApiTransport:
             response.close()
         return response
 
-    def post(self, path: str, payload: dict[str, Any], stream: bool = False) -> httpx2.Response:
-        """POST with retries within the time limit. Fails at once if the server asks for a wait beyond it.
+    def request(
+        self, method: str, path: str, payload: dict[str, Any] | None = None, stream: bool = False
+    ) -> httpx2.Response:
+        """Send a request with retries within the time limit. Fails at once if the server asks for a wait beyond it.
 
         Returns a successful response (body unread if `stream`) or raises LLMError.
 
         Args:
+            method: HTTP method.
             path: Path below the base URL.
-            payload: JSON body with the key `model`.
+            payload: JSON body, with the key `model` if the request is for a model.
             stream: Leave the body unread. The caller closes the response.
         """
         if self._endpoint.headers is None:
             raise LLMError(NO_API_KEY)
+        model = payload["model"] if payload else ""
         deadline = time.monotonic() + self._endpoint.time_limit
         for attempt in range(MAX_RETRIES + 1):
             response: httpx2.Response | None = None
             try:
-                response = self._send(path, payload, stream, deadline)
+                request = self._client.build_request(method, path, json=payload, timeout=_timeout(deadline))
+                response = self._send(request, stream, deadline)
                 if response.is_success:
                     return response
                 failure = f"HTTP {response.status_code}: {response.text[:LOGGED_BODY_CHARS]}"
-                error = status_error(self.label, response.status_code, payload["model"], response.text)
+                error = status_error(self.label, response.status_code, model, response.text)
             except httpx2.HTTPError as exc:
                 failure = f"{type(exc).__name__}: {exc}"
                 error = connection_error(self.label, exc)
@@ -160,5 +168,5 @@ class ApiTransport:
                 break
             logger.warning("%s request failed (%s), retrying in %.1f s", self.label, failure, delay)
             time.sleep(delay)
-        logger.error("%s request failed (model %s): %s", self.label, payload["model"], failure)
+        logger.error("%s request failed (model %s): %s", self.label, model or "-", failure)
         raise error

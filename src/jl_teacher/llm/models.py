@@ -1,0 +1,33 @@
+"""The models that a provider offers."""
+
+import logging
+
+import httpx2
+from pydantic import BaseModel, ValidationError
+
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.transport import ApiTransport, Endpoint
+
+logger = logging.getLogger(__name__)
+
+MODELS_PATH = "models"
+GEMINI_PREFIX = "models/"  # Gemini lists its models with this prefix and accepts them without it
+
+
+class _Model(BaseModel):
+    id: str
+
+
+class _Models(BaseModel):
+    data: list[_Model]
+
+
+def list_models(endpoint: Endpoint, transport: httpx2.BaseTransport | None = None) -> list[str]:
+    """The ids of all models in alphabetical order, also of those that do not fit the app. Raises LLMError."""
+    response = ApiTransport(endpoint, transport).request("GET", MODELS_PATH)
+    try:
+        models = _Models.model_validate_json(response.content).data
+    except ValidationError as exc:
+        logger.error("%s returned no usable list of models: %s", endpoint.label, exc)
+        raise LLMError(f"The {endpoint.label} API returned no usable list of models.") from exc
+    return sorted({model.id.removeprefix(GEMINI_PREFIX) for model in models})

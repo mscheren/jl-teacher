@@ -9,14 +9,14 @@ from pydantic import BaseModel, ValidationError
 
 from jl_teacher.config import Settings
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.transport import ApiTransport, Endpoint, blocked, connection_error, status_error
-from jl_teacher.urls import GEMINI_HOST, host
+from jl_teacher.urls import COMPLETIONS_PATH, host
 
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T", bound=BaseModel)
 
-COMPLETIONS_PATH = "chat/completions"
 STREAM_END = "[DONE]"
 REFUSED = "The model refused to answer. Please change the input."
 CUT_OFF = "The answer is too long for the model and was cut off. Please try again or shorten the input."
@@ -63,10 +63,9 @@ def _payload(model: str, messages: list[dict[str, Any]], effort: str | None, **e
 
 def llm_endpoint(settings: Settings) -> Endpoint:
     """The endpoint for the language model."""
-    name = host(settings.llm_base_url)
-    key = settings.llm_api_key
-    headers = {"Authorization": f"Bearer {key}"} if key else None
-    return Endpoint("Gemini" if name == GEMINI_HOST else name, settings.llm_base_url, headers)
+    provider = PROVIDERS[settings.llm_provider]
+    label = host(settings.llm_base_url) if settings.llm_provider == "other" else provider.label
+    return Endpoint(label, settings.llm_base_url, provider.headers(settings.llm_api_key), provider.time_limit)
 
 
 class OpenAICompatibleClient:
@@ -96,7 +95,7 @@ class OpenAICompatibleClient:
         json_schema = {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()}
         response_format = {"type": "json_schema", "json_schema": json_schema}
         payload = _payload(model, messages, effort, temperature=temperature, response_format=response_format)
-        response = self._transport.post(COMPLETIONS_PATH, payload)
+        response = self._transport.request("POST", COMPLETIONS_PATH, payload)
         try:
             choice = _Completion.model_validate_json(response.content).first
             self._check(choice, model)
@@ -107,7 +106,9 @@ class OpenAICompatibleClient:
 
     def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
         """Streamed answer text. Raises LLMError on API failures (also mid-stream)."""
-        response = self._transport.post(COMPLETIONS_PATH, _payload(model, messages, effort, stream=True), stream=True)
+        response = self._transport.request(
+            "POST", COMPLETIONS_PATH, _payload(model, messages, effort, stream=True), stream=True
+        )
         try:
             for event in httpx2.EventSource(response):
                 if event.data == STREAM_END:

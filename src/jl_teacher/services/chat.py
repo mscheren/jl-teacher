@@ -12,6 +12,7 @@ from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.correction import QUESTION_SYSTEM
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER, CHAT_SYSTEM
+from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import corrections, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.messages import Message
@@ -19,7 +20,6 @@ from jl_teacher.repository.sessions import Kind
 
 RENDER_IMAGE_LABEL = "[Analysed image]"
 OMITTED_IMAGE_LABEL = "[An image that is no longer attached]"
-MAX_IMAGE_BYTES = 14_000_000  # Gemini accepts requests up to 20 MB and Base64 adds a third to the images
 LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
 
 
@@ -28,11 +28,11 @@ def _image_part(image: ImageData) -> dict[str, Any]:
 
 
 def _images_to_send(
-    conn: sqlite3.Connection, session_id: int, analysed_id: int | None, history: list[Message]
+    conn: sqlite3.Connection, session_id: int, analysed_id: int | None, history: list[Message], max_bytes: int
 ) -> dict[int, ImageData]:
     """The images for a request by id: the analysed one, those of the latest message and older ones up to the limit.
 
-    Older images are added from the newest message to the oldest until one exceeds `MAX_IMAGE_BYTES`.
+    Older images are added from the newest message to the oldest until one exceeds `max_bytes`.
     """
     latest = [image_id for message in history[-1:] for image_id in message["image_ids"]]
     older = [image_id for message in reversed(history[:-1]) for image_id in message["image_ids"]]
@@ -44,7 +44,7 @@ def _images_to_send(
         if image is None:
             continue
         size += len(image.data)
-        if index >= len(always) and size > MAX_IMAGE_BYTES:
+        if index >= len(always) and size > max_bytes:
             break
         images[image_id] = image
     return images
@@ -69,7 +69,8 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
     result: list[dict[str, Any]] = [{"role": "system", "content": CHAT_SYSTEM.format(recognition=recognition)}]
     history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
-    images = _images_to_send(conn, session_id, render["image_id"] if render else None, history)
+    max_bytes = PROVIDERS[settings.llm_provider].max_image_bytes
+    images = _images_to_send(conn, session_id, render["image_id"] if render else None, history, max_bytes)
     for index, message in enumerate(history):
         if message["role"] == "assistant":
             result.append({"role": "assistant", "content": message["content"]})

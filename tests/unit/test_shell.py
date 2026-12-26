@@ -18,7 +18,7 @@ def store(tmp_path) -> SettingsStore:
 
 def _take_over(shell: FakeShell, store: SettingsStore) -> LLMSettings | None:
     take_over_settings(shell, store, ShellSecretStore(shell.vault))
-    return store.load().llm
+    return store.load().providers.get("gemini")
 
 
 @pytest.mark.parametrize(
@@ -45,7 +45,7 @@ def test_nothing_to_move(store):
 
 def test_newer_values_are_kept(store):
     """The deletion of the old values failed at the last start, then the user changed the settings."""
-    store.save(StoredSettings(llm=LLMSettings(model="new")))
+    store.save(StoredSettings(providers={"gemini": LLMSettings(model="new")}))
     shell = FakeShell(api_key="old-key", model="old")
     shell.vault.values[KEY_NAME] = "new-key"
     assert _take_over(shell, store) == LLMSettings(model="new")

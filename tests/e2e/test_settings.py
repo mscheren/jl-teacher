@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher import create_app
+from jl_teacher.llm.errors import LLMError
 from jl_teacher.web.common import RUNTIME_KEY
 
 pytestmark = pytest.mark.e2e
@@ -107,11 +108,75 @@ def test_error_in_a_closed_section_opens_it(opened: Page):
     expect(model).to_be_focused()
 
 
+def test_providers_keep_their_values(opened: Page, used):
+    opened.get_by_label("API key").fill("gemini-key")
+    opened.get_by_role("button", name="Save").click()
+    _status(opened, "Saved.")
+
+    opened.get_by_label("Provider").select_option("Azure / Microsoft Foundry")
+    address = opened.get_by_label("Address")
+    expect(address).to_have_value("https://{resource}.openai.azure.com/openai/v1/")
+    opened.get_by_label("API key").fill("azure-key")
+    opened.get_by_role("button", name="Save").click()
+    expect(address).to_be_focused()
+    expect(address).to_have_accessible_description("Please replace the part in braces.")
+    opened.get_by_label("Name of the Azure resource").fill("example")
+    expect(address).to_have_value("https://example.openai.azure.com/openai/v1/")
+    opened.get_by_role("button", name="Save").click()
+    expect(opened.get_by_label("Model", exact=True).first).to_be_focused()
+    opened.get_by_label("Model", exact=True).first.fill("deployment")
+    opened.get_by_role("button", name="Save").click()
+    _status(opened, "Saved.")
+    assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("azure", "azure-key", "deployment")
+
+    opened.reload()
+    expect(opened.get_by_label("Name of the Azure resource")).to_have_value("example")
+    opened.get_by_label("Provider").select_option("Google Gemini")
+    expect(opened.locator(FORM)).to_contain_text("Stored.")
+    opened.get_by_role("button", name="Save").click()
+    _status(opened, "Saved.")
+    assert (used().llm_provider, used().llm_api_key) == ("gemini", "gemini-key")
+
+
+def test_address_can_be_corrected(opened: Page, used):
+    opened.get_by_label("Provider").select_option("Other (OpenAI-compatible)")
+    expect(opened.locator(FORM)).to_contain_text("It is optional.")
+    opened.get_by_label("Address").fill("http://localhost:11434/v1/chat/completions")
+    opened.get_by_label("Model", exact=True).first.fill("m")
+    opened.get_by_role("button", name="Save").click()
+    _status(opened, "Saved. The address was changed to http://localhost:11434/v1/")
+    expect(opened.get_by_label("Address")).to_have_value("http://localhost:11434/v1/")
+    assert used().llm_base_url == "http://localhost:11434/v1/"
+
+
+def test_available_models_are_suggested(opened: Page, monkeypatch):
+    results = [LLMError("The API key is not valid."), ["model-a", "model-b"]]
+
+    def list_models(_endpoint):
+        result = results.pop(0)
+        if isinstance(result, LLMError):
+            raise result
+        return result
+
+    monkeypatch.setattr("jl_teacher.web.settings.list_models", list_models)
+    button = opened.get_by_role("button", name="Load available models")
+    button.click()
+    expect(opened.locator(".settings-models")).to_contain_text("The API key is not valid.")
+    button.click()
+    expect(opened.locator(".settings-models")).to_contain_text("2 models.")
+    expect(opened.locator("#model-list option")).to_have_count(2)
+    expect(opened.get_by_label("Model", exact=True).first).to_have_attribute("list", "model-list")
+    opened.get_by_label("Provider").select_option("Claude API")
+    expect(button).to_be_hidden()
+
+
 def test_keyboard(opened: Page, used):
     opened.get_by_label("API key").focus()
     opened.keyboard.type("typed-key")
     opened.keyboard.press("Tab")
     opened.keyboard.type("typed-model")
+    opened.keyboard.press("Tab")
+    expect(opened.get_by_role("button", name="Load available models")).to_be_focused()
     opened.keyboard.press("Tab")
     opened.keyboard.press("Enter")  # opens the section
     opened.keyboard.press("Tab")
@@ -126,11 +191,11 @@ def test_keyboard(opened: Page, used):
 
 def test_first_start_opens_the_settings(without_key, page: Page, app_url):
     page.goto(app_url)
-    expect(page.get_by_role("link", name="Google AI Studio")).to_be_visible()
+    expect(page.get_by_role("link", name="Create a key")).to_be_visible()
     page.get_by_label("API key").fill("first-key")
     page.get_by_role("button", name="Save").click()
     _status(page, "Saved.")
-    expect(page.get_by_role("link", name="Google AI Studio")).to_be_hidden()
+    expect(page.get_by_role("link", name="Create a key")).to_be_hidden()
     page.goto(app_url)
     expect(page.locator("#start-page")).to_be_visible()
 

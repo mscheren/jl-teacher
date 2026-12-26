@@ -77,11 +77,22 @@ export async function getSettings() {
 }
 
 /**
- * Store settings, all or none. On invalid values the error has the messages by field name in `cause`.
- * @param {{llm: Object|null, api_key: string|null}} update - See SettingsUpdate in services/settings.py.
+ * Store the settings of a provider, all or none, and use it. On invalid values the error has the messages by field
+ * name in `cause`.
+ * @param {{provider: string, llm: Object, api_key: string|null}} update - See SettingsUpdate in services/settings.py.
  */
 export async function saveSettings(update) {
   return (await request("PUT", "/api/settings", update)).json();
+}
+
+/** Remove the settings and the keys of all providers. */
+export async function resetSettings() {
+  return (await request("POST", "/api/settings/reset")).json();
+}
+
+/** The models that a provider offers. Errors and the parameter as in `saveSettings`. */
+export async function listModels(update) {
+  return (await (await request("POST", "/api/settings/models", update)).json()).models;
 }
 
 /** Give up stored settings that cannot be read. */

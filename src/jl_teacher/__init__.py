@@ -47,7 +47,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         dictionary: Defaults to the Jotoba client; tests pass a fake.
         synthesizer: Defaults to Edge TTS; tests pass a fake.
         transcriber: Defaults to Gemini Transcribe; tests pass a fake.
-        secrets: Store for the API key from the UI. Defaults to a file next to the database.
+        secrets: Store for the API keys from the UI. Defaults to a file next to the database.
 
     Raises:
         ConfigError: If the settings are invalid.

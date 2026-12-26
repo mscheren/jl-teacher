@@ -2,19 +2,32 @@
 
 import logging
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints, TypeAdapter, ValidationError
+from pydantic_core import PydanticCustomError
 
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
+from jl_teacher.llm.providers import ProviderId
+from jl_teacher.urls import normalized_base_url
 
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 1  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 2  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+def _check_url(value: str) -> str:
+    try:
+        return normalized_base_url(value)
+    except ValueError as exc:
+        raise PydanticCustomError("base_url", "{reason}", {"reason": str(exc)}) from exc
+
+
+BaseUrl = Annotated[str, StringConstraints(max_length=500), AfterValidator(_check_url)]
 
 
 class _Section(BaseModel):
@@ -29,8 +42,9 @@ class FunctionSettings(_Section):
 
 
 class LLMSettings(_Section):
-    """The language model. A model of a function takes precedence over the one for all functions."""
+    """One provider. A model of a function takes precedence over the one for all functions."""
 
+    base_url: BaseUrl | None = None
     model: ModelName | None = None
     recognition: FunctionSettings = FunctionSettings()
     chat: FunctionSettings = FunctionSettings()
@@ -43,14 +57,26 @@ class LLMSettings(_Section):
 
 
 class StoredSettings(_Section):
-    """Content of the settings file. A missing section was never saved."""
+    """Content of the settings file."""
 
     version: int = FORMAT_VERSION
-    llm: LLMSettings | None = None
+    provider: ProviderId | None = None  # the one in use, None: not selected in the UI
+    providers: dict[ProviderId, LLMSettings] = {}
 
 
 class _Header(BaseModel):
     version: int
+
+
+_CONTENT = TypeAdapter(dict[str, Any])
+
+
+def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
+    """The content in the present format. Version 1 had one section `llm` for Gemini."""
+    if version == 1:
+        llm = content.get("llm")
+        return {"providers": {} if llm is None else {"gemini": llm}}
+    return content
 
 
 class SettingsStore:
@@ -69,9 +95,11 @@ class SettingsStore:
         if content is None:
             return StoredSettings()
         try:
-            if _Header.model_validate_json(content).version > FORMAT_VERSION:
+            values = _CONTENT.validate_json(content)
+            version = _Header.model_validate(values).version
+            if version > FORMAT_VERSION:
                 raise StoreError(f"The settings in {self.path} are from a newer version of the app.")
-            return StoredSettings.model_validate_json(content)
+            return StoredSettings.model_validate(_upgraded(values, version))
         except ValidationError as exc:
             logger.error("Invalid settings in %s: %s", self.path, exc)
             raise StoreError(f"The settings in {self.path} are damaged.") from exc

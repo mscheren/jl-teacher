@@ -11,8 +11,9 @@ Local Flask web app for learning Japanese. The same app also runs standalone on 
 
 ## Setup
 
-Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) (installs Python 3.12 if it is missing), a
-Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) and internet access.
+Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) (installs Python 3.12 if it is missing), an
+API key of a [provider](#providers) for language models and internet access. The default is Google Gemini, which has a
+free quota ([create a key](https://aistudio.google.com/apikey)).
 
 ```bash
 uv sync
@@ -44,19 +45,38 @@ then lost.
 
 ## Settings
 
-"Settings" in the sidebar contains the API key, the models and the reasoning effort. Changes apply at once.
+"Settings" in the sidebar contains the provider, its address and API key, the models and the reasoning effort. Changes
+apply at once.
 
 - **Order**: a value from this page takes precedence over `.env`, and `.env` over the default. An empty field uses the
-  value that is shown in grey. "Reset" removes the key and all values that were entered on this page.
-- **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the key in plain
+  value that is shown in grey. Every provider keeps its own values. Values from `.env` only apply to the provider that
+  `LLM_BASE_URL` belongs to. "Reset" removes the keys and values of all providers that were entered on this page.
+- **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the keys in plain
   text and can only be read by your user account. On Windows the permissions of the folder apply instead. Neither file
   is part of the export.
-- **Key and address**: the key is only used for the host for which it was entered. If `LLM_BASE_URL` changes to
-  another host, the key has to be entered again.
-- **Android**: the key is encrypted with the Android Keystore instead of being stored in `secrets.json`.
+- **Key and address**: a key is only used for the host for which it was entered. After a change of the host the key has
+  to be entered again. Addresses with `http://` are only possible in the local network.
+- **Android**: the keys are encrypted with the Android Keystore instead of being stored in `secrets.json`.
 - **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
 - **Damaged file**: the app then uses `.env` and the defaults, and the page shows the reason. "Start with empty
   settings" renames the file to `<name>.bak`.
+
+### Providers
+
+The app uses the OpenAI-compatible interface (Chat Completions) of the providers. The selection fills in the address
+and a default model, and both can be changed. Only Gemini is tested with the real service.
+
+| Provider | Notes |
+| --- | --- |
+| Google Gemini | Free quota, see [Gemini Quotas and Terms](#gemini-quotas-and-terms) |
+| OpenAI | |
+| Azure / Microsoft Foundry | The model is the name of your deployment |
+| Amazon Bedrock | Only models with Chat Completions, not Claude and Nova. Requests can take up to 150 seconds |
+| Claude API | Anthropic intends this interface for tests and comparisons. The reasoning effort is ignored |
+| Other | Every service with this interface, for example OpenRouter, Mistral, Groq, Ollama or LM Studio |
+
+The model has to support images for the Kanji Renderer. Voice input always uses Gemini and needs a Gemini key. If
+another provider is selected, the app uses the key that is stored for Gemini or `GEMINI_API_KEY`.
 
 ## Usage
 
@@ -256,8 +276,8 @@ next build, without changes in `android/`.
 
 | Path | Purpose |
 | --- | --- |
-| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup, combined with the ones from the UI |
-| `src/jl_teacher/settings_store.py`, `secret_store.py` | Files with the settings and the API key from the UI |
+| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup. `settings_merge.py` adds the ones from the UI |
+| `src/jl_teacher/settings_store.py`, `secret_store.py` | Files with the settings and the API keys from the UI |
 | `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |
 | `src/jl_teacher/mobile.py`, `shell.py` | Entry point for the Android app, functions of Android that Python uses |

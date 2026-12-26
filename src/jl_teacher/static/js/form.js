@@ -5,7 +5,9 @@ import { all, el } from "./dom.js";
 /** A single-line input. `attrs` can replace the type. */
 export function textInput(name, value, placeholder = "", attrs = {}) {
   const input = el("input", {
-    attrs: { type: "text", name, placeholder, autocomplete: "off", autocapitalize: "off", spellcheck: "false", ...attrs },
+    attrs: {
+      type: "text", name, placeholder, autocomplete: "off", autocapitalize: "off", spellcheck: "false", ...attrs,
+    },
   });
   input.value = value;
   return input;
@@ -18,7 +20,8 @@ export function textInput(name, value, placeholder = "", attrs = {}) {
  * @param {string} value - The selected one.
  */
 export function select(name, options, value) {
-  const node = el("select", { attrs: { name } }, options.map(([key, text]) => el("option", { text, attrs: { value: key } })));
+  const nodes = options.map(([key, text]) => el("option", { text, attrs: { value: key } }));
+  const node = el("select", { attrs: { name } }, nodes);
   node.value = value;
   return node;
 }

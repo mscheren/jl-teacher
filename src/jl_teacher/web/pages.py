@@ -2,6 +2,7 @@
 
 from flask import Blueprint, current_app, render_template
 
+from jl_teacher.llm.client import llm_endpoint
 from jl_teacher.repository.sessions import MAX_NAME_LENGTH
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web import chat, common, conversation, correction
@@ -22,7 +23,7 @@ def index() -> str:
     settings = common.settings()
     return render_template(
         "index.html",
-        needs_setup=not settings.llm_api_key and common.is_local_request(),
+        needs_setup=llm_endpoint(settings).headers is None and common.is_local_request(),
         voices=VOICES,
         limits=limits,
     )

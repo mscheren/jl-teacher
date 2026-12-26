@@ -3,9 +3,8 @@ import pytest
 from jl_teacher.files import StoreError
 from jl_teacher.settings_store import FORMAT_VERSION, FunctionSettings, LLMSettings, SettingsStore, StoredSettings
 
-STORED = StoredSettings(
-    llm=LLMSettings(chat=FunctionSettings(model="m", effort="high"), correction=FunctionSettings(effort=""))
-)
+LLM = LLMSettings(chat=FunctionSettings(model="m", effort="high"), correction=FunctionSettings(effort=""))
+STORED = StoredSettings(provider="openai", providers={"gemini": LLM, "openai": LLMSettings(model="n")})
 
 
 @pytest.fixture
@@ -32,9 +31,11 @@ def test_round_trip(store):
         "[]",
         "{}",
         '{"version": 1, "llm": ',
-        '{"version": 1, "unknown": 1}',
         '{"version": 1, "llm": {"chat": {"model": " "}}}',
         '{"version": 1, "llm": {"chat": {"effort": "extreme"}}}',
+        '{"version": 2, "unknown": 1}',
+        '{"version": 2, "provider": "unknown"}',
+        '{"version": 2, "providers": {"openai": {"base_url": "http://example.com"}}}',
         b"\xff\xfe",
     ],
 )
@@ -58,6 +59,26 @@ def test_file_of_a_newer_version_is_not_overwritten(store):
     with pytest.raises(StoreError, match="newer version"):
         store.save(STORED)
     assert store.path.read_text(encoding="utf-8") == content
+
+
+@pytest.mark.parametrize(
+    ("content", "providers"),
+    [
+        ('{"version": 1}', {}),
+        ('{"version": 1, "llm": null}', {}),
+        (
+            '{"version": 1, "llm": {"chat": {"model": "m", "effort": "high"}, "correction": {"effort": ""}}}',
+            {"gemini": LLM},
+        ),
+    ],
+)
+def test_file_of_version_1_is_taken_over(store, content, providers):
+    store.path.parent.mkdir()
+    store.path.write_text(content, encoding="utf-8")
+    assert store.load() == StoredSettings(providers=providers)
+    store.save(store.load())
+    assert store.load() == StoredSettings(providers=providers)
+    assert f'"version": {FORMAT_VERSION}' in store.path.read_text(encoding="utf-8")
 
 
 def test_unreadable_file(store):

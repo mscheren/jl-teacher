@@ -67,7 +67,7 @@ class GeminiTranscriber:
             "input": [audio],
             "generation_config": {"transcription_config": {"mode": {"type": "verbatim"}}},
         }
-        response = self._transport.post(INTERACTIONS_PATH, payload)
+        response = self._transport.request("POST", INTERACTIONS_PATH, payload)
         try:
             interaction = _Interaction.model_validate_json(response.content)
         except ValidationError as exc:

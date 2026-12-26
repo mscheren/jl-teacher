@@ -99,8 +99,8 @@ def take_over_settings(shell: Shell, store: SettingsStore, secrets: SecretStore)
         if key and not secrets.get(key_name):
             secrets.set(key_name, key)
         stored = store.load()
-        if old != LLMSettings() and stored.llm is None:
-            stored = stored.model_copy(update={"llm": old})
+        if old != LLMSettings() and "gemini" not in stored.providers:
+            stored = stored.model_copy(update={"providers": {**stored.providers, "gemini": old}})
             store.save(stored)
         if (key and not secrets.get(key_name)) or store.load() != stored:
             raise StoreError("The stored values differ from the old ones.")

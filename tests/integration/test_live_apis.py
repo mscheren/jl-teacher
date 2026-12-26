@@ -16,9 +16,10 @@ from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm import transport
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
+from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import conversations, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.chat import MAX_IMAGE_BYTES, OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
+from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.recognition import recognize_image
@@ -143,7 +144,7 @@ def test_question_with_the_largest_images_is_answered(live, conn, monkeypatch):
     messages.add_message(conn, session_id, "user", "Which train station is named in the analysed image?")
     request = json.dumps(kanji_messages(conn, settings, session_id))
     assert request.count(OMITTED_IMAGE_LABEL) == 1
-    assert MAX_IMAGE_BYTES * 4 / 3 * 0.97 < len(request) < 20_000_000
+    assert PROVIDERS["gemini"].max_image_bytes * 4 / 3 * 0.97 < len(request) < 20_000_000
     answer = "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI))
     assert "東京" in answer or "Tokyo" in answer
 

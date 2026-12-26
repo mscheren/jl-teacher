@@ -4,7 +4,10 @@ from flask import Blueprint, Response, abort, jsonify, request
 from pydantic import ValidationError
 
 from jl_teacher.files import StoreError
-from jl_teacher.services.settings import SettingsUpdate
+from jl_teacher.llm.client import llm_endpoint
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.models import list_models
+from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
 from jl_teacher.web.common import apply_settings, is_local_request, json_error, settings_service
 
 bp = Blueprint("settings", __name__, url_prefix="/api/settings")
@@ -19,11 +22,25 @@ def check_local() -> None:
         abort(403, description=ONLY_LOCAL)
 
 
-def _field_errors(exc: ValidationError) -> Response:
+def _update() -> SettingsUpdate:
+    return SettingsUpdate.model_validate(request.get_json(silent=True))
+
+
+@bp.errorhandler(IncompleteSettings)
+@bp.errorhandler(ValidationError)
+def _field_errors(exc: ValidationError | IncompleteSettings) -> tuple[Response, int]:
     """`{"error": str, "fields": {name: message}}` with names like `llm.chat.model`."""
-    errors = exc.errors(include_url=False, include_input=False)
-    fields = {".".join(str(part) for part in error["loc"]): error["msg"] for error in errors}
-    return jsonify({"error": "The settings are not valid. Nothing was saved.", "fields": fields})
+    if isinstance(exc, IncompleteSettings):
+        fields = exc.fields
+    else:
+        errors = exc.errors(include_url=False, include_input=False)
+        fields = {".".join(str(part) for part in error["loc"]): error["msg"] for error in errors}
+    return jsonify({"error": "The settings are not valid. Nothing was saved.", "fields": fields}), 400
+
+
+@bp.errorhandler(StoreError)
+def _store_error(exc: StoreError) -> tuple[Response, int]:
+    return json_error(500, str(exc))
 
 
 @bp.get("")
@@ -33,24 +50,34 @@ def get_settings() -> Response:
 
 
 @bp.put("")
-def put_settings() -> Response | tuple[Response, int]:
-    """Store new values, all or none. Body: SettingsUpdate. Returns the new state."""
-    try:
-        settings_service().update(SettingsUpdate.model_validate(request.get_json(silent=True)))
-    except ValidationError as exc:
-        return _field_errors(exc), 400
-    except StoreError as exc:
-        return json_error(500, str(exc))
+def put_settings() -> Response:
+    """Store the values of a provider, all or none, and use it. Body: SettingsUpdate. Returns the new state."""
+    settings_service().update(_update())
+    apply_settings()
+    return get_settings()
+
+
+@bp.post("/reset")
+def reset() -> Response:
+    """Remove the values and the keys of all providers. Returns the new state."""
+    settings_service().reset()
     apply_settings()
     return get_settings()
 
 
 @bp.post("/discard")
-def discard() -> Response | tuple[Response, int]:
+def discard() -> Response:
     """Give up stored settings that cannot be read. Their files are kept as copies. Returns the new state."""
-    try:
-        settings_service().discard()
-    except StoreError as exc:
-        return json_error(500, str(exc))
+    settings_service().discard()
     apply_settings()
     return get_settings()
+
+
+@bp.post("/models")
+def get_models() -> Response | tuple[Response, int]:
+    """`{"models": [str]}`, the models that a provider offers. Nothing is stored. Body: SettingsUpdate."""
+    settings = settings_service().draft(_update(), needs_model=False)
+    try:
+        return jsonify({"models": list_models(llm_endpoint(settings))})
+    except LLMError as exc:
+        return json_error(502, str(exc))

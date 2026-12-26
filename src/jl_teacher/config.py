@@ -1,21 +1,21 @@
-"""Settings from the environment (.env), validated at startup and combined with the ones from the UI."""
+"""Settings from the environment (.env), validated at startup. See settings_merge.py for the ones from the UI."""
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, get_args
+from typing import get_args
 
 from dotenv import load_dotenv
 
-from jl_teacher.secret_store import SecretStore, llm_key_name
-from jl_teacher.settings_store import Effort, LLMSettings, StoredSettings
+from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
+from jl_teacher.settings_store import Effort
 from jl_teacher.urls import GEMINI_HOST, host
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_BASE_URL = f"https://{GEMINI_HOST}/v1beta/openai/"
+DEFAULT_BASE_URL = PROVIDERS["gemini"].base_url
 DEFAULT_NATIVE_BASE_URL = f"https://{GEMINI_HOST}/v1beta"
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_MODEL = PROVIDERS["gemini"].model
 DEFAULT_TRANSCRIPTION_MODEL = "gemini-transcribe-1"
 REASONING_EFFORTS: tuple[str, ...] = get_args(Effort)
 DEFAULT_JOTOBA_URL = "https://jotoba.de"
@@ -30,6 +30,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     """All runtime settings. Created by `settings_from_mapping()` or directly in tests."""
 
     llm_api_key: str = field(default="", repr=False)  # empty: every request to the model fails with a hint
+    llm_provider: ProviderId = "gemini"
     llm_base_url: str = DEFAULT_BASE_URL
     speech_api_key: str = field(default="", repr=False)  # for gemini_native_base_url
     gemini_native_base_url: str = DEFAULT_NATIVE_BASE_URL
@@ -142,14 +143,17 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
     """
     base_url = _url(values, _llm_name(values, "BASE_URL"), DEFAULT_BASE_URL) + "/"
     native_base_url = _url(values, "GEMINI_NATIVE_BASE_URL", DEFAULT_NATIVE_BASE_URL)
+    provider = provider_of(base_url)
+    default_model = PROVIDERS[provider].model or DEFAULT_MODEL
     return Settings(
         **_api_keys(values, base_url, native_base_url),
+        llm_provider=provider,
         llm_base_url=base_url,
         gemini_native_base_url=native_base_url,
-        model_recognition=_text(values, _llm_name(values, "MODEL_RECOGNITION"), DEFAULT_MODEL),
-        model_chat=_text(values, _llm_name(values, "MODEL_CHAT"), DEFAULT_MODEL),
-        model_correction=_text(values, _llm_name(values, "MODEL_CORRECTION"), DEFAULT_MODEL),
-        model_conversation=_text(values, _llm_name(values, "MODEL_CONVERSATION"), DEFAULT_MODEL),
+        model_recognition=_text(values, _llm_name(values, "MODEL_RECOGNITION"), default_model),
+        model_chat=_text(values, _llm_name(values, "MODEL_CHAT"), default_model),
+        model_correction=_text(values, _llm_name(values, "MODEL_CORRECTION"), default_model),
+        model_conversation=_text(values, _llm_name(values, "MODEL_CONVERSATION"), default_model),
         model_transcription=_text(values, "GEMINI_MODEL_TRANSCRIPTION", DEFAULT_TRANSCRIPTION_MODEL),
         reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "medium"),
         reasoning_effort_chat=_effort(values, "REASONING_EFFORT_CHAT", "low"),
@@ -165,23 +169,3 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
         dictionary_max_kanji=_positive_int(values, "DICTIONARY_MAX_KANJI", "100"),
         access_token=access_token,
     )
-
-
-def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStore) -> Settings:
-    """Replace the values that are set in the UI. The others keep the value from .env or the default.
-
-    Raises:
-        StoreError: If the secrets cannot be read.
-    """
-    changes: dict[str, Any] = {}
-    if api_key := secrets.get(llm_key_name(settings.llm_base_url)):
-        changes["llm_api_key"] = api_key
-        if host(settings.llm_base_url) == host(settings.gemini_native_base_url):
-            changes["speech_api_key"] = api_key
-    llm = stored.llm or LLMSettings()
-    for name, function in llm.functions().items():
-        if model := function.model or llm.model:
-            changes[f"model_{name}"] = model
-        if function.effort is not None:
-            changes[f"reasoning_effort_{name}"] = function.effort or None
-    return replace(settings, **changes)

@@ -213,11 +213,9 @@ def test_nothing_is_sent_without_a_key(api):
 
 def test_endpoint_from_the_settings():
     endpoint = llm_endpoint(Settings(llm_api_key="secret"))
-    assert (endpoint.label, endpoint.headers) == ("Gemini", {"Authorization": "Bearer secret"})
+    assert (endpoint.label, endpoint.headers) == ("Google Gemini", {"Authorization": "Bearer secret"})
     assert endpoint.base_url == "https://generativelanguage.googleapis.com/v1beta/openai/"
     assert "secret" not in repr(endpoint)
-    other = llm_endpoint(Settings(llm_base_url="http://localhost:8080/v1/"))
-    assert (other.label, other.headers) == ("localhost:8080", None)
 
 
 def test_retry_succeeds_with_growing_delays(llm, api, delays):

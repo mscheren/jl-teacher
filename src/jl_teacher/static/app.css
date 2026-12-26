@@ -168,7 +168,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 
 /* Settings page and form fields (static/js/form.js) */
 .settings-page { max-width: 640px; margin: 0 auto; }
-.settings-form { display: flex; flex-direction: column; gap: 18px; }
+.settings-form, .settings-provider { display: flex; flex-direction: column; gap: 18px; }
 .settings-form p { margin: 0; }
 .settings-form summary { cursor: pointer; }
 .settings-form a { color: var(--accent-text); }
@@ -183,6 +183,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .settings-function legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 600; }
 .settings-buttons { display: flex; gap: 8px; }
+.settings-models { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field input, .field select {
   width: 100%;

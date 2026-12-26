@@ -1,15 +1,19 @@
 """The settings from the UI: what is stored, what applies without it, and changes."""
 
 import logging
-from collections.abc import Callable
-from typing import Annotated, Any, Literal, TypedDict
+from contextlib import suppress
+from dataclasses import replace
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict
 from pydantic_core import PydanticCustomError
 
-from jl_teacher.config import Settings, merge_stored
+from jl_teacher.config import Settings
 from jl_teacher.files import StoreError
+from jl_teacher.llm.providers import ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
+from jl_teacher.services.settings_state import SettingsState, settings_state
+from jl_teacher.settings_merge import key_names, merge_stored
 from jl_teacher.settings_store import LLMSettings, SettingsStore, StoredSettings
 
 logger = logging.getLogger(__name__)
@@ -25,30 +29,22 @@ def _check_key(value: str) -> str:
     return key
 
 
+class IncompleteSettings(ValueError):
+    """Values without a default are missing. `fields` contains messages for users by field name."""
+
+    def __init__(self, fields: dict[str, str]):
+        super().__init__("Values are missing.")
+        self.fields = fields
+
+
 class SettingsUpdate(BaseModel):
-    """New values from the UI."""
+    """New values from the UI for one provider, which is then used."""
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
-    llm: LLMSettings | None  # None: remove the stored values
+    provider: ProviderId
+    llm: LLMSettings
     api_key: Annotated[str, AfterValidator(_check_key)] | None = None  # None: keep the stored key, empty: remove it
-
-
-class Fallback(TypedDict):
-    """A value that applies if nothing is stored. An effort is empty if the parameter is not sent."""
-
-    value: str
-    source: Literal["env", "default"]
-
-
-class SettingsState(TypedDict):
-    """What the UI shows. The API key itself is never part of it."""
-
-    problem: str | None  # why the stored settings are not used
-    has_key: bool
-    key_source: Literal["ui", "env"] | None
-    llm: dict[str, Any]  # the stored LLMSettings
-    fallback: dict[str, dict[Literal["model", "effort"], Fallback]]  # by function
 
 
 class SettingsService:
@@ -67,64 +63,76 @@ class SettingsService:
             logger.error("The settings from the UI are not used: %s", exc)
             return self._base
 
-    def _fallback(self, name: str) -> Fallback:
-        value = getattr(self._base, name)
-        return {"value": value or "", "source": "default" if value == getattr(Settings, name) else "env"}
+    def draft(self, update: SettingsUpdate, needs_model: bool = True) -> Settings:
+        """The settings that would apply after an update.
+
+        Raises:
+            IncompleteSettings: If a value without a default is missing.
+            StoreError: If the stored values cannot be read.
+        """
+        settings = merge_stored(self._base, self._changed(self._store.load(), update), self._secrets)
+        fields = {}
+        if not settings.llm_base_url:
+            fields["llm.base_url"] = "Please enter the address."
+        if needs_model and not all(getattr(settings, f"model_{name}") for name in update.llm.functions()):
+            fields["llm.model"] = "Please enter a model."
+        if fields:
+            raise IncompleteSettings(fields)
+        return replace(settings, llm_api_key=update.api_key) if update.api_key else settings
+
+    @staticmethod
+    def _changed(stored: StoredSettings, update: SettingsUpdate) -> StoredSettings:
+        providers = {**stored.providers, update.provider: update.llm}
+        return stored.model_copy(update={"provider": update.provider, "providers": providers})
 
     def state(self) -> SettingsState:
         """The stored values and the ones that apply without them."""
-        problem: str | None = None
         try:
-            stored, stored_key = self._store.load(), self._secrets.get(self._key_name())
+            stored = self._store.load()
+            has_key = {name: bool(self._secrets.get(name)) for name in key_names(self._base, stored)}
         except StoreError as exc:
-            stored, stored_key, problem = StoredSettings(), None, str(exc)
-        llm = stored.llm or LLMSettings()
-        env_key: Literal["env"] | None = "env" if self._base.llm_api_key else None
-        return {
-            "problem": problem,
-            "has_key": bool(stored_key or env_key),
-            "key_source": "ui" if stored_key else env_key,
-            "llm": llm.model_dump(),
-            "fallback": {
-                name: {
-                    "model": self._fallback(f"model_{name}"),
-                    "effort": self._fallback(f"reasoning_effort_{name}"),
-                }
-                for name in llm.functions()
-            },
-        }
-
-    def _key_name(self) -> str:
-        return llm_key_name(self._base.llm_base_url)
+            return settings_state(self._base, StoredSettings(), {}, str(exc))
+        return settings_state(self._base, stored, has_key)
 
     def update(self, update: SettingsUpdate) -> None:
-        """Store all values or none.
+        """Store all values or none. The key of an address that is not used anymore is removed.
 
         Raises:
+            IncompleteSettings: See `draft()`.
             StoreError: If the stored values cannot be read or written.
         """
+        base_url = self.draft(update).llm_base_url
         stored = self._store.load()
-        restore = self._store_key(update.api_key)
+        new = self._changed(stored, update)
+        keys = dict.fromkeys(key_names(self._base, stored) - key_names(self._base, new), "")
+        if update.api_key is not None:
+            keys[llm_key_name(base_url)] = update.api_key
+        self._save(new, keys)
+
+    def reset(self) -> None:
+        """Remove the values and the keys of all providers. Raises StoreError if this fails."""
+        stored = self._store.load()
+        new = stored.model_copy(update={"provider": None, "providers": {}})
+        self._save(new, dict.fromkeys(key_names(self._base, stored), ""))
+
+    def _save(self, settings: StoredSettings, keys: dict[str, str]) -> None:
+        """Store the settings and the keys by name (empty: remove the key), all or none."""
+        previous = {name: self._secrets.get(name) or "" for name in keys}
         try:
-            self._store.save(stored.model_copy(update={"llm": update.llm}))
+            self._set_keys(keys)
+            self._store.save(settings)
         except StoreError:
-            restore()
+            with suppress(StoreError):  # the first error is the reason
+                self._set_keys(previous)
             raise
         logger.info("Settings changed")
 
-    def _store_key(self, key: str | None) -> Callable[[], None]:
-        """Store or remove the key, see SettingsUpdate. Returns a function that undoes it."""
-        previous = self._secrets.get(self._key_name())
-        if key is None:
-            return lambda: None
-        self._set_key(key)
-        return lambda: self._set_key(previous or "")
-
-    def _set_key(self, key: str) -> None:
-        if key:
-            self._secrets.set(self._key_name(), key)
-        else:
-            self._secrets.delete(self._key_name())
+    def _set_keys(self, keys: dict[str, str]) -> None:
+        for name, key in keys.items():
+            if key:
+                self._secrets.set(name, key)
+            else:
+                self._secrets.delete(name)
 
     def discard(self) -> None:
         """Set stored files aside that cannot be read, so that new values can be saved.
