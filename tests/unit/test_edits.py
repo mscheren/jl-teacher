@@ -3,6 +3,7 @@ from typing import Any
 import pytest
 
 from jl_teacher.llm.schemas.correction import Edit
+from jl_teacher.services import edits as edits_module
 from jl_teacher.services.edits import Fit, build_segments, comparable
 
 
@@ -96,6 +97,31 @@ def test_many_repeated_words_are_placed_quickly():
     text = "は" * 2000
     assert _place(text, [("は", "が")] * 30, "x")[1] == Fit.NONE
     assert _place(text, [("は", "はが")] * 30, "は" * 2000 + "が" * 29)[1] == Fit.NONE
+
+
+def test_search_stops_at_the_limit(monkeypatch):
+    searched = 0
+
+    class Text(str):
+        def find(self, *args):
+            nonlocal searched
+            searched += 1
+            return super().find(*args)
+
+    monkeypatch.setattr(edits_module, "MAX_ATTEMPTS", 500)
+    word = "ラーメン"
+    edits = [Edit(original=word, corrected=word * 2, kind="error", explanation="説明です。")] * 10
+    assert build_segments(Text(word * 400), edits, word * 411) == ([], Fit.NONE)
+    assert searched <= 4 * (500 + len(edits))  # two searches with up to two calls per attempt
+
+
+def test_long_natural_text_stays_far_below_the_limit(monkeypatch):
+    monkeypatch.setattr(edits_module, "MAX_ATTEMPTS", edits_module.MAX_ATTEMPTS // 40)
+    sentence = "私は昨日友達と学校は行きましたが、駅の前で母を待っていました。"
+    text = sentence * 60
+    edits = [("は", "に") if number % 2 else ("は", "が") for number in range(120)]
+    assert len(text) > 1800
+    assert _place(text, edits, text.replace("私は", "私が").replace("学校は", "学校に"))[1] == Fit.EXACT
 
 
 def test_comparable_ignores_whitespace_and_width():

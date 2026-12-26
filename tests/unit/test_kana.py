@@ -27,13 +27,17 @@ def test_contains_kanji():
     assert not contains_kanji("ひらがな カタカナ Latin 123")
 
 
-@pytest.mark.parametrize(("char", "kana"), [("あ", True), ("ー", True), ("日", False), ("a", False), ("ああ", False)])
+@pytest.mark.parametrize(
+    ("char", "kana"),
+    [("あ", True), ("ー", True), ("ｦ", True), ("ﾟ", True), ("･", False), ("日", False), ("a", False), ("ああ", False)],
+)
 def test_is_kana(char, kana):
     assert is_kana(char) is kana
 
 
 @pytest.mark.parametrize(
-    ("text", "found"), [("駅", True), ("desu です", True), ("watashi wa", False), ("한국어", False), ("", False)]
+    ("text", "found"),
+    [("駅", True), ("desu です", True), ("ﾗｰﾒﾝ", True), ("watashi wa", False), ("한국어", False), ("", False)],
 )
 def test_contains_japanese(text, found):
     assert contains_japanese(text) is found
@@ -44,6 +48,7 @@ def test_contains_japanese(text, found):
     [
         ("「station」は駅という意味です。", True),
         ("はい。", True),
+        ("ﾗｰﾒﾝ ｸﾀﾞｻｲ", True),
         ("The particle は marks the topic.", False),
         ("今天天气很好，我们去公园吧。", False),
         ("123!", False),

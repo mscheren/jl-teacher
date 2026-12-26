@@ -10,6 +10,8 @@ from jl_teacher.repository.corrections import EditParts, Segment
 
 Place = tuple[int, Edit]  # index in the learner's text
 
+MAX_ATTEMPTS = 20_000  # per search. 200 edits in a natural text of 2000 characters are placed with fewer than 500.
+
 
 class Fit(IntEnum):
     """How well the placed edits agree with the corrected text that the model returned with them."""
@@ -28,6 +30,8 @@ def comparable(text: str) -> str:
 def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Place] | None:
     """Find places for the edits, in their order, so that the edited text equals `target`.
 
+    Gives up after `MAX_ATTEMPTS`, because the effort explodes if phrases are repeated hundreds of times.
+
     Args:
         text: The learner's text.
         edits: The edits to place.
@@ -35,15 +39,18 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
         may_skip: Leave out edits that do not lead to `target`.
     """
     failed: set[tuple[int, int, int]] = set()  # dead ends, so that repeated words do not multiply the search
+    attempts = 0
 
     def search(number: int, position: int, reached: int) -> list[Place] | None:
+        nonlocal attempts
         if number == len(edits):
             return [] if target[reached:] == comparable(text[position:]) else None
         if (number, position, reached) in failed:
             return None
         edit, replacement = edits[number], comparable(edits[number].corrected)
         index = text.find(edit.original, position) if edit.original else -1
-        while index >= 0:
+        while index >= 0 and attempts < MAX_ATTEMPTS:
+            attempts += 1
             unchanged = comparable(text[position:index])
             if not target.startswith(unchanged, reached):
                 break
@@ -52,7 +59,7 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
                 if rest is not None:
                     return [(index, edit), *rest]
             index = text.find(edit.original, index + 1)
-        rest = search(number + 1, position, reached) if may_skip else None
+        rest = search(number + 1, position, reached) if may_skip and attempts < MAX_ATTEMPTS else None
         if rest is None:
             failed.add((number, position, reached))
         return rest
@@ -60,12 +67,12 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
     return search(0, 0, 0)
 
 
-def _is_superfluous(text: str, edit: Edit) -> bool:
+def _is_superfluous(text: str, original: str, corrected: str) -> bool:
     """True if the edit only adds what already surrounds every occurrence of its phrase (写真を with 写真 -> 写真を)."""
-    if not edit.original or edit.original not in edit.corrected:
+    if not original or original not in corrected:
         return False
-    before, after = (comparable(part) for part in edit.corrected.split(edit.original, maxsplit=1))
-    spans = [match.span() for match in re.finditer(re.escape(edit.original), text)]
+    before, after = (comparable(part) for part in corrected.split(original, maxsplit=1))
+    spans = [match.span() for match in re.finditer(re.escape(original), text)]
     if not spans or not before + after:
         return False
     return all(
@@ -129,7 +136,9 @@ def build_segments(text: str, edits: list[Edit], corrected_text: str) -> tuple[l
     places = _reach(text, edits, target, may_skip=True)
     if places:
         return _segments(text, places), Fit.PARTIAL
-    remaining = [edit for edit in edits if not _is_superfluous(text, edit)]
+    changes = {(edit.original, edit.corrected) for edit in edits}  # repeated phrases often have the same edit
+    superfluous = {change for change in changes if _is_superfluous(text, *change)}
+    remaining = [edit for edit in edits if (edit.original, edit.corrected) not in superfluous]
     if places is not None and not remaining:  # the text already equals the corrected text
         return _segments(text, []), Fit.PARTIAL
     places = _unambiguous(text, remaining)

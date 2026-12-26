@@ -4,6 +4,8 @@ HIRAGANA_START = 0x3041  # ぁ
 HIRAGANA_END = 0x3096  # ゖ
 KATAKANA_START = 0x30A1  # ァ
 KATAKANA_END = 0x30FC  # ー (includes ・ and the long vowel mark)
+HALFWIDTH_KATAKANA_START = 0xFF66  # ｦ
+HALFWIDTH_KATAKANA_END = 0xFF9F  # ﾟ
 KUN_SEPARATORS = ".-"  # okurigana separator and prefix/suffix marker in dictionary notation
 KATAKANA_OFFSET = 0x60  # distance between a hiragana and its katakana code point
 
@@ -27,10 +29,14 @@ def contains_kanji(text: str) -> bool:
 
 
 def is_kana(char: str) -> bool:
-    """Return True if `char` is a single Hiragana or Katakana character."""
+    """Return True if `char` is a single Hiragana or Katakana character, also in half width."""
     if len(char) != 1:
         return False
-    return HIRAGANA_START <= ord(char) <= HIRAGANA_END or KATAKANA_START <= ord(char) <= KATAKANA_END
+    return (
+        HIRAGANA_START <= ord(char) <= HIRAGANA_END
+        or KATAKANA_START <= ord(char) <= KATAKANA_END
+        or HALFWIDTH_KATAKANA_START <= ord(char) <= HALFWIDTH_KATAKANA_END
+    )
 
 
 def contains_japanese(text: str) -> bool:
