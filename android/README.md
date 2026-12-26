@@ -159,6 +159,7 @@ Gradle daemon after each build.
   to the background, a running recording is dropped and playback stops.
 - Photos are taken by the camera app (no camera permission) and deleted from the app cache on the next start. The
   uploaded copies are stored in the app database.
+- Other apps cannot start the reminders. A notification can only open a learning focus.
 
 ## Troubleshooting
 

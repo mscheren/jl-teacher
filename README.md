@@ -9,6 +9,9 @@ Local Flask web app for learning Japanese. The same app also runs standalone on 
 | Text Correction | Checks a Japanese text and explains every mistake |
 | Conversation Partner | Role play in Japanese by voice or text with spoken answers |
 
+The [learning focus](#learning-focus) summarizes from the recent sessions what to practise next, on request or as a
+daily reminder.
+
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/getting-started/installation/) (installs Python 3.12 if it is missing), an
@@ -207,7 +210,7 @@ links to the sessions they come from.
   sessions" days on which nothing has changed are left out. The settings only apply to this device.
 - **On the desktop**: the summary is created while the app runs, or when it is started later on the same day. Missed
   summaries of earlier days are left out. "New" in the sidebar and a link on the start page point to the result. There
-  are no notifications of the operating system.
+  are no notifications of the operating system. This needs `uv run jl-teacher`, not `flask run`.
 - **On Android**: the summary and the notifications also work while the app is closed. Alerts have their own times and
   show the summary of the day. See [Reminders](android/README.md#reminders).
 
@@ -303,14 +306,15 @@ Desktop and Android use the same Python package and the same frontend. A change 
 next build, without changes in `android/`.
 
 - Functions go into `src/jl_teacher`, never into `android/`. `android/` contains only what the browser does on the
-  desktop: start-up, file chooser, saving the export, microphone permission, encryption of the API key, links and back
-  button.
+  desktop: start-up, file chooser, saving the export, microphone permission, encryption of the API key, alarms and
+  notifications, links and back button.
 - Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
   checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Differences in the backend come
-  from `mobile.py`: the access token in `Settings` and the store for secrets.
-- Python uses functions of Android only through the protocol in `src/jl_teacher/shell.py`, implemented in `Shell.kt`.
-- The Android app calls `window.jlTeacher.back()` for the back button and `window.jlTeacher.pause()` when it goes to the
-  background (`static/js/shell.js`).
+  from `mobile.py`: the access token in `Settings`, the store for secrets and the alerts.
+- Python uses functions of Android only through the protocols in `src/jl_teacher/shell.py` and `alerts.py`, implemented
+  in `Shell.kt`, `SecretVault.kt` and `Alerts.kt`.
+- The Android app calls functions of `window.jlTeacher` (`static/js/shell.js`), for example `back()` for the back button
+  and `pause()` when it goes to the background.
 - After a dependency change, run `scripts/build_android.sh`: it updates `android/requirements.txt` and builds the
   `pydantic-core` wheels for a new version. New runtime dependencies with compiled parts need an Android wheel or a pure
   Python version (see the troubleshooting in `android/README.md`).
