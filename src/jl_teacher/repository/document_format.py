@@ -1,0 +1,126 @@
+"""Format of sessions as documents: independent of the database, no local ids, images only by their hash.
+
+Documents come from a cloud storage and are untrusted input.
+"""
+
+import hashlib
+import json
+from typing import Annotated, Any, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.validation import TIME, UID, check_correction, check_render
+
+FORMAT = 1
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
+
+Version = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+Time = Annotated[str, Field(pattern=f"^{TIME.pattern}$")]
+Uid = Annotated[str, Field(pattern=f"^{UID.pattern}$")]
+
+
+class DocumentError(ValueError):
+    """The document is damaged or does not follow the rules."""
+
+
+class NewerFormatError(DocumentError):
+    """The document was written by a newer version of the app."""
+
+
+class _Part(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+
+class MessagePart(_Part):
+    """A chat message."""
+
+    role: Literal["user", "assistant"]
+    content: str
+    created_at: Time
+    images: list[Sha256]
+
+
+class RenderPart(_Part):
+    """The image of a Kanji session and what was recognized on it."""
+
+    image: Sha256
+    result: Annotated[dict[str, Any], AfterValidator(check_render)]
+    created_at: Time
+
+
+class CorrectionPart(_Part):
+    """The text of a correction session."""
+
+    text: str
+    result: Annotated[dict[str, Any], AfterValidator(check_correction)]
+    created_at: Time
+
+
+class SituationPart(_Part):
+    """The situation of a conversation."""
+
+    scenario: str
+    learner_role: str
+    partner_role: str
+
+
+class SessionDocument(_Part):
+    """The content of a session."""
+
+    uid: Uid
+    kind: Annotated[Kind, Field(strict=False)]
+    name: Annotated[str, Field(min_length=1)]
+    name_source: Literal["default", "inferred", "user"]
+    created_at: Time
+    updated_at: Time
+    messages: list[MessagePart]
+    render: RenderPart | None
+    correction: CorrectionPart | None
+    situation: SituationPart | None
+
+    def content_hash(self) -> str:
+        """The same for equal content on every device."""
+        content = json.dumps(self.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(content.encode()).hexdigest()
+
+    def images(self) -> set[str]:
+        """The hashes of all images."""
+        images = {image for message in self.messages for image in message.images}
+        return images | {self.render.image} if self.render else images
+
+
+class StoredDocument(_Part):
+    """A version of a session as it is stored in the cloud."""
+
+    format: Literal[1]
+    history: list[Version]  # ids of all versions before this one
+    session: SessionDocument
+
+    def to_bytes(self) -> bytes:
+        """The content of the file."""
+        return self.model_dump_json().encode()
+
+
+def parse_document(data: bytes) -> StoredDocument:
+    """Check a document from the cloud.
+
+    Raises:
+        NewerFormatError: If this version of the app is too old for it.
+        DocumentError: If it is invalid.
+    """
+    if len(data) > MAX_DOCUMENT_BYTES:
+        raise DocumentError("The document is too large.")
+    try:
+        content = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        raise DocumentError("The document is damaged.") from exc
+    number = content.get("format") if isinstance(content, dict) else None
+    if isinstance(number, int) and number > FORMAT:
+        raise NewerFormatError("The document was written by a newer version of the app.")
+    try:
+        return StoredDocument.model_validate_json(data)
+    except ValidationError as exc:
+        fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors()[:3])
+        raise DocumentError(f"The document is invalid: {fields}") from exc

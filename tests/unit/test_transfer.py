@@ -9,6 +9,7 @@ import pytest
 from jl_teacher import db
 from jl_teacher.images import ImageData
 from jl_teacher.repository import conversations, corrections, messages, renders, sessions
+from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.transfer import (
     NEWER_VERSION,
@@ -18,6 +19,8 @@ from jl_teacher.repository.transfer import (
     import_sessions,
 )
 from tests.fakes import JPEG, PNG
+
+CORRECTION: CorrectionResult = {"segments": [], "summary": "", "intended_meaning": ""}
 
 
 def _fill(path, day):
@@ -30,7 +33,7 @@ def _fill(path, day):
         attachment = renders.add_image(conn, kanji, ImageData(JPEG, "image/jpeg"))
         messages.add_message(conn, kanji, "user", f"Question {day}", [attachment, image])
         messages.add_message(conn, kanji, "assistant", "Answer")
-        corrections.add_correction(conn, correction, f"text {day}", {"segments": [], "summary": ""})
+        corrections.add_correction(conn, correction, f"text {day}", CORRECTION)
         conversations.set_situation(conn, conversation, f"Café {day}", "Guest", "Waiter")
         time = f"2026-01-0{day} 10:00:00"
         conn.execute("UPDATE sessions SET created_at = ?, updated_at = ? WHERE created_at > '2026-02'", (time, time))
@@ -211,7 +214,11 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("UPDATE images SET mime = 'text/html'", NOT_AN_EXPORT),
         ("UPDATE images SET data = CAST('<script>' AS BLOB)", NOT_AN_EXPORT),
         ("UPDATE renders SET result = '{'", NOT_AN_EXPORT),
+        ('UPDATE renders SET result = \'{"status": "kanji"}\'', NOT_AN_EXPORT),
         ("UPDATE corrections SET result = '[]'", NOT_AN_EXPORT),
+        ("UPDATE corrections SET result = '{}'", NOT_AN_EXPORT),
+        ("UPDATE sessions SET updated_at = 'tomorrow'", NOT_AN_EXPORT),
+        ("UPDATE messages SET created_at = 5", NOT_AN_EXPORT),
         ("UPDATE messages SET session_id = 99", NOT_AN_EXPORT),
         # valid for itself, but the id is too large for a new one
         ("UPDATE messages SET id = 9223372036854775807 WHERE role = 'assistant'", NOT_AN_EXPORT),

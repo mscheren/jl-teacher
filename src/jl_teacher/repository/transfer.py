@@ -7,22 +7,22 @@ from pathlib import Path
 from typing import TypedDict
 
 from jl_teacher.db import MigrationError, connect, init_db, latest_version
-from jl_teacher.images import detect_mime
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.validation import add_functions
 
 logger = logging.getLogger(__name__)
 
 NOT_AN_EXPORT = "The file is damaged or not an export of JL Teacher. Nothing was imported."
 NEWER_VERSION = "The file was created by a newer version of the app. Please update the app first."
 
-# Every row that the app could not show or that would be unsafe, for example an image that is served as HTML.
-# The uid becomes a part of file names.
+# Every row that the app could not show or that would be unsafe, for example an image that is served as HTML
 INVALID_ROWS = f"""
-    SELECT 1 FROM sessions WHERE kind NOT IN ({", ".join("?" * len(Kind))})
-    UNION ALL SELECT 1 FROM sessions WHERE uid GLOB '*[^a-z0-9-]*' OR length(uid) NOT BETWEEN 1 AND 64
+    SELECT 1 FROM sessions WHERE kind NOT IN ({", ".join("?" * len(Kind))}) OR NOT is_uid(uid)
+    OR name = '' OR NOT is_time(created_at) OR NOT is_time(updated_at)
     UNION ALL SELECT 1 FROM images WHERE image_type(substr(data, 1, 16)) IS NOT mime
-    UNION ALL SELECT 1 FROM renders WHERE CASE WHEN json_valid(result) THEN json_type(result) END IS NOT 'object'
-    UNION ALL SELECT 1 FROM corrections WHERE CASE WHEN json_valid(result) THEN json_type(result) END IS NOT 'object'
+    UNION ALL SELECT 1 FROM renders WHERE NOT is_render(result) OR NOT is_time(created_at)
+    UNION ALL SELECT 1 FROM corrections WHERE NOT is_correction(result) OR NOT is_time(created_at)
+    UNION ALL SELECT 1 FROM messages WHERE NOT is_time(created_at)
     LIMIT 1
 """  # noqa: S608  # nosec B608  # contains only placeholders
 
@@ -158,7 +158,7 @@ def _prepare(file: Path, columns: set[tuple[str, str]]) -> None:
         init_db(file)
         with closing(connect(file)) as conn:
             conn.execute("PRAGMA trusted_schema = OFF")
-            conn.create_function("image_type", 1, detect_mime, deterministic=True)
+            add_functions(conn)
             is_valid = (
                 conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
                 and conn.execute("PRAGMA foreign_key_check").fetchone() is None

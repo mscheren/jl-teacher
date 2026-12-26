@@ -48,14 +48,20 @@ def get_session(conn: sqlite3.Connection, session_id: int) -> Session | None:
     return cast(Session, dict(row)) if row else None
 
 
-def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
-    """Create a session with the placeholder name of its kind and return its id."""
+def new_session_id(conn: sqlite3.Connection) -> int:
+    """An id that no session has had before."""
     session_id = conn.execute(
         "INSERT INTO session_ids SELECT 1 + max("
         "coalesce((SELECT max(id) FROM session_ids), 0), coalesce((SELECT max(id) FROM sessions), 0))"
     ).lastrowid
     if session_id is None:
         raise RuntimeError("INSERT into session_ids returned no id")
+    return session_id
+
+
+def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
+    """Create a session with the placeholder name of its kind and return its id."""
+    session_id = new_session_id(conn)
     conn.execute(
         "INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, ?, ?)",
         (session_id, kind, DEFAULT_NAMES[kind], uuid4().hex),

@@ -1,0 +1,249 @@
+"""Sessions as documents. `conn` and `other` are the databases of two devices, `conn` has one session per function."""
+
+import json
+from contextlib import closing
+
+import pytest
+
+from jl_teacher import db
+from jl_teacher.images import ImageData, detect_mime
+from jl_teacher.repository import conversations, corrections, messages, renders, sessions
+from jl_teacher.repository.corrections import CorrectionResult, EditSegment
+from jl_teacher.repository.document_format import (
+    MAX_DOCUMENT_BYTES,
+    DocumentError,
+    NewerFormatError,
+    StoredDocument,
+    parse_document,
+)
+from jl_teacher.repository.documents import (
+    find_session,
+    missing_images,
+    read_document,
+    read_image,
+    write_document,
+)
+from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
+from jl_teacher.repository.sessions import Kind
+from tests.fakes import JPEG, PNG
+
+KANJI, CORRECTION, CONVERSATION = 1, 2, 3
+WORD: Word = {"text": "語", "reading": "ゴ"}
+DETAILS: KanjiDetails = {"meanings": ["word"], "onyomi": ["ゴ"], "kunyomi": [], "nanori": [], "source": "model"}
+RENDER: KanjiResult = {"status": "kanji", "title": "語日", "lines": [[WORD]], "kanji": {"語": DETAILS, "日": DETAILS}}
+EDIT: EditSegment = {
+    "kind": "error",
+    "before": "学校",
+    "removed": "",
+    "added": "に",
+    "after": "",
+    "explanation": "「に」",
+}
+RESULT: CorrectionResult = {
+    "segments": [{"kind": "correct", "text": "昨日"}, EDIT],
+    "summary": "助詞",
+    "intended_meaning": "行った",
+}
+PNG_IMAGE, JPEG_IMAGE = ImageData(PNG, "image/png"), ImageData(JPEG, "image/jpeg")
+
+
+def _open(path):
+    db.init_db(path)
+    return closing(db.connect(path))
+
+
+@pytest.fixture
+def conn(tmp_path):
+    with _open(tmp_path / "a.db") as conn:
+        for kind in Kind:
+            sessions.create_session(conn, kind)
+        renders.set_render(conn, KANJI, renders.add_image(conn, KANJI, PNG_IMAGE), RENDER)
+        attached = [renders.add_image(conn, KANJI, image) for image in (JPEG_IMAGE, PNG_IMAGE)]
+        messages.add_message(conn, KANJI, "user", "Question", attached)
+        messages.add_message(conn, KANJI, "assistant", "Answer")
+        corrections.add_correction(conn, CORRECTION, "昨日学校", RESULT)
+        sessions.rename_session(conn, CORRECTION, 'Mine "1" 名前')
+        conversations.set_situation(conn, CONVERSATION, "カフェ", "客", "店員")
+        conn.execute("UPDATE messages SET created_at = '2026-01-01 10:00:00'")
+        conn.commit()
+        yield conn
+
+
+@pytest.fixture
+def other(tmp_path):
+    with _open(tmp_path / "b.db") as conn:
+        for _ in range(5):  # other local ids than on the first device
+            sessions.delete_session(conn, sessions.create_session(conn, Kind.KANJI))
+        yield conn
+
+
+def _document(conn, session_id):
+    document = read_document(conn, session_id)
+    assert document
+    return document
+
+
+def _image(conn, uid, sha):
+    data = read_image(conn, uid, sha)
+    assert data
+    return ImageData(data, detect_mime(data) or "")
+
+
+def _move(source, target, session_id):
+    """Write a session of `source` to `target` as another device does. Returns the local id there."""
+    document = _document(source, session_id)
+    stored = parse_document(StoredDocument(format=1, history=[], session=document).to_bytes()).session
+    images = {sha: _image(source, stored.uid, sha) for sha in missing_images(target, stored)}
+    return write_document(target, stored, images)
+
+
+def _rows(conn, session_id):
+    """Everything that is stored for a session, without local ids."""
+    return {
+        "session": {**(sessions.get_session(conn, session_id) or {}), "id": None},
+        "render": {**(renders.get_render(conn, session_id) or {}), "image_id": None},
+        "correction": corrections.get_correction(conn, session_id),
+        "situation": conversations.get_situation(conn, session_id),
+        "messages": [
+            (row["role"], row["content"], [renders.get_image(conn, session_id, image) for image in row["image_ids"]])
+            for row in messages.list_messages(conn, session_id)
+        ],
+    }
+
+
+@pytest.mark.parametrize("session_id", [KANJI, CORRECTION, CONVERSATION])
+def test_round_trip(conn, other, session_id):
+    new_id = _move(conn, other, session_id)
+    assert new_id > 5
+    assert _rows(other, new_id) == _rows(conn, session_id)
+    document = _document(conn, session_id)
+    assert _document(other, new_id).content_hash() == document.content_hash()
+    assert find_session(other, document.uid) == new_id
+    if session_id == KANJI:
+        assert list(renders.get_render(other, new_id)["result"]["kanji"]) == ["語", "日"]
+
+
+def test_missing_session(conn):
+    assert read_document(conn, 99) is None
+    assert find_session(conn, "x") is None
+    assert read_image(conn, "x", "0" * 64) is None
+
+
+def test_every_change_gives_another_hash(conn):
+    hashes = {_document(conn, KANJI).content_hash()}
+    for change in (
+        "UPDATE sessions SET name = 'x' WHERE id = 1",
+        "UPDATE sessions SET updated_at = '2030-01-01 10:00:00' WHERE id = 1",
+        "UPDATE messages SET content = 'x' WHERE role = 'assistant'",
+        "UPDATE message_images SET position = 5 WHERE position = 0",
+        "DELETE FROM message_images WHERE position = 1",
+        "UPDATE renders SET result = replace(result, 'word', 'other')",
+        "DELETE FROM renders",
+    ):
+        conn.execute(change)
+        hashes.add(_document(conn, KANJI).content_hash())
+    assert len(hashes) == 8
+
+
+def test_unchanged_messages_and_images_keep_their_ids(conn, other):
+    new_id = _move(conn, other, KANJI)
+    before = messages.list_messages(other, new_id)
+    render = renders.get_render(other, new_id)
+    messages.add_message(conn, KANJI, "user", "Next question", [renders.add_image(conn, KANJI, JPEG_IMAGE)])
+    assert missing_images(other, _document(conn, KANJI)) == set()
+    assert _move(conn, other, KANJI) == new_id
+    after = messages.list_messages(other, new_id)
+    assert after[:2] == before
+    assert after[2]["image_ids"] == before[0]["image_ids"][:1]
+    assert renders.get_render(other, new_id) == render
+
+
+def test_removed_content_is_removed(conn, other):
+    new_id = _move(conn, other, KANJI)
+    conn.execute("DELETE FROM messages")
+    renders.set_render(conn, KANJI, renders.add_image(conn, KANJI, JPEG_IMAGE), RENDER)
+    conn.execute("DELETE FROM images WHERE id NOT IN (SELECT image_id FROM renders)")
+    _move(conn, other, KANJI)
+    assert _rows(other, new_id) == _rows(conn, KANJI)
+    assert other.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 1
+
+
+def test_replacing_a_restored_render_keeps_the_attachments(conn, other):
+    new_id = _move(conn, other, KANJI)
+    renders.set_render(other, new_id, renders.add_image(other, new_id, JPEG_IMAGE), RENDER)
+    assert len(messages.list_messages(other, new_id)[0]["image_ids"]) == 2
+
+
+def test_missing_image_is_an_error(conn, other):
+    with pytest.raises(DocumentError, match="image"):
+        write_document(other, _document(conn, KANJI), {})
+
+
+def test_other_function_is_an_error(conn):
+    document = _document(conn, KANJI).model_copy(update={"kind": Kind.CORRECTION})
+    with pytest.raises(DocumentError, match="another function"):
+        write_document(conn, document, {})
+
+
+def test_invalid_content_of_the_database_is_an_error(conn):
+    conn.execute("UPDATE corrections SET result = '{}'")
+    with pytest.raises(DocumentError, match="Session 2"):
+        read_document(conn, CORRECTION)
+
+
+def _stored(conn, session_id=KANJI):
+    return json.loads(StoredDocument(format=1, history=["0" * 32], session=_document(conn, session_id)).to_bytes())
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        (("format",), 0),
+        (("format",), "1"),
+        (("extra",), 1),
+        (("history",), ["../x"]),
+        (("session",), None),
+        (("session", "uid"), "../../x"),
+        (("session", "uid"), "x\n"),
+        (("session", "uid"), "x" * 65),
+        (("session", "kind"), "unknown"),
+        (("session", "name"), ""),
+        (("session", "name"), 5),
+        (("session", "name_source"), "other"),
+        (("session", "updated_at"), "9999"),
+        (("session", "messages", 0, "role"), "system"),
+        (("session", "messages", 0, "content"), "\ud800"),
+        (("session", "messages", 0, "images"), ["x"]),
+        (("session", "render", "image"), "x"),
+        (("session", "render", "result"), {"status": "kanji"}),
+        (("session", "render", "result", "lines"), "x"),
+        (("session", "render", "result"), []),
+        (("session", "correction"), {"text": "x", "result": {}, "created_at": "2026-01-01 10:00:00"}),
+        (("session", "situation"), {"scenario": "x"}),
+    ],
+)
+def test_changed_documents_are_rejected(conn, path, value):
+    content = _stored(conn)
+    parse_document(json.dumps(content).encode())
+    part = content
+    for key in path[:-1]:
+        part = part[key]
+    part[path[-1]] = value
+    with pytest.raises(DocumentError) as error:
+        parse_document(json.dumps(content).encode())
+    assert not isinstance(error.value, NewerFormatError)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [b"", b"\xff", b"[]", b"5", b"{", b"[" * 100_000, b" " * (MAX_DOCUMENT_BYTES + 1)],
+    ids=["empty", "binary", "list", "number", "open", "deep", "large"],
+)
+def test_other_files_are_rejected(data):
+    with pytest.raises(DocumentError):
+        parse_document(data)
+
+
+def test_newer_format_is_recognized():
+    with pytest.raises(NewerFormatError):
+        parse_document(b'{"format": 2, "anything": "new"}')

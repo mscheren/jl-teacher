@@ -125,7 +125,7 @@ A mistake that the service corrects silently does not show up in the text correc
   example as a backup or for another device. The file is not encrypted. It contains neither the API key nor settings.
   "Import sessions" adds the sessions of such a file, also from an older version of the app. Nothing is replaced or
   deleted. Sessions that already exist are skipped, even if they were continued on the other device. They are recognized
-  by function and creation time.
+  by an id that a session keeps on all devices.
 - **Phones and touch screens**: narrow windows show the sidebar in a drawer (menu button) and everything in one column.
 
 ### Kanji Renderer
@@ -349,6 +349,8 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |
 | `src/jl_teacher/repository/transfer.py`, `web/transfer.py` | Export and import of all sessions |
+| `src/jl_teacher/repository/documents.py`, `document_format.py` | Sessions as documents without local ids |
+| `src/jl_teacher/repository/validation.py` | Checks for sessions from outside |
 | `src/jl_teacher/static/js/shell.js` | Functions that the Android app calls |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 | `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |
