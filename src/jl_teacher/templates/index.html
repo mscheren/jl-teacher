@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
-<body>
+<body data-limits='{{ limits | tojson }}'>
   <header class="topbar">
     <button type="button" id="drawer-toggle" class="icon-button" title="Menu" aria-label="Menu"
             aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>

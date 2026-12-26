@@ -2,15 +2,15 @@
 // Image attachments are available if the function shows the attach button (data-features in the template).
 
 import { getSession, INTERRUPTED, repeatMessage, sendMessage } from "./api.js";
-import { inputHint, submitOnEnter } from "./composer.js";
+import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
 import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
+import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
 import { pastedImages, setupDropTarget } from "./upload.js";
 
-const MAX_ATTACHMENTS = 4;
 const $ = (id) => document.getElementById(id);
 
 const nodes = new WeakMap();  // stored message -> its element, kept so that images are not loaded again
@@ -107,8 +107,8 @@ function addAttachments(files) {
     showError("Only PNG, JPEG or WebP images can be attached.");
     return;
   }
-  const free = MAX_ATTACHMENTS - attachments.length;
-  if (files.length > free) showError(`At most ${MAX_ATTACHMENTS} images per message.`);
+  const free = limits.attachments - attachments.length;
+  if (files.length > free) showError(`At most ${limits.attachments} images per message.`);
   for (const file of files.slice(0, Math.max(0, free))) attachments.push({ file, url: URL.createObjectURL(file) });
   drawAttachments();
 }
@@ -171,6 +171,7 @@ async function submit() {
   const sessionId = app.currentId();
   const content = $("chat-input").value.trim();
   if (sessionId === null || requests.running(sessionId) || (!content && attachments.length === 0)) return;
+  if (!checkLength(content, limits.question, "message")) return;
   const question = { content, images: attachments, stored: null, answer: "" };
   setComposer("", []);
   const files = question.images.map(({ file }) => file);

@@ -2,8 +2,10 @@
 
 import * as api from "./api.js";
 import { followMessages } from "./chat.js";
+import { checkLength } from "./composer.js";
 import { clearInput, initInput, placeInput, resetInput, returnText } from "./conversation-input.js";
 import { el, showError } from "./dom.js";
+import { limits } from "./limits.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
 import { initVoices, voiceFor } from "./voices.js";
@@ -50,7 +52,7 @@ function draw({ session, situation, messages }) {
 
 /** Say something in the open conversation (or in a new one if none is open) and play the answer. */
 async function say(text) {
-  if (!text.trim() || turns.running(app.currentId())) return;
+  if (!text.trim() || turns.running(app.currentId()) || !checkLength(text, limits.turn, "message")) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   stopAudio();

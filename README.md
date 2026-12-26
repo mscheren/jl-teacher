@@ -50,6 +50,8 @@ then lost.
   question that is already in the chat stays there without an answer. The request can still count towards the quota.
 - **Try again**: if the last question of a chat has no answer, for example after an error, this button requests the
   answer again. The question is not stored a second time. Each repetition counts towards the quota.
+- **Length**: a text for correction can have up to 2000 characters, a question 4000 and a message in a conversation
+  1000. A longer text is not sent and stays in the input.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -76,7 +78,7 @@ then lost.
 
 ### Text Correction
 
-- **Text**: write or paste a text in Japanese (up to 2000 characters). Each analysis holds exactly one text and is named
+- **Text**: write or paste a text in Japanese. Each analysis holds exactly one text and is named
   after its first 30 characters.
 - **Dictation**: the microphone button starts a recording (at most 2 minutes), press the button again to stop it. The
   recognized text is inserted at the cursor, so you can dictate in parts and change the text before you check it. The

@@ -1,5 +1,7 @@
 // DOM helpers. Text is always set via textContent, never as HTML (model output is untrusted).
 
+import { limits } from "./limits.js";
+
 /**
  * Create an element.
  * @param {string} tag
@@ -46,7 +48,7 @@ export function showError(message) {
  */
 export function inlineEdit(target, value) {
   return new Promise((resolve) => {
-    const input = el("input", { attrs: { type: "text", maxlength: "80", "aria-label": "Name" } });
+    const input = el("input", { attrs: { type: "text", maxlength: limits.name, "aria-label": "Name" } });
     input.value = value;
     target.hidden = true;
     target.after(input);

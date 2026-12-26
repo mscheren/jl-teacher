@@ -2,11 +2,12 @@
 
 import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
-import { inputHint, submitOnEnter } from "./composer.js";
+import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { correctionNode } from "./correction-text.js";
 import { isTouch } from "./device.js";
 import { el, loadingNode } from "./dom.js";
 import { icon } from "./icons.js";
+import { limits } from "./limits.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
 import { createVoiceBar } from "./voice-bar.js";
@@ -56,7 +57,7 @@ function drawForm(container, text = "", error = "") {
 
 /** Check a text as the text of the open session (or of a new session if none is open). */
 async function check(text) {
-  if (!text.trim()) return;
+  if (!text.trim() || !checkLength(text, limits.text, "text")) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   const data = await checks.run(sessionId, text, (options) => api.correctText(sessionId, text, options));

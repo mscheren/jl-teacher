@@ -1,36 +1,16 @@
 from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 
-from jl_teacher.config import PROJECT_ROOT, ConfigError, load_settings, settings_from_mapping
+from jl_teacher.config import PROJECT_ROOT, ConfigError, Settings, load_settings, settings_from_mapping
 
-ENV_NAMES = (
-    "GEMINI_API_KEY",
-    "GEMINI_BASE_URL",
-    "GEMINI_NATIVE_BASE_URL",
-    "GEMINI_MODEL_RECOGNITION",
-    "GEMINI_MODEL_CHAT",
-    "GEMINI_MODEL_CORRECTION",
-    "GEMINI_MODEL_CONVERSATION",
-    "GEMINI_MODEL_TRANSCRIPTION",
-    "REASONING_EFFORT_RECOGNITION",
-    "REASONING_EFFORT_CHAT",
-    "REASONING_EFFORT_CORRECTION",
-    "REASONING_EFFORT_CONVERSATION",
-    "DB_PATH",
-    "MAX_UPLOAD_MB",
-    "MAX_RECORDING_MB",
-    "CHAT_HISTORY_LIMIT",
-    "CONVERSATION_HISTORY_LIMIT",
-    "JOTOBA_BASE_URL",
-    "DICTIONARY_TIMEOUT_SECONDS",
-    "DICTIONARY_MAX_KANJI",
-)
+ENV_EXAMPLE = dotenv_values(PROJECT_ROOT / ".env.example")
 
 
 @pytest.fixture
 def env_file(tmp_path, monkeypatch) -> Path:
-    for name in ENV_NAMES:
+    for name in ENV_EXAMPLE:
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
     path.write_text("", encoding="utf-8")
@@ -51,6 +31,19 @@ def test_defaults(env_file, monkeypatch):
     assert settings.max_upload_bytes == 10 * 1024 * 1024
     assert settings.jotoba_base_url == "https://jotoba.de"
     assert (settings.dictionary_timeout_seconds, settings.dictionary_max_kanji) == (10, 100)
+
+
+def test_env_example_contains_all_settings_with_their_defaults():
+    class Recorder(dict):
+        names = set()
+
+        def get(self, name, default=None):
+            self.names.add(name)
+            return super().get(name, default)
+
+    settings = settings_from_mapping(Recorder({**ENV_EXAMPLE, "GEMINI_API_KEY": "key"}))
+    assert settings == Settings("key") == settings_from_mapping({"GEMINI_API_KEY": "key"})
+    assert Recorder.names == ENV_EXAMPLE.keys()
 
 
 def test_jotoba_url_trailing_slash_is_removed(env_file, monkeypatch):
