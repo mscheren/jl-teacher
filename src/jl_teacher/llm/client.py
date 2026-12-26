@@ -9,7 +9,7 @@ from pydantic import BaseModel, ValidationError
 
 from jl_teacher.config import Settings
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
-from jl_teacher.llm.errors import InvalidRequestError, LLMError
+from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.structured import extract_json, format_parameters, second_attempt
 from jl_teacher.llm.transport import ApiTransport, Endpoint, blocked, connection_error, status_error
@@ -140,7 +140,7 @@ class OpenAICompatibleClient:
             except ValidationError as exc:
                 logger.warning("%s returned no usable structured answer (model %s): %s", self._label, model, exc)
                 if is_repeated or capabilities.answer_format == "json_schema":
-                    raise LLMError(NOT_USABLE) from exc
+                    raise UnusableAnswerError(NOT_USABLE) from exc
                 messages = second_attempt(messages, answer, exc)
                 is_repeated = True
 
@@ -149,7 +149,7 @@ class OpenAICompatibleClient:
             choice = _Completion.model_validate_json(response.content).first
         except ValidationError as exc:
             logger.error("%s returned no completion (model %s): %s", self._label, model, exc)
-            raise LLMError(NOT_USABLE) from exc
+            raise UnusableAnswerError(NOT_USABLE) from exc
         self._check(choice, model)
         return choice.message.content or ""
 

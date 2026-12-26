@@ -4,11 +4,13 @@ from flask import Blueprint, Response, abort, jsonify, request
 from pydantic import ValidationError
 
 from jl_teacher.files import StoreError
-from jl_teacher.llm.client import llm_endpoint
+from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.models import list_models
+from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
-from jl_teacher.web.common import apply_settings, is_local_request, json_error, settings_service
+from jl_teacher.web.cancellation import CancellableLLM
+from jl_teacher.web.common import apply_settings, capability_memory, is_local_request, json_error, settings_service
 
 bp = Blueprint("settings", __name__, url_prefix="/api/settings")
 
@@ -81,3 +83,12 @@ def get_models() -> Response | tuple[Response, int]:
         return jsonify({"models": list_models(llm_endpoint(settings))})
     except LLMError as exc:
         return json_error(502, str(exc))
+
+
+@bp.post("/test")
+def test_connection() -> Response:
+    """`{"checks": [Check]}`, one per function. Nothing is stored. Body: SettingsUpdate."""
+    settings = settings_service().draft(_update())
+    memory = capability_memory()
+    client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(settings), memory=memory))
+    return jsonify({"checks": ConnectionTest(client, memory, settings).run()})

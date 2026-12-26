@@ -79,6 +79,9 @@ If a model rejects the temperature, the reasoning effort or the format of struct
 request without it and remembers this until it ends. Without an enforced format, the schema of the answer is part of the
 prompt, and mistakes are more likely.
 
+"Test connection" sends a small request per function with the values of the form, also before they are saved. It shows
+which functions work and finds out what the model rejects, so that later requests need no repetition.
+
 The model has to support images for the Kanji Renderer. Voice input always uses Gemini and needs a Gemini key. If
 another provider is selected, the app uses the key that is stored for Gemini or `GEMINI_API_KEY`.
 
@@ -280,7 +283,7 @@ next build, without changes in `android/`.
 
 | Path | Purpose |
 | --- | --- |
-| `src/jl_teacher/config.py` | Settings from `.env`, validated at startup. `settings_merge.py` adds the ones from the UI |
+| `src/jl_teacher/config.py` | Settings from `.env`. `settings_merge.py` adds the ones from the UI |
 | `src/jl_teacher/settings_store.py`, `secret_store.py` | Files with the settings and the API keys from the UI |
 | `src/jl_teacher/runtime.py` | Current settings and clients, replaceable while the app runs |
 | `src/jl_teacher/cli.py` | `jl-teacher` console command |

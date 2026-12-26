@@ -6,8 +6,10 @@ import { showError } from "./dom.js";
 
 let finished = 0;
 
-// crypto.randomUUID() is missing if the app is opened from another device, because that needs HTTPS
-const newId = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join("-");
+/** An id for `options` in api.js. crypto.randomUUID() is missing on other devices, because it needs HTTPS. */
+export function newId() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join("-");
+}
 
 /** The number of finished requests. If it changes while a session is loaded, the loaded data can be outdated. */
 export const finishedRequests = () => finished;

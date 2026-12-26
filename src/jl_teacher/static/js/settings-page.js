@@ -41,7 +41,9 @@ function reset(form) {
 function problemNode(problem) {
   const root = el("div", { className: "card" }, [
     el("p", { className: "form-error", text: `${problem} They are not used and cannot be changed.` }),
-    el("p", { text: "Repair the file and start the app again, or start with empty settings. The file is then renamed." }),
+    el("p", {
+      text: "Repair the file and start the app again, or start with empty settings. The file is then renamed.",
+    }),
     el("button", {
       className: "button", text: "Start with empty settings", attrs: { type: "button" },
       on: { click: () => change(root, api.discardSettings, () => "The settings are empty now.") },
@@ -52,7 +54,8 @@ function problemNode(problem) {
 
 function introduction() {
   return el("p", {
-    text: "The app needs an API key of a provider for language models. Your texts and images are sent to this provider.",
+    text: "The app needs an API key of a provider for language models. " +
+      "Your texts and images are sent to this provider.",
   });
 }
 

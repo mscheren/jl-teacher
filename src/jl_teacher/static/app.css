@@ -183,6 +183,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .settings-function legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 600; }
 .settings-buttons { display: flex; gap: 8px; }
+.settings-test { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.settings-test > p:empty, .settings-checks:empty { display: none; }
+.settings-checks { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.check-ok { color: var(--right); }
+.check-warning { color: var(--tip); }
+.check-error { color: var(--wrong); }
 .settings-models { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field input, .field select {

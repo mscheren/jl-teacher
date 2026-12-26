@@ -3,6 +3,7 @@
 import * as api from "./api.js";
 import { el } from "./dom.js";
 import { field, select, showFieldErrors, textInput } from "./form.js";
+import { connectionTest } from "./settings-test.js";
 
 const SOURCES = { env: "from .env", default: "default" };
 const FUNCTIONS = {
@@ -122,6 +123,7 @@ export function providerFields(state, read, isOpen) {
       el("p", { className: "hint", text: "A model that is set here is used instead of the one for all functions." }),
       ...Object.keys(FUNCTIONS).map((name) => functionFields(name, state)),
     ]),
+    connectionTest(root, read, FUNCTIONS),
   );
   return root;
 }

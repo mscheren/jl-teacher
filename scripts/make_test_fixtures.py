@@ -1,4 +1,4 @@
-"""Generate the sample images in tests/fixtures used by the live tests.
+"""Generate the sample images for the live tests and the connection test.
 
 Pillow is not a project dependency, so run with:
     uv run --with pillow python scripts/make_test_fixtures.py [--font PATH]
@@ -15,7 +15,9 @@ from PIL import Image, ImageDraw, ImageFont, features
 
 logger = logging.getLogger("make_test_fixtures")
 
-FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = ROOT / "tests" / "fixtures"
+SAMPLES = ROOT / "src" / "jl_teacher" / "samples"
 DEFAULT_FONT = Path("/mnt/c/Windows/Fonts/msgothic.ttc")  # MS Gothic (Windows host under WSL)
 SIZE = 64
 MARGIN = 40
@@ -67,17 +69,18 @@ def main() -> None:
         raise SystemExit("Pillow was built without libraqm: vertical text cannot be rendered.")
     font = ImageFont.truetype(str(args.font), SIZE)
     images = {
-        "kanji.png": horizontal(["日本語を勉強します。", "東京駅"], font),
-        "latin.png": horizontal(["Hello world"], font),
+        SAMPLES / "kanji.png": horizontal(["駅"], font, width=2 * MARGIN + SIZE).convert("1"),
+        FIXTURES / "kanji.png": horizontal(["日本語を勉強します。", "東京駅"], font),
+        FIXTURES / "latin.png": horizontal(["Hello world"], font),
         # correct reading order: 東京駅で / コーヒーを / 飲みました。
-        "vertical.png": vertical(["東京駅で", "コーヒーを", "飲みました。"], font),
+        FIXTURES / "vertical.png": vertical(["東京駅で", "コーヒーを", "飲みました。"], font),
         # correct reading order: 日本語の勉強 / 毎日練習する / 漢字を覚える
-        "mixed.png": mixed("日本語の勉強", ["毎日練習する", "漢字を覚える"], font),
+        FIXTURES / "mixed.png": mixed("日本語の勉強", ["毎日練習する", "漢字を覚える"], font),
     }
-    FIXTURES.mkdir(parents=True, exist_ok=True)
-    for name, image in images.items():
-        image.save(FIXTURES / name)
-        logger.info("Wrote %s (%dx%d)", FIXTURES / name, *image.size)
+    for path, image in images.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image.save(path)
+        logger.info("Wrote %s (%dx%d)", path, *image.size)
 
 
 if __name__ == "__main__":

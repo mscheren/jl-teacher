@@ -80,6 +80,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.config["TRUSTED_HOSTS"] = list(common.LOCAL_HOSTS)
     app.extensions[common.RUNTIME_KEY] = RuntimeHolder(service.effective, build_runtime)
     app.extensions[common.SETTINGS_KEY] = service
+    app.extensions[common.CAPABILITIES_KEY] = memory
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()

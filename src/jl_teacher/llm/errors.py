@@ -9,6 +9,10 @@ class QuotaError(LLMError):
     """The quota of the API key is exhausted or it has no credit."""
 
 
+class UnusableAnswerError(LLMError):
+    """The answer does not have the requested structure."""
+
+
 class InvalidRequestError(LLMError):
     """The API rejected the content of the request. `body` is its response."""
 

@@ -3,12 +3,15 @@
 import json
 from dataclasses import replace
 
+import httpx2
 import pytest
 
 from jl_teacher import create_app
 from jl_teacher.files import StoreError
+from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.settings_store import SettingsStore
+from jl_teacher.web.cancellation import EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
 
 KEY = "new-key-123"
@@ -227,7 +230,8 @@ def test_discard_keeps_usable_settings(client, folder):
 
 @pytest.mark.parametrize("address", ["192.168.1.7", "::ffff:192.168.1.7", "", "unknown"])
 @pytest.mark.parametrize(
-    ("method", "path"), [("get", ""), ("put", ""), ("post", "/discard"), ("post", "/reset"), ("post", "/models")]
+    ("method", "path"),
+    [("get", ""), ("put", ""), ("post", "/discard"), ("post", "/reset"), ("post", "/models"), ("post", "/test")],
 )
 def test_other_devices_have_no_access(client, method, path, address):
     response = client.open(f"/api/settings{path}", method=method, environ_base={"REMOTE_ADDR": address})
@@ -252,3 +256,44 @@ def test_page_asks_for_the_setup_only_without_a_key(client, settings):
     other = create_app(replace(settings, llm_api_key="", speech_api_key="")).test_client()
     assert "data-needs-setup" in other.get("/").get_data(as_text=True)
     assert "data-needs-setup" not in other.get("/", environ_base={"REMOTE_ADDR": "192.168.1.7"}).get_data(as_text=True)
+
+
+def test_connection_test_uses_values_that_are_not_saved(client, used, folder, monkeypatch):
+    requests = []
+
+    def handle(request):
+        requests.append(request)
+        return httpx2.Response(401, json={"error": {"message": f"Incorrect API key provided: {KEY}"}})
+
+    monkeypatch.setattr(
+        "jl_teacher.web.settings.OpenAICompatibleClient",
+        lambda endpoint, memory: OpenAICompatibleClient(endpoint, httpx2.MockTransport(handle), memory),
+    )
+    response = client.post("/api/settings/test", json={"provider": "openai", "llm": {}, "api_key": KEY})
+    assert response.get_json()["checks"] == [
+        {
+            "function": "chat",
+            "status": "error",
+            "message": "The OpenAI API key is not valid. Please check it in the settings.",
+        }
+    ]
+    assert requests[0].headers["Authorization"] == f"Bearer {KEY}"
+    assert used().llm_provider == "gemini"
+    assert not list(folder.glob("*.json"))
+    assert list(client.post("/api/settings/test", json={"provider": "other", "llm": {}}).get_json()["fields"]) == [
+        "llm.base_url",
+        "llm.model",
+    ]
+
+
+def test_cancelled_connection_test_sends_nothing_more(client, app, llm, monkeypatch):
+    def stream(*_args):
+        app.extensions[EXTENSION_KEY].cancel("request-1")
+        yield "OK"
+
+    monkeypatch.setattr(llm, "stream", stream)
+    monkeypatch.setattr("jl_teacher.web.settings.OpenAICompatibleClient", lambda _endpoint, memory: llm)
+    body = {"provider": "gemini", "llm": {}}
+    checks = client.post("/api/settings/test", json=body, headers={REQUEST_ID_HEADER: "request-1"}).get_json()["checks"]
+    assert [check["status"] for check in checks] == ["error"]
+    assert not llm.calls

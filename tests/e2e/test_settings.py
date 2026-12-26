@@ -1,5 +1,6 @@
 """Settings page (settings-page.js, form.js)"""
 
+import threading
 from collections.abc import Callable
 from dataclasses import replace
 
@@ -8,6 +9,8 @@ from playwright.sync_api import Page, expect
 
 from jl_teacher import create_app
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.schemas.connection_test import TestAnswer
+from jl_teacher.services.connection_test import IMAGE_TEXT
 from jl_teacher.web.common import RUNTIME_KEY
 
 pytestmark = pytest.mark.e2e
@@ -168,6 +171,44 @@ def test_available_models_are_suggested(opened: Page, monkeypatch):
     expect(opened.get_by_label("Model", exact=True).first).to_have_attribute("list", "model-list")
     opened.get_by_label("Provider").select_option("Claude API")
     expect(button).to_be_hidden()
+
+
+@pytest.fixture
+def tested(monkeypatch, llm):
+    """The connection test uses the fake client."""
+    llm.responses[TestAnswer] = lambda: TestAnswer(answer="OK")
+    monkeypatch.setattr("jl_teacher.web.settings.OpenAICompatibleClient", lambda _endpoint, memory: llm)
+    return llm
+
+
+def test_connection_test(tested, opened: Page, used):
+    opened.get_by_label("API key").fill("other-key")
+    opened.get_by_role("button", name="Test connection").click()
+    area = opened.locator(".settings-test")
+    expect(area).to_contain_text("The test found problems.")
+    expect(area.locator("li")).to_have_text(
+        [
+            "OK Questions in the chat",
+            "OK Text correction",
+            "OK Conversation partner",
+            "Warning Recognition of images: The model did not read the Kanji in the test image.",
+        ]
+    )
+    expect(opened.get_by_label("API key")).to_have_value("other-key")
+    assert used().llm_api_key == "test-key"
+    tested.responses[TestAnswer] = lambda: TestAnswer(answer=IMAGE_TEXT)
+    opened.get_by_role("button", name="Test connection").click()
+    expect(area).to_contain_text("The connection works.")
+
+
+def test_cancel_connection_test(tested, opened: Page):
+    released = threading.Event()
+    tested.responses[TestAnswer] = lambda: (released.wait(10), TestAnswer(answer="OK"))[1]
+    opened.get_by_role("button", name="Test connection").click()
+    opened.locator(".settings-test").get_by_role("button", name="Cancel").click()
+    expect(opened.locator(".settings-test")).to_contain_text("The test was cancelled.")
+    released.set()
+    expect(opened.get_by_role("button", name="Test connection")).to_be_visible()
 
 
 def test_keyboard(opened: Page, used):

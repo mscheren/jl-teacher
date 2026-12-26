@@ -15,6 +15,7 @@ from werkzeug.exceptions import HTTPException
 from jl_teacher.config import Settings
 from jl_teacher.db import connect
 from jl_teacher.dictionary.client import KanjiDictionary
+from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
@@ -29,6 +30,7 @@ logger = logging.getLogger(__name__)
 RUNTIME_KEY = "jl_runtime"
 SETTINGS_KEY = "jl_settings"
 SYNTHESIZER_KEY = "jl_synthesizer"
+CAPABILITIES_KEY = "jl_capabilities"
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 ACCESS_COOKIE = "jl_token"
 SESSION_NOT_FOUND = "Session not found."
@@ -46,6 +48,11 @@ def apply_settings() -> None:
 def settings_service() -> SettingsService:
     """Access to the settings from the UI."""
     return cast(SettingsService, current_app.extensions[SETTINGS_KEY])
+
+
+def capability_memory() -> CapabilityMemory:
+    """What the models accept, shared by all LLM clients."""
+    return cast(CapabilityMemory, current_app.extensions[CAPABILITIES_KEY])
 
 
 def _runtime() -> Runtime:

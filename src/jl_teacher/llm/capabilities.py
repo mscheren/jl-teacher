@@ -56,6 +56,11 @@ class CapabilityMemory:
         with self._lock:
             return self._known.get((base_url, model))
 
+    def forget(self, base_url: str, model: str) -> None:
+        """Start again with the start values for a model."""
+        with self._lock:
+            self._known.pop((base_url, model), None)
+
     def set(self, base_url: str, model: str, capabilities: Capabilities) -> None:
         """Remember the capabilities of a model."""
         with self._lock:
