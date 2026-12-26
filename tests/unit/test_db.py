@@ -1,5 +1,6 @@
 """Creation and migration of the database. `existing_db` is a database of version 1.0.0, which has no version number."""
 
+import re
 import shutil
 import sqlite3
 from contextlib import closing
@@ -58,8 +59,10 @@ def migrations(tmp_path, monkeypatch):
 
 
 def _content(path):
+    """All rows of the tables of version 1.0.0 without the uids, which that version did not have."""
     with closing(db.connect(path)) as conn:
-        return {table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table}")] for table in TABLES}  # noqa: S608
+        rows = {table: conn.execute(f"SELECT * FROM {table}").fetchall() for table in TABLES}  # noqa: S608
+    return {table: [{key: row[key] for key in row.keys() if key != "uid"} for row in rows[table]] for table in rows}
 
 
 def _schema(path):
@@ -93,6 +96,27 @@ def test_existing_database_keeps_its_content(existing_db, tmp_path):
     assert _schema(existing_db) == _schema(tmp_path / "new.db")
 
 
+def test_existing_sessions_get_uids_made_of_function_and_time(existing_db):
+    with closing(db.connect(existing_db)) as conn:
+        conn.execute(
+            "INSERT INTO sessions (id, kind, name, created_at) VALUES "
+            "(6, 'kanji', 'Same time', '2026-01-01 10:00:00'), (7, 'correction', 'Same time', '2026-01-01 10:00:00')"
+        )
+        conn.commit()
+    db.init_db(existing_db)
+    with closing(db.connect(existing_db)) as conn:
+        uids = {row["id"]: row["uid"] for row in conn.execute("SELECT id, uid FROM sessions")}
+        new = sessions.get_session(conn, sessions.create_session(conn, Kind.KANJI))
+    assert uids == {
+        3: "kanji-20260101-100000-1",
+        4: "correction-20260103-100000-1",
+        5: "conversation-20260104-100000-1",
+        6: "kanji-20260101-100000-2",
+        7: "correction-20260101-100000-1",
+    }
+    assert re.fullmatch("[0-9a-f]{32}", new["uid"])
+
+
 def test_references_to_migrated_sessions_still_work(existing_db):
     db.init_db(existing_db)
     with closing(db.connect(existing_db)) as conn:
@@ -106,12 +130,11 @@ def test_references_to_migrated_sessions_still_work(existing_db):
 
 
 def test_new_function_needs_no_migration(existing_db):
-    insert = "INSERT INTO sessions (kind, name) VALUES ('listening', 'New function')"
     with closing(db.connect(existing_db)) as conn, pytest.raises(sqlite3.IntegrityError):
-        conn.execute(insert)
+        conn.execute("INSERT INTO sessions (kind, name) VALUES ('listening', 'New function')")
     db.init_db(existing_db)
     with closing(db.connect(existing_db)) as conn:
-        conn.execute(insert)
+        conn.execute("INSERT INTO sessions (kind, name, uid) VALUES ('listening', 'New function', 'x')")
 
 
 def test_backup_holds_the_database_before_the_migration(existing_db):

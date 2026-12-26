@@ -15,28 +15,28 @@ logger = logging.getLogger(__name__)
 NOT_AN_EXPORT = "The file is damaged or not an export of JL Teacher. Nothing was imported."
 NEWER_VERSION = "The file was created by a newer version of the app. Please update the app first."
 
-# Every row that the app could not show or that would be unsafe, for example an image that is served as HTML
+# Every row that the app could not show or that would be unsafe, for example an image that is served as HTML.
+# The uid becomes a part of file names.
 INVALID_ROWS = f"""
     SELECT 1 FROM sessions WHERE kind NOT IN ({", ".join("?" * len(Kind))})
+    UNION ALL SELECT 1 FROM sessions WHERE uid GLOB '*[^a-z0-9-]*' OR length(uid) NOT BETWEEN 1 AND 64
     UNION ALL SELECT 1 FROM images WHERE image_type(substr(data, 1, 16)) IS NOT mime
     UNION ALL SELECT 1 FROM renders WHERE CASE WHEN json_valid(result) THEN json_type(result) END IS NOT 'object'
     UNION ALL SELECT 1 FROM corrections WHERE CASE WHEN json_valid(result) THEN json_type(result) END IS NOT 'object'
     LIMIT 1
 """  # noqa: S608  # nosec B608  # contains only placeholders
 
-# session_map: id in the file -> new id. A session that exists already has the same function and creation time.
+# session_map: id in the file -> new id. A session that exists already has the same uid.
 COPY = (
     """
     INSERT INTO temp.session_map
     SELECT id, (SELECT coalesce(max(id), 0) FROM main.session_ids) + row_number() OVER (ORDER BY id)
-    FROM source.sessions AS new WHERE NOT EXISTS (
-        SELECT 1 FROM main.sessions AS old WHERE old.kind = new.kind AND old.created_at = new.created_at
-    )
+    FROM source.sessions AS new WHERE uid NOT IN (SELECT uid FROM main.sessions)
     """,
     "INSERT INTO main.session_ids SELECT new FROM temp.session_map",
     """
-    INSERT INTO main.sessions (id, kind, name, name_source, created_at, updated_at)
-    SELECT m.new, s.kind, s.name, s.name_source, s.created_at, s.updated_at
+    INSERT INTO main.sessions (id, kind, name, name_source, created_at, updated_at, uid)
+    SELECT m.new, s.kind, s.name, s.name_source, s.created_at, s.updated_at, s.uid
     FROM source.sessions AS s JOIN temp.session_map AS m ON m.old = s.id
     """,
     """
@@ -85,9 +85,11 @@ class ImportResult(TypedDict):
 
 
 def export_sessions(db_path: Path, target: Path) -> None:
-    """Write all sessions to the new file `target`, without the remains of deleted ones."""
+    """Write all sessions to the new file `target`, without the remains of deleted ones and the state of the sync."""
     with closing(connect(db_path)) as conn:
         conn.execute("VACUUM INTO ?", (str(target),))
+    with closing(sqlite3.connect(target)) as conn:
+        conn.executescript("PRAGMA secure_delete = ON; DELETE FROM sync_state; DELETE FROM sync_meta;")
 
 
 def import_sessions(db_path: Path, file: Path) -> ImportResult:

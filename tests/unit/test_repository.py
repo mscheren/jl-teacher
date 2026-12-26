@@ -37,7 +37,7 @@ def test_rows_have_the_keys_of_their_types(conn):
 
 
 def test_ids_of_deleted_sessions_are_not_used_again(conn):
-    conn.execute("INSERT INTO sessions (id, kind, name) VALUES (7, 'kanji', 'Older database without session_ids')")
+    conn.execute("INSERT INTO sessions (id, kind, name, uid) VALUES (7, 'kanji', 'Older database', 'x')")
     created = sessions.create_session(conn, Kind.CONVERSATION)
     sessions.delete_session(conn, created)
     assert (created, sessions.create_session(conn, Kind.KANJI)) == (8, 9)

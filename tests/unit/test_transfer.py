@@ -89,6 +89,19 @@ def test_export_contains_no_space_of_deleted_content(own, tmp_path):
     assert (tmp_path / "export.db").stat().st_size < 500_000
 
 
+def test_export_contains_no_state_of_the_sync(own, tmp_path):
+    with closing(db.connect(own)) as conn:
+        conn.execute("INSERT INTO sync_state VALUES ('uid', 'version', 'hash', '[]')")
+        conn.execute("INSERT INTO sync_meta VALUES (1, 'folder:/home/somebody', NULL)")
+        conn.commit()
+    path = tmp_path / "export.db"
+    export_sessions(own, path)
+    with closing(db.connect(path)) as conn:
+        for table in ("sync_state", "sync_meta"):
+            assert conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
+    assert b"somebody" not in path.read_bytes()
+
+
 def test_import_adds_sessions(own, file):
     expected = [*_summary(own), *_summary(file)]
     assert import_sessions(own, file) == {"added": 3, "skipped": 0}
@@ -125,6 +138,22 @@ def test_file_of_version_1_0_0_is_updated(own, tmp_path):
         conn.commit()
     assert import_sessions(own, path) == {"added": 1, "skipped": 0}
     assert "Old" in [row[1] for row in _summary(own)]
+
+
+def test_sessions_moved_before_the_uids_existed_are_recognized(tmp_path):
+    paths = [tmp_path / "phone.db", tmp_path / "export.db"]
+    for path, ids in zip(paths, ((5, 6, 7), (1, 2, 3)), strict=True):
+        with closing(db.connect(path)) as conn:
+            conn.executescript((db.MIGRATIONS_DIR / "0001_initial.sql").read_text(encoding="utf-8"))
+            time = "2026-01-01 10:00:00"
+            for session_id, kind in zip(ids, ("kanji", "kanji", "correction"), strict=True):
+                conn.execute(
+                    "INSERT INTO sessions (id, kind, name, created_at) VALUES (?, ?, 'Old', ?)",
+                    (session_id, kind, time),
+                )
+            conn.commit()
+    db.init_db(paths[0])
+    assert import_sessions(*paths) == {"added": 0, "skipped": 3}
 
 
 def test_file_with_an_older_structure_is_updated(own, file, tmp_path, monkeypatch):
@@ -176,6 +205,9 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("ALTER TABLE messages RENAME COLUMN content TO other", NOT_AN_EXPORT),
         ("DROP TABLE conversations", NOT_AN_EXPORT),
         ("UPDATE sessions SET kind = 'unknown'", NOT_AN_EXPORT),
+        ("UPDATE sessions SET uid = '../' || id", NOT_AN_EXPORT),
+        ("UPDATE sessions SET uid = 'A' || id", NOT_AN_EXPORT),
+        ("UPDATE sessions SET uid = replace(uid, 'a', '') || printf('%064d', id)", NOT_AN_EXPORT),
         ("UPDATE images SET mime = 'text/html'", NOT_AN_EXPORT),
         ("UPDATE images SET data = CAST('<script>' AS BLOB)", NOT_AN_EXPORT),
         ("UPDATE renders SET result = '{'", NOT_AN_EXPORT),

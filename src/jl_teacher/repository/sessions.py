@@ -3,6 +3,7 @@
 import sqlite3
 from enum import StrEnum
 from typing import Literal, TypedDict, cast
+from uuid import uuid4
 
 MAX_NAME_LENGTH = 80
 
@@ -32,6 +33,7 @@ class Session(TypedDict):
     name_source: Literal["default", "inferred", "user"]
     created_at: str
     updated_at: str
+    uid: str  # the same on all devices
 
 
 def list_sessions(conn: sqlite3.Connection, kind: Kind) -> list[Session]:
@@ -54,7 +56,10 @@ def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
     ).lastrowid
     if session_id is None:
         raise RuntimeError("INSERT into session_ids returned no id")
-    conn.execute("INSERT INTO sessions (id, kind, name) VALUES (?, ?, ?)", (session_id, kind, DEFAULT_NAMES[kind]))
+    conn.execute(
+        "INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, ?, ?)",
+        (session_id, kind, DEFAULT_NAMES[kind], uuid4().hex),
+    )
     return session_id
 
 
