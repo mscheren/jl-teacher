@@ -10,7 +10,18 @@ from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
 from jl_teacher.llm.client import GeminiClient, LLMClient
 from jl_teacher.speech.synthesis import EdgeSynthesizer, SpeechSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber, Transcriber
-from jl_teacher.web import cancellation, chat, common, conversation, correction, pages, render, sessions, speech
+from jl_teacher.web import (
+    cancellation,
+    chat,
+    common,
+    conversation,
+    correction,
+    pages,
+    render,
+    sessions,
+    speech,
+    transfer,
+)
 
 MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
@@ -58,6 +69,6 @@ def create_app(
     app.before_request(common.check_access_token)
     app.teardown_appcontext(common.close_db)
     common.register_error_handlers(app)
-    for module in (pages, sessions, render, correction, conversation, speech, chat, cancellation):
+    for module in (pages, sessions, render, correction, conversation, speech, chat, cancellation, transfer):
         app.register_blueprint(module.bp)
     return app

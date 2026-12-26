@@ -8,7 +8,9 @@ import java.io.File
 /** The shared Python app (src/jl_teacher/mobile.py). All calls block, so use a background thread. */
 object PythonServer {
     /** Where the app is served, and the token that every request needs as cookie. */
-    data class Address(val url: String, val token: String)
+    data class Address(val url: String, val token: String) {
+        val cookie get() = "jl_token=$token"
+    }
 
     /** Start the server, or return the address of the running one. */
     fun start(context: Context, apiKey: String, options: Map<String, String>): Address {

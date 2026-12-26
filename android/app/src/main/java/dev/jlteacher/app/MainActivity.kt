@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var container: FrameLayout
     private lateinit var web: WebView
     private lateinit var store: SettingsStore
-    private var origin: String? = null
+    private var address: PythonServer.Address? = null
     private var fragment: String? = null
 
     private val settings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -73,17 +73,21 @@ class MainActivity : ComponentActivity() {
         settings.allowContentAccess = false
         settings.mediaPlaybackRequiresUserGesture = false  // answers of the conversation partner are played at once
         val files = FileChooser(this@MainActivity).also { it.deleteOldPhotos() }
+        val export = SessionExport(this@MainActivity) { address }
         webChromeClient = PageChromeClient(files, Microphone(this@MainActivity), ::isOwnPage)
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (request.url.toString() == SETTINGS_URL) openSettings()
-                return !isOwnPage(request.url)
+                if (!isOwnPage(request.url)) return true
+                val isExport = request.url.path == SessionExport.PATH
+                if (isExport) export.start()
+                return isExport
             }
         }
     }
 
     private fun isOwnPage(url: Uri): Boolean {
-        val own = Uri.parse(origin ?: return false)
+        val own = Uri.parse(address?.url ?: return false)
         return url.scheme == own.scheme && url.authority == own.authority
     }
 
@@ -105,8 +109,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(address: PythonServer.Address) {
-        origin = address.url
-        val cookie = "jl_token=${address.token}; HttpOnly; SameSite=Strict; Path=/"
+        this.address = address
+        val cookie = "${address.cookie}; HttpOnly; SameSite=Strict; Path=/"
         CookieManager.getInstance().setCookie(address.url, cookie) {
             show(web, FrameLayout.LayoutParams.MATCH_PARENT)
             web.loadUrl(if (fragment.isNullOrEmpty()) address.url else "${address.url}#$fragment")

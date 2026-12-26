@@ -60,6 +60,11 @@ then lost.
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
   with Tab and use the arrow keys. A double click restores the default width. The width is kept in the browser.
+- **Export and import**: "Export sessions" on the start page saves all sessions with images and chats as one file, for
+  example as a backup or for another device. The file is not encrypted. It contains neither the API key nor settings.
+  "Import sessions" adds the sessions of such a file, also from an older version of the app. Nothing is replaced or
+  deleted. Sessions that already exist are skipped, even if they were continued on the other device. They are recognized
+  by function and creation time.
 - **Phones and touch screens**: narrow windows show the sidebar in a drawer (menu button) and everything in one column.
 
 ### Kanji Renderer
@@ -198,7 +203,7 @@ Desktop and Android use the same Python package and the same frontend. A change 
 next build, without changes in `android/`.
 
 - Functions go into `src/jl_teacher`, never into `android/`. `android/` contains only what the browser does on the
-  desktop: start-up, file chooser, microphone permission, settings and back button.
+  desktop: start-up, file chooser, saving the export, microphone permission, settings and back button.
 - Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
   checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Differences in the backend come
   from `Settings` (`access_token`, `settings_url`), which only `mobile.py` sets.
@@ -232,6 +237,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |
+| `src/jl_teacher/repository/transfer.py`, `web/transfer.py` | Export and import of all sessions |
 | `src/jl_teacher/static/js/shell.js` | Functions that the Android app calls |
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 | `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |

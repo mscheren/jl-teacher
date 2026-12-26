@@ -44,6 +44,12 @@
     <section id="start-page" class="start-page" hidden>
       <h1>JL Teacher</h1>
       <div id="feature-cards" class="feature-cards"></div>
+      <div class="transfer">
+        <a href="{{ url_for('transfer.export_file') }}" class="button">Export sessions</a>
+        <button type="button" id="import-sessions" class="button">Import sessions</button>
+        <p class="hint">The file contains all your sessions with images and is not encrypted.</p>
+        <p id="import-status" role="status"></p>
+      </div>
     </section>
 
     <section class="empty-state" data-start="kanji" hidden>
@@ -144,6 +150,7 @@
   <input type="file" id="file-render" accept="image/png,image/jpeg,image/webp" hidden>
   <input type="file" id="file-camera" accept="image/*" capture="environment" hidden>
   <input type="file" id="file-chat" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <input type="file" id="file-import" hidden>
   <div id="popover" class="popover" role="tooltip" hidden></div>
   <dialog id="sheet" class="sheet">
     <div class="sheet-panel">

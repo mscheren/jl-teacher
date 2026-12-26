@@ -18,13 +18,13 @@ async function connected(promise, message, signal) {
 /**
  * @param {string} method
  * @param {string} url
- * @param {FormData|Object} [body] - An object is sent as JSON.
+ * @param {FormData|Blob|Object} [body] - Any other object than a form or a file is sent as JSON.
  * @param {{id?: string, signal?: AbortSignal}} [options]
  * @returns {Promise<Response|null>} Null if the answer has no content.
  */
 async function request(method, url, body, { id, signal } = {}) {
   const options = { method, headers: id ? { "X-Request-Id": id } : {}, signal };
-  if (body instanceof FormData) {
+  if (body instanceof FormData || body instanceof Blob) {
     options.body = body;
   } else if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -62,6 +62,11 @@ export async function renameSession(id, name) {
 
 export async function deleteSession(id) {
   await request("DELETE", `/api/sessions/${id}`);
+}
+
+/** Add the sessions of an exported file. Resolves with {added, skipped}, the numbers of sessions. */
+export async function importSessions(file) {
+  return (await request("POST", "/api/import", file)).json();
 }
 
 /** Cancel a request to the model. Returns false if its result is already stored. */

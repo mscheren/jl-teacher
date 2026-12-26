@@ -11,7 +11,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /**
- * File inputs of the page: the camera app for inputs with `capture`, otherwise the image picker.
+ * File inputs of the page: the camera app for inputs with `capture`, otherwise the file picker.
  *
  * Create it in onCreate(), as activity results have to be registered before the activity is started.
  */
@@ -33,11 +33,12 @@ class FileChooser(private val activity: ComponentActivity) {
     fun open(callback: ValueCallback<Array<Uri>>, params: FileChooserParams) {
         finish(emptyList())  // the page only gets answers for the latest request
         pending = callback
+        val type = if (params.acceptTypes.any { it.startsWith("image/") }) IMAGES else ANY
         try {
             when {
                 params.isCaptureEnabled -> takePicture.launch(newPhoto().also { photo = it })
-                params.mode == FileChooserParams.MODE_OPEN_MULTIPLE -> pickSeveral.launch(IMAGES)
-                else -> pickOne.launch(IMAGES)
+                params.mode == FileChooserParams.MODE_OPEN_MULTIPLE -> pickSeveral.launch(type)
+                else -> pickOne.launch(type)
             }
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(activity, R.string.no_camera, Toast.LENGTH_LONG).show()
@@ -63,5 +64,6 @@ class FileChooser(private val activity: ComponentActivity) {
 
     private companion object {
         const val IMAGES = "image/*"
+        const val ANY = "*/*"
     }
 }

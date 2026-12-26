@@ -34,6 +34,11 @@ def backup_path(db_path: Path) -> Path:
     return db_path.with_name(f"{db_path.name}.bak")
 
 
+def latest_version() -> int:
+    """The version of the database structure that this app uses."""
+    return len(list(MIGRATIONS_DIR.glob("*.sql")))
+
+
 def init_db(db_path: Path) -> None:
     """Create the database or apply the missing migrations, all of them or none.
 

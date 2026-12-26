@@ -3,7 +3,7 @@
 Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
 APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
 on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, microphone permission, settings and the back button.
+chooser, saving the export, microphone permission, settings and the back button.
 
 Requirements: Android 8.0 (API 26) or later, a Gemini API key, internet access.
 
@@ -48,6 +48,7 @@ Gradle and the Chaquopy plugin are downloaded by `gradlew` on the first build.
 
 Release APKs are signed with your own key. Keep the key file and its password outside the repository and back them
 up: an update can only be installed over an app signed with the same key, and uninstalling deletes the app data.
+Export the sessions on the start page of the app before you uninstall it.
 
 ```bash
 umask 077

@@ -11,5 +11,7 @@
     <string name="effort">Reasoning effort for images</string>
     <string name="save">Save</string>
     <string name="no_camera">No camera app found.</string>
+    <string name="export_saved">Sessions exported.</string>
+    <string name="export_failed">The sessions could not be exported.</string>
     <string name="start_failed">The app could not start.\n\n%1$s</string>
 </resources>

@@ -16,7 +16,12 @@ def _find(file: str, pattern: str) -> str:
 
 
 def test_access_cookie():
-    assert _find("MainActivity.kt", r'val cookie = "(\w+)=') == ACCESS_COOKIE
+    assert _find("PythonServer.kt", r'val cookie get\(\) = "(\w+)=') == ACCESS_COOKIE
+
+
+def test_export_path(app):
+    path = _find("SessionExport.kt", r'PATH = "(.+)"')
+    assert [rule.endpoint for rule in app.url_map.iter_rules() if rule.rule == path] == ["transfer.export_file"]
 
 
 def test_settings_address():

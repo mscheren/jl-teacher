@@ -19,6 +19,7 @@ import { finishedRequests } from "./running.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
+import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
 const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
@@ -168,6 +169,21 @@ async function openRoute() {
   drawSidebar();
 }
 
+/** Load the list of the open function again, if one was opened during the import. */
+async function reloadList() {
+  const { feature } = state;
+  if (feature === null) return;
+  try {
+    const sessions = await api.listSessions(feature.id);
+    if (state.feature !== feature) return;
+    state.sessions = sessions;
+    state.listFailed = false;
+    drawSidebar();
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
 async function rename(id, name) {
   try {
     updateSession(await api.renameSession(id, name));
@@ -219,6 +235,7 @@ function init() {
   initSidebarResize();
   initDrawer();
   initSheet();
+  initTransfer(reloadList);
   initShell();
   openRoute();
 }
