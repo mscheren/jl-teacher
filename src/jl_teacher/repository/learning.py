@@ -2,15 +2,15 @@
 
 import json
 import sqlite3
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from typing import TypedDict, assert_never
 
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
-from jl_teacher.repository.impressions import get_impression
+from jl_teacher.repository.impressions import Source, get_impression
 from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.renders import get_render
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import Kind, get_session
 
 MAX_DEFINITIONS = 3
 
@@ -33,6 +33,15 @@ class WordFacts(TypedDict):
     example: str
 
 
+class ImpressionFacts(TypedDict):
+    """What the learner came across."""
+
+    source: Source
+    text: str  # of a photo without text: empty
+    content: str  # description of a photo in Japanese, can be empty
+    note: str
+
+
 class SessionFacts(TypedDict):
     """The content of a session without images and answers of the model to questions."""
 
@@ -44,6 +53,7 @@ class SessionFacts(TypedDict):
     mistakes: list[Mistake]
     questions: list[str]  # oldest first
     word: WordFacts | None  # of a dictionary session
+    impression: ImpressionFacts | None  # of an impression
 
 
 def _user_messages(conn: sqlite3.Connection, session_id: int) -> list[str]:
@@ -88,6 +98,14 @@ def _word(conn: sqlite3.Connection, session_id: int) -> WordFacts | None:
     return {"term": entry["term"], "reading": entry["reading"], "definitions": definitions, "example": entry["example"]}
 
 
+def _impression(conn: sqlite3.Connection, session_id: int) -> ImpressionFacts | None:
+    impression, render = get_impression(conn, session_id), get_render(conn, session_id)
+    if impression is None:
+        return None
+    content = render["result"]["content"] if render and render["result"]["status"] == "read" else ""
+    return {"source": impression["source"], "text": impression["text"], "content": content, "note": impression["note"]}
+
+
 def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> SessionFacts:
     facts: SessionFacts = {
         "session": session_id,
@@ -98,6 +116,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         "mistakes": [],
         "questions": [],
         "word": None,
+        "impression": None,
     }
     messages = _user_messages(conn, session_id)
     match kind:
@@ -112,9 +131,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         case Kind.DICTIONARY:
             facts["word"], facts["questions"] = _word(conn, session_id), messages
         case Kind.IMPRESSION:
-            impression = get_impression(conn, session_id)
-            if impression:
-                facts["context"], facts["texts"] = impression["note"], [impression["text"]]
+            facts["impression"] = _impression(conn, session_id)
         case _:
             assert_never(kind)
     return facts
@@ -131,3 +148,10 @@ def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) 
         facts = _facts(conn, row["id"], Kind(row["kind"]), row["name"])
         if facts["context"] or facts["texts"] or facts["mistakes"] or facts["questions"] or facts["word"]:
             yield facts
+
+
+def impression_facts(conn: sqlite3.Connection, session_ids: Iterable[int]) -> Iterator[SessionFacts]:
+    """The facts of these impressions in the same order."""
+    for session_id in session_ids:
+        if session := get_session(conn, session_id):
+            yield _facts(conn, session_id, Kind.IMPRESSION, session["name"])

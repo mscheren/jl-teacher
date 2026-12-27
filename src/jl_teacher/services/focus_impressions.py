@@ -1,0 +1,85 @@
+"""The points of a learning focus about impressions. They are completely in Japanese."""
+
+import re
+import unicodedata
+from collections.abc import Mapping, Sequence
+
+from jl_teacher.kana import contains_foreign_letters, contains_japanese, contains_kanji, is_japanese_text
+from jl_teacher.llm.schemas.learning import ImpressionPoint
+from jl_teacher.repository.focus import FocusPoint
+from jl_teacher.repository.learning import ImpressionFacts, SessionFacts
+
+LATIN_WORDS = re.compile(r"[A-Za-zÀ-ɏ]+")
+PUNCTUATION = re.compile(r"[\s、。，．・！？!?,.「」『』（）()]+")
+JAPANESE_RUN = re.compile(r"[ぁ-ゖァ-ヺー々〆\u3400-\u9fff\uf900-\ufaff]+")
+KATAKANA_WORD = re.compile(r"[ァ-ヺー]{3,}")
+MIN_QUOTE_LENGTH = 4  # characters in Hiragana that identify an impression
+
+Impressions = Mapping[int, SessionFacts]  # by session
+
+
+def impressions_of(facts: Sequence[SessionFacts]) -> Impressions:
+    """The sessions that are impressions."""
+    return {session["session"]: session for session in facts if session["impression"]}
+
+
+def stored_point(facts: SessionFacts, impression: ImpressionFacts) -> FocusPoint:
+    """A point with the stored content of an impression."""
+    text = impression["text"] if impression["text"] != facts["name"] else ""
+    return {
+        "topic": facts["name"],
+        "reason": impression["content"] or text,
+        "example": "",
+        "exercise": "",
+        "sessions": [facts["session"]],
+    }
+
+
+def is_quoted(text: str, topic: str, impression: ImpressionFacts) -> bool:
+    """True if a text contains a phrase of an impression, or if its topic is a part of the impression."""
+    source = unicodedata.normalize("NFKC", impression["text"])
+    text, topic = (unicodedata.normalize("NFKC", value) for value in (text, topic))
+    phrases = (phrase for phrase in PUNCTUATION.split(source) if contains_japanese(phrase))
+    if any(
+        phrase in text and (len(phrase) >= MIN_QUOTE_LENGTH or contains_kanji(phrase) or KATAKANA_WORD.search(phrase))
+        for phrase in phrases
+    ):
+        return True
+    return any(
+        run in source and ((len(run) >= 2 and contains_kanji(run)) or KATAKANA_WORD.search(run) is not None)
+        for run in JAPANESE_RUN.findall(topic)
+    )
+
+
+def _japanese(text: str, sources: Sequence[ImpressionFacts]) -> str:
+    """The text, empty if it contains other languages. Foreign words that are part of the impressions are allowed."""
+    stored = unicodedata.normalize("NFKC", " ".join(f"{source['text']} {source['content']}" for source in sources))
+    known = set(LATIN_WORDS.findall(stored))
+    normalized = unicodedata.normalize("NFKC", text)
+    rest = LATIN_WORDS.sub(lambda match: "" if match[0] in known else match[0], normalized)
+    return text.strip() if contains_japanese(rest) and not contains_foreign_letters(rest) else ""
+
+
+def impression_points(answer: Sequence[ImpressionPoint], impressions: Impressions) -> list[FocusPoint]:
+    """The points of the model. Everything that is not in Japanese is replaced by the stored content or left out.
+
+    A point that explains nothing is dropped, so that the impression is offered again.
+    """
+    points: list[FocusPoint] = []
+    for point in answer:
+        used = [number for number in dict.fromkeys(point.sessions) if number in impressions]
+        sources = [impression for number in used if (impression := impressions[number]["impression"])]
+        if not sources:
+            continue
+        stored = stored_point(impressions[used[0]], sources[0])
+        reason = _japanese(point.reason, sources)
+        checked: FocusPoint = {
+            "topic": _japanese(point.topic, sources) or stored["topic"],
+            "reason": reason if is_japanese_text(reason) else stored["reason"],
+            "example": _japanese(point.example, sources),
+            "exercise": _japanese(point.exercise, sources),
+            "sessions": used,
+        }
+        if checked["reason"] or checked["example"] or checked["exercise"]:
+            points.append(checked)
+    return points

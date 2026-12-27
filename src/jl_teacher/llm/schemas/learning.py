@@ -22,6 +22,16 @@ class WordToReview(StrictSchema):
     exercise: str = Field(description="A short task with the word, only in Japanese.")
 
 
+class ImpressionPoint(StrictSchema):
+    """One thing to practise from the impressions, everything in Japanese."""
+
+    topic: str = Field(description="What to practise, in a few Japanese words.")
+    reason: str = Field(description="Meaning and use in simple Japanese.")
+    example: str = Field(description="Another Japanese example sentence.")
+    exercise: str = Field(description="A short task in Japanese.")
+    sessions: list[int] = Field(description="The numbers of the impressions that this is about.")
+
+
 class LearningFocus(StrictSchema):
     """What the learner should concentrate on. The number of points is only stated in the prompt."""
 
@@ -29,3 +39,4 @@ class LearningFocus(StrictSchema):
     notification: str = Field(description="One sentence of at most 150 characters for a notification on the phone.")
     points: list[LearningPoint]
     words: list[WordToReview] = Field(description="Looked-up words to repeat. Empty if there are none.")
+    impressions: list[ImpressionPoint] = Field(description="Points about impressions. Empty if there are none.")

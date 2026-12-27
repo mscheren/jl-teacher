@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping, Sequence
 
 from jl_teacher.kana import (
-    contains_foreign_words,
+    contains_foreign_letters,
     contains_kanji,
     is_japanese_text,
     is_kana,
@@ -18,9 +18,9 @@ from jl_teacher.kana import (
 from jl_teacher.llm.schemas.learning import WordToReview
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
+from jl_teacher.services.focus_impressions import impressions_of, is_quoted, stored_point
 
 Words = Mapping[int, WordFacts]  # by session
-LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
 
 
 def words_of(facts: Sequence[SessionFacts]) -> Words:
@@ -76,11 +76,6 @@ def _names(text: str, word: WordFacts) -> bool:
     return False
 
 
-def _has_foreign_letters(text: str) -> bool:
-    """Stricter than `contains_foreign_words`, because a translation can have two letters (go)."""
-    return LATIN.search(text) is not None or contains_foreign_words(text)
-
-
 def _word_points(chosen: Sequence[WordToReview], words: Words) -> list[FocusPoint]:
     """One point for each chosen word, also if it was looked up several times."""
     points: dict[tuple[str, str], FocusPoint] = {}
@@ -90,7 +85,7 @@ def _word_points(chosen: Sequence[WordToReview], words: Words) -> list[FocusPoin
             if choice.session not in point["sessions"]:
                 point["sessions"].append(choice.session)
             exercise = choice.exercise.strip()
-            if not point["exercise"] and is_japanese_text(exercise) and not _has_foreign_letters(exercise):
+            if not point["exercise"] and is_japanese_text(exercise) and not contains_foreign_letters(exercise):
                 point["exercise"] = exercise
     return list(points.values())
 
@@ -116,31 +111,43 @@ def checked_points(
 ) -> list[FocusPoint]:
     """The points of the model, then the chosen words.
 
-    A point that could explain a word in another language is replaced by the stored correction and entry.
+    A point that could explain a word or an impression in another language is replaced by the stored content.
     """
-    words = words_of(facts)
+    words, impressions = words_of(facts), impressions_of(facts)
     checked: list[FocusPoint] = []
     replaced: list[WordToReview] = []
     for point in points:
         texts = [point["topic"], point["reason"], point["exercise"]]
-        is_only_about_words = all(session in words for session in point["sessions"])
-        if is_only_about_words or not is_only_japanese(point["example"]):  # other examples use words by chance
+        has_no_other_source = all(session in words or session in impressions for session in point["sessions"])
+        if has_no_other_source or not is_only_japanese(point["example"]):  # other examples use words by chance
             texts.append(point["example"])
         about = [
             session for session, word in words.items() if session in point["sessions"] or _names("\n".join(texts), word)
         ]
-        is_japanese = is_only_japanese(point["reason"]) and not _has_foreign_letters("\n".join(texts))
-        if not about or is_japanese:
+        is_japanese = is_only_japanese(point["reason"]) and not contains_foreign_letters("\n".join(texts))
+        shown = [
+            stored_point(session, impression)
+            for number, session in impressions.items()
+            if (impression := session["impression"])
+            and (number in point["sessions"] or is_quoted("\n".join(texts), point["topic"], impression))
+        ]
+        if is_japanese or not (about or shown):
             checked.append(point)
             continue
         if correction := _correction(point, facts, checked):
             checked.append(correction)
+        checked += [new for new in shown if new not in checked]
         replaced += [WordToReview(session=session, exercise="") for session in about]
     return checked + _word_points([*chosen, *replaced], words)
 
 
 def is_safe_summary(text: str, points: Sequence[FocusPoint], facts: Sequence[SessionFacts]) -> bool:
-    """True if a title or notification for these points cannot translate a word of the dictionary."""
-    words = words_of(facts)
-    has_words = any(session in words for point in points for session in point["sessions"])
-    return is_only_japanese(text) or not (has_words or any(_names(text, word) for word in words.values()))
+    """True if a title or notification for these points cannot translate a word or an impression."""
+    words, impressions = words_of(facts), impressions_of(facts)
+    is_shown = any(session in words or session in impressions for point in points for session in point["sessions"])
+    quoted = (session["impression"] for session in impressions.values() if session["impression"])
+    return (is_only_japanese(text) and not contains_foreign_letters(text)) or not (
+        is_shown
+        or any(_names(text, word) for word in words.values())
+        or any(is_quoted(text, text, item) for item in quoted)
+    )

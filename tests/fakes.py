@@ -184,6 +184,7 @@ def learning_focus(*sessions: int) -> LearningFocus:
             ),
         ],
         words=[],
+        impressions=[],
     )
 
 

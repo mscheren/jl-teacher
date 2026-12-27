@@ -13,6 +13,7 @@ from jl_teacher.repository.lookups import StoredLookup
 from jl_teacher.repository.messages import Message
 from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto, UnreadPhoto
 from jl_teacher.repository.sessions import Kind, Session
+from jl_teacher.services.impressions import FocusState, focus_state
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, require_session
 
@@ -64,6 +65,7 @@ class SessionPayload(TypedDict):
     situation: NotRequired[Situation | None]
     lookup: NotRequired[StoredLookup | None]
     impression: NotRequired[Impression | None]
+    focus: NotRequired[FocusState | None]
 
 
 class UserEvent(TypedDict):
@@ -140,7 +142,9 @@ def session_payload(session_id: int) -> SessionPayload:
         case Kind.DICTIONARY:
             payload["lookup"] = lookups.get_lookup(db(), session_id)
         case Kind.IMPRESSION:
-            payload["impression"] = impressions.get_impression(db(), session_id)
+            impression = impressions.get_impression(db(), session_id)
+            payload["impression"] = impression
+            payload["focus"] = focus_state(db(), session_id, impression) if impression else None
             payload["render"] = render_payload(session_id)
         case _:
             assert_never(kind)

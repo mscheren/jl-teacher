@@ -284,7 +284,7 @@ def _point(**values) -> LearningPoint:
 def _answer(*points, words=(), title="t", notification="n") -> FakeLLMClient:
     """A model that answers with these points and words, given as (session, exercise)."""
     chosen = [WordToReview(session=session, exercise=exercise) for session, exercise in words]
-    answer = LearningFocus(title=title, notification=notification, points=list(points), words=chosen)
+    answer = LearningFocus(title=title, notification=notification, points=list(points), words=chosen, impressions=[])
     return FakeLLMClient({LearningFocus: lambda: answer})
 
 

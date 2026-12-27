@@ -179,7 +179,7 @@ def test_sends_nothing_without_confirmation(env, capsys):
     llm = FakeLLMClient()
     assert main(["--repeat", "2"], llm) == 0
     assert not llm.calls
-    assert "64 samples, 64 to 108 requests" in capsys.readouterr().out
+    assert "70 samples, 70 to 114 requests" in capsys.readouterr().out
 
 
 def test_exit_code_and_table(env, capsys, monkeypatch):

@@ -27,7 +27,7 @@ Fields:
 - sessions: the numbers (session) of the sessions that show this.
 
 Write everything except example and Japanese quotes in {language}. Use plain text without Markdown
-formatting.{words}{goal}"""
+formatting.{words}{impressions}{goal}"""
 
 FOCUS_WORDS = """
 
@@ -37,6 +37,23 @@ words together are at most {points}.
 - session: the number of the session with the word. The app shows its entry, so do not explain or translate the word.
 - exercise: one short task with this word for the learner, only in Japanese and without Latin letters. If the learner
   asked something about the word, the task is about that."""
+
+FOCUS_IMPRESSIONS = """
+
+Impressions (function "impression") are things that the learner came across today in Japan or elsewhere and wants to
+learn. source: "photo" (text was read on a photo, content says what it shows), "voice" (the learner repeated what
+somebody said, or the recognition misheard it) or "text". note: the situation in the words of the learner.
+They are never part of points, title or notification. Put them only into impressions, with at least one entry. Join
+impressions that belong together. All entries of points, words and impressions together are at most {points}.
+- topic: the word, expression or grammar that is most useful for the learner.
+- reason: what it means and when it is used, in one to three simple Japanese sentences. For "voice", first compare the
+  text with what is usually said in the situation of the note. If a similar sentence is more likely, topic and reason
+  are about the likely sentence. Then reason starts with this sentence in 「」, followed by と言ったと思われます。
+- example: another correct Japanese sentence with it, not the text of the impression.
+- exercise: one short task in Japanese.
+- sessions: the numbers of the impressions that this is about.
+Write all of these fields only in Japanese, without words in Latin letters and without a translation, whatever the
+language of the other points and of the note is."""
 
 FOCUS_GOAL = """
 

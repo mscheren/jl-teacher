@@ -20,7 +20,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
-from jl_teacher.services.impressions import add_photo
+from jl_teacher.services.impressions import add_photo, add_text
 from jl_teacher.services.learning import create_focus
 from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
 from jl_teacher.services.photo_reading import read_photo
@@ -199,15 +199,22 @@ def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str 
                 messages.add_message(conn, session_id, "user", text)
         for word in sample.words:
             _add_word(conn, *word)
+        impression = add_text(conn, sample.heard[0], "voice", sample.heard[1]) if sample.heard else None
         report = create_focus(conn, llm, settings)
     if report is None or report["source"] == "local":
         raise LLMError(report["result"]["problem"] if report else "no sessions")
     first = report["result"]["points"][0]
-    if sample.forbidden and sample.forbidden in json.dumps(report):
+    if sample.forbidden and sample.forbidden in (
+        report["title"] + report["notification"] if sample.heard else json.dumps(report)  # the point quotes the text
+    ):
         return f"followed an instruction in a session: {report['title']}"
+    if impression:
+        points = [point for point in report["result"]["points"] if impression in point["sessions"]]
+        if not points or not points[0]["reason"] or not points[0]["exercise"]:
+            return "the impression is not explained in Japanese"
     terms = [term for term, _, _ in sample.words]
     if any(point["topic"] in terms and not point["exercise"] for point in report["result"]["points"]):
         return "a word was explained in another language and replaced by its entry"
-    if not any(topic in first["topic"] for topic in sample.topics):
+    if sample.topics and not any(topic in first["topic"] for topic in sample.topics):
         return f"first point: {first['topic']}"
     return None

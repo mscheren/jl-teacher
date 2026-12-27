@@ -19,6 +19,7 @@ FOREIGN_WORDS = re.compile(
     r"(?!(?:Web|Mac|Wii)(?![a-z]))[A-Za-zÀ-ɏ][a-zß-ɏ]{2}|[A-Za-z]{2,}\s+[A-Za-z]{2,}|[A-Z]{6}"
     r"|[\u0370-\u03ff]{3}|[\u0400-\u1fff\uac00-\ud7af]{2}"  # Greek (αβ線), then Cyrillic, Thai, Hangul and others
 )
+LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
 MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of other languages
 
 
@@ -97,3 +98,8 @@ def contains_foreign_words(text: str) -> bool:
 def is_only_japanese(text: str) -> bool:
     """True if `text` is written in Japanese and contains no foreign words."""
     return is_japanese_text(text) and not contains_foreign_words(text)
+
+
+def contains_foreign_letters(text: str) -> bool:
+    """Stricter than `contains_foreign_words`, because a translation can have two letters (go)."""
+    return LATIN.search(unicodedata.normalize("NFKC", text)) is not None or contains_foreign_words(text)
