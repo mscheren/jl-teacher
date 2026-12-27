@@ -1,0 +1,42 @@
+# Delivery through Google Play, used by .github/workflows/release.yml. SUPPLY_JSON_KEY contains the path of the login.
+skip_docs
+default_platform(:android)
+
+PACKAGE_NAME = "dev.jlteacher.app"
+DOWNLOAD_ATTEMPTS = 20
+DOWNLOAD_PAUSE = 30 # seconds
+
+platform :android do
+  desc "Release an App Bundle in the internal test: aab:<path> notes:<folder with en-US/changelogs/<version code>.txt>"
+  lane :internal do |options|
+    upload_to_play_store(
+      package_name: PACKAGE_NAME,
+      track: "internal",
+      aab: options.fetch(:aab),
+      metadata_path: options.fetch(:notes),
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true
+    )
+  end
+
+  desc "Download the APK that Google signs after the upload: version_code:<number> apk:<target>"
+  lane :apk do |options|
+    attempt = 1
+    begin
+      download_universal_apk_from_google_play(
+        package_name: PACKAGE_NAME,
+        version_code: options.fetch(:version_code),
+        destination: options.fetch(:apk)
+      )
+    rescue FastlaneCore::Interface::FastlaneError => e
+      raise if attempt == DOWNLOAD_ATTEMPTS
+
+      UI.important("Attempt #{attempt} of #{DOWNLOAD_ATTEMPTS}: #{e.message}")
+      attempt += 1
+      sleep(DOWNLOAD_PAUSE)
+      retry
+    end
+  end
+end
