@@ -409,7 +409,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/repository/` | Data access for sessions and their content, the learning focus and its schedule |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
-| `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client |
+| `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client, shipped Japanese definitions |
 | `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
@@ -441,6 +441,7 @@ next build, without changes in `android/`.
 | `scripts/check_release.py`, `play_notes.py`, `cliff.toml` | Check of the tag and release notes for a release |
 | `.github/` | Workflows for checks and releases |
 | `scripts/evaluate_prompts.py`, `evaluation_*.py` | Evaluation of prompts and models with fixed samples |
+| `scripts/build_dictionary.py`, `kana_spellings.py` | Creates the file with the Japanese definitions |
 | `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
 | `package.json`, `tsconfig.json` | Checks of the JavaScript files |
 | `tests/unit/`, `integration/`, `e2e/` | Tests of modules, of the API (also live) and in the browser |
@@ -451,6 +452,13 @@ Kanji details are retrieved from [Jotoba](https://jotoba.de) (free, non-commerci
 and scripts at a moderate pace"). The data is KANJIDIC2 of the
 [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under
 CC BY-SA 4.0 in conformance with the group's licence.
+
+Japanese definitions come from the contributors of the [Japanese Wiktionary](https://ja.wiktionary.org) (state of
+2026-12-01), used under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+`src/jl_teacher/dictionary/definitions.db` is available under the same licence. It contains a selection of the texts
+without markup and without English notes, with readings and spellings added. It is based on the dump of Wikimedia and on
+its [prepared version](https://kaikki.org/jawiktionary/rawdata.html) by kaikki.org. To update it, download both files and
+run `scripts/build_dictionary.py`, which describes them. Every update adds about 6 MB to the repository.
 
 Spoken text comes from the Microsoft Edge voices through [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0). This
 is not an official API of Microsoft and can change or fail at any time.
