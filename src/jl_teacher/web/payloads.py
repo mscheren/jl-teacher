@@ -4,10 +4,11 @@ from typing import Literal, NotRequired, TypedDict, assert_never, cast
 
 from flask import Response, jsonify
 
-from jl_teacher.repository import conversations, corrections, renders
+from jl_teacher.repository import conversations, corrections, lookups, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.conversations import Situation
 from jl_teacher.repository.corrections import CorrectionResult
+from jl_teacher.repository.lookups import StoredLookup
 from jl_teacher.repository.messages import Message
 from jl_teacher.repository.renders import KanjiResult, NoKanjiResult
 from jl_teacher.repository.sessions import Kind, Session
@@ -48,6 +49,7 @@ class SessionPayload(TypedDict):
     render: NotRequired[RenderPayload | None]
     correction: NotRequired[CorrectionResult | None]
     situation: NotRequired[Situation | None]
+    lookup: NotRequired[StoredLookup | None]
 
 
 class UserEvent(TypedDict):
@@ -121,6 +123,8 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["correction"] = correction and correction["result"]
         case Kind.CONVERSATION:
             payload["situation"] = conversations.get_situation(db(), session_id)
+        case Kind.DICTIONARY:
+            payload["lookup"] = lookups.get_lookup(db(), session_id)
         case _:
             assert_never(kind)
     return payload

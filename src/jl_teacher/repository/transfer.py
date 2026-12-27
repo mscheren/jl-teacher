@@ -22,6 +22,7 @@ INVALID_ROWS = f"""
     UNION ALL SELECT 1 FROM images WHERE image_type(substr(data, 1, 16)) IS NOT mime
     UNION ALL SELECT 1 FROM renders WHERE NOT is_render(result) OR NOT is_time(created_at)
     UNION ALL SELECT 1 FROM corrections WHERE NOT is_correction(result) OR NOT is_time(created_at)
+    UNION ALL SELECT 1 FROM lookups WHERE NOT is_lookup(result) OR NOT is_time(created_at)
     UNION ALL SELECT 1 FROM messages WHERE NOT is_time(created_at)
     LIMIT 1
 """  # noqa: S608  # nosec B608  # contains only placeholders
@@ -64,6 +65,11 @@ COPY = (
     INSERT INTO main.corrections (session_id, text, result, created_at)
     SELECT m.new, c.text, c.result, c.created_at
     FROM source.corrections AS c JOIN temp.session_map AS m ON m.old = c.session_id
+    """,
+    """
+    INSERT INTO main.lookups (session_id, query, result, created_at)
+    SELECT m.new, l.query, l.result, l.created_at
+    FROM source.lookups AS l JOIN temp.session_map AS m ON m.old = l.session_id
     """,
     """
     INSERT INTO main.conversations (session_id, scenario, learner_role, partner_role)

@@ -8,7 +8,7 @@ import pytest
 
 from jl_teacher import db
 from jl_teacher.images import ImageData
-from jl_teacher.repository import conversations, corrections, messages, renders, sessions
+from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.transfer import (
@@ -18,7 +18,7 @@ from jl_teacher.repository.transfer import (
     export_sessions,
     import_sessions,
 )
-from tests.fakes import JPEG, PNG
+from tests.fakes import JPEG, LOOKUP_RESULT, PNG
 
 CORRECTION: CorrectionResult = {"segments": [], "summary": "", "intended_meaning": ""}
 
@@ -27,7 +27,7 @@ def _fill(path, day):
     """Add one session per function, created on the given day."""
     db.init_db(path)
     with closing(db.connect(path)) as conn:
-        kanji, correction, conversation = (sessions.create_session(conn, kind) for kind in Kind)
+        kanji, correction, conversation, dictionary = (sessions.create_session(conn, kind) for kind in Kind)
         image = renders.add_image(conn, kanji, ImageData(PNG, "image/png"))
         renders.set_render(conn, kanji, image, {"status": "no_kanji", "message": "", "title": f"Day {day}"})
         attachment = renders.add_image(conn, kanji, ImageData(JPEG, "image/jpeg"))
@@ -35,6 +35,7 @@ def _fill(path, day):
         messages.add_message(conn, kanji, "assistant", "Answer")
         corrections.add_correction(conn, correction, f"text {day}", CORRECTION)
         conversations.set_situation(conn, conversation, f"Café {day}", "Guest", "Waiter")
+        lookups.add_lookup(conn, dictionary, f"bar {day}", LOOKUP_RESULT)
         time = f"2026-01-0{day} 10:00:00"
         conn.execute("UPDATE sessions SET created_at = ?, updated_at = ? WHERE created_at > '2026-02'", (time, time))
         conn.commit()
@@ -61,6 +62,7 @@ def _summary(path):
                     images,
                     correction and correction["text"],
                     conversations.get_situation(conn, session_id),
+                    lookups.get_lookup(conn, session_id),
                 )
             )
         return result
@@ -80,7 +82,7 @@ def own(tmp_path):
 
 def test_export_contains_everything(file, tmp_path):
     assert _summary(file) == _summary(tmp_path / "other.db")
-    assert len(_summary(file)) == 3
+    assert len(_summary(file)) == 4
 
 
 def test_export_contains_no_space_of_deleted_content(own, tmp_path):
@@ -107,18 +109,18 @@ def test_export_contains_no_state_of_the_sync(own, tmp_path):
 
 def test_import_adds_sessions(own, file):
     expected = [*_summary(own), *_summary(file)]
-    assert import_sessions(own, file) == {"added": 3, "skipped": 0}
+    assert import_sessions(own, file) == {"added": 4, "skipped": 0}
     assert _summary(own) == expected
     with closing(db.connect(own)) as conn:
         new = sessions.create_session(conn, Kind.KANJI)
-        assert new == 7  # the ids of the imported sessions count as given out
+        assert new == 9  # the ids of the imported sessions count as given out
 
 
 def test_import_into_an_empty_database(file, tmp_path):
     path = tmp_path / "new.db"
     db.init_db(path)
     expected = _summary(file)
-    assert import_sessions(path, file) == {"added": 3, "skipped": 0}
+    assert import_sessions(path, file) == {"added": 4, "skipped": 0}
     assert _summary(path) == expected
 
 
@@ -129,8 +131,8 @@ def test_existing_sessions_are_skipped(own, file, tmp_path):
         conn.execute("UPDATE sessions SET name = 'Mine' WHERE kind = 'kanji'")
         conn.execute("DELETE FROM sessions WHERE kind = 'correction' AND created_at < '2026-01-02'")
         conn.commit()
-    assert import_sessions(own, copy) == {"added": 1, "skipped": 2}
-    assert [row[1] for row in _summary(own)] == ["New conversation", "New analysis", "Mine"] * 2
+    assert import_sessions(own, copy) == {"added": 1, "skipped": 3}
+    assert [row[1] for row in _summary(own)] == ["New conversation", "New analysis", "New word", "Mine"] * 2
 
 
 def test_file_of_version_1_0_0_is_updated(own, tmp_path):
@@ -166,7 +168,7 @@ def test_file_with_an_older_structure_is_updated(own, file, tmp_path, monkeypatc
     sql = "ALTER TABLE messages ADD COLUMN note TEXT NOT NULL DEFAULT '';"
     (migrations / f"{db.latest_version() + 1:04}_note.sql").write_text(sql, encoding="utf-8")
     db.init_db(own)
-    assert import_sessions(own, file) == {"added": 3, "skipped": 0}
+    assert import_sessions(own, file) == {"added": 4, "skipped": 0}
 
 
 def _reject(own, file, message=NOT_AN_EXPORT):
@@ -217,6 +219,9 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ('UPDATE renders SET result = \'{"status": "kanji"}\'', NOT_AN_EXPORT),
         ("UPDATE corrections SET result = '[]'", NOT_AN_EXPORT),
         ("UPDATE corrections SET result = '{}'", NOT_AN_EXPORT),
+        ("UPDATE lookups SET result = '{}'", NOT_AN_EXPORT),
+        ("UPDATE lookups SET result = '{\"entries\": []}'", NOT_AN_EXPORT),
+        ("UPDATE lookups SET created_at = 5", NOT_AN_EXPORT),
         ("UPDATE sessions SET updated_at = 'tomorrow'", NOT_AN_EXPORT),
         ("UPDATE messages SET created_at = 5", NOT_AN_EXPORT),
         ("UPDATE messages SET session_id = 99", NOT_AN_EXPORT),

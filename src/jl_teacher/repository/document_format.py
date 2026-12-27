@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.repository.validation import TIME, UID, check_correction, check_render
+from jl_teacher.repository.validation import TIME, UID, check_correction, check_lookup, check_render
 
 FORMAT: Literal[1] = 1
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
@@ -59,6 +59,14 @@ class CorrectionPart(_Part):
     created_at: Time
 
 
+class LookupPart(_Part):
+    """The search of a dictionary session."""
+
+    query: str
+    result: Annotated[dict[str, Any], AfterValidator(check_lookup)]
+    created_at: Time
+
+
 class SituationPart(_Part):
     """The situation of a conversation."""
 
@@ -79,6 +87,7 @@ class SessionDocument(_Part):
     messages: list[MessagePart]
     render: RenderPart | None
     correction: CorrectionPart | None
+    lookup: LookupPart | None
     situation: SituationPart | None
 
     def content_hash(self) -> str:

@@ -1,5 +1,8 @@
 """Character helpers for the detection of Kanji and Japanese text and for Kana conversion."""
 
+import re
+import unicodedata
+
 HIRAGANA_START = 0x3041  # ぁ
 HIRAGANA_END = 0x3096  # ゖ
 KATAKANA_START = 0x30A1  # ァ
@@ -12,6 +15,7 @@ KATAKANA_OFFSET = 0x60  # distance between a hiragana and its katakana code poin
 # CJK Unified Ideographs, Extension A, Compatibility Ideographs and Extension B (supplementary plane)
 KANJI_RANGES = ((0x4E00, 0x9FFF), (0x3400, 0x4DBF), (0xF900, 0xFAFF), (0x20000, 0x2A6DF))
 
+FOREIGN_WORDS = re.compile(r"[a-zß-ÿ]{3}|[A-Za-z]{2,}\s+[A-Za-z]{2,}|[A-Z]{6}")
 MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of other languages
 
 
@@ -80,3 +84,13 @@ def is_hiragana_reading(text: str) -> bool:
     return any(HIRAGANA_START <= ord(char) <= HIRAGANA_END for char in text) and all(
         HIRAGANA_START <= ord(char) <= HIRAGANA_END or char in KUN_SEPARATORS for char in text
     )
+
+
+def contains_foreign_words(text: str) -> bool:
+    """True if `text` contains words in Latin letters. Abbreviations and units are none (CD, km, Tシャツ)."""
+    return FOREIGN_WORDS.search(unicodedata.normalize("NFKC", text)) is not None
+
+
+def is_only_japanese(text: str) -> bool:
+    """True if `text` is written in Japanese and contains no foreign words."""
+    return is_japanese_text(text) and not contains_foreign_words(text)

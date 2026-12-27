@@ -7,7 +7,7 @@ import pytest
 
 from jl_teacher import db
 from jl_teacher.images import ImageData, detect_mime
-from jl_teacher.repository import conversations, corrections, messages, renders, sessions
+from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.repository.document_format import (
     MAX_DOCUMENT_BYTES,
@@ -25,9 +25,9 @@ from jl_teacher.repository.documents import (
 )
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
 from jl_teacher.repository.sessions import Kind
-from tests.fakes import JPEG, PNG
+from tests.fakes import JPEG, LOOKUP_RESULT, PNG
 
-KANJI, CORRECTION, CONVERSATION = 1, 2, 3
+KANJI, CORRECTION, CONVERSATION, DICTIONARY = 1, 2, 3, 4
 WORD: Word = {"text": "語", "reading": "ゴ"}
 DETAILS: KanjiDetails = {"meanings": ["word"], "onyomi": ["ゴ"], "kunyomi": [], "nanori": [], "source": "model"}
 RENDER: KanjiResult = {"status": "kanji", "title": "語日", "lines": [[WORD]], "kanji": {"語": DETAILS, "日": DETAILS}}
@@ -64,6 +64,7 @@ def conn(tmp_path):
         corrections.add_correction(conn, CORRECTION, "昨日学校", RESULT)
         sessions.rename_session(conn, CORRECTION, 'Mine "1" 名前')
         conversations.set_situation(conn, CONVERSATION, "カフェ", "客", "店員")
+        lookups.add_lookup(conn, DICTIONARY, "a bar", LOOKUP_RESULT)
         conn.execute("UPDATE messages SET created_at = '2026-01-01 10:00:00'")
         conn.commit()
         yield conn
@@ -104,6 +105,7 @@ def _rows(conn, session_id):
         "render": {**(renders.get_render(conn, session_id) or {}), "image_id": None},
         "correction": corrections.get_correction(conn, session_id),
         "situation": conversations.get_situation(conn, session_id),
+        "lookup": lookups.get_lookup(conn, session_id),
         "messages": [
             (row["role"], row["content"], [renders.get_image(conn, session_id, image) for image in row["image_ids"]])
             for row in messages.list_messages(conn, session_id)
@@ -111,7 +113,7 @@ def _rows(conn, session_id):
     }
 
 
-@pytest.mark.parametrize("session_id", [KANJI, CORRECTION, CONVERSATION])
+@pytest.mark.parametrize("session_id", list(range(1, len(Kind) + 1)))
 def test_round_trip(conn, other, session_id):
     new_id = _move(conn, other, session_id)
     assert new_id > 5
@@ -220,6 +222,7 @@ def _stored(conn, session_id=KANJI):
         (("session", "render", "result"), []),
         (("session", "correction"), {"text": "x", "result": {}, "created_at": "2026-01-01 10:00:00"}),
         (("session", "situation"), {"scenario": "x"}),
+        (("session", "lookup"), {"query": "x", "result": {"entries": []}, "created_at": "2026-01-01 10:00:00"}),
     ],
 )
 def test_changed_documents_are_rejected(conn, path, value):

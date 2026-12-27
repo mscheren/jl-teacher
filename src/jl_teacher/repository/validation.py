@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from jl_teacher.images import detect_mime
 from jl_teacher.repository.corrections import CorrectionResult
+from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.repository.renders import RenderResult
 
 UID = re.compile(r"[a-z0-9-]{1,64}")  # becomes a part of file names
@@ -16,6 +17,7 @@ TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")  # C
 
 _RENDER: TypeAdapter[RenderResult] = TypeAdapter(RenderResult)
 _CORRECTION: TypeAdapter[CorrectionResult] = TypeAdapter(CorrectionResult)
+_LOOKUP: TypeAdapter[LookupResult] = TypeAdapter(LookupResult)
 
 
 def _matches(pattern: re.Pattern[str]) -> Callable[[Any], bool]:
@@ -45,6 +47,12 @@ def check_correction(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def check_lookup(value: dict[str, Any]) -> dict[str, Any]:
+    """The unchanged result of a search for a word. Raises a ValueError if the app could not show it."""
+    _LOOKUP.validate_python(value, strict=True)
+    return value
+
+
 def add_functions(conn: sqlite3.Connection) -> None:
     """Make the checks available in SQL."""
     functions: dict[str, Callable[[Any], Any]] = {
@@ -53,6 +61,7 @@ def add_functions(conn: sqlite3.Connection) -> None:
         "is_time": _matches(TIME),
         "is_render": _is_json_of(_RENDER),
         "is_correction": _is_json_of(_CORRECTION),
+        "is_lookup": _is_json_of(_LOOKUP),
     }
     for name, function in functions.items():
         conn.create_function(name, 1, function, deterministic=True)

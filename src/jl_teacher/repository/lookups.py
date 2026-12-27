@@ -1,0 +1,48 @@
+"""The single search per dictionary session: what the learner described and the words that were found."""
+
+import json
+import sqlite3
+from typing import Annotated, Literal, TypedDict
+
+from pydantic import Field
+
+
+class LookupEntry(TypedDict):
+    """A word in the dictionary form. Everything is in Japanese."""
+
+    term: str
+    reading: str
+    parts_of_speech: list[str]  # empty if they are not known
+    definitions: Annotated[list[str], Field(min_length=1)]
+    source: Literal["wiktionary", "model"]  # of the definitions
+    page: str  # headword of the page in the Wiktionary, empty for the source "model"
+    check: Literal["found", "missing", "unreachable"]  # in the online dictionary
+    example: str  # sentence by the model, can be empty
+
+
+class LookupResult(TypedDict):
+    """The words that fit the description, the best one first."""
+
+    entries: Annotated[list[LookupEntry], Field(min_length=1)]
+
+
+class StoredLookup(TypedDict):
+    """The description with the result."""
+
+    query: str
+    result: LookupResult
+
+
+def add_lookup(conn: sqlite3.Connection, session_id: int, query: str, result: LookupResult) -> bool:
+    """Store the description and its result. Returns False if the session already has one."""
+    cursor = conn.execute(
+        "INSERT INTO lookups (session_id, query, result) VALUES (?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
+        (session_id, query, json.dumps(result, ensure_ascii=False)),
+    )
+    return cursor.rowcount > 0
+
+
+def get_lookup(conn: sqlite3.Connection, session_id: int) -> StoredLookup | None:
+    """The search of the session, or None."""
+    row = conn.execute("SELECT query, result FROM lookups WHERE session_id = ?", (session_id,)).fetchone()
+    return {"query": row["query"], "result": json.loads(row["result"])} if row else None

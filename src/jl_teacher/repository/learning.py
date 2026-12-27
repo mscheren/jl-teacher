@@ -7,8 +7,11 @@ from typing import TypedDict, assert_never
 
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
+from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind
+
+MAX_DEFINITIONS = 3
 
 
 class Mistake(TypedDict):
@@ -64,6 +67,15 @@ def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
     return ["".join(word["text"] for word in line) for line in render["result"]["lines"]]
 
 
+def _word(conn: sqlite3.Connection, session_id: int) -> list[str]:
+    """The word that was found first, with its reading and definitions."""
+    lookup = get_lookup(conn, session_id)
+    if lookup is None:
+        return []
+    entry = lookup["result"]["entries"][0]
+    return [f"{entry['term']}（{entry['reading']}）: {' '.join(entry['definitions'][:MAX_DEFINITIONS])}"]
+
+
 def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> SessionFacts:
     facts: SessionFacts = {
         "session": session_id,
@@ -84,6 +96,8 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         case Kind.CONVERSATION:
             situation = get_situation(conn, session_id)
             facts["context"], facts["texts"] = situation["scenario"] if situation else "", messages
+        case Kind.DICTIONARY:
+            facts["texts"], facts["questions"] = _word(conn, session_id), messages
         case _:
             assert_never(kind)
     return facts

@@ -2,7 +2,6 @@
 
 import logging
 import sqlite3
-import unicodedata
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
@@ -24,11 +23,6 @@ UNUSABLE = "The model returned no usable correction. Please try again."
 
 class NotJapaneseError(ValueError):
     """The text cannot be interpreted as Japanese. The message is safe to show to users."""
-
-
-def clean_text(raw: str) -> str:
-    """The learner's text with composed characters (macOS writes が as か + ゛) and uniform line breaks."""
-    return "\n".join(unicodedata.normalize("NFC", raw).strip().splitlines())
 
 
 def _language_problem(edits: list[EditSegment], summary: str) -> str | None:

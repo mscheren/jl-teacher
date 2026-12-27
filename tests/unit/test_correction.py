@@ -10,7 +10,6 @@ from jl_teacher.services.correction import (
     NO_ERRORS,
     NOT_JAPANESE,
     NotJapaneseError,
-    clean_text,
     correct_text,
     set_session_correction,
 )
@@ -151,10 +150,6 @@ def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
 def test_failed_second_request_is_an_error_without_a_usable_answer(settings):
     with pytest.raises(LLMError, match="unavailable"):
         correct_text(_llm(UNUSABLE[0], LLMError("unavailable")), settings, LEARNER_TEXT)
-
-
-def test_clean_text():
-    assert clean_text("  か\u3099く。\r\nはい\r\n ") == "がく。\nはい"
 
 
 def test_set_session_correction_stores_and_names(conn, settings):

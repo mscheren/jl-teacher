@@ -24,6 +24,7 @@ from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.services.settings import SettingsService
 from jl_teacher.speech.synthesis import SpeechSynthesizer
 from jl_teacher.speech.transcription import Transcriber
+from jl_teacher.text import clean_text
 from jl_teacher.web.cancellation import CancellableLLM
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,17 @@ def json_body() -> dict[str, Any]:
     """The JSON object sent with the request; empty if there is none."""
     body: Any = request.get_json(silent=True)
     return body if isinstance(body, dict) else {}
+
+
+def read_text(max_length: int) -> str:
+    """The value of `text` in the JSON body. Responds with an error if it is missing or too long."""
+    raw = json_body().get("text")
+    text = clean_text(raw) if isinstance(raw, str) else ""
+    if not text:
+        abort(400, description="The text is empty.")
+    if len(text) > max_length:
+        abort(400, description=f"The text must not be longer than {max_length} characters.")
+    return text
 
 
 def revalidated(key: str, mimetype: str, load: Callable[[], bytes]) -> Response:

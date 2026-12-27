@@ -17,6 +17,8 @@ from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint
+from jl_teacher.llm.schemas.lookup import Lookup, Word
+from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.speech.synthesis import SpeechError
 
 T = TypeVar("T", bound=BaseModel)
@@ -114,6 +116,41 @@ def conversation_turn(**values: Any) -> ConversationTurn:
     return ConversationTurn(**(fields | values))
 
 
+def lookup_word(**values: Any) -> Word:
+    """居酒屋, the best word of `lookup()`. `values` replace single fields."""
+    fields = {
+        "term": "居酒屋",
+        "reading": "いざかや",
+        "definition": "お酒と料理を出す店。",
+        "example": "友達と居酒屋で飲みました。",
+    }
+    return Word(**(fields | values))
+
+
+def lookup(*words: Word) -> Lookup:
+    """The given words. By default 居酒屋, which has a definition, and 推し活, which has none in the Wiktionary."""
+    other = lookup_word(
+        term="推し活", reading="おしかつ", definition="好きな人を応援する活動。", example="週末は推し活をします。"
+    )
+    return Lookup(is_understood=True, entries=list(words) or [lookup_word(), other])
+
+
+LOOKUP_RESULT: LookupResult = {
+    "entries": [
+        {
+            "term": "居酒屋",
+            "reading": "いざかや",
+            "parts_of_speech": ["名詞"],
+            "definitions": ["酒を飲ませる店。", "第二の意味。"],
+            "source": "wiktionary",
+            "page": "居酒屋",
+            "check": "found",
+            "example": "友達と居酒屋で飲みました。",
+        }
+    ]
+}
+
+
 def learning_focus(*sessions: int) -> LearningFocus:
     """Two points. The numbers of the sessions are only right if the test gives them."""
     return LearningFocus(
@@ -152,6 +189,7 @@ class FakeLLMClient:
             Correction: correction,
             ConversationTurn: conversation_turn,
             LearningFocus: learning_focus,
+            Lookup: lookup,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})

@@ -7,14 +7,14 @@ import pytest
 
 from jl_teacher.images import ImageData
 from jl_teacher.llm.schemas.learning import LearningFocus
-from jl_teacher.repository import conversations, messages, renders, sessions
+from jl_teacher.repository import conversations, lookups, messages, renders, sessions
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.learning import MAX_LENGTH, MAX_SESSION_LENGTH, UNUSABLE, create_focus
 from jl_teacher.settings_store import FocusSettings
-from tests.fakes import LEARNER_TEXT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
+from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
 
 ALWAYS = "2000-01-01 00:00:00"
 
@@ -44,6 +44,17 @@ def _kanji(conn, *lines, question=None) -> int:
         messages.add_message(conn, session_id, "user", question)
         messages.add_message(conn, session_id, "assistant", "Answer")
     return session_id
+
+
+def test_facts_of_a_dictionary_session(conn):
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    assert _facts(conn) == []
+    lookups.add_lookup(conn, session_id, "a bar", LOOKUP_RESULT)
+    messages.add_message(conn, session_id, "user", "酒場と違いますか。")
+    [facts] = _facts(conn)
+    assert facts["texts"] == ["居酒屋（いざかや）: 酒を飲ませる店。 第二の意味。"]
+    assert facts["questions"] == ["酒場と違いますか。"]
+    assert "a bar" not in str(facts)
 
 
 def _changed(conn, session_id, time):

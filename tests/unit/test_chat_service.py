@@ -8,7 +8,7 @@ from jl_teacher.images import validate_image
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
 from jl_teacher.llm.providers import PROVIDERS
-from jl_teacher.repository import messages, renders, sessions
+from jl_teacher.repository import lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import (
     OMITTED_IMAGE_LABEL,
@@ -16,10 +16,12 @@ from jl_teacher.services.chat import (
     correction_messages,
     japanese_only,
     kanji_messages,
+    lookup_messages,
     stream_reply,
+    without_other_languages,
 )
 from jl_teacher.services.correction import set_session_correction
-from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, PNG, FakeLLMClient
+from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, LOOKUP_RESULT, PNG, FakeLLMClient
 
 
 def _session_with_render(conn):
@@ -42,6 +44,18 @@ def test_kanji_messages_includes_recognition_and_render_image(conn, settings):
     assert parts[1]["image_url"]["url"].startswith("data:image/png")
     assert parts[2] == {"type": "text", "text": "What is this?"}
     assert parts[3]["image_url"]["url"].startswith("data:image/jpeg")
+
+
+def test_lookup_messages(conn, settings):
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    with pytest.raises(ValueError, match="no word"):
+        lookup_messages(conn, settings, session_id)
+    lookups.add_lookup(conn, session_id, "a bar", LOOKUP_RESULT)
+    messages.add_message(conn, session_id, "user", "違いは？")
+    system, question = lookup_messages(conn, settings, session_id)
+    assert all(text in system["content"] for text in ("a bar", "居酒屋", "酒を飲ませる店。"))
+    assert "wiktionary" not in system["content"]
+    assert question == {"role": "user", "content": "違いは？"}
 
 
 def test_kanji_messages_without_render(conn, settings):
@@ -198,6 +212,23 @@ def test_question_is_answered_in_japanese_only(conn, settings, corrected_session
 def test_japanese_only_holds_the_answer_back_until_it_is_japanese(answers, expected):
     remaining = iter(answers)
     assert list(japanese_only(lambda: iter(next(remaining)))) == expected
+
+
+ENGLISH_END = "物をむだにすることです。In English it means wasteful."
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected"),
+    [([JAPANESE_ANSWER], JAPANESE_ANSWER), ([ENGLISH_END, JAPANESE_ANSWER], JAPANESE_ANSWER), ([""], "")],
+)
+def test_foreign_words_anywhere_in_an_answer_are_not_passed_on(answers, expected):
+    remaining = iter(answers)
+    assert list(without_other_languages(lambda: iter(next(remaining)))) == [expected]
+
+
+def test_second_answer_with_foreign_words_is_an_error():
+    with pytest.raises(LLMError, match="Japanese"):
+        list(without_other_languages(lambda: iter([ENGLISH_END])))
 
 
 def test_japanese_only_streams_after_the_check():

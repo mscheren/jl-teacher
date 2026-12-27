@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, render_template
 from jl_teacher.llm.client import llm_endpoint
 from jl_teacher.repository.sessions import MAX_NAME_LENGTH
 from jl_teacher.speech.synthesis import VOICES
-from jl_teacher.web import chat, common, conversation, correction
+from jl_teacher.web import chat, common, conversation, correction, lookup
 
 bp = Blueprint("pages", __name__)
 
@@ -15,6 +15,7 @@ def index() -> str:
     """Render the app shell."""
     limits = {  # read by static/js/limits.js, the lengths are in characters
         "attachments": current_app.config["MAX_ATTACHMENTS"],
+        "description": lookup.MAX_QUERY_LENGTH,
         "name": MAX_NAME_LENGTH,
         "question": chat.MAX_MESSAGE_LENGTH,
         "text": correction.MAX_TEXT_LENGTH,

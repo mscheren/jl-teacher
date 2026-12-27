@@ -1,4 +1,4 @@
-"""Chat API for Kanji and correction sessions: store the user's message and stream the assistant's answer as NDJSON.
+"""Chat API for the sessions that take questions: store the user's message and stream the assistant's answer as NDJSON.
 
 Each line of the stream is a ChatEvent: `user`, `delta` for each piece of the answer, then `done` or `error`.
 """
@@ -14,7 +14,7 @@ from flask import Blueprint, Response, abort, current_app, request, stream_with_
 
 from jl_teacher.images import ImageData, ImageError
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.repository import corrections, renders
+from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
@@ -51,11 +51,14 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
     match kind:
         case Kind.KANJI:
             pass
+        case Kind.CORRECTION | Kind.DICTIONARY if with_images:
+            abort(400, description="Images cannot be attached here.")
         case Kind.CORRECTION:
-            if with_images:
-                abort(400, description="Images cannot be attached here.")
             if corrections.get_correction(db(), session_id) is None:
                 abort(400, description="There is no corrected text yet.")
+        case Kind.DICTIONARY:
+            if lookups.get_lookup(db(), session_id) is None:
+                abort(400, description="There is no word yet.")
         case Kind.CONVERSATION:
             abort(404, description=SESSION_NOT_FOUND)
         case _:

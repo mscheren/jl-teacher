@@ -20,8 +20,8 @@ from pydantic import BaseModel
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
-from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image
-from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES
+from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image, check_lookup
+from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -51,18 +51,25 @@ class TimedClient:
 
 
 class Function(NamedTuple):
-    """A function of the app with its samples. A sample takes at most `max_requests` requests."""
+    """A function of the app with its samples.
+
+    Attributes:
+        max_requests: The most requests that a sample takes.
+        setting: Ending of the settings with the model and the reasoning effort.
+    """
 
     samples: Sequence[Any]
     check: Callable[[LLMClient, Settings, Any], str | None]
     max_requests: int
+    setting: str
 
 
 FUNCTIONS = {
-    "correction": Function(CORRECTIONS, check_correction, 2),
-    "recognition": Function(IMAGES, check_image, 1),
-    "conversation": Function(CONVERSATIONS, check_conversation, 2),
-    "focus": Function(FOCUSES, check_focus, 1),
+    "correction": Function(CORRECTIONS, check_correction, 2, "correction"),
+    "recognition": Function(IMAGES, check_image, 1, "recognition"),
+    "conversation": Function(CONVERSATIONS, check_conversation, 2, "conversation"),
+    "focus": Function(FOCUSES, check_focus, 1, "focus"),
+    "lookup": Function(LOOKUPS, check_lookup, 2, "chat"),
 }
 
 
@@ -95,11 +102,11 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
 def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
     """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
     changes: dict[str, Any] = {}
-    for name in FUNCTIONS:
+    for function in FUNCTIONS.values():
         if model:
-            changes[f"model_{name}"] = model
+            changes[f"model_{function.setting}"] = model
         if effort:
-            changes[f"reasoning_effort_{name}"] = None if effort == NO_EFFORT else effort
+            changes[f"reasoning_effort_{function.setting}"] = None if effort == NO_EFFORT else effort
     return dataclasses.replace(settings, **changes)
 
 
@@ -140,8 +147,9 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
         return 2
     functions = [args.function] if args.function else list(FUNCTIONS)
     for name in functions:
-        effort = getattr(settings, f"reasoning_effort_{name}") or NO_EFFORT
-        print(f"{name}: {getattr(settings, f'model_{name}')}, reasoning {effort}")
+        setting = FUNCTIONS[name].setting
+        effort = getattr(settings, f"reasoning_effort_{setting}") or NO_EFFORT
+        print(f"{name}: {getattr(settings, f'model_{setting}')}, reasoning {effort}")
     total = args.repeat * sum(len(FUNCTIONS[name].samples) for name in functions)
     most = args.repeat * sum(len(FUNCTIONS[name].samples) * FUNCTIONS[name].max_requests for name in functions)
     print(f"{total} samples, {total} to {most} requests (more if the API is overloaded)")

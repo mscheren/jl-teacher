@@ -10,6 +10,8 @@ from pathlib import Path
 from jl_teacher.config import Settings
 from jl_teacher.db import connect, init_db
 from jl_teacher.dictionary.client import DictionaryEntry
+from jl_teacher.dictionary.definitions import DefinitionDictionary
+from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
@@ -19,19 +21,25 @@ from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
 from jl_teacher.services.learning import create_focus
+from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
 from jl_teacher.services.recognition import recognize_image
-from scripts.evaluation_samples import ConversationSample, CorrectionSample, FocusSample, ImageSample
+from scripts.evaluation_samples import ConversationSample, CorrectionSample, FocusSample, ImageSample, LookupSample
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
 class NoDictionary:
-    """Knows no Kanji, so that images are evaluated without requests to Jotoba."""
+    """Knows no Kanji and no words, so that the evaluation sends no requests to Jotoba."""
 
     def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
         """See `KanjiDictionary.lookup`."""
         del chars
         return {}
+
+    def find_word(self, spelling: str, reading: str) -> WordEntry | None:
+        """See `WordDictionary.find_word`."""
+        del spelling, reading
+        return None
 
 
 @contextmanager
@@ -109,6 +117,17 @@ def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationS
     if not sample.roles:
         return f"understood as {situation['scenario']}"
     return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
+
+
+def check_lookup(llm: LLMClient, settings: Settings, sample: LookupSample) -> str | None:
+    """Search for the word. Returns the reason if the sample failed."""
+    try:
+        entries = look_up(llm, Dictionaries(NoDictionary(), DefinitionDictionary()), settings, sample.text)["entries"]
+    except NotFoundError:
+        return "not understood" if sample.terms else None
+    if entries[0]["term"] in sample.terms:
+        return None if entries[0]["example"] else "no usable example"
+    return f"found {', '.join(entry['term'] for entry in entries)}"
 
 
 def _add_mistake(conn: sqlite3.Connection, original: str, corrected: str, explanation: str) -> None:

@@ -1,4 +1,4 @@
-"""Sessions of all functions (Kanji analyses, text corrections, conversations): create, list, rename, delete."""
+"""Sessions of all functions (see Kind): create, list, rename, delete."""
 
 import sqlite3
 from enum import StrEnum
@@ -14,6 +14,7 @@ class Kind(StrEnum):
     KANJI = "kanji"
     CORRECTION = "correction"
     CONVERSATION = "conversation"
+    DICTIONARY = "dictionary"
 
 
 # Placeholder names until the first content arrives
@@ -21,6 +22,7 @@ DEFAULT_NAMES = {
     Kind.KANJI: "New analysis",
     Kind.CORRECTION: "New analysis",
     Kind.CONVERSATION: "New conversation",
+    Kind.DICTIONARY: "New word",
 }
 
 

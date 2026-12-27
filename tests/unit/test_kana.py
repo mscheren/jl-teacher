@@ -1,6 +1,7 @@
 import pytest
 
 from jl_teacher.kana import (
+    contains_foreign_words,
     contains_japanese,
     contains_kanji,
     is_hiragana_reading,
@@ -86,3 +87,18 @@ def test_is_katakana_reading(text, valid):
 )
 def test_is_hiragana_reading(text, valid):
     assert is_hiragana_reading(text) is valid
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("居酒屋", False),
+        ("TシャツとCDとSNS、5 km。", False),
+        ("駅 (train station)", True),
+        ("「go up」という意味。", True),
+        ("ＴＯ ｅａｔ", True),
+        ("WASTEFULという意味。", True),
+    ],
+)
+def test_contains_foreign_words(text, expected):
+    assert contains_foreign_words(text) is expected

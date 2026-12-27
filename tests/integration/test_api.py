@@ -71,7 +71,7 @@ def test_sessions_are_separated_by_kind(client):
 def test_create_without_valid_kind(client, body):
     response = client.post("/api/sessions", json=body)
     assert response.status_code == 400
-    assert response.get_json() == {"error": "The kind must be one of: kanji, correction, conversation."}
+    assert response.get_json() == {"error": "The kind must be one of: kanji, correction, conversation, dictionary."}
 
 
 @pytest.mark.parametrize("query", ["", "?kind=", "?kind=other"])
@@ -79,7 +79,7 @@ def test_list_without_valid_kind(client, query):
     assert client.get(f"/api/sessions{query}").status_code == 400
 
 
-@pytest.mark.parametrize("kind", ["correction", "conversation"])
+@pytest.mark.parametrize("kind", ["correction", "conversation", "dictionary"])
 def test_kanji_endpoints_reject_sessions_of_other_functions(client, llm, kind):
     session_id = _create(client, kind)
     assert _upload(client, session_id).status_code == 404

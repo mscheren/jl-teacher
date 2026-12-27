@@ -43,6 +43,9 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
     correction = conn.execute(
         "SELECT text, result, created_at FROM corrections WHERE session_id = ?", (session_id,)
     ).fetchone()
+    lookup = conn.execute(
+        "SELECT query, result, created_at FROM lookups WHERE session_id = ?", (session_id,)
+    ).fetchone()
     try:
         return SessionDocument.model_validate(
             {
@@ -50,6 +53,7 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
                 "messages": [part for _, part in _messages(conn, session_id)],
                 "render": {**dict(render), "result": json.loads(render["result"])} if render else None,
                 "correction": {**dict(correction), "result": json.loads(correction["result"])} if correction else None,
+                "lookup": {**dict(lookup), "result": json.loads(lookup["result"])} if lookup else None,
                 "situation": get_situation(conn, session_id),
             }
         )
@@ -96,6 +100,12 @@ def write_document(conn: sqlite3.Connection, document: SessionDocument, images: 
         conn.execute(
             "INSERT INTO corrections (session_id, text, result, created_at) VALUES (?, ?, ?, ?)",
             (session_id, part.text, json.dumps(part.result, ensure_ascii=False), part.created_at),
+        )
+    conn.execute("DELETE FROM lookups WHERE session_id = ?", (session_id,))
+    if search := document.lookup:
+        conn.execute(
+            "INSERT INTO lookups (session_id, query, result, created_at) VALUES (?, ?, ?, ?)",
+            (session_id, search.query, json.dumps(search.result, ensure_ascii=False), search.created_at),
         )
     conn.execute("DELETE FROM conversations WHERE session_id = ?", (session_id,))
     if situation := document.situation:
