@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import FilePayload, Page, expect
 
+from jl_teacher.llm.schemas.lookup import Lookup
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT
+from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, lookup, lookup_word
 
 pytestmark = pytest.mark.e2e
 
@@ -171,6 +172,21 @@ def test_touch_targets_are_large_enough(rendered: Page):
         box = button.bounding_box()
         assert box is not None
         assert box["height"] >= 44 and box["width"] >= 44, button.get_attribute("aria-label")
+
+
+def test_dictionary_entry(page: Page, app_url, llm):
+    llm.responses[Lookup] = lambda: lookup(lookup_word(term="来る", reading="くる", example="あ" * 80))
+    page.goto(f"{app_url}/#/dictionary")
+    page.locator("#dictionary-start textarea").fill("x" * 200)
+    page.get_by_role("button", name="Search").tap()
+    more = page.locator(".entry summary")
+    expect(more).to_be_visible()
+    box = more.bounding_box()
+    assert box is not None and box["height"] >= 44
+    more.tap()
+    expect(page.locator(".entry details ol")).to_be_visible()
+    main = "document.querySelector('.main')"
+    assert page.evaluate(f"{main}.scrollWidth - {main}.clientWidth") == 0
 
 
 @pytest.fixture

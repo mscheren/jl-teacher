@@ -9,6 +9,7 @@ import * as api from "./api.js";
 import { initChat } from "./chat.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
+import { dictionaryView } from "./dictionary-view.js";
 import { $, all, inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
 import { focusPage } from "./focus-view.js";
@@ -27,7 +28,9 @@ import { initSyncState } from "./sync-state.js";
 import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
-const views = { kanji: kanjiView, correction: correctionView, conversation: conversationView };
+const views = {
+  kanji: kanjiView, correction: correctionView, conversation: conversationView, dictionary: dictionaryView,
+};
 const pages = { settings: settingsPage, focus: focusPage };
 const LIST_FAILED = "The list could not be loaded.";
 // page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,

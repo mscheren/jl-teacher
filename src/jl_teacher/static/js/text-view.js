@@ -1,0 +1,69 @@
+// View of a function that takes one text per session and answers questions about the result.
+
+import { drawMessages, resetComposer } from "./chat.js";
+import { checkLength } from "./composer.js";
+import { $, loadingNode } from "./dom.js";
+import { hidePopover } from "./popover.js";
+import { createRequests } from "./running.js";
+import { drawTextForm } from "./text-form.js";
+
+/**
+ * Create the view, see main.js. Its elements in the template are `<name>-start` and `<name>-area`.
+ * @param {Object} options
+ * @param {string} options.name
+ * @param {{label: string, placeholder: string, button: string}} options.input - See drawTextForm().
+ * @param {number} options.maxLength
+ * @param {string} options.loading - Text while the request is running.
+ * @param {(sessionId: number, text: string, options: Object) => Promise<Object>} options.send
+ * @param {(data: Object) => HTMLElement|null} options.draw - The result of a session, null if there is none yet.
+ */
+export function createTextView({ name, input, maxLength, loading, send, draw }) {
+  let app = null;  // see main.js
+  let requests = null;  // with the text as input
+  let form = null;  // the current input, see text-form.js
+
+  /** The input for the text, with the reason if a text was rejected. */
+  function drawForm(container, text = "", error = "") {
+    form?.cancel();
+    form = drawTextForm(container, { ...input, onSubmit: submit, text, error });
+  }
+
+  /** Send a text as the text of the open session (or of a new session if none is open). */
+  async function submit(text) {
+    if (!text.trim() || !checkLength(text, maxLength, "text")) return;
+    const sessionId = await app.openForInput();
+    if (sessionId === null) return;
+    const data = await requests.run(sessionId, text, (options) => send(sessionId, text, options));
+    if (data) app.update(data);
+  }
+
+  function drawArea() {
+    const area = $(`${name}-area`);
+    const result = draw(app.current());
+    const failure = requests.takeFailure(app.currentId());
+    hidePopover();
+    if (result) area.replaceChildren(result);
+    else if (requests.running(app.currentId())) area.replaceChildren(loadingNode(loading, requests.cancel));
+    else drawForm(area, failure?.input, failure?.message);
+    $("chat").hidden = result === null;
+  }
+
+  return {
+    init(shared) {
+      app = shared;
+      requests = createRequests(app, drawArea);
+    },
+    start() {
+      drawForm($(`${name}-start`));
+    },
+    draw(data) {
+      drawArea();
+      drawMessages(data.messages);
+    },
+    leave() {
+      form?.cancel();
+      hidePopover();
+      resetComposer();
+    },
+  };
+}

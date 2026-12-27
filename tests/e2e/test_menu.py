@@ -5,7 +5,7 @@ from playwright.sync_api import Page, expect
 
 pytestmark = pytest.mark.e2e
 
-FUNCTIONS = ["Kanji Renderer", "Text Correction", "Conversation Partner"]
+FUNCTIONS = ["Kanji Renderer", "Text Correction", "Conversation Partner", "Dictionary"]
 
 
 def test_start_page_offers_the_functions(page: Page, app_url):

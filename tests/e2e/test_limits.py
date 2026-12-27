@@ -7,6 +7,7 @@ from jl_teacher.repository.sessions import MAX_NAME_LENGTH
 from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.correction import MAX_TEXT_LENGTH
+from jl_teacher.web.lookup import MAX_QUERY_LENGTH
 from tests.fakes import FakeTranscriber
 
 pytestmark = pytest.mark.e2e
@@ -33,6 +34,18 @@ def test_text_for_correction(page: Page, app_url, llm):
     expect(page.locator(".session-item")).to_have_count(1)
     expect(page.locator("#correction-area .loading")).to_have_count(0)
     assert llm.calls
+
+
+def test_description(page: Page, app_url, llm):
+    page.goto(f"{app_url}/#/dictionary")
+    text = page.locator("#dictionary-start textarea")
+    text.fill("a" * (MAX_QUERY_LENGTH + 1))
+    text.press("Enter")
+    _expect_error(page, "text", MAX_QUERY_LENGTH)
+    assert llm.calls == []
+    text.fill("a" * MAX_QUERY_LENGTH)
+    text.press("Enter")
+    expect(page.locator(".entry")).to_have_count(2)
 
 
 def test_question(page: Page, kanji_url, llm):

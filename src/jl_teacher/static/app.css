@@ -151,7 +151,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .start-page { max-width: 960px; margin: 10vh auto 0; text-align: center; }
 .feature-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 16px;
   margin-top: 28px;
 }
@@ -312,6 +312,23 @@ body.resizing { cursor: col-resize; user-select: none; }
   font-family: var(--font-jp);
   line-height: 1.7;
 }
+
+/* Dictionary */
+.lookup { overflow-wrap: anywhere; }
+.lookup p { margin: 10px 0 0; }
+.lookup .lookup-query { margin: 0 0 14px; color: var(--muted); }
+.lookup a { color: var(--accent-text); }
+.entry header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-family: var(--font-jp); }
+.entry h2, .entry h3 { margin: 0; font-size: 2.2rem; line-height: 1.2; color: var(--kanji); }
+.entry-reading { font-size: 1.15rem; }
+.entry-parts, .entry-check { font-size: 0.9rem; color: var(--muted); }
+.entry summary { cursor: pointer; }
+.definitions { margin: 10px 0; padding-left: 1.6em; display: grid; gap: 6px; }
+.definitions { font-family: var(--font-jp); font-size: 1.1rem; line-height: 1.7; }
+.entry-example { padding-left: 12px; border-left: 3px solid var(--border); font-family: var(--font-jp); }
+.other-entries { display: grid; gap: 20px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.other-entries h2 { margin: 0; font-size: 1rem; }
+.other-entries h3 { font-size: 1.5rem; }
 
 /* Details of an edit: content of the popover and of the sheet (mobile.css) */
 .edit-details { font-family: var(--font-jp); }

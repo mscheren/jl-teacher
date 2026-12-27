@@ -8,7 +8,7 @@ import { keyField } from "./settings-key.js";
 const SOURCES = { env: "from .env", default: "default" };
 export const FUNCTIONS = {
   recognition: "Recognition of images",
-  chat: "Questions in the chat",
+  chat: "Dictionary and questions in the chat",
   correction: "Text correction",
   conversation: "Conversation partner",
   focus: "Learning focus",

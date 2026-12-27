@@ -8,6 +8,7 @@ Local Flask web app for learning Japanese. The same app also runs standalone on 
 | Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it |
 | Text Correction | Checks a Japanese text and explains every mistake |
 | Conversation Partner | Role play in Japanese by voice or text with spoken answers |
+| Dictionary | Finds a word by its description, with a definition in Japanese, plus a chat about it |
 
 The [learning focus](#learning-focus) summarizes from the recent sessions what to practise next, on request or as a
 daily reminder. The sessions can be [synchronized](#cloud-storage) between several devices.
@@ -115,8 +116,8 @@ A mistake that the service corrects silently does not show up in the text correc
   question that is already in the chat stays there without an answer. The request can still count towards the quota.
 - **Try again**: if the last question of a chat has no answer, for example after an error, this button requests the
   answer again. The question is not stored a second time. Each repetition counts towards the quota.
-- **Length**: a text for correction can have up to 2000 characters, a question 4000 and a message in a conversation
-  1000. A longer text is not sent and stays in the input.
+- **Length**: a text for correction can have up to 2000 characters, a question 4000, a message in a conversation
+  1000 and a description for the dictionary 500. A longer text is not sent and stays in the input.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -190,6 +191,22 @@ A mistake that the service corrects silently does not show up in the text correc
 - **Data**: a recording is sent once to the service for voice input and not stored by the app. Gemini is asked not to
   store it (`store: false`), for other services their terms apply. The text of a message is sent to Microsoft Edge TTS
   when it is played. This audio is generated on request and kept only in the browser cache.
+
+### Dictionary
+
+- **Description**: describe a word or an expression in Japanese or English, by keyboard or microphone, or enter the word
+  itself, also inflected or in Latin letters. Each session holds one search and is named after the word.
+- **Entries**: the word that fits best with its reading, part of speech, definitions and an example, and up to two other
+  words that fit as well. Everything about a word is in Japanese.
+- **Definitions** come from the Japanese Wiktionary, which is part of the app, and are shown unchanged. The model only
+  finds the word. If the Wiktionary has no definition, the model writes one. Every entry names its source.
+- **Mistakes**: volunteers write the Wiktionary, and for a few words it does not tell which meaning belongs to which
+  spelling. Definitions and examples of the model can contain mistakes.
+- **Check**: the reading and the part of speech come from [Jotoba](https://jotoba.de). An entry says so if Jotoba does
+  not know the word or cannot be reached.
+- **Model**: the search and the questions use the model for the chat, see "Advanced" in the settings.
+- **Questions**: ask about the words in English or Japanese. The answers are short and always in Japanese. They appear
+  as a whole, because an answer with words of another language is requested once more and never shown.
 
 ### Learning Focus
 
@@ -351,6 +368,7 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
 5. Describe it in `static/js/features.js` with the kind as `id`.
 6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Send its
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
+   `createTextView()` from `static/js/text-view.js` creates the view for one text per session with questions.
 7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
 
 ### Changing the Database

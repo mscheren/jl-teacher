@@ -28,6 +28,15 @@ export const FEATURES = [
     emptyList: "No conversations yet.",
     deleteQuestion: (name) => `Delete the conversation "${name}"?`,
   },
+  {
+    id: "dictionary",
+    title: "Dictionary",
+    description: "Describe a word in Japanese or English to find it, with a definition in Japanese.",
+    icon: "book",
+    newLabel: "New word",
+    emptyList: "No words yet.",
+    deleteQuestion: (name) => `Delete the word "${name}" with its chat?`,
+  },
 ];
 
 /** The function with this id, or null. */

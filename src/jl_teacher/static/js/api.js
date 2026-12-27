@@ -160,6 +160,11 @@ export async function correctText(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/correction`, { text }, options)).json();
 }
 
+/** Find the word for a description. Resolves with the session. */
+export async function findWord(id, text, options) {
+  return (await request("POST", `/api/sessions/${id}/lookup`, { text }, options)).json();
+}
+
 /** Say something in a conversation. Resolves with the session including the answer. */
 export async function sendTurn(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/turns`, { text }, options)).json();

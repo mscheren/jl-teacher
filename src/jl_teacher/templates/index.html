@@ -110,6 +110,12 @@
       <div id="conversation-start"></div>
     </section>
 
+    <section class="empty-state" data-start="dictionary" hidden>
+      <h1>Dictionary</h1>
+      <p>Describe a word or an expression in Japanese or English, or enter the word itself.</p>
+      <div id="dictionary-start"></div>
+    </section>
+
     <section id="session-view" class="session-view" hidden>
       <header class="session-header">
         <h1 id="session-title" class="session-title" title="Double click to rename"></h1>
@@ -125,7 +131,11 @@
         <div id="correction-area"></div>
       </section>
 
-      <section id="chat" class="card chat" aria-label="Chat" data-features="kanji correction" hidden>
+      <section class="card" aria-label="Dictionary entry" data-features="dictionary" hidden>
+        <div id="dictionary-area"></div>
+      </section>
+
+      <section id="chat" class="card chat" aria-label="Chat" data-features="kanji correction dictionary" hidden>
         <div id="chat-messages" class="chat-messages"></div>
         <form id="chat-form" class="chat-form">
           <div id="chat-attachments" class="attachments"></div>

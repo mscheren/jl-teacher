@@ -66,7 +66,7 @@ def test_save_and_reset(opened: Page, used):
     opened.get_by_label("API key", exact=True).fill("new-key")
     model.fill("all")
     opened.get_by_text("Advanced").click()
-    chat = opened.get_by_role("group", name="Questions in the chat")
+    chat = opened.get_by_role("group", name="Dictionary and questions in the chat")
     chat.get_by_label("Model").fill("other")
     chat.get_by_label("Reasoning effort").select_option("Off (for models that reject it)")
     opened.get_by_role("button", name="Save").click()
@@ -353,7 +353,7 @@ def test_connection_test(tested, opened: Page, used):
     expect(area).to_contain_text("The test found problems.")
     expect(area.locator("li")).to_have_text(
         [
-            "OK Questions in the chat",
+            "OK Dictionary and questions in the chat",
             "OK Text correction",
             "OK Conversation partner",
             "OK Learning focus",

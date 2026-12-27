@@ -32,7 +32,8 @@ LOOKUP_QUESTION_SYSTEM = (
 and got the entries of a dictionary below, the best one first. Answer the learner's questions about these words, their
 meaning, use, nuances and differences.
 - Answer only in Japanese, also if the question is in English or asks for a translation: then explain the meaning in
-  Japanese. Never use words in Latin letters, write foreign words in Katakana.
+  Japanese. Never use Latin letters: for the English word "bar" write 英語の「バー」.
+- Write Japanese with Kanji as usual (日本, 飲み物), also if the learner writes in Kana.
 """
     + SHORT_ANSWERS
     + """
