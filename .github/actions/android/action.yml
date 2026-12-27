@@ -1,0 +1,28 @@
+name: Android toolchain
+description: JDK, uv and the pydantic-core wheels for scripts/build_android.sh. The runner image contains the Android SDK.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - name: Read the version of pydantic-core
+      id: pydantic-core
+      shell: bash
+      run: echo "version=$(sed -nE 's/^pydantic-core==([^ ]+).*/\1/p' android/requirements.txt)" >> "$GITHUB_OUTPUT"
+    - name: Wheels from the cache
+      id: wheels
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: android/wheels/dist
+        key: android-wheels-${{ steps.pydantic-core.outputs.version }}-${{ hashFiles('scripts/build_android_wheels.sh') }}
+    - name: Install the tools to compile the wheels
+      if: steps.wheels.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        rustup target add aarch64-linux-android x86_64-linux-android
+        uv tool install maturin==1.17.0
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" > /dev/null
