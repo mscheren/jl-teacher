@@ -10,7 +10,7 @@ from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint, WordTo
 from jl_teacher.repository import conversations, lookups, messages, renders, sessions
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
 from jl_teacher.services.learning import UNUSABLE, create_focus
@@ -75,7 +75,7 @@ def _changed(conn, session_id, time):
     conn.execute("UPDATE sessions SET updated_at = datetime('now', ?) WHERE id = ?", (time, session_id))
 
 
-def _facts(conn, kinds=tuple(Kind)):
+def _facts(conn, kinds=FUNCTIONS):
     return list(recent_facts(conn, ALWAYS, kinds))
 
 
@@ -123,7 +123,7 @@ def test_facts_of_an_image(conn):
 
 
 def test_empty_sessions_are_left_out(conn):
-    for kind in Kind:
+    for kind in FUNCTIONS:
         sessions.create_session(conn, kind)
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, ImageData(PNG, "image/png"))

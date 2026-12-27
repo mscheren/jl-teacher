@@ -10,7 +10,7 @@ from pydantic_core import PydanticCustomError
 
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.speech.services import SpeechChoice, SpeechServiceId
 from jl_teacher.storage.connection import Connection
 from jl_teacher.urls import normalized_base_url
@@ -46,6 +46,13 @@ def _check_choice[T](values: tuple[T, ...]) -> tuple[T, ...]:
     return tuple(dict.fromkeys(values))
 
 
+def _check_function(value: Kind) -> Kind:
+    if value not in FUNCTIONS:
+        raise PydanticCustomError("function", "Please select a function.")
+    return value
+
+
+Function = Annotated[Kind, AfterValidator(_check_function)]
 Time = Annotated[str, AfterValidator(_check_time)]  # local time, for example 06:00
 Weekday = Annotated[int, Field(ge=0, le=6)]  # 0: Monday
 
@@ -96,7 +103,7 @@ class FocusSettings(_Section):
 
     days: int = Field(default=7, ge=1, le=90)
     max_sessions: int = Field(default=20, ge=1, le=50)
-    kinds: Annotated[tuple[Kind, ...], AfterValidator(_check_choice)] = tuple(Kind)
+    kinds: Annotated[tuple[Function, ...], AfterValidator(_check_choice)] = FUNCTIONS
     points: int = Field(default=3, ge=1, le=10)
     language: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)] = "English"
     goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""

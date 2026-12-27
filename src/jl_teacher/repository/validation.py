@@ -1,5 +1,6 @@
 """Checks for session data from outside: an imported file or a document from a cloud storage."""
 
+import json
 import re
 import sqlite3
 from collections.abc import Callable
@@ -10,12 +11,12 @@ from pydantic import TypeAdapter, ValidationError
 from jl_teacher.images import detect_mime
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.lookups import LookupResult
-from jl_teacher.repository.renders import RenderResult
+from jl_teacher.repository.renders import PhotoResult, RenderResult
 
 UID = re.compile(r"[a-z0-9-]{1,64}")  # becomes a part of file names
 TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")  # CURRENT_TIMESTAMP of SQLite
 
-_RENDER: TypeAdapter[RenderResult] = TypeAdapter(RenderResult)
+_RENDER: TypeAdapter[RenderResult | PhotoResult] = TypeAdapter(RenderResult | PhotoResult)
 _CORRECTION: TypeAdapter[CorrectionResult] = TypeAdapter(CorrectionResult)
 _LOOKUP: TypeAdapter[LookupResult] = TypeAdapter(LookupResult)
 
@@ -53,10 +54,18 @@ def check_lookup(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def _status(result: str) -> str | None:
+    """The status of a render as the app reads it. SQLite uses the first one of repeated keys instead."""
+    value = json.loads(result)
+    return str(value.get("status")) if isinstance(value, dict) else None
+
+
 def add_functions(conn: sqlite3.Connection) -> None:
     """Make the checks available in SQL."""
     functions: dict[str, Callable[[Any], Any]] = {
         "image_type": detect_mime,
+        "is_text": lambda value: isinstance(value, str),  # invalid UTF-8 is an error of the query
+        "render_status": _status,
         "is_uid": _matches(UID),
         "is_time": _matches(TIME),
         "is_render": _is_json_of(_RENDER),

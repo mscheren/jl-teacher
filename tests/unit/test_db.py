@@ -129,6 +129,25 @@ def test_references_to_migrated_sessions_still_work(existing_db):
         assert sessions.create_session(conn, Kind.KANJI) == 10
 
 
+def test_reports_of_version_7_have_offered_nothing(db_path, migrations):
+    newer = [path for path in migrations.glob("*.sql") if path.name >= "0008"]
+    contents = {path: path.read_text(encoding="utf-8") for path in newer}
+    for path in newer:
+        path.unlink()
+    db.init_db(db_path)
+    with closing(db.connect(db_path)) as conn:
+        conn.execute(
+            "INSERT INTO focus_reports (since, title, notification, result, source, facts_hash) "
+            "VALUES ('2026-01-01 10:00:00', 't', 'n', '{}', 'model', 'h')"
+        )
+        conn.commit()
+    for path, content in contents.items():
+        path.write_text(content, encoding="utf-8")
+    db.init_db(db_path)
+    with closing(db.connect(db_path)) as conn:
+        assert [tuple(row) for row in conn.execute("SELECT title, offered FROM focus_reports")] == [("t", "{}")]
+
+
 def test_new_function_needs_no_migration(existing_db):
     with closing(db.connect(existing_db)) as conn, pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO sessions (kind, name) VALUES ('listening', 'New function')")

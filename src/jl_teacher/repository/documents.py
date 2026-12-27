@@ -46,6 +46,9 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
     lookup = conn.execute(
         "SELECT query, result, created_at FROM lookups WHERE session_id = ?", (session_id,)
     ).fetchone()
+    impression = conn.execute(
+        "SELECT source, text, note, revision, created_at FROM impressions WHERE session_id = ?", (session_id,)
+    ).fetchone()
     try:
         return SessionDocument.model_validate(
             {
@@ -55,6 +58,7 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
                 "correction": {**dict(correction), "result": json.loads(correction["result"])} if correction else None,
                 "lookup": {**dict(lookup), "result": json.loads(lookup["result"])} if lookup else None,
                 "situation": get_situation(conn, session_id),
+                "impression": dict(impression) if impression else None,
             }
         )
     except ValidationError as exc:
@@ -106,6 +110,13 @@ def write_document(conn: sqlite3.Connection, document: SessionDocument, images: 
         conn.execute(
             "INSERT INTO lookups (session_id, query, result, created_at) VALUES (?, ?, ?, ?)",
             (session_id, search.query, json.dumps(search.result, ensure_ascii=False), search.created_at),
+        )
+    conn.execute("DELETE FROM impressions WHERE session_id = ?", (session_id,))
+    if impression := document.impression:
+        conn.execute(
+            "INSERT INTO impressions (session_id, source, text, note, revision, created_at) "
+            "VALUES (:session, :source, :text, :note, :revision, :created_at)",
+            {**impression.model_dump(), "session": session_id},
         )
     conn.execute("DELETE FROM conversations WHERE session_id = ?", (session_id,))
     if situation := document.situation:

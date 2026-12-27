@@ -7,7 +7,7 @@ import pytest
 
 from jl_teacher import db
 from jl_teacher.images import ImageData, detect_mime
-from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions
+from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.repository.document_format import (
     MAX_DOCUMENT_BYTES,
@@ -24,10 +24,11 @@ from jl_teacher.repository.documents import (
     write_document,
 )
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import FUNCTIONS, Kind
+from jl_teacher.services.impressions import add_photo, add_text
 from tests.fakes import JPEG, LOOKUP_RESULT, PNG
 
-KANJI, CORRECTION, CONVERSATION, DICTIONARY = 1, 2, 3, 4
+KANJI, CORRECTION, CONVERSATION, DICTIONARY, IMPRESSION, PHOTO = 1, 2, 3, 4, 5, 6
 WORD: Word = {"text": "語", "reading": "ゴ"}
 DETAILS: KanjiDetails = {"meanings": ["word"], "onyomi": ["ゴ"], "kunyomi": [], "nanori": [], "source": "model"}
 RENDER: KanjiResult = {"status": "kanji", "title": "語日", "lines": [[WORD]], "kanji": {"語": DETAILS, "日": DETAILS}}
@@ -44,6 +45,7 @@ RESULT: CorrectionResult = {
     "summary": "助詞",
     "intended_meaning": "行った",
 }
+TIME = "2026-01-01 10:00:00"
 PNG_IMAGE, JPEG_IMAGE = ImageData(PNG, "image/png"), ImageData(JPEG, "image/jpeg")
 
 
@@ -55,7 +57,7 @@ def _open(path):
 @pytest.fixture
 def conn(tmp_path):
     with _open(tmp_path / "a.db") as conn:
-        for kind in Kind:
+        for kind in FUNCTIONS:
             sessions.create_session(conn, kind)
         renders.set_render(conn, KANJI, renders.add_image(conn, KANJI, PNG_IMAGE), RENDER)
         attached = [renders.add_image(conn, KANJI, image) for image in (JPEG_IMAGE, PNG_IMAGE)]
@@ -65,6 +67,9 @@ def conn(tmp_path):
         sessions.rename_session(conn, CORRECTION, 'Mine "1" 名前')
         conversations.set_situation(conn, CONVERSATION, "カフェ", "客", "店員")
         lookups.add_lookup(conn, DICTIONARY, "a bar", LOOKUP_RESULT)
+        add_text(conn, "お先に", "voice", "office")
+        add_photo(conn, PNG_IMAGE, "poster")
+        renders.set_render(conn, PHOTO, renders.add_image(conn, PHOTO, JPEG_IMAGE), {"status": "read", "content": "駅"})
         conn.execute("UPDATE messages SET created_at = '2026-01-01 10:00:00'")
         conn.commit()
         yield conn
@@ -106,6 +111,7 @@ def _rows(conn, session_id):
         "correction": corrections.get_correction(conn, session_id),
         "situation": conversations.get_situation(conn, session_id),
         "lookup": lookups.get_lookup(conn, session_id),
+        "impression": impressions.get_impression(conn, session_id),
         "messages": [
             (row["role"], row["content"], [renders.get_image(conn, session_id, image) for image in row["image_ids"]])
             for row in messages.list_messages(conn, session_id)
@@ -113,7 +119,7 @@ def _rows(conn, session_id):
     }
 
 
-@pytest.mark.parametrize("session_id", list(range(1, len(Kind) + 1)))
+@pytest.mark.parametrize("session_id", list(range(1, PHOTO + 1)))
 def test_round_trip(conn, other, session_id):
     new_id = _move(conn, other, session_id)
     assert new_id > 5
@@ -250,3 +256,25 @@ def test_other_files_are_rejected(data):
 def test_newer_format_is_recognized():
     with pytest.raises(NewerFormatError):
         parse_document(b'{"format": 2, "anything": "new"}')
+
+
+@pytest.mark.parametrize(
+    ("session_id", "changes"),
+    [
+        (IMPRESSION, {"impression": None}),
+        (IMPRESSION, {"kind": "kanji"}),
+        (KANJI, {"kind": "impression"}),
+        (PHOTO, {"render": None}),
+        (PHOTO, {"kind": "kanji", "impression": None}),
+        (PHOTO, {"impression": {"source": "text", "text": "", "note": "", "revision": 1, "created_at": TIME}}),
+        (IMPRESSION, {"impression": {"source": "photo", "text": "", "note": "", "revision": 1, "created_at": TIME}}),
+        (IMPRESSION, {"impression": {"source": "text", "text": "", "note": "", "revision": 1, "created_at": TIME}}),
+        (IMPRESSION, {"impression": {"source": "text", "text": "x", "note": "", "revision": 0, "created_at": TIME}}),
+        (PHOTO, {"render": {"image": PNG_IMAGE.sha256, "result": {"status": "unread"}, "created_at": TIME}}),
+    ],
+)
+def test_impressions_fit_their_kind(conn, session_id, changes):
+    content = _document(conn, session_id).model_dump(mode="json") | changes
+    data = json.dumps({"format": 1, "history": [], "session": content}).encode()
+    with pytest.raises(DocumentError):
+        parse_document(data)

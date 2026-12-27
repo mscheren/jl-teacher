@@ -1,21 +1,21 @@
-"""Session API for all functions: list, create, read, rename, delete."""
+"""Session API: list and create sessions of the functions, read, rename and delete all sessions."""
 
 from typing import Any
 
 from flask import Blueprint, Response, jsonify, request
 
 from jl_teacher.repository import sessions as session_repo
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.web.common import db, json_body, json_error, require_session
 from jl_teacher.web.payloads import session_payload
 
 bp = Blueprint("sessions", __name__, url_prefix="/api/sessions")
 
-UNKNOWN_KIND = f"The kind must be one of: {', '.join(Kind)}."
+UNKNOWN_KIND = f"The kind must be one of: {', '.join(FUNCTIONS)}."
 
 
 def _kind(value: Any) -> Kind | None:
-    return Kind(value) if value in list(Kind) else None
+    return Kind(value) if value in FUNCTIONS else None
 
 
 @bp.get("")

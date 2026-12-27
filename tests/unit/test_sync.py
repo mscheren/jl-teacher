@@ -7,11 +7,12 @@ import pytest
 
 from jl_teacher import db
 from jl_teacher.images import ImageData
-from jl_teacher.repository import messages, renders, sessions
+from jl_teacher.repository import impressions, messages, renders, sessions
 from jl_teacher.repository.documents import all_uids
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.sync_state import get_state, synced_at
 from jl_teacher.repository.transfer import export_sessions, import_sessions
+from jl_teacher.services.impressions import add_photo, change
 from jl_teacher.services.sync import Deletions, sync
 from jl_teacher.services.sync_session import SyncResult
 from tests.fakes import JPEG, PNG, MemoryStorage
@@ -415,3 +416,24 @@ def test_limit_for_deletions(a, storage, deleted, held):
         _delete(a, session_id)
     result = sync(a, storage)
     assert (result.held, result.deleted) == (held, deleted - held)
+
+
+def test_photo_is_synchronized_after_it_was_read(a, b, storage):
+    session_id = add_photo(a, IMAGE, "poster")
+    a.commit()
+    assert sync(a, storage).waiting == 1
+    assert not all_uids(b) and sync(b, storage).downloaded == 0
+    image_id = renders.get_render(a, session_id)["image_id"]
+    renders.set_render(a, session_id, image_id, {"status": "read", "content": "駅のポスターです。"})
+    a.commit()
+    assert sync(a, storage).uploaded == 1
+    assert sync(b, storage).downloaded == 1
+    copy = b.execute("SELECT id FROM sessions").fetchone()["id"]
+    assert impressions.get_impression(b, copy) == impressions.get_impression(a, session_id)
+    impression = impressions.get_impression(b, copy)
+    assert impression
+    change(b, copy, impression, "駅", None)
+    b.commit()
+    sync(b, storage)
+    sync(a, storage)
+    assert impressions.get_impression(a, session_id)["text"] == "駅"

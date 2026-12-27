@@ -6,9 +6,9 @@ Documents come from a cloud storage and are untrusted input.
 import hashlib
 import json
 from collections.abc import Iterable
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import TIME, UID, check_correction, check_lookup, check_render
@@ -67,6 +67,16 @@ class LookupPart(_Part):
     created_at: Time
 
 
+class ImpressionPart(_Part):
+    """The content of an impression."""
+
+    source: Literal["photo", "text", "voice"]
+    text: str
+    note: str
+    revision: Annotated[int, Field(ge=1, lt=2**31)]
+    created_at: Time
+
+
 class SituationPart(_Part):
     """The situation of a conversation."""
 
@@ -89,6 +99,21 @@ class SessionDocument(_Part):
     correction: CorrectionPart | None
     lookup: LookupPart | None
     situation: SituationPart | None
+    impression: ImpressionPart | None
+
+    @model_validator(mode="after")
+    def _check_impression(self) -> Self:
+        """An impression has its content, a photo has its image, and other functions have neither."""
+        is_photo = self.render is not None and self.render.result["status"] in ("unread", "read")
+        if (self.kind == Kind.IMPRESSION) != (self.impression is not None):
+            raise ValueError("The impression does not fit the kind.")
+        if (self.impression is not None and self.impression.source == "photo") != is_photo:
+            raise ValueError("The image does not fit the kind.")
+        if self.impression and self.render and not is_photo:
+            raise ValueError("The impression has an image of another function.")
+        if self.impression and not self.impression.text and not is_photo:
+            raise ValueError("The impression is empty.")
+        return self
 
     def content_hash(self) -> str:
         """The same for equal content on every device."""
@@ -130,10 +155,13 @@ def parse_document(data: bytes) -> StoredDocument:
     if isinstance(number, int) and number > FORMAT:
         raise NewerFormatError("The document was written by a newer version of the app.")
     try:
-        return StoredDocument.model_validate_json(data)
+        document = StoredDocument.model_validate_json(data)
     except ValidationError as exc:
         fields = ", ".join(".".join(map(str, error["loc"])) for error in exc.errors()[:3])
         raise DocumentError(f"The document is invalid: {fields}") from exc
+    if document.session.render and document.session.render.result["status"] == "unread":
+        raise DocumentError("The photo was not read yet.")
+    return document
 
 
 def stored(session: SessionDocument, history: Iterable[str]) -> StoredDocument:

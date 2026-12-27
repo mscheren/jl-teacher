@@ -41,7 +41,21 @@ class NoKanjiResult(TypedDict):
     title: str  # the model's description of the image
 
 
+class UnreadPhoto(TypedDict):
+    """The photo of an impression before the model has read it."""
+
+    status: Literal["unread"]
+
+
+class ReadPhoto(TypedDict):
+    """The photo of an impression. Its text is part of the impression, because the user can change it."""
+
+    status: Literal["read"]
+    content: str  # what the photo shows, one sentence in Japanese
+
+
 RenderResult = KanjiResult | NoKanjiResult
+PhotoResult = UnreadPhoto | ReadPhoto
 
 
 class Render(TypedDict):
@@ -49,7 +63,7 @@ class Render(TypedDict):
 
     image_id: int
     sha256: str
-    result: RenderResult
+    result: RenderResult | PhotoResult
 
 
 def add_image(conn: sqlite3.Connection, session_id: int, image: ImageData) -> int:
@@ -83,7 +97,7 @@ def get_render(conn: sqlite3.Connection, session_id: int) -> Render | None:
     return {"image_id": row["image_id"], "sha256": row["sha256"], "result": json.loads(row["result"])}
 
 
-def set_render(conn: sqlite3.Connection, session_id: int, image_id: int, result: RenderResult) -> None:
+def set_render(conn: sqlite3.Connection, session_id: int, image_id: int, result: RenderResult | PhotoResult) -> None:
     """Create or replace the single render of the session. The image of a replaced render is deleted."""
     previous = get_render(conn, session_id)
     conn.execute(

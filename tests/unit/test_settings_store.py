@@ -43,6 +43,7 @@ def test_round_trip(store):
         '{"version": 1, "llm": ',
         '{"version": 1, "llm": {"chat": {"model": " "}}}',
         '{"version": 1, "llm": {"chat": {"effort": "extreme"}}}',
+        '{"version": 7, "focus": {"kinds": ["impression"]}}',
         '{"version": 2, "unknown": 1}',
         '{"version": 2, "provider": "unknown"}',
         '{"version": 2, "providers": {"openai": {"base_url": "http://example.com"}}}',

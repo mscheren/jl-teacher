@@ -189,7 +189,7 @@ def stream_reply(
         case Kind.DICTIONARY:
             messages = lookup_messages(conn, settings, session_id)
             yield from without_other_languages(lambda: llm.stream(model, messages, effort))
-        case Kind.CONVERSATION:
-            raise ValueError(f"Session {session_id} is a conversation and takes no questions")
+        case Kind.CONVERSATION | Kind.IMPRESSION:
+            raise ValueError(f"Session {session_id} takes no questions")
         case _:
             assert_never(kind)

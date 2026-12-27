@@ -7,6 +7,7 @@ from typing import TypedDict, assert_never
 
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
+from jl_teacher.repository.impressions import get_impression
 from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind
@@ -110,6 +111,10 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             facts["context"], facts["texts"] = situation["scenario"] if situation else "", messages
         case Kind.DICTIONARY:
             facts["word"], facts["questions"] = _word(conn, session_id), messages
+        case Kind.IMPRESSION:
+            impression = get_impression(conn, session_id)
+            if impression:
+                facts["context"], facts["texts"] = impression["note"], [impression["text"]]
         case _:
             assert_never(kind)
     return facts

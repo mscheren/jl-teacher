@@ -59,7 +59,7 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
         case Kind.DICTIONARY:
             if lookups.get_lookup(db(), session_id) is None:
                 abort(400, description="There is no word yet.")
-        case Kind.CONVERSATION:
+        case Kind.CONVERSATION | Kind.IMPRESSION:
             abort(404, description=SESSION_NOT_FOUND)
         case _:
             assert_never(kind)

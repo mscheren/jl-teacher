@@ -1,6 +1,6 @@
 from jl_teacher.images import validate_image
 from jl_teacher.repository import conversations, messages, renders, sessions
-from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from tests.fakes import JPEG, PNG
 
 
@@ -44,7 +44,7 @@ def test_ids_of_deleted_sessions_are_not_used_again(conn):
 
 
 def test_sessions_are_listed_by_kind(conn):
-    ids = {kind: sessions.create_session(conn, kind) for kind in Kind}
+    ids = {kind: sessions.create_session(conn, kind) for kind in FUNCTIONS}
     for kind, session_id in ids.items():
         assert [(s["id"], s["kind"]) for s in sessions.list_sessions(conn, kind)] == [(session_id, kind)]
         assert sessions.get_session(conn, session_id)["name"] == sessions.DEFAULT_NAMES[kind]
@@ -69,10 +69,10 @@ def test_images_are_scoped_to_their_session(conn):
 def test_set_render_replaces_and_deletes_previous_image(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     old_image = renders.add_image(conn, session_id, _image())
-    renders.set_render(conn, session_id, old_image, {"status": "no_kanji"})  # type: ignore[arg-type]  # shortened
+    renders.set_render(conn, session_id, old_image, {"status": "no_kanji"})
 
     new_image = renders.add_image(conn, session_id, _image(JPEG))
-    renders.set_render(conn, session_id, new_image, {"status": "kanji"})  # type: ignore[arg-type]  # shortened
+    renders.set_render(conn, session_id, new_image, {"status": "kanji"})
     assert renders.get_render(conn, session_id) == {
         "image_id": new_image,
         "sha256": _image(JPEG).sha256,
@@ -102,7 +102,7 @@ def test_messages_with_attachments_and_limit(conn):
 def test_delete_session_cascades(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, _image())
-    renders.set_render(conn, session_id, image_id, {"status": "no_kanji"})  # type: ignore[arg-type]  # shortened
+    renders.set_render(conn, session_id, image_id, {"status": "no_kanji"})
     messages.add_message(conn, session_id, "user", "Hi", [image_id])
     sessions.delete_session(conn, session_id)
     for table in ("images", "renders", "messages", "message_images"):

@@ -18,12 +18,21 @@ NEWER_VERSION = "The file was created by a newer version of the app. Please upda
 # Every row that the app could not show or that would be unsafe, for example an image that is served as HTML
 INVALID_ROWS = f"""
     SELECT 1 FROM sessions WHERE kind NOT IN ({", ".join("?" * len(Kind))}) OR NOT is_uid(uid)
-    OR name = '' OR NOT is_time(created_at) OR NOT is_time(updated_at)
+    OR NOT is_text(name) OR name = '' OR NOT is_time(created_at) OR NOT is_time(updated_at)
     UNION ALL SELECT 1 FROM images WHERE image_type(substr(data, 1, 16)) IS NOT mime
     UNION ALL SELECT 1 FROM renders WHERE NOT is_render(result) OR NOT is_time(created_at)
-    UNION ALL SELECT 1 FROM corrections WHERE NOT is_correction(result) OR NOT is_time(created_at)
-    UNION ALL SELECT 1 FROM lookups WHERE NOT is_lookup(result) OR NOT is_time(created_at)
-    UNION ALL SELECT 1 FROM messages WHERE NOT is_time(created_at)
+    OR render_status(result) IS NOT json_extract(result, '$.status')
+    UNION ALL SELECT 1 FROM corrections WHERE NOT is_text(text) OR NOT is_correction(result) OR NOT is_time(created_at)
+    UNION ALL SELECT 1 FROM lookups WHERE NOT is_text(query) OR NOT is_lookup(result) OR NOT is_time(created_at)
+    UNION ALL SELECT 1 FROM conversations
+    WHERE NOT is_text(scenario) OR NOT is_text(learner_role) OR NOT is_text(partner_role)
+    UNION ALL SELECT 1 FROM impressions WHERE NOT is_text(text) OR NOT is_text(note) OR NOT is_time(created_at)
+    OR (text = '' AND source <> 'photo') OR typeof(revision) <> 'integer' OR revision >= 2147483648
+    UNION ALL SELECT 1 FROM sessions AS s LEFT JOIN impressions AS i ON i.session_id = s.id
+    LEFT JOIN renders AS r ON r.session_id = s.id WHERE (s.kind = 'impression') <> (i.session_id IS NOT NULL)
+    OR coalesce(i.source = 'photo', 0) <> coalesce(json_extract(r.result, '$.status') IN ('unread', 'read'), 0)
+    OR (i.source <> 'photo' AND r.session_id IS NOT NULL)
+    UNION ALL SELECT 1 FROM messages WHERE NOT is_text(content) OR NOT is_time(created_at)
     LIMIT 1
 """  # noqa: S608  # nosec B608  # contains only placeholders
 
@@ -70,6 +79,11 @@ COPY = (
     INSERT INTO main.lookups (session_id, query, result, created_at)
     SELECT m.new, l.query, l.result, l.created_at
     FROM source.lookups AS l JOIN temp.session_map AS m ON m.old = l.session_id
+    """,
+    """
+    INSERT INTO main.impressions (session_id, source, text, note, revision, created_at)
+    SELECT m.new, i.source, i.text, i.note, i.revision, i.created_at
+    FROM source.impressions AS i JOIN temp.session_map AS m ON m.old = i.session_id
     """,
     """
     INSERT INTO main.conversations (session_id, scenario, learner_role, partner_role)

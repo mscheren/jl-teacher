@@ -15,6 +15,10 @@ class Kind(StrEnum):
     CORRECTION = "correction"
     CONVERSATION = "conversation"
     DICTIONARY = "dictionary"
+    IMPRESSION = "impression"  # part of the learning focus, not a function of its own
+
+
+FUNCTIONS = tuple(kind for kind in Kind if kind != Kind.IMPRESSION)
 
 
 # Placeholder names until the first content arrives
@@ -23,6 +27,7 @@ DEFAULT_NAMES = {
     Kind.CORRECTION: "New analysis",
     Kind.CONVERSATION: "New conversation",
     Kind.DICTIONARY: "New word",
+    Kind.IMPRESSION: "New impression",
 }
 
 
@@ -80,15 +85,19 @@ def rename_session(conn: sqlite3.Connection, session_id: int, name: str) -> bool
     return cursor.rowcount > 0
 
 
-def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str) -> bool:
+def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str, is_replacing: bool = False) -> bool:
     """Set an inferred name, but only while the session still has its placeholder name.
+
+    Args:
+        is_replacing: Also replace an inferred name, but never one of the user.
 
     Returns:
         True if the name was changed.
     """
     cursor = conn.execute(
-        "UPDATE sessions SET name = ?, name_source = 'inferred' WHERE id = ? AND name_source = 'default'",
-        (name, session_id),
+        "UPDATE sessions SET name = ?, name_source = 'inferred' "
+        "WHERE id = ? AND (name_source = 'default' OR (? AND name_source = 'inferred'))",
+        (name, session_id, is_replacing),
     )
     return cursor.rowcount > 0
 

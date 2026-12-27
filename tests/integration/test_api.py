@@ -7,7 +7,7 @@ import pytest
 
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
 from jl_teacher.repository import messages, sessions
-from jl_teacher.repository.sessions import DEFAULT_NAMES, Kind
+from jl_teacher.repository.sessions import DEFAULT_NAMES, FUNCTIONS, Kind
 from tests.fakes import JPEG, PNG, no_kanji_recognition
 
 
@@ -60,7 +60,7 @@ def test_session_crud(client):
 
 
 def test_sessions_are_separated_by_kind(client):
-    ids = {kind: _create(client, kind) for kind in Kind}
+    ids = {kind: _create(client, kind) for kind in FUNCTIONS}
     for kind, session_id in ids.items():
         listed = client.get(f"/api/sessions?kind={kind}").get_json()["sessions"]
         assert [(s["id"], s["kind"], s["name"]) for s in listed] == [(session_id, kind, DEFAULT_NAMES[kind])]

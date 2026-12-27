@@ -16,6 +16,7 @@ from jl_teacher.repository.document_format import (
     version_id,
 )
 from jl_teacher.repository.documents import find_session, missing_images, read_document, write_document
+from jl_teacher.repository.impressions import is_unread
 from jl_teacher.repository.sessions import delete_session
 from jl_teacher.repository.sync_state import SyncState, drop_state, get_state, set_state
 from jl_teacher.services.sync_files import Incomplete, SyncFiles
@@ -33,7 +34,7 @@ class SyncResult:
     deleted: int = 0  # here or in the storage
     copies: int = 0  # sessions that were changed on two devices
     held: int = 0  # deletions that need the consent of the user
-    waiting: int = 0  # sessions with a running request or with files that are not complete yet
+    waiting: int = 0  # sessions with a running request, an unread photo or incomplete files
     damaged: int = 0
     newer: int = 0  # sessions that need a newer version of the app
     changed: set[int] = field(default_factory=set)  # local ids of all sessions that were changed or deleted here
@@ -59,7 +60,7 @@ class SessionSync:
         """What was synchronized last and the current content, both from the same moment."""
         with transaction(self._conn):
             session_id = find_session(self._conn, uid)
-            if session_id is not None and self._is_busy(session_id):
+            if session_id is not None and (self._is_busy(session_id) or is_unread(self._conn, session_id)):
                 raise Incomplete
             return get_state(self._conn, uid), read_document(self._conn, session_id) if session_id else None
 

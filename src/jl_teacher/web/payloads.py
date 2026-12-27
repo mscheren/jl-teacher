@@ -4,13 +4,14 @@ from typing import Literal, NotRequired, TypedDict, assert_never, cast
 
 from flask import Response, jsonify
 
-from jl_teacher.repository import conversations, corrections, lookups, renders
+from jl_teacher.repository import conversations, corrections, impressions, lookups, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.conversations import Situation
 from jl_teacher.repository.corrections import CorrectionResult
+from jl_teacher.repository.impressions import Impression
 from jl_teacher.repository.lookups import StoredLookup
 from jl_teacher.repository.messages import Message
-from jl_teacher.repository.renders import KanjiResult, NoKanjiResult
+from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto, UnreadPhoto
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, require_session
@@ -28,7 +29,19 @@ class NoKanjiPayload(NoKanjiResult):
     image_url: str
 
 
-RenderPayload = KanjiPayload | NoKanjiPayload
+class UnreadPhotoPayload(UnreadPhoto):
+    """See KanjiPayload."""
+
+    image_url: str
+
+
+class ReadPhotoPayload(ReadPhoto):
+    """See KanjiPayload."""
+
+    image_url: str
+
+
+RenderPayload = KanjiPayload | NoKanjiPayload | UnreadPhotoPayload | ReadPhotoPayload
 
 
 class MessagePayload(TypedDict):
@@ -50,6 +63,7 @@ class SessionPayload(TypedDict):
     correction: NotRequired[CorrectionResult | None]
     situation: NotRequired[Situation | None]
     lookup: NotRequired[StoredLookup | None]
+    impression: NotRequired[Impression | None]
 
 
 class UserEvent(TypedDict):
@@ -125,6 +139,9 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["situation"] = conversations.get_situation(db(), session_id)
         case Kind.DICTIONARY:
             payload["lookup"] = lookups.get_lookup(db(), session_id)
+        case Kind.IMPRESSION:
+            payload["impression"] = impressions.get_impression(db(), session_id)
+            payload["render"] = render_payload(session_id)
         case _:
             assert_never(kind)
     return payload
