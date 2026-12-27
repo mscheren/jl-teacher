@@ -55,9 +55,9 @@ options of the [learning focus](#learning-focus). Changes apply at once.
 - **Order**: a value from this page takes precedence over `.env`, and `.env` over the default. An empty field uses the
   value that is shown in grey. Every provider keeps its own values. Values from `.env` only apply to the provider that
   `LLM_BASE_URL` belongs to. "Reset" removes all keys and values that were entered on this page.
-- **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the keys in plain
-  text and can only be read by your user account. On Windows the permissions of the folder apply instead. Neither file
-  is part of the export.
+- **Files**: `settings.json` and `secrets.json` in the folder of the database. `secrets.json` contains the keys and the
+  login of the [cloud storage](#cloud-storage) in plain text and can only be read by your user account. On Windows the
+  permissions of the folder apply instead. Neither file is part of the export.
 - **Key and address**: a key is only used for the host for which it was entered. After a change of the host the key has
   to be entered again. Addresses with `http://` are only possible in the local network.
 - **Android**: the keys are encrypted with the Android Keystore instead of being stored in `secrets.json`.

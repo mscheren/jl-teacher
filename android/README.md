@@ -165,8 +165,9 @@ Gradle daemon after each build.
 
 - The local server accepts only requests with a random token per start (cookie `jl_token`). Other apps on the phone
   can reach `127.0.0.1`, but cannot use the server or the API key without it.
-- API keys are encrypted with AES-GCM and a key in the Android Keystore. They are never logged, never shown again
-  and excluded from backups. While a key is entered, it passes through the WebView and the local server.
+- API keys and the login of the cloud storage are encrypted with AES-GCM and a key in the Android Keystore. They are
+  never logged, never shown again and excluded from backups. While a key or password is entered, it passes through the
+  WebView and the local server.
 - The WebView loads only pages from the local server. Plain HTTP is allowed only for `127.0.0.1`. A tap on a link to
   another website opens the browser of the phone.
 - The page gets access to the microphone only on the address of the local server and only for audio. When the app goes
