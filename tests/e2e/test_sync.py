@@ -223,7 +223,7 @@ def test_webdav(page, app_url, dialogs, webdav_server, storage, label, address):
     page.get_by_label("User name").fill(USER)
     page.locator("[name='storage.password']").fill("wrong")
     _press(page, "Connect")
-    expect(page.locator("#storage-status")).to_contain_text("user name or the password")
+    expect(page.locator("#storage-status")).to_contain_text("server rejects the login")
     page.locator("[name='storage.password']").fill(PASSWORD)
     _press(page, "Connect")
     expect(page.locator("#storage-area")).to_contain_text(f"WebDAV: {USER}, {URL}")

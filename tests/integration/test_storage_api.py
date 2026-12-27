@@ -314,7 +314,7 @@ def test_webdav(a, b, webdav_server):
         ({"user": " "}, 400, "complete the fields"),
         ({"other": 1}, 400, "complete the fields"),
         ({"url": "http://cloud.example.com/"}, 400, "local network"),
-        ({"password": "wrong"}, 502, "user name or the password"),
+        ({"password": "wrong"}, 502, "server rejects the login"),
     ],
 )
 def test_invalid_webdav_login(a, webdav_server, change, status, message):

@@ -105,7 +105,7 @@ def test_full_storage(webdav_server, webdav_storage):
 
 def test_wrong_password(webdav_server, webdav_storage):
     webdav_server.password = "changed"  # noqa: S105
-    with pytest.raises(LoginError, match="user name or the password"):
+    with pytest.raises(LoginError, match="server rejects the login"):
         webdav_storage.list()
 
 
