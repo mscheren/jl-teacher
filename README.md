@@ -314,6 +314,14 @@ The checks of the JavaScript files need [Node.js](https://nodejs.org) 24 with Co
 
 `uv run pre-commit install` sets up a Git hook that runs the formatting and the static checks before every commit.
 
+GitHub Actions runs the checks without API keys:
+
+| Workflow | Start | Content |
+| --- | --- | --- |
+| `checks.yml` | Push to `main` | Static checks, unit and integration tests |
+| `nightly.yml` | Every night after a change, or by hand | The same, browser tests, debug build for Android |
+| `release.yml` | Tag `v*` | All tests and a [release](android/README.md#release) on Google Play and GitHub |
+
 ### Evaluating Prompts and Models
 
 `scripts/evaluate_prompts.py` shows the effect of a change of a prompt, a model or the reasoning effort. It sends the
@@ -358,12 +366,13 @@ to new and to existing databases. `PRAGMA user_version` is the number of the las
 
 ## Android Version
 
-`android/` builds a standalone APK: the Python package from `src/` runs on the phone, the UI is the same page in a
-WebView. Every phone has its own database and needs its own API key. Setup, build and installation:
+`android/` builds a standalone app: the Python package from `src/` runs on the phone, the UI is the same page in a
+WebView. Every phone has its own database and needs its own API key. Setup, build, release and installation:
 [android/README.md](android/README.md).
 
 ```bash
 scripts/build_android.sh          # signed release APK for phones
+scripts/build_android.sh bundle   # signed App Bundle for Google Play
 scripts/build_android.sh debug    # debug APK, also for the emulator
 ```
 
@@ -425,7 +434,10 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/mobile.css` | Phone layout and touch input |
 | `android/` | Android shell (Kotlin, Gradle), see `android/README.md` |
 | `android/requirements.txt` | Locked versions for the Android app, generated from `uv.lock` |
+| `android/fastlane/`, `android/Gemfile` | Delivery through Google Play |
 | `scripts/build_android.sh`, `build_android_wheels.sh` | Android build, `pydantic-core` wheels for Android |
+| `scripts/check_release.py`, `play_notes.py`, `cliff.toml` | Check of the tag and release notes for a release |
+| `.github/` | Workflows for checks and releases |
 | `scripts/evaluate_prompts.py`, `evaluation_*.py` | Evaluation of prompts and models with fixed samples |
 | `scripts/make_android_icon.py` | Generates the Android icon and the favicon, see `android/README.md` |
 | `package.json`, `tsconfig.json` | Checks of the JavaScript files |

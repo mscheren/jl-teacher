@@ -1,10 +1,9 @@
 # JL Teacher for Android
 
-Standalone Android app (sideloaded APK) with the same features as the desktop app, plus photos from the camera. The
-APK contains the Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server
-on `127.0.0.1`. The app shows its pages in a WebView. This folder contains only the Android shell: start-up, file
-chooser, saving the export, microphone permission, encryption of the API keys, reminders, the login at Google, links and
-the back button.
+Standalone Android app with the same features as the desktop app, plus photos from the camera. The app contains the
+Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server on `127.0.0.1`. The
+app shows its pages in a WebView. This folder contains only the Android shell: start-up, file chooser, saving the
+export, microphone permission, encryption of the API keys, reminders, the login at Google, links and the back button.
 
 Requirements: Android 8.0 (API 26) or later, an API key of a [provider](../README.md#providers), internet access.
 
@@ -45,23 +44,23 @@ All tools go to the home directory, no root needed.
 
 Gradle and the Chaquopy plugin are downloaded by `gradlew` on the first build.
 
-## Signing Key (once)
+## Upload Key (once)
 
-Release APKs are signed with your own key. Keep the key file and its password outside the repository and back them
-up: an update can only be installed over an app signed with the same key, and uninstalling deletes the app data.
-Export the sessions on the start page of the app before you uninstall it.
+Release builds are signed with the upload key. It proves to Google Play that a version comes from you. Google signs the
+installed app with its own key. Keep the key file and its password outside the repository and back them up. A lost
+upload key can be replaced in the Play Console ("Request upload key reset").
 
 ```bash
 umask 077
-~/.local/jdk-17/bin/keytool -genkeypair -keystore ~/.android/jl-teacher-release.jks -storetype PKCS12 \
-  -alias jl-teacher -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=JL Teacher"
+~/.local/jdk-17/bin/keytool -genkeypair -keystore ~/.android/jl-teacher-upload.jks -storetype PKCS12 \
+  -alias jl-teacher-upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=JL Teacher Upload"
 ```
 
 Then add to `~/.gradle/gradle.properties` (file mode 600):
 
 ```properties
-jlTeacherKeystore=/home/<user>/.android/jl-teacher-release.jks
-jlTeacherKeyAlias=jl-teacher
+jlTeacherKeystore=/home/<user>/.android/jl-teacher-upload.jks
+jlTeacherKeyAlias=jl-teacher-upload
 jlTeacherKeystorePassword=<password>
 ```
 
@@ -77,7 +76,48 @@ The script updates `android/requirements.txt` from `uv.lock`, compiles the `pyda
 for the locked version (about 3 minutes, result in `android/wheels/`), runs Gradle and prints the path of the result.
 The first build takes about 5 minutes. The debug app (`dev.jlteacher.app.debug`) installs next to the release app.
 
-The version name and code come from `version` in `pyproject.toml` (1.2.3 becomes version code 10203).
+The version name and code come from `version` in `pyproject.toml` (1.2.3 becomes version code 10203). Each part has at
+most two digits.
+
+## Release
+
+A pushed tag starts `.github/workflows/release.yml`. It releases the version on Google Play (internal test) and on GitHub.
+
+```bash
+# Set version = "1.5.0" in pyproject.toml, then:
+uv lock
+git commit -am "chore: release version 1.5.0"
+git tag v1.5.0
+git push origin main v1.5.0
+```
+
+| Job | Content |
+| --- | --- |
+| Verify | The commit is on `main`, `uv.lock` is current, the tag matches `pyproject.toml` and is the highest version |
+| Checks | All checks including the browser tests |
+| Build | App Bundle signed with the upload key, release notes from the commits (`cliff.toml`) |
+| Google Play | Upload to the internal test (`fastlane/Fastfile`) |
+| GitHub Release | App Bundle, APK signed by Google, checksums and release notes |
+
+The release notes contain the commits of the types `feat`, `fix` and `perf` since the last tag. Google Play shows the
+first 500 characters.
+
+- **Error before the upload to Google Play**: correct it and release the next patch version. Do not move a pushed tag.
+- **Upload successful, GitHub Release failed**: "Re-run failed jobs".
+- **Faulty version on the phone**: release a corrected higher version. Google Play accepts every version code only once
+  and Android installs no older version.
+- **GitHub Actions not available**: `scripts/build_android.sh bundle` and upload the bundle by hand in the Play Console.
+
+The workflow needs the GitHub environment `google-play`, limited to tags `v*`:
+
+| Name | Type | Content |
+| --- | --- | --- |
+| `UPLOAD_KEYSTORE_BASE64` | Secret | `base64 -w 0 ~/.android/jl-teacher-upload.jks` |
+| `UPLOAD_KEYSTORE_PASSWORD` | Secret | Password of the upload key |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Variable | Full name of the provider in Google Cloud (`projects/.../providers/...`) |
+| `GCP_SERVICE_ACCOUNT` | Variable | Address of the service account, with the right to release to test tracks |
+
+The login at Google uses Workload Identity Federation, so no key of Google is stored.
 
 ## Icon
 
@@ -99,10 +139,13 @@ uv run --with fonttools python scripts/make_android_icon.py --font-dir <director
 
 ## Install
 
-- **Phone without a cable:** copy the APK to the phone (for example from
-  `\\wsl.localhost\<distribution>\<path>\android\app\build\outputs\apk\release\app-release.apk`), open it and allow
-  the installation from this source.
-- **Phone or emulator with adb:** `~/Android/Sdk/platform-tools/adb install -r <apk>`
+- **Phone:** open the link for testers from the Play Console with the Google account from the list of testers and
+  install the app from Google Play. Updates arrive automatically.
+- **Without Google Play:** the APK of the [GitHub Release](https://github.com/mscheren/jl-teacher/releases) is signed with
+  the same key as the version from Google Play. It can be installed over the same or a lower version.
+- **Development:** `~/Android/Sdk/platform-tools/adb install -r <apk>` with the debug app, which is installed next to the
+  release app. A locally built release APK has the signature of the upload key and cannot be installed over the version
+  from Google Play. Uninstalling deletes the app data, so export the sessions on the start page of the app before.
 
 On the first start the app asks for the API key. The settings are the same page as on the desktop, see
 [Settings](../README.md#settings). An update from version 1.0 takes over the key, the model and the reasoning effort. At
@@ -182,7 +225,7 @@ Gradle daemon after each build.
 
 ## Troubleshooting
 
-- **Release build: "No signing key configured"**: set up the signing key, see above.
+- **Release build: "No signing key configured"**: set up the [upload key](#upload-key-once).
 - **`No matching distribution found for <package>`**: Chaquopy installs only wheels. For a compiled package, look up
   the available version on [chaquo.com/pypi-13.1](https://chaquo.com/pypi-13.1/) and add it to `OVERRIDES` in
   `scripts/export_android_requirements.py`.
