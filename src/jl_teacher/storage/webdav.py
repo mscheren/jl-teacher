@@ -25,7 +25,7 @@ MAX_LISTING_BYTES = 50 * 1024 * 1024
 MAX_ANSWER_BYTES = 1024 * 1024  # other answers, which are not used
 PROPERTIES = b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>'
 NOT_REACHABLE = "The server is not reachable, or its certificate is not valid. Please check the address."
-WRONG_LOGIN = "The server rejects the user name or the password. Please connect the storage again."
+WRONG_LOGIN = "The server rejects the login. Connect the storage with the current user name and password."
 NO_FOLDER = "The address does not belong to a WebDAV folder."
 MESSAGES = {
     403: "The server does not allow the access to the folder.",
