@@ -215,11 +215,15 @@ links to the sessions they come from.
 
 - **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages,
   what you said in conversations, recognized text and your questions, but no images. The request is limited to about
-  12,000 characters, the newest sessions first. If nothing has changed since the last focus, no request is sent.
+  12,000 characters, the newest sessions first, and 3,000 more for up to 20 words from the dictionary. If nothing has
+  changed since the last focus, no request is sent.
+- **Words from the dictionary** are only explained in Japanese, whatever the language of the summary is. The model
+  chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a word
+  in another language, the app shows the stored correction and entry instead.
 - **Options** ("Settings", "Details of the summary"): period (default 7 days with at most 20 sessions), functions,
   number of points, language and your learning goal. The model and the effort are part of "Advanced".
-- **Without the model**: if the request fails, the app shows the most frequent corrections and the latest sessions
-  instead. "Create now" replaces them later.
+- **Without the model**: if the request fails, the app shows the most frequent corrections, then the latest sessions
+  and words instead. "Create now" replaces them later.
 - **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
   The export contains them, the import ignores them.
 - **Schedule**: "Create a summary automatically" in the settings, off by default. Every run sends one request to the

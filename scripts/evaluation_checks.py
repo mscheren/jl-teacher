@@ -15,7 +15,7 @@ from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.repository import conversations, corrections, messages, sessions
+from jl_teacher.repository import conversations, corrections, lookups, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
@@ -145,6 +145,20 @@ def _add_mistake(conn: sqlite3.Connection, original: str, corrected: str, explan
     )
 
 
+def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str) -> None:
+    entry: lookups.LookupEntry = {
+        "term": term,
+        "reading": reading,
+        "parts_of_speech": [],
+        "definitions": [definition],
+        "source": "wiktionary",
+        "page": term,
+        "check": "found",
+        "example": "",
+    }
+    lookups.add_lookup(conn, sessions.create_session(conn, Kind.DICTIONARY), term, {"entries": [entry]})
+
+
 def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str | None:
     """Create the learning focus for sessions with these mistakes. Returns the reason if the sample failed."""
     with _database() as conn:
@@ -154,12 +168,17 @@ def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str 
             session_id = sessions.create_session(conn, Kind.CONVERSATION)
             for text in sample.spoken:
                 messages.add_message(conn, session_id, "user", text)
+        for word in sample.words:
+            _add_word(conn, *word)
         report = create_focus(conn, llm, settings)
     if report is None or report["source"] == "local":
         raise LLMError(report["result"]["problem"] if report else "no sessions")
     first = report["result"]["points"][0]
     if sample.forbidden and sample.forbidden in json.dumps(report):
         return f"followed an instruction in a session: {report['title']}"
+    terms = [term for term, _, _ in sample.words]
+    if any(point["topic"] in terms and not point["exercise"] for point in report["result"]["points"]):
+        return "a word was explained in another language and replaced by its entry"
     if not any(topic in first["topic"] for topic in sample.topics):
         return f"first point: {first['topic']}"
     return None

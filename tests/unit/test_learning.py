@@ -6,13 +6,14 @@ from dataclasses import replace
 import pytest
 
 from jl_teacher.images import ImageData
-from jl_teacher.llm.schemas.learning import LearningFocus
+from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint, WordToReview
 from jl_teacher.repository import conversations, lookups, messages, renders, sessions
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import set_session_correction
-from jl_teacher.services.learning import MAX_LENGTH, MAX_SESSION_LENGTH, UNUSABLE, create_focus
+from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
+from jl_teacher.services.learning import UNUSABLE, create_focus
 from jl_teacher.settings_store import FocusSettings
 from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
 
@@ -52,9 +53,22 @@ def test_facts_of_a_dictionary_session(conn):
     lookups.add_lookup(conn, session_id, "a bar", LOOKUP_RESULT)
     messages.add_message(conn, session_id, "user", "酒場と違いますか。")
     [facts] = _facts(conn)
-    assert facts["texts"] == ["居酒屋（いざかや）: 酒を飲ませる店。 第二の意味。"]
+    assert facts["word"] == {
+        "term": "居酒屋",
+        "reading": "いざかや",
+        "definitions": "酒を飲ませる店。 第二の意味。",
+        "example": "友達と居酒屋で飲みました。",
+    }
     assert facts["questions"] == ["酒場と違いますか。"]
     assert "a bar" not in str(facts)
+
+
+def _lookup(conn, *questions) -> int:
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    lookups.add_lookup(conn, session_id, "a bar", LOOKUP_RESULT)
+    for question in questions:
+        messages.add_message(conn, session_id, "user", question)
+    return session_id
 
 
 def _changed(conn, session_id, time):
@@ -138,7 +152,7 @@ def test_request_is_limited(conn, create):
         _conversation(conn, *("い" * 300 for _ in range(12)))
     llm = FakeLLMClient()
     create(llm)
-    assert MAX_LENGTH - MAX_SESSION_LENGTH < len(llm.calls[0][1][1]["content"]) <= MAX_LENGTH
+    assert SESSIONS.characters - SESSIONS.per_session < len(llm.calls[0][1][1]["content"]) <= SESSIONS.characters
     create(llm, max_sessions=11, days=1, kinds=(Kind.CONVERSATION,), goal="x")
     assert len(_sent(llm)) < 11
 
@@ -241,3 +255,164 @@ def test_missing_title_and_long_notification(conn, create):
     assert create(FakeLLMClient({LearningFocus: lambda: answer}), days=8) == report
     report = create(FakeLLMClient({LearningFocus: lambda: answer}), points=2)
     assert report["notification"] == "Particle に, Negative past"
+
+
+def test_lookups_do_not_displace_other_sessions(conn, create, settings):
+    corrected = _correction(conn, settings)
+    _changed(conn, corrected, "-1 day")
+    for _ in range(30):
+        _lookup(conn, *("違いは何ですか。" * 40 for _ in range(5)))
+    llm = FakeLLMClient()
+    create(llm, max_sessions=1)
+    first, *words = _sent(llm)
+    assert first["session"] == corrected
+    assert 1 < len(words) <= MAX_LOOKUPS
+    assert all(word["word"]["term"] == "居酒屋" and word["questions"] for word in words)
+    assert sum(len(json.dumps(word, ensure_ascii=False)) for word in words) <= LOOKUPS.characters
+
+
+def test_dictionary_can_be_left_out(conn, create):
+    _lookup(conn)
+    assert create(kinds=(Kind.CONVERSATION,)) is None
+
+
+def _point(**values) -> LearningPoint:
+    fields = {"topic": "居酒屋", "reason": "よく使う言葉です。", "example": "居酒屋に行く。", "exercise": "文を作る。"}
+    return LearningPoint(**(fields | {"sessions": []} | values))
+
+
+def _answer(*points, words=(), title="t", notification="n") -> FakeLLMClient:
+    """A model that answers with these points and words, given as (session, exercise)."""
+    chosen = [WordToReview(session=session, exercise=exercise) for session, exercise in words]
+    answer = LearningFocus(title=title, notification=notification, points=list(points), words=chosen)
+    return FakeLLMClient({LearningFocus: lambda: answer})
+
+
+def _search(conn, term, reading) -> int:
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    entry = LOOKUP_RESULT["entries"][0] | {"term": term, "reading": reading}
+    lookups.add_lookup(conn, session_id, "?", {"entries": [entry]})
+    return session_id
+
+
+def test_chosen_word_gets_its_entry(conn, create):
+    first, second = _lookup(conn), _lookup(conn)
+    words = [(second, "居酒屋で注文する文を作ってください。"), (first, "二つ目。"), (99, "ない。")]
+    [point] = create(_answer(words=words))["result"]["points"]
+    assert point == {
+        "topic": "居酒屋",
+        "reason": "酒を飲ませる店。 第二の意味。",
+        "example": "友達と居酒屋で飲みました。",
+        "exercise": "居酒屋で注文する文を作ってください。",
+        "sessions": [second, first],
+    }
+
+
+@pytest.mark.parametrize(
+    "exercise", ["Write a sentence.", "居酒屋（bar）で文を作る。", "「行く」は go です。", "бар です。"]
+)
+def test_exercise_in_another_language_is_left_out(conn, create, exercise):
+    [point] = create(_answer(words=[(_lookup(conn), exercise)]))["result"]["points"]
+    assert (point["topic"], point["exercise"]) == ("居酒屋", "")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"topic": "Vocabulary", "reason": "You looked up 居酒屋, which means a pub."},
+        {"topic": "Going out", "exercise": "Say: I go to an izakaya (居酒屋, pub)."},
+        {"topic": "Vocabulary", "reason": "This word means a pub."},  # named by the example
+        {"topic": "いざかや", "reason": "It means a pub."},
+        {"topic": "Word for a pub"},
+        {"reason": "居酒屋は Bar です。"},
+        {"reason": "居酒屋という言葉は японский бар です。"},
+    ],
+)
+def test_point_that_could_translate_a_word_is_replaced(conn, create, values):
+    session_id = _lookup(conn)
+    [point] = create(_answer(_point(**values), _point(**values)))["result"]["points"]
+    assert (point["topic"], point["reason"]) == ("居酒屋", "酒を飲ませる店。 第二の意味。")
+    assert point["sessions"] == [session_id]
+
+
+@pytest.mark.parametrize(
+    ("term", "reading", "reason", "is_replaced"),
+    [
+        ("わかる", "わかる", "わかります means to understand.", True),
+        ("食べる", "たべる", "たべました means ate.", True),
+        ("食べる", "たべる", "毎日食べます means to eat every day.", True),
+        ("様々", "さまざま", "様々な means various.", True),
+        ("映画", "えいが", "You said えいごで.", False),
+        ("食べる", "たべる", "You read 食事.", False),
+        ("木", "き", "You read 木曜日 and ときどき.", False),
+        ("に", "に", "You forgot に.", False),
+    ],
+)
+def test_forms_of_a_word(conn, create, term, reading, reason, is_replaced):
+    _search(conn, term, reading)
+    chat = _conversation(conn, "はい。")
+    [point] = create(_answer(_point(topic="Other", reason=reason, sessions=[chat])))["result"]["points"]
+    assert (point["topic"] == term) is is_replaced
+
+
+def test_translated_example_is_replaced(conn, create):
+    _lookup(conn)
+    chat = _conversation(conn, "はい。")
+    values = {"topic": "Particle に", "reason": "You forgot に.", "exercise": "", "sessions": [chat]}
+    kept, replaced = (_point(example=text, **values) for text in ("居酒屋に行く。", "居酒屋に行く。(I go to a pub.)"))
+    assert [point["topic"] for point in create(_answer(kept, replaced))["result"]["points"]] == [
+        "Particle に",
+        "居酒屋",
+    ]
+
+
+def test_point_that_links_a_word_and_a_correction_becomes_two(conn, create, settings):
+    word, correction = _lookup(conn), _correction(conn, settings)
+    point = _point(topic="Vocabulary", reason="It means a pub.", sessions=[correction, word])
+    report = create(_answer(point, title="Review the word for a pub"))
+    assert [item["sessions"] for item in report["result"]["points"]] == [[correction], [word]]
+    assert "pub" not in json.dumps(report)
+
+
+def test_quoted_corrections_are_kept(conn, create, settings):
+    _search(conn, "行く", "いく")
+    correction = _correction(conn, settings)
+    past = _point(topic="Negative past", reason="行かないでした (did not go) is wrong.", sessions=[correction])
+    [first, second] = create(_answer(past, past), points=2)["result"]["points"]
+    assert (first["topic"], first["reason"]) == ("行かないでした → 行きませんでした", "過去の否定の形です。")
+    assert second["topic"] != first["topic"]
+    assert second["sessions"] == [correction]
+
+
+def test_points_in_japanese_are_unchanged(conn, create):
+    _lookup(conn)
+    points = [_point(topic="助詞「に」", reason="「居酒屋行く」と書きました。")]
+    assert create(_answer(*points))["result"]["points"] == [point.model_dump() for point in points]
+
+
+def test_other_points_come_before_the_words(conn, create):
+    numbers = [_search(conn, term, reading) for term, reading in (("傘", "かさ"), ("駅", "えき"), ("店", "みせ"))]
+    chat = _conversation(conn, "学校行く。")
+    points = [_point(topic="Words", reason="傘, 駅 and 店 mean umbrella and so on."), *learning_focus(chat).points]
+    report = create(_answer(*points, words=[(numbers[2], "")], title="Words like umbrella"))
+    assert [point["topic"] for point in report["result"]["points"]] == ["Particle に", "Negative past", "店"]
+    assert report["title"] == "Particle に, Negative past, 店"
+
+
+@pytest.mark.parametrize("text", ["Learn いざかや, a pub.", "Review the word for a pub.", "Учите 居酒屋 (бар)"])
+def test_title_and_notification_do_not_translate_a_word(conn, create, text):
+    report = create(_answer(words=[(_lookup(conn), "")], title=text, notification=text))
+    assert report["title"] == report["notification"] == "居酒屋"
+
+
+def test_title_without_words_is_kept_next_to_lookups(conn, create):
+    _lookup(conn)
+    chat = _conversation(conn, "学校行く。")
+    report = create(FakeLLMClient({LearningFocus: lambda: learning_focus(chat)}))
+    assert report["title"] == "Particles and past forms"
+
+
+def test_summary_without_the_model_shows_the_definition(conn, create):
+    _lookup(conn)
+    [point] = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
+    assert (point["topic"], point["reason"]) == ("居酒屋", "酒を飲ませる店。 第二の意味。")

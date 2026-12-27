@@ -18,7 +18,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 6  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 7  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -138,6 +138,9 @@ def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
     if version == 1:
         llm = content.get("llm")
         return {"providers": {} if llm is None else {"gemini": llm}}
+    focus = content.get("focus")
+    if version < 7 and isinstance(focus, dict) and isinstance(focus.get("kinds"), list):  # without the dictionary
+        content = {**content, "focus": {**focus, "kinds": [*focus["kinds"], Kind.DICTIONARY]}}
     return {**content, "version": FORMAT_VERSION}
 
 

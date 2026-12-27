@@ -1,8 +1,10 @@
 import pytest
 
 from jl_teacher.files import StoreError
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.settings_store import (
     FORMAT_VERSION,
+    FocusSettings,
     FunctionSettings,
     LLMSettings,
     SettingsStore,
@@ -99,6 +101,12 @@ def test_file_of_version_3_is_taken_over(store):
     store.path.parent.mkdir()
     store.path.write_text('{"version": 3, "provider": "openai"}', encoding="utf-8")
     assert store.load() == StoredSettings(provider="openai", storage=None)
+
+
+def test_file_of_version_6_gets_the_dictionary(store):
+    store.path.parent.mkdir()
+    store.path.write_text('{"version": 6, "focus": {"kinds": ["correction"], "points": 5}}', encoding="utf-8")
+    assert store.load() == StoredSettings(focus=FocusSettings(kinds=(Kind.CORRECTION, Kind.DICTIONARY), points=5))
 
 
 def test_storage(store):

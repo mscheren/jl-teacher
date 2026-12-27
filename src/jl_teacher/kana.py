@@ -15,7 +15,10 @@ KATAKANA_OFFSET = 0x60  # distance between a hiragana and its katakana code poin
 # CJK Unified Ideographs, Extension A, Compatibility Ideographs and Extension B (supplementary plane)
 KANJI_RANGES = ((0x4E00, 0x9FFF), (0x3400, 0x4DBF), (0xF900, 0xFAFF), (0x20000, 0x2A6DF))
 
-FOREIGN_WORDS = re.compile(r"[a-zß-ÿ]{3}|[A-Za-z]{2,}\s+[A-Za-z]{2,}|[A-Z]{6}")
+FOREIGN_WORDS = re.compile(
+    r"(?!(?:Web|Mac|Wii)(?![a-z]))[A-Za-zÀ-ɏ][a-zß-ɏ]{2}|[A-Za-z]{2,}\s+[A-Za-z]{2,}|[A-Z]{6}"
+    r"|[\u0370-\u03ff]{3}|[\u0400-\u1fff\uac00-\ud7af]{2}"  # Greek (αβ線), then Cyrillic, Thai, Hangul and others
+)
 MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of other languages
 
 
@@ -87,7 +90,7 @@ def is_hiragana_reading(text: str) -> bool:
 
 
 def contains_foreign_words(text: str) -> bool:
-    """True if `text` contains words in Latin letters. Abbreviations and units are none (CD, km, Tシャツ)."""
+    """True if `text` contains words in a foreign script. Abbreviations and units are none (CD, km, Tシャツ)."""
     return FOREIGN_WORDS.search(unicodedata.normalize("NFKC", text)) is not None
 
 

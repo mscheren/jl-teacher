@@ -23,6 +23,15 @@ class Mistake(TypedDict):
     explanation: str
 
 
+class WordFacts(TypedDict):
+    """A word of the dictionary, everything in Japanese."""
+
+    term: str
+    reading: str
+    definitions: str  # the first ones
+    example: str
+
+
 class SessionFacts(TypedDict):
     """The content of a session without images and answers of the model to questions."""
 
@@ -33,6 +42,7 @@ class SessionFacts(TypedDict):
     texts: list[str]  # lines of an image or sentences of the learner in a conversation, oldest first
     mistakes: list[Mistake]
     questions: list[str]  # oldest first
+    word: WordFacts | None  # of a dictionary session
 
 
 def _user_messages(conn: sqlite3.Connection, session_id: int) -> list[str]:
@@ -67,13 +77,14 @@ def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
     return ["".join(word["text"] for word in line) for line in render["result"]["lines"]]
 
 
-def _word(conn: sqlite3.Connection, session_id: int) -> list[str]:
-    """The word that was found first, with its reading and definitions."""
+def _word(conn: sqlite3.Connection, session_id: int) -> WordFacts | None:
+    """The word that was found first."""
     lookup = get_lookup(conn, session_id)
     if lookup is None:
-        return []
+        return None
     entry = lookup["result"]["entries"][0]
-    return [f"{entry['term']}（{entry['reading']}）: {' '.join(entry['definitions'][:MAX_DEFINITIONS])}"]
+    definitions = " ".join(entry["definitions"][:MAX_DEFINITIONS])
+    return {"term": entry["term"], "reading": entry["reading"], "definitions": definitions, "example": entry["example"]}
 
 
 def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> SessionFacts:
@@ -85,6 +96,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         "texts": [],
         "mistakes": [],
         "questions": [],
+        "word": None,
     }
     messages = _user_messages(conn, session_id)
     match kind:
@@ -97,7 +109,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             situation = get_situation(conn, session_id)
             facts["context"], facts["texts"] = situation["scenario"] if situation else "", messages
         case Kind.DICTIONARY:
-            facts["texts"], facts["questions"] = _word(conn, session_id), messages
+            facts["word"], facts["questions"] = _word(conn, session_id), messages
         case _:
             assert_never(kind)
     return facts
@@ -112,5 +124,5 @@ def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) 
     ).fetchall()
     for row in rows:
         facts = _facts(conn, row["id"], Kind(row["kind"]), row["name"])
-        if facts["context"] or facts["texts"] or facts["mistakes"] or facts["questions"]:
+        if facts["context"] or facts["texts"] or facts["mistakes"] or facts["questions"] or facts["word"]:
             yield facts

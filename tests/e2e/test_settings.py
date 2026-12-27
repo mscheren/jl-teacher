@@ -207,7 +207,7 @@ def test_reminders_on_the_desktop(opened: Page, used):
     assert used().reminders.is_on
     assert (used().reminders.summary_time, used().reminders.weekdays) == ("05:30", (0, 1, 2, 3, 4, 5))
     assert used().reminders.alert_times == ("08:00",)
-    assert (used().focus.days, used().focus.kinds) == (14, ("correction", "conversation"))
+    assert (used().focus.days, used().focus.kinds) == (14, ("correction", "conversation", "dictionary"))
     opened.reload()
     expect(toggle).to_be_checked()
     expect(section.get_by_label("Time of the summary")).to_have_value("05:30")
@@ -221,7 +221,7 @@ def test_errors_of_the_reminders(opened: Page):
     section.get_by_label("Create a summary automatically").click()
     section.get_by_label("Time of the summary").fill("")
     section.get_by_text("Details of the summary").click()
-    for name in ("Kanji Renderer", "Text Correction", "Conversation Partner"):
+    for name in ("Kanji Renderer", "Text Correction", "Conversation Partner", "Dictionary"):
         section.get_by_label(name).uncheck()
     section.get_by_label("Number of points").fill("11")
     section.get_by_text("Details of the summary").click()

@@ -98,6 +98,11 @@ def test_is_hiragana_reading(text, valid):
         ("「go up」という意味。", True),
         ("ＴＯ ｅａｔ", True),
         ("WASTEFULという意味。", True),
+        ("居酒屋 (Bar)", True),
+        ("これは бар です。", True),
+        ("これは 술집 です。", True),
+        ("αβ線はWebで調べる。", False),
+        ("Website", True),
     ],
 )
 def test_contains_foreign_words(text, expected):

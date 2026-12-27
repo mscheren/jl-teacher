@@ -1,0 +1,146 @@
+"""The points of a learning focus, made of stored content or by the model.
+
+A word of the dictionary is only explained by its stored entry, because the model could translate it.
+"""
+
+import re
+from collections.abc import Mapping, Sequence
+
+from jl_teacher.kana import (
+    contains_foreign_words,
+    contains_kanji,
+    is_japanese_text,
+    is_kana,
+    is_kanji,
+    is_only_japanese,
+    to_katakana,
+)
+from jl_teacher.llm.schemas.learning import WordToReview
+from jl_teacher.repository.focus import FocusPoint
+from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
+
+Words = Mapping[int, WordFacts]  # by session
+LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
+
+
+def words_of(facts: Sequence[SessionFacts]) -> Words:
+    """The words of the dictionary sessions."""
+    return {session["session"]: session["word"] for session in facts if session["word"]}
+
+
+def word_point(session: int, word: WordFacts) -> FocusPoint:
+    """A point with the stored entry of a word."""
+    return {
+        "topic": word["term"],
+        "reason": word["definitions"],
+        "example": word["example"],
+        "exercise": "",
+        "sessions": [session],
+    }
+
+
+def mistake_point(mistake: Mistake, sessions: Sequence[int]) -> FocusPoint:
+    """A point with a stored correction."""
+    return {
+        "topic": f"{mistake['original'] or '-'} → {mistake['corrected'] or '-'}",
+        "reason": mistake["explanation"],
+        "example": "",
+        "exercise": "",
+        "sessions": list(dict.fromkeys(sessions)),
+    }
+
+
+def named_point(facts: SessionFacts) -> FocusPoint:
+    """A point that only names a session."""
+    return {"topic": facts["name"], "reason": "", "example": "", "exercise": "", "sessions": [facts["session"]]}
+
+
+def _names(text: str, word: WordFacts) -> bool:
+    """True if a text contains a word, also inflected or in Kana. A single Kana is not enough, it can be a particle."""
+    text = to_katakana(text)
+    has_ending = is_kana(word["term"][-1])  # that can change
+    for name in map(to_katakana, (word["term"], word["reading"])):
+        ending = "".join(filter(is_kana, name))
+        stem = name.rstrip(ending) if contains_kanji(name) else name[:-1] if has_ending else name
+        if len(name) > 2 and name in text:
+            return True
+        for part, can_continue in ((name, False), (stem, has_ending and not contains_kanji(name))):
+            if len(part) < 2 and not contains_kanji(part):
+                continue
+            is_same_script = is_kana if is_kana(part[-1]) else is_kanji  # 々 is neither
+            for match in re.finditer(re.escape(part), text):
+                before, after = text[: match.start()][-1:], text[match.end() :][:1]
+                is_start = contains_kanji(part) or not is_kana(before)
+                if is_start and (can_continue or len(part) > 2 or not is_same_script(after)):
+                    return True
+    return False
+
+
+def _has_foreign_letters(text: str) -> bool:
+    """Stricter than `contains_foreign_words`, because a translation can have two letters (go)."""
+    return LATIN.search(text) is not None or contains_foreign_words(text)
+
+
+def _word_points(chosen: Sequence[WordToReview], words: Words) -> list[FocusPoint]:
+    """One point for each chosen word, also if it was looked up several times."""
+    points: dict[tuple[str, str], FocusPoint] = {}
+    for choice in chosen:
+        if word := words.get(choice.session):
+            point = points.setdefault((word["term"], word["reading"]), word_point(choice.session, word))
+            if choice.session not in point["sessions"]:
+                point["sessions"].append(choice.session)
+            exercise = choice.exercise.strip()
+            if not point["exercise"] and is_japanese_text(exercise) and not _has_foreign_letters(exercise):
+                point["exercise"] = exercise
+    return list(points.values())
+
+
+def _correction(point: FocusPoint, facts: Sequence[SessionFacts], used: Sequence[FocusPoint]) -> FocusPoint | None:
+    """The stored correction that a point of the model is about, preferably one that it quotes."""
+    text = "\n".join((point["topic"], point["reason"], point["exercise"]))
+    mistakes = [
+        (mistake, session["session"])
+        for session in facts
+        if session["session"] in point["sessions"]
+        for mistake in session["mistakes"]
+    ]
+    mistakes.sort(
+        key=lambda item: not any(item[0][name] and item[0][name] in text for name in ("original", "corrected"))
+    )
+    points = (mistake_point(mistake, [session]) for mistake, session in mistakes)
+    return next((new for new in points if new not in used), None)
+
+
+def checked_points(
+    points: Sequence[FocusPoint], chosen: Sequence[WordToReview], facts: Sequence[SessionFacts]
+) -> list[FocusPoint]:
+    """The points of the model, then the chosen words.
+
+    A point that could explain a word in another language is replaced by the stored correction and entry.
+    """
+    words = words_of(facts)
+    checked: list[FocusPoint] = []
+    replaced: list[WordToReview] = []
+    for point in points:
+        texts = [point["topic"], point["reason"], point["exercise"]]
+        is_only_about_words = all(session in words for session in point["sessions"])
+        if is_only_about_words or not is_only_japanese(point["example"]):  # other examples use words by chance
+            texts.append(point["example"])
+        about = [
+            session for session, word in words.items() if session in point["sessions"] or _names("\n".join(texts), word)
+        ]
+        is_japanese = is_only_japanese(point["reason"]) and not _has_foreign_letters("\n".join(texts))
+        if not about or is_japanese:
+            checked.append(point)
+            continue
+        if correction := _correction(point, facts, checked):
+            checked.append(correction)
+        replaced += [WordToReview(session=session, exercise="") for session in about]
+    return checked + _word_points([*chosen, *replaced], words)
+
+
+def is_safe_summary(text: str, points: Sequence[FocusPoint], facts: Sequence[SessionFacts]) -> bool:
+    """True if a title or notification for these points cannot translate a word of the dictionary."""
+    words = words_of(facts)
+    has_words = any(session in words for point in points for session in point["sessions"])
+    return is_only_japanese(text) or not (has_words or any(_names(text, word) for word in words.values()))

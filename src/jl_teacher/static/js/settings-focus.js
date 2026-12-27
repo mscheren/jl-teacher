@@ -1,13 +1,12 @@
 // Fields for the learning focus and its schedule on the settings page.
 
 import { el } from "./dom.js";
+import { FEATURES } from "./features.js";
 import { checkbox, checkboxGroup, field, textInput } from "./form.js";
 import { alertProblems } from "./settings-alerts.js";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, index) => [String(index), name]);
-const KINDS = [
-  ["kanji", "Kanji Renderer"], ["correction", "Text Correction"], ["conversation", "Conversation Partner"],
-];
+const KINDS = FEATURES.map(({ id, title }) => [id, title]);
 const MAX_ALERTS = 10;  // see ReminderSettings in settings_store.py
 const QUESTION = "The app then sends excerpts of your sessions to the provider of the language model by itself. " +
   "Every run costs one request. Switch this on?";
