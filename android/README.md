@@ -69,12 +69,13 @@ jlTeacherKeystorePassword=<password>
 
 ```bash
 scripts/build_android.sh          # signed release APK for phones (arm64-v8a)
+scripts/build_android.sh bundle   # signed App Bundle for Google Play (arm64-v8a)
 scripts/build_android.sh debug    # debug APK for phones and the emulator (arm64-v8a and x86_64)
 ```
 
 The script updates `android/requirements.txt` from `uv.lock`, compiles the `pydantic-core` wheels if they are missing
-for the locked version (about 3 minutes, result in `android/wheels/`), runs Gradle and prints the APK path. The first
-build takes about 5 minutes. The debug app (`dev.jlteacher.app.debug`) installs next to the release app.
+for the locked version (about 3 minutes, result in `android/wheels/`), runs Gradle and prints the path of the result.
+The first build takes about 5 minutes. The debug app (`dev.jlteacher.app.debug`) installs next to the release app.
 
 The version name and code come from `version` in `pyproject.toml` (1.2.3 becomes version code 10203).
 
