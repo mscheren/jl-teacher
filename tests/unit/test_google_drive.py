@@ -14,7 +14,7 @@ from tests.fake_drive import CLIENT_ID
 def waits(monkeypatch):
     """The pauses between the attempts, without waiting."""
     pauses = []
-    monkeypatch.setattr("jl_teacher.storage.drive_api.time.sleep", pauses.append)
+    monkeypatch.setattr("jl_teacher.storage.http.time.sleep", pauses.append)
     return pauses
 
 

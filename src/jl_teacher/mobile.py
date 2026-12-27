@@ -67,7 +67,7 @@ def _create_app(data_dir: str, ca_bundle: str, shell: Shell, token: str | None) 
         raise ConfigError(f"CA bundle not found: {ca_bundle}")
     os.environ["SSL_CERT_FILE"] = ca_bundle
     settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
-    settings = replace(settings, storage_types=("google_drive",))
+    settings = replace(settings, storage_types=("google_drive", "webdav"))
     secret_store = ShellSecretStore(shell.vault)
     take_over_settings(shell, SettingsStore(Path(data_dir)), secret_store)
     browser = partial(open_browser, shell)

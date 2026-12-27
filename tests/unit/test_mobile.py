@@ -142,7 +142,7 @@ def test_storages_of_the_phone(start, shell, tmp_path, ca_bundle, drive):
     cookies = {ACCESS_COOKIE: str(info["token"])}
     url = f"http://127.0.0.1:{info['port']}/api/storage"
     with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as page:  # noqa: S501 - plain http
-        assert page.get(url).json()["types"] == ["google_drive"]
+        assert page.get(url).json()["types"] == ["google_drive", "webdav"]
         page.post(f"{url}/login", json=client)
         assert _get(info, drive.agree(shell.pages[0]).split(str(info["port"]))[1]) == 200
         assert page.put(url, json={"type": "google_drive"}).status_code == 200

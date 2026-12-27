@@ -226,6 +226,8 @@ in the storage before it starts. Nothing is deleted by the first synchronization
 | --- | --- | --- |
 | Folder on this computer | Path of an existing folder, for example in the folder of OneDrive or Dropbox | Desktop |
 | Google Drive | Own OAuth client, see [Google Drive](#google-drive) | Desktop, Android |
+| Nextcloud | Address of the server, user name and app password | Desktop, Android |
+| WebDAV | Address of a folder on the server, user name and password | Desktop, Android |
 
 - **What is transferred**: all sessions with images and chats. The files are **not encrypted**, so the provider of the
   storage can read them. API keys, settings and the learning focus stay on the device.
@@ -262,6 +264,20 @@ The app has no access to Google of its own. You create an OAuth client once and 
   [Google account](https://myaccount.google.com/connections).
 - **On Android** the login opens in the browser, see [Cloud Storage](android/README.md#cloud-storage).
 - **"Sign in again"** appears if the login was withdrawn or not used for six months.
+
+#### Nextcloud and WebDAV
+
+- **App password** (Nextcloud): create one in the personal settings of Nextcloud under "Security". It is needed with
+  two-factor login, and it can be withdrawn for a single device.
+- **User name** (Nextcloud): the one in the WebDAV address, which the settings of the "Files" page show. It can differ
+  from the email address for the login.
+- **Folder**: for Nextcloud "JL Teacher" in the main folder. For other servers the address contains it. The app creates
+  the folder, but not the one above it. It should only be used by the app.
+- **Requirements**: the login method "Basic" and `https://` with a valid certificate. `http://` is only possible in the
+  local network, because the password is not encrypted there.
+- **The password** is stored like the API keys, see [Settings](#settings). For a new password disconnect the storage and
+  connect it again.
+- Tested with the server WsgiDAV and with simulated answers of Nextcloud, not with a real Nextcloud.
 
 ## Gemini Quotas and Terms
 
@@ -391,7 +407,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/services/sync*.py` | Synchronization of the sessions with a storage that several devices use |
 | `src/jl_teacher/services/drive_login.py` | Login at Google Drive, from the client to the account |
 | `src/jl_teacher/services/synchronizer.py` | Runs the synchronization in the background, state for the UI |
-| `src/jl_teacher/storage/` | Cloud storages: folder of the computer, Google Drive with its login |
+| `src/jl_teacher/storage/` | Cloud storages: folder of the computer, Google Drive with its login, WebDAV |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |

@@ -4,19 +4,27 @@ import * as api from "./api.js";
 import { $, el } from "./dom.js";
 import { field, select, textInput } from "./form.js";
 import { driveFields } from "./settings-drive.js";
+import {
+  nextcloudConnection, nextcloudFields, webDavConnection, webDavFields,
+} from "./settings-webdav.js";
 import { applySyncState, watchSyncState } from "./sync-state.js";
 
-const INTRODUCTION = "Keeps your sessions the same on several devices. The files are not encrypted, so the provider of " +
-  "the storage can read them. API keys, settings and the learning focus are not transferred.";
+const INTRODUCTION = "Keeps your sessions the same on several devices. The files are not encrypted, so the provider " +
+  "of the storage can read them. API keys, settings and the learning focus are not transferred.";
 
-/** By type: label, the fields for a new connection, their values as in the API, the button and what it does. */
+const webDav = { button: "Connect", start: connect, describe: ({ user, url }) => `${user}, ${url}` };
+
+/**
+ * By type: label, the fields for a new connection, the body for the API, the button and what it does. Nextcloud is a
+ * WebDAV server whose addresses are known.
+ */
 const TYPES = {
   folder: {
     label: "Folder on this computer",
     fields: () => [field("Folder", textInput("storage.path", "", "", { required: "" }),
       "Complete path of an existing folder, for example in the folder of OneDrive or Dropbox. Select the same folder " +
       "on every computer.")],
-    read: (form) => ({ path: form.elements.namedItem("storage.path").value.trim() }),
+    read: (form) => ({ type: "folder", path: form.elements.namedItem("storage.path").value.trim() }),
     button: "Connect",
     start: connect,
     describe: ({ path }) => path,
@@ -25,6 +33,7 @@ const TYPES = {
     label: "Google Drive",
     fields: driveFields,
     read: (form) => ({
+      type: "google_drive",
       client_id: form.elements.namedItem("storage.client_id").value.trim(),
       client_secret: form.elements.namedItem("storage.client_secret").value.trim(),
     }),
@@ -32,6 +41,8 @@ const TYPES = {
     start: signIn,
     describe: ({ email }) => email,
   },
+  nextcloud: { label: "Nextcloud", fields: nextcloudFields, read: nextcloudConnection, ...webDav },
+  webdav: { label: "WebDAV", fields: webDavFields, read: webDavConnection, ...webDav },
 };
 
 const sessions = (count) => (count === 1 ? "1 session" : `${count} sessions`);
@@ -83,7 +94,8 @@ function connect(connection) {
   });
 }
 
-function connectForm(types) {
+function connectForm(names) {
+  const types = names.flatMap((name) => (name === "webdav" ? ["nextcloud", "webdav"] : [name]));
   const type = select("storage.type", types.map((name) => [name, TYPES[name].label]), types[0]);
   const fields = el("div", { className: "settings-provider" }, TYPES[types[0]].fields());
   const submit = el("button", { className: "button primary", text: TYPES[types[0]].button, attrs: { type: "submit" } });
@@ -96,7 +108,7 @@ function connectForm(types) {
     submit: (event) => {
       event.preventDefault();
       const { read, start } = TYPES[type.value];
-      start({ type: type.value, ...read(form) });
+      start(read(form));
     },
   } }, [
     field("Storage", type), fields, el("div", { className: "settings-buttons" }, [submit]),
@@ -184,7 +196,8 @@ function connectedNode(state) {
     state.held ? heldNode(state.held) : null,
     state.login.is_waiting ? waitingNode() : null,
     el("div", { className: "settings-buttons" }, [
-      state.needs_login && !state.login.is_waiting ? button("Sign in again", () => signIn(), "button primary") : null,
+      state.needs_login && connection.type === "google_drive" && !state.login.is_waiting
+        ? button("Sign in again", () => signIn(), "button primary") : null,
       button("Synchronize now", () => synchronize("ask")),
       button("Disconnect", disconnect),
       button("Delete cloud data", deleteFiles),

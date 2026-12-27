@@ -1,20 +1,18 @@
 """Requests to the Google Drive API with login, repetition and messages for users."""
 
 import logging
-import random
-import time
 from typing import Any
 
 import httpx2
 from pydantic import BaseModel, ValidationError
 
 from jl_teacher.storage.base import LoginError, StorageError
+from jl_teacher.storage.http import send_repeatedly
 from jl_teacher.storage.oauth import LOGIN_AGAIN, NOT_REACHABLE, AccessTokens
 
 logger = logging.getLogger(__name__)
 
 API_URL = "https://www.googleapis.com/drive/v3"
-ATTEMPTS = 5
 RATE_LIMITS = {"rateLimitExceeded", "userRateLimitExceeded"}
 MESSAGES = {
     "accessNotConfigured": "The Google Drive API is not activated in the Google Cloud project of the client.",
@@ -55,11 +53,6 @@ def _reasons(response: httpx2.Response) -> set[str]:
     return {item.reason for item in (*error.errors, *error.details) if item.reason}
 
 
-def wait(attempt: int) -> None:
-    """Pause before the next attempt, longer every time. The random part spreads the requests of several devices."""
-    time.sleep(2**attempt + random.random())  # noqa: S311  # nosec B311
-
-
 class DriveApi:
     """Sends requests for one account."""
 
@@ -83,13 +76,12 @@ class DriveApi:
         raise LoginError(LOGIN_AGAIN)
 
     @staticmethod
-    def is_temporary(response: httpx2.Response) -> bool:
-        """True if the same request can succeed later."""
+    def _is_temporary(response: httpx2.Response) -> bool:
         status = response.status_code
         return status == 429 or status >= 500 or (status == 403 and bool(_reasons(response) & RATE_LIMITS))
 
     def request(self, method: str, url: str, expected: tuple[int, ...] = (), **values: Any) -> httpx2.Response:
-        """Send a request, repeatedly if the connection breaks or Google is overloaded.
+        """Send a request, see `send_repeatedly`.
 
         Args:
             method: HTTP method.
@@ -101,18 +93,7 @@ class DriveApi:
             LoginError: If the user has to sign in again.
             StorageError: If the request fails.
         """
-        for attempt in range(ATTEMPTS):
-            is_last = attempt == ATTEMPTS - 1
-            try:
-                response = self.send(method, url, **values)
-            except httpx2.HTTPError as exc:
-                logger.warning("Google Drive request failed: %s", exc)
-                if is_last or isinstance(exc, (httpx2.ConnectError, httpx2.ConnectTimeout)):
-                    raise StorageError(NOT_REACHABLE) from exc
-            else:
-                if is_last or not self.is_temporary(response):
-                    break
-            wait(attempt)
+        response = send_repeatedly(lambda: self.send(method, url, **values), self._is_temporary, NOT_REACHABLE)
         if response.is_success or response.status_code in expected:
             return response
         raise self._error(response)

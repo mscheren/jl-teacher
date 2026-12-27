@@ -2,9 +2,11 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-StorageType = Literal["folder", "google_drive"]
+from jl_teacher.urls import normalized_folder_url
+
+StorageType = Literal["folder", "google_drive", "webdav"]
 
 ClientId = Annotated[
     str, StringConstraints(strip_whitespace=True, pattern=r"^[\w.-]+\.apps\.googleusercontent\.com$", max_length=200)
@@ -31,4 +33,12 @@ class DriveConnection(_Connection):
     email: str  # only for the UI, it can change
 
 
-Connection = Annotated[FolderConnection | DriveConnection, Field(discriminator="type")]
+class WebDavConnection(_Connection):
+    """A folder on a WebDAV server."""
+
+    type: Literal["webdav"]
+    url: Annotated[str, StringConstraints(max_length=1000), AfterValidator(normalized_folder_url)]
+    user: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^:]+$")]
+
+
+Connection = Annotated[FolderConnection | DriveConnection | WebDavConnection, Field(discriminator="type")]

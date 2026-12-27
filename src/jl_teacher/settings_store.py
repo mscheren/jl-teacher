@@ -18,7 +18,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 5  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 6  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]

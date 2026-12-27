@@ -10,6 +10,7 @@ from jl_teacher import create_app
 from jl_teacher.db import connect
 from jl_teacher.repository import messages, sessions
 from jl_teacher.web.storage import synchronizer
+from tests.fake_webdav import PASSWORD, URL, USER
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, FakeDictionary, FakeLLMClient
 
 pytestmark = pytest.mark.e2e
@@ -206,3 +207,25 @@ def test_late_answer_does_not_replace_a_newer_state(page, connected):
         route.fulfill(response=response)
     page.wait_for_timeout(300)
     expect(page.locator("#sync-state")).to_be_hidden()
+
+
+@pytest.mark.parametrize(
+    ("storage", "label", "address"),
+    [
+        ("nextcloud", "Address of the server", "https://cloud.example.com/"),
+        ("webdav", "Address of the folder", URL),
+    ],
+)
+def test_webdav(page, app_url, dialogs, webdav_server, storage, label, address):
+    page.goto(f"{app_url}/#/settings")
+    page.get_by_label("Storage", exact=True).select_option(storage)
+    page.get_by_label(label).fill(address)
+    page.get_by_label("User name").fill(USER)
+    page.locator("[name='storage.password']").fill("wrong")
+    _press(page, "Connect")
+    expect(page.locator("#storage-status")).to_contain_text("user name or the password")
+    page.locator("[name='storage.password']").fill(PASSWORD)
+    _press(page, "Connect")
+    expect(page.locator("#storage-area")).to_contain_text(f"WebDAV: {USER}, {URL}")
+    expect(page.locator("#sync-state")).to_have_text("Synchronized")
+    assert len(dialogs) == 1

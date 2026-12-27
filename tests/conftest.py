@@ -12,10 +12,12 @@ from jl_teacher import create_app
 from jl_teacher.config import Settings
 from jl_teacher.db import connect, init_db
 from jl_teacher.storage import http
-from jl_teacher.storage.connection import DriveConnection
+from jl_teacher.storage.connection import DriveConnection, WebDavConnection
 from jl_teacher.storage.factory import open_storage
 from jl_teacher.storage.oauth import client_secret_name, refresh_token_name
+from jl_teacher.storage.webdav import password_name
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL, FakeDrive
+from tests.fake_webdav import PASSWORD, URL, USER, FakeWebDav
 from tests.fakes import FakeDictionary, FakeLLMClient, FakeSynthesizer, FakeTranscriber
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -103,3 +105,17 @@ def open_drive(drive: FakeDrive, drive_secrets: dict[str, str]):
 @pytest.fixture
 def drive_storage(open_drive):
     return open_drive()
+
+
+@pytest.fixture
+def webdav_server(monkeypatch: pytest.MonkeyPatch) -> FakeWebDav:
+    """A simulated WebDAV server, which gets all requests of the storages."""
+    fake = FakeWebDav()
+    monkeypatch.setattr(http, "http_client", fake.client)
+    return fake
+
+
+@pytest.fixture
+def webdav_storage(webdav_server: FakeWebDav):
+    connection = WebDavConnection(type="webdav", url=URL, user=USER)
+    return open_storage(connection, {password_name(connection): PASSWORD}.get)

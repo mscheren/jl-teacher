@@ -1,7 +1,7 @@
 """Helpers for the addresses of services."""
 
 import ipaddress
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 GEMINI_HOST = "generativelanguage.googleapis.com"
 COMPLETIONS_PATH = "chat/completions"
@@ -23,15 +23,8 @@ def is_private(name: str) -> bool:
     return address.is_private and not address.is_unspecified
 
 
-def normalized_base_url(value: str) -> str:
-    """Check the address of an API that a user entered, and remove the path of a function from its end.
-
-    Raises:
-        ValueError: If a key must not be sent to this address. The message is for users.
-    """
-    url = value.strip().rstrip("/")
-    for path in (COMPLETIONS_PATH, TRANSCRIPTIONS_PATH):
-        url = url.removesuffix(f"/{path}").rstrip("/")
+def _check(url: str, secret: str) -> None:
+    """Raise a ValueError with a message for users if a secret ("key" or "password") must not be sent to an address."""
     if "{" in url or "}" in url:
         raise ValueError("Please replace the part in braces.")
     try:
@@ -44,5 +37,28 @@ def normalized_base_url(value: str) -> str:
     if parts.username is not None or parts.query or parts.fragment:
         raise ValueError("Please enter the address without a user name, ? and #.")
     if parts.scheme == "http" and not is_private(name):
-        raise ValueError("http:// is only possible in the local network, because the key is not encrypted.")
+        raise ValueError(f"http:// is only possible in the local network, because the {secret} is not encrypted.")
+
+
+def normalized_base_url(value: str) -> str:
+    """Check the address of an API that a user entered, and remove the path of a function from its end.
+
+    Raises:
+        ValueError: If a key must not be sent to this address. The message is for users.
+    """
+    url = value.strip().rstrip("/")
+    for path in (COMPLETIONS_PATH, TRANSCRIPTIONS_PATH):
+        url = url.removesuffix(f"/{path}").rstrip("/")
+    _check(url, "key")
+    return f"{url}/"
+
+
+def normalized_folder_url(value: str) -> str:
+    """Check the address of a folder that a user entered, and encode spaces and other characters in its path.
+
+    Raises:
+        ValueError: If a password must not be sent to this address. The message is for users.
+    """
+    url = quote(value.strip().rstrip("/"), safe="%/:@[]?#{}!$&'()*+,;=~")
+    _check(url, "password")
     return f"{url}/"

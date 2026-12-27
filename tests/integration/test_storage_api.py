@@ -9,11 +9,13 @@ import pytest
 
 from jl_teacher import create_app, db
 from jl_teacher.db import exclusive
+from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import synchronizer as module
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.folder import FolderStorage
 from jl_teacher.web.storage import synchronizer
 from tests.device import Device
+from tests.fake_webdav import PASSWORD, URL, USER
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, FakeLLMClient
 
 
@@ -53,7 +55,7 @@ def test_two_devices(a, b, folder):
     state = a.connect(folder).get_json()
     assert (state["connection"], state["types"]) == (
         {"type": "folder", "path": str(folder)},
-        ["folder", "google_drive"],
+        ["folder", "google_drive", "webdav"],
     )
     body = {"type": "folder", "path": str(folder)}
     assert b.client.post("/api/storage/preview", json=body).get_json() == {"here": 1, "storage": 1, "both": 0}
@@ -285,3 +287,38 @@ def test_failed_synchronization_is_repeated(a, folder, monkeypatch, no_automatic
     with service._condition:
         assert service._condition.wait_for(lambda: service._error is None, 10)
     assert list(folder.iterdir())
+
+
+def test_webdav(a, b, webdav_server):
+    login = {"type": "webdav", "url": URL, "user": USER, "password": PASSWORD}
+    a.add()
+    for device in (a, b):
+        assert device.client.put("/api/storage", json=login).status_code == 200
+        device.wait()
+    assert len(b.ids()) == 1
+    assert a.state()["connection"] == {"type": "webdav", "url": URL, "user": USER}
+    secrets = FileSecretStore(a.settings.db_path.parent)
+    assert secrets.get("webdav_password@cloud.example.com") == PASSWORD
+    webdav_server.password = "changed"  # noqa: S105
+    assert a.sync()["needs_login"]
+    webdav_server.password = PASSWORD
+    a.client.delete("/api/storage/files")
+    assert webdav_server.files == {}
+    assert secrets.get("webdav_password@cloud.example.com") is None
+
+
+@pytest.mark.parametrize(
+    ("change", "status", "message"),
+    [
+        ({"password": ""}, 400, "complete the fields"),
+        ({"user": " "}, 400, "complete the fields"),
+        ({"other": 1}, 400, "complete the fields"),
+        ({"url": "http://cloud.example.com/"}, 400, "local network"),
+        ({"password": "wrong"}, 502, "user name or the password"),
+    ],
+)
+def test_invalid_webdav_login(a, webdav_server, change, status, message):
+    login = {"type": "webdav", "url": URL, "user": USER, "password": PASSWORD}
+    response = a.client.put("/api/storage", json={**login, **change})
+    assert (response.status_code, message in response.get_json()["error"]) == (status, True)
+    assert a.state()["connection"] is None

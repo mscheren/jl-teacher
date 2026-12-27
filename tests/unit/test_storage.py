@@ -9,13 +9,15 @@ from tests.fakes import MemoryStorage
 NAME = f"session.kanji-20260101-100000-1.{'0' * 32}.json"
 
 
-@pytest.fixture(params=["memory", "folder", "google_drive"])
+@pytest.fixture(params=["memory", "folder", "google_drive", "webdav"])
 def storage(request, tmp_path):
     match request.param:
         case "folder":
             return FolderStorage(tmp_path)
         case "google_drive":
             return request.getfixturevalue("drive_storage")
+        case "webdav":
+            return request.getfixturevalue("webdav_storage")
     return MemoryStorage()
 
 

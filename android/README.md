@@ -140,6 +140,7 @@ The phone offers the storages that need no access to its files, see [Cloud Stora
 - **The page in the browser keeps loading**: Android has paused the app. Return to the app, then it receives the answer.
 - **The browser shows an error**: copy the address from the browser and insert it in the app under "The browser shows an
   error". If the app was closed in the meantime, start the login again.
+- **Nextcloud and WebDAV**: the same data as on the desktop.
 - **When**: additionally when you leave the app, and before a summary is created in the background. Without a network
   the job waits for one.
 

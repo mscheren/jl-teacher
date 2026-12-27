@@ -14,7 +14,8 @@ from pydantic import BaseModel, ValidationError
 
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.connection import DriveConnection
-from jl_teacher.storage.drive_api import API_URL, ATTEMPTS, DriveApi, wait
+from jl_teacher.storage.drive_api import API_URL, DriveApi
+from jl_teacher.storage.http import ATTEMPTS, wait
 
 logger = logging.getLogger(__name__)
 
