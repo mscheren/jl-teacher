@@ -16,7 +16,7 @@ All tools go to the home directory, no root needed.
 | --- | --- | --- |
 | JDK (Temurin) | 17 | `~/.local/jdk-17` |
 | Android command-line tools | latest | `~/Android/Sdk/cmdline-tools/latest` |
-| Android SDK: platform-tools, platform 35, build-tools 35.0.0 | | `~/Android/Sdk` |
+| Android SDK: platform-tools, platform 36, build-tools 36.0.0 | | `~/Android/Sdk` |
 | Android NDK | 28.2.13676358 | `~/Android/Sdk/ndk` |
 | Rust with the targets `aarch64-linux-android` and `x86_64-linux-android` | stable | `~/.cargo`, `~/.rustup` |
 | maturin | 1.x | `uv tool install maturin` |
@@ -30,7 +30,7 @@ All tools go to the home directory, no root needed.
    ```bash
    export JAVA_HOME=~/.local/jdk-17
    ~/Android/Sdk/cmdline-tools/latest/bin/android sdk --sdk=$HOME/Android/Sdk install \
-     platform-tools platforms/android-35 build-tools/35.0.0 ndk/28.2.13676358
+     platform-tools platforms/android-36 build-tools/36.0.0 ndk/28.2.13676358
    ```
 
 3. Rust and maturin (`pydantic-core` has no Android wheels and is compiled from source):
@@ -151,9 +151,9 @@ Needs `/dev/kvm` access (user in group `kvm`). One-time setup:
 ```bash
 export JAVA_HOME=~/.local/jdk-17 ANDROID_HOME=~/Android/Sdk
 ~/Android/Sdk/cmdline-tools/latest/bin/android sdk --sdk=$ANDROID_HOME install emulator \
-  system-images/android-35/google_apis/x86_64
+  system-images/android-36/google_apis/x86_64
 echo no | ~/Android/Sdk/cmdline-tools/latest/bin/avdmanager create avd -n kanji -d pixel_7 \
-  -k 'system-images;android-35;google_apis;x86_64'
+  -k 'system-images;android-36;google_apis;x86_64'
 ```
 
 Start: `~/Android/Sdk/emulator/emulator -avd kanji -camera-back emulated` (add `-no-window -gpu swiftshader_indirect`

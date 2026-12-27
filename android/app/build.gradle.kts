@@ -17,13 +17,13 @@ val keystore: String? = providers.gradleProperty("jlTeacherKeystore").orNull
 
 android {
     namespace = "dev.jlteacher.app"
-    compileSdk = 35
-    buildToolsVersion = "35.0.0"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "dev.jlteacher.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
         // arm64-v8a: phones, x86_64: emulator
