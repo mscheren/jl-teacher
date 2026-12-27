@@ -426,7 +426,9 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/sync-state.js` | State of the synchronization in the sidebar, sessions that it changed |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
-| `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, shared by the correction and the conversation |
+| `src/jl_teacher/static/js/api.js`, `http.js` | Functions of the JSON API, requests and their errors |
+| `src/jl_teacher/static/js/text-form.js` | Input of a text by keyboard or voice |
+| `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, used by `text-form.js` and the conversation |
 | `src/jl_teacher/repository/transfer.py`, `web/transfer.py` | Export and import of all sessions |
 | `src/jl_teacher/repository/documents.py`, `document_format.py` | Sessions as documents without local ids |
 | `src/jl_teacher/repository/validation.py` | Checks for sessions from outside |

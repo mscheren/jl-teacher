@@ -2,57 +2,24 @@
 
 import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
-import { checkLength, inputHint, submitOnEnter } from "./composer.js";
+import { checkLength } from "./composer.js";
 import { correctionNode } from "./correction-text.js";
-import { isTouch } from "./device.js";
-import { $, el, loadingNode } from "./dom.js";
-import { icon } from "./icons.js";
+import { $, loadingNode } from "./dom.js";
 import { limits } from "./limits.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
-import { createVoiceBar } from "./voice-bar.js";
-import { hasVoiceInput } from "./voice-setting.js";
+import { drawTextForm } from "./text-form.js";
 
 let app = null;  // see main.js
 let checks = null;  // requests with the text as input
-let voiceBar = null;  // of the current form
+let form = null;  // the current input, see text-form.js
 
-/** The input for the text by keyboard or voice, with the reason if a text was rejected. */
+/** The input for the text, with the reason if a text was rejected. */
 function drawForm(container, text = "", error = "") {
-  voiceBar?.cancel();
-  const input = el("textarea", {
-    attrs: { rows: "5", lang: "ja", "aria-label": "Japanese text", placeholder: inputHint("Write a text in Japanese") },
+  form?.cancel();
+  form = drawTextForm(container, {
+    label: "Japanese text", placeholder: "Write a text in Japanese", button: "Check", onSubmit: check, text, error,
   });
-  input.value = text;
-  const submit = () => check(input.value);
-  const bar = createVoiceBar({
-    onState: () => {
-      const isIdle = bar.state() === "idle";
-      bar.element.hidden = isIdle;
-      composer.hidden = !isIdle;
-      if (!isTouch()) (isIdle ? input : bar).focus();
-    },
-    // at the cursor, so that a text can be dictated in parts
-    onText: (spoken) => input.setRangeText(spoken, input.selectionStart, input.selectionEnd, "end"),
-  });
-  bar.element.hidden = true;
-  voiceBar = bar;
-  const composer = el("div", { className: "composer" }, [
-    hasVoiceInput() ? el("button", {
-      className: "icon-button record-button", on: { click: bar.listen },
-      attrs: { type: "button", title: "Speak", "aria-label": "Speak" },
-    }, [icon("mic")]) : null,
-    input, el("button", { className: "button primary", text: "Check", attrs: { type: "submit" } }),
-  ]);
-  const form = el("form", { className: "text-form", on: {
-    submit: (event) => { event.preventDefault(); submit(); },
-  } }, [
-    error ? el("p", { className: "form-error", text: error, attrs: { role: "alert" } }) : null,
-    composer, bar.element,
-  ]);
-  submitOnEnter(input, submit);
-  container.replaceChildren(form);
-  if (!isTouch() && container.offsetParent !== null) input.focus();
 }
 
 /** Check a text as the text of the open session (or of a new session if none is open). */
@@ -88,7 +55,7 @@ export const correctionView = {
     drawMessages(data.messages);
   },
   leave() {
-    voiceBar?.cancel();
+    form?.cancel();
     hidePopover();
     resetComposer();
   },

@@ -1,10 +1,11 @@
 // Chat about the content of a session: message list, composer, streamed answers.
 // Image attachments are available if the function shows the attach button (data-features in the template).
 
-import { getSession, INTERRUPTED, repeatMessage, sendMessage } from "./api.js";
+import { getSession, repeatMessage, sendMessage } from "./api.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
 import { $, el, showError } from "./dom.js";
+import { INTERRUPTED } from "./http.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
 import { limits } from "./limits.js";
