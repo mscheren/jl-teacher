@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from flask import Flask
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 from werkzeug.serving import make_server
 
 from jl_teacher.llm.errors import LLMError
@@ -77,6 +77,7 @@ def dispatch_files(page: Page) -> Callable[[str, str], None]:
     data = base64.b64encode(KANJI_IMAGE.read_bytes()).decode("ascii")
 
     def run(selector: str, kind: str) -> None:
+        expect(page.locator(selector)).to_be_visible()  # the function is open
         page.evaluate(DISPATCH_FILES, [selector, kind, data])
 
     return run
