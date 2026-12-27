@@ -8,6 +8,7 @@ from jl_teacher.repository import focus as focus_repo
 from jl_teacher.repository.focus import FocusReport, ReportEntry
 from jl_teacher.repository.sessions import get_session
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
+from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db, json_error, llm, settings
 from jl_teacher.web.storage import synchronizer
@@ -83,6 +84,7 @@ def post_report() -> Response | tuple[Response, int]:
     conn = db()
     last = focus_repo.latest_report(conn)
     synchronizer().run_and_wait()
+    read_before_focus(conn, llm(), settings())
     with CREATION_LOCK:
         report = create_focus(conn, llm(), settings())
         if not keep_result():

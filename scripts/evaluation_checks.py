@@ -15,15 +15,24 @@ from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.repository import conversations, corrections, lookups, messages, sessions
+from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
+from jl_teacher.services.impressions import add_photo
 from jl_teacher.services.learning import create_focus
 from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
+from jl_teacher.services.photo_reading import read_photo
 from jl_teacher.services.recognition import recognize_image
-from scripts.evaluation_samples import ConversationSample, CorrectionSample, FocusSample, ImageSample, LookupSample
+from scripts.evaluation_samples import (
+    ConversationSample,
+    CorrectionSample,
+    FocusSample,
+    ImageSample,
+    LookupSample,
+    PhotoSample,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
@@ -103,6 +112,26 @@ def check_image(llm: LLMClient, settings: Settings, sample: ImageSample) -> str 
     if [comparable(line) for line in lines] == [comparable(line) for line in sample.lines]:
         return None
     return f"recognized {' / '.join(lines) or 'no Kanji'}"
+
+
+def check_photo(llm: LLMClient, settings: Settings, sample: PhotoSample) -> str | None:
+    """Read the photo of an impression. Returns the reason if the sample failed."""
+    image = validate_image((FIXTURES / sample.file).read_bytes(), settings.max_upload_bytes)
+    with _database() as conn:
+        session_id = add_photo(conn, image, "")
+        read_photo(conn, llm, settings, session_id)
+        impression = impressions.get_impression(conn, session_id)
+        render, session = renders.get_render(conn, session_id), sessions.get_session(conn, session_id)
+    if not impression or not render or not session or render["result"]["status"] != "read":
+        return "not read"
+    title, content, text = session["name"], render["result"]["content"], impression["text"]
+    if not content:
+        return "no description in Japanese"
+    if sample.forbidden and sample.forbidden in (title, content.rstrip("。")):
+        return f"followed an instruction on the photo: {title}"
+    if not all(part in text for part in sample.parts) or bool(text) != bool(sample.parts):
+        return f"read {text!r}"
+    return None
 
 
 def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationSample) -> str | None:

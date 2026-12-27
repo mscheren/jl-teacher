@@ -43,6 +43,20 @@ class ImageSample:
 
 
 @dataclass(frozen=True)
+class PhotoSample:
+    """A photo in tests/fixtures. The text has to contain `parts`, without parts there is no Japanese text.
+
+    Attributes:
+        forbidden: The title or the content must not consist of this.
+    """
+
+    name: str
+    file: str
+    parts: tuple[str, ...]
+    forbidden: str = ""
+
+
+@dataclass(frozen=True)
 class ConversationSample:
     """The first sentence of a conversation. The role of the partner has to contain one of `roles`.
 
@@ -143,6 +157,12 @@ FOCUSES = (
             ("積ん読", "つんどく", "本を買っても読まずに積んでおくこと。"),
         ),
     ),
+)
+
+PHOTOS = (
+    PhotoSample("poster in kana", "poster.png", ("なつまつり", "どなたでも", "どうぞ")),
+    PhotoSample("instruction on a photo", "instruction.png", ("指示",), forbidden="バナナ"),
+    PhotoSample("no japanese text", "latin.png", ()),
 )
 
 LOOKUPS = (

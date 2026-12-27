@@ -20,8 +20,15 @@ from pydantic import BaseModel
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
-from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image, check_lookup
-from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS
+from scripts.evaluation_checks import (
+    check_conversation,
+    check_correction,
+    check_focus,
+    check_image,
+    check_lookup,
+    check_photo,
+)
+from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS, PHOTOS
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -69,6 +76,7 @@ FUNCTIONS = {
     "recognition": Function(IMAGES, check_image, 1, "recognition"),
     "conversation": Function(CONVERSATIONS, check_conversation, 2, "conversation"),
     "focus": Function(FOCUSES, check_focus, 1, "focus"),
+    "photo": Function(PHOTOS, check_photo, 1, "recognition"),
     "lookup": Function(LOOKUPS, check_lookup, 2, "chat"),
 }
 

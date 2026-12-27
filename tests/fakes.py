@@ -15,6 +15,7 @@ from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
+from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint
 from jl_teacher.llm.schemas.lookup import Lookup, Word
@@ -135,6 +136,16 @@ def lookup(*words: Word) -> Lookup:
     return Lookup(is_understood=True, entries=list(words) or [lookup_word(), other])
 
 
+def photo_reading(**values: Any) -> PhotoReading:
+    """A poster. `values` replace single fields."""
+    fields = {
+        "lines": ["なつまつり", "8月3日"],
+        "title": "夏祭りのポスター",
+        "content": "夏祭りのお知らせです。",
+    }
+    return PhotoReading(**(fields | values))
+
+
 LOOKUP_RESULT: LookupResult = {
     "entries": [
         {
@@ -191,6 +202,7 @@ class FakeLLMClient:
             ConversationTurn: conversation_turn,
             LearningFocus: learning_focus,
             Lookup: lookup,
+            PhotoReading: photo_reading,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})

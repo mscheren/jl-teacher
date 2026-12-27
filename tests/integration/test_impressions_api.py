@@ -6,9 +6,10 @@ from contextlib import closing
 import pytest
 
 from jl_teacher.db import connect, transaction
+from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository.sessions import FUNCTIONS
 from jl_teacher.web import impressions as api
-from tests.fakes import PNG
+from tests.fakes import PNG, photo_reading
 
 
 def _add(client, **fields):
@@ -148,3 +149,49 @@ def test_change_waits_for_another_change(client, settings, monkeypatch, path):
     address = f"/api/sessions/{session_id}/impression{path}"
     data = (client.post(address) if path else client.patch(address, json={"note": "office"})).get_json()
     assert (data["impression"]["text"], data["impression"]["revision"]) == ("お先に", 2)
+
+
+def _reading(client, session_id, **kwargs):
+    return client.post(f"/api/sessions/{session_id}/impression/reading", **kwargs)
+
+
+def test_read_a_photo(client, llm):
+    session_id = _photo(client).get_json()["session"]["id"]
+    data = _reading(client, session_id).get_json()
+    assert (data["render"]["status"], data["session"]["name"]) == ("read", "夏祭りのポスター")
+    assert data["impression"]["text"] == "なつまつり\n8月3日"
+    assert _reading(client, session_id).get_json() == data
+    assert llm.kinds() == ["parse:PhotoReading"]
+
+
+def test_failed_reading_can_be_repeated(client, llm):
+    session_id = _photo(client).get_json()["session"]["id"]
+    llm.fail = {"PhotoReading"}
+    assert _reading(client, session_id).status_code == 502
+    assert _all(client)[0]["render"]["status"] == "unread"
+    llm.fail = set()
+    assert _reading(client, session_id).status_code == 200
+
+
+def test_cancelled_reading_is_not_stored(client, llm):
+    def cancel():
+        client.application.test_client().post("/api/requests/r1/cancel")
+        return photo_reading()
+
+    llm.responses[PhotoReading] = cancel
+    session_id = _photo(client).get_json()["session"]["id"]
+    assert _reading(client, session_id, headers={"X-Request-Id": "r1"}).status_code == 409
+    assert _all(client)[0]["render"]["status"] == "unread"
+
+
+def test_reading_a_text_changes_nothing(client, llm):
+    data = _add(client, text="お先に").get_json()
+    assert _reading(client, data["session"]["id"]).get_json() == data
+    assert llm.calls == []
+
+
+def test_photos_are_read_before_a_learning_focus(client, llm):
+    _photo(client)
+    client.post("/api/focus")
+    assert llm.kinds()[0] == "parse:PhotoReading"
+    assert _all(client)[0]["render"]["status"] == "read"

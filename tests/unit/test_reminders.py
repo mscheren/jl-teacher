@@ -9,16 +9,18 @@ import pytest
 
 from jl_teacher import reminder_thread
 from jl_teacher.db import connect
+from jl_teacher.images import ImageData
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import latest_entry, latest_report, list_reports
 from jl_teacher.repository.messages import add_message
 from jl_teacher.repository.sessions import Kind, create_session, delete_session
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.services.correction import set_session_correction
+from jl_teacher.services.impressions import add_photo
 from jl_teacher.services.reminders import planned_events, run_due
 from jl_teacher.services.schedule import Schedule
 from jl_teacher.settings_store import ReminderSettings
-from tests.fakes import LEARNER_TEXT, UNAVAILABLE, FakeDictionary, FakeLLMClient
+from tests.fakes import LEARNER_TEXT, PNG, UNAVAILABLE, FakeDictionary, FakeLLMClient
 
 BERLIN = ZoneInfo("Europe/Berlin")
 
@@ -239,3 +241,10 @@ def test_thread_does_nothing_if_the_reminders_are_off(settings, llm):
     holder.checks = 1
     reminder_thread.check(holder)
     assert not settings.db_path.exists()
+
+
+def test_photos_are_read_before_a_summary(conn, llm, run):
+    add_photo(conn, ImageData(PNG, "image/png"), "")
+    conn.commit()
+    run("2026-12-21T07:00")
+    assert llm.kinds()[-2:] == ["parse:PhotoReading", "parse:LearningFocus"]

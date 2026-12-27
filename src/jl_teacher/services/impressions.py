@@ -13,6 +13,7 @@ from jl_teacher.services.titles import apply_title, clean_title, shorten
 
 NOT_READ = "The photo was not read yet, so only the note can be changed."
 EMPTY = "The text is empty."
+MAX_TEXT_LENGTH = 2000
 
 
 class ChangeError(ValueError):

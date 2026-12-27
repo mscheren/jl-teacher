@@ -1,8 +1,10 @@
 """Impressions: what the learner came across during the day, as a photo, text or spoken sentence."""
 
+import json
 import sqlite3
 from typing import Literal, TypedDict, cast
 
+from jl_teacher.repository.renders import ReadPhoto
 from jl_teacher.repository.sessions import Kind
 
 Source = Literal["photo", "text", "voice"]
@@ -52,3 +54,26 @@ def is_unread(conn: sqlite3.Connection, session_id: int) -> bool:
         "SELECT json_extract(result, '$.status') AS status FROM renders WHERE session_id = ?", (session_id,)
     ).fetchone()
     return row is not None and row["status"] == "unread"
+
+
+def unread_photos(conn: sqlite3.Connection, limit: int) -> list[int]:
+    """The sessions of the newest photos that were not read yet."""
+    rows = conn.execute(
+        "SELECT s.id FROM sessions AS s JOIN renders AS r ON r.session_id = s.id "
+        "WHERE s.kind = ? AND json_extract(r.result, '$.status') = 'unread' "
+        "ORDER BY s.created_at DESC, s.id DESC LIMIT ?",
+        (Kind.IMPRESSION, limit),
+    )
+    return [row["id"] for row in rows]
+
+
+def set_reading(conn: sqlite3.Connection, session_id: int, text: str, content: str) -> bool:
+    """Store what was read on a photo. Returns False if it was deleted or read in the meantime."""
+    result: ReadPhoto = {"status": "read", "content": content}
+    cursor = conn.execute(
+        "UPDATE renders SET result = ? WHERE session_id = ? AND json_extract(result, '$.status') = 'unread'",
+        (json.dumps(result, ensure_ascii=False), session_id),
+    )
+    if cursor.rowcount:
+        conn.execute("UPDATE impressions SET text = ? WHERE session_id = ?", (text, session_id))
+    return cursor.rowcount > 0

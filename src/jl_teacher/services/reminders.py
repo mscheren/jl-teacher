@@ -10,6 +10,7 @@ from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import FocusReport, latest_report
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
+from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.services.schedule import Event, Schedule
 
 
@@ -54,6 +55,7 @@ def run_due(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         summary = None
         if "summary" in kinds:
             prepare()
+            read_before_focus(conn, llm, settings)
             with CREATION_LOCK:
                 summary = create_focus(conn, llm, settings)
                 conn.commit()
