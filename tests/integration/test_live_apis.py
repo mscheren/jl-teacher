@@ -12,6 +12,7 @@ import pytest
 from jl_teacher.audio import Recording
 from jl_teacher.config import load_settings
 from jl_teacher.dictionary.client import JotobaClient
+from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm import transport
@@ -50,6 +51,13 @@ def test_connection_test_finds_no_problems(live):
     client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
     checks = ConnectionTest(client, GeminiTranscriber(settings), memory, settings).run()
     assert [(check["status"], check["message"]) for check in checks] == [("ok", "")] * 6
+
+
+def test_words_in_the_dictionary(live):
+    _, _, dictionary = live
+    word = dictionary.find_word("木洩れ日", "こもれび")
+    assert word == WordEntry("木漏れ日", "こもれび", ["名詞"])
+    assert dictionary.find_word("傘を差す", "かさをさす") is None
 
 
 def test_kanji_image_is_rendered(live):

@@ -6,7 +6,8 @@ import httpx2
 import pytest
 
 from jl_teacher.config import Settings
-from jl_teacher.dictionary.client import BATCH_SIZE, SEARCH_PATH, DictionaryError, JotobaClient
+from jl_teacher.dictionary.client import BATCH_SIZE, SEARCH_PATH, WORD_PATH, DictionaryError, JotobaClient
+from jl_teacher.dictionary.words import WordEntry
 
 KANJI = "一二三四五六七八九十百千万円時日月火水木金土曜年週"
 
@@ -105,3 +106,68 @@ def test_lookup_raises_on_network_error():
 
     with pytest.raises(DictionaryError, match="not reachable"):
         _client(handler).lookup(["日"])
+
+
+def _word(kana, kanji=None, *parts_of_speech):
+    senses = [
+        {"glosses": ["translation"], "pos": list(parts_of_speech), "language": "English"},
+        {"pos": ["Conjunction"]},
+    ]
+    return {"reading": {"kana": kana, "kanji": kanji, "furigana": None}, "common": True, "senses": senses}
+
+
+NOUN = {"Noun": "Normal"}
+SKILL = [_word("じょうず", "上手", {"Adjective": "Na"}, NOUN), _word("うわて", "上手", NOUN), _word("うまい", "上手い")]
+
+
+@pytest.mark.parametrize(
+    ("answer", "spelling", "reading", "expected"),
+    [
+        (SKILL, "上手", "じょうず", WordEntry("上手", "じょうず", ["形容動詞", "名詞"])),
+        (SKILL, "上手", "うわて", WordEntry("上手", "うわて", ["名詞"])),
+        (SKILL, "上手", "しょうず", WordEntry("上手", "じょうず", ["形容動詞", "名詞"])),
+        ([_word("こもれび", "木漏れ日", NOUN)], "木洩れ日", "こもれび", WordEntry("木漏れ日", "こもれび", ["名詞"])),
+        (
+            [_word("もったいない", "勿体ない")],
+            "もったいない",
+            "もったいない",
+            WordEntry("勿体ない", "もったいない", []),
+        ),
+        ([_word("コンビニ")], "コンビニ", "こんびに", WordEntry("コンビニ", "コンビニ", [])),
+        ([_word("かさ", "傘", NOUN)], "傘を差す", "かさをさす", None),
+        ([_word("はし", "橋", NOUN)], "箸", "はし", None),
+        ([], "推し活", "おしかつ", None),
+    ],
+)
+def test_find_word(answer, spelling, reading, expected):
+    requests: list[dict] = []
+
+    def handler(request):
+        requests.append({"path": request.url.path, **json.loads(request.content)})
+        return httpx2.Response(200, json={"kanji": [], "words": answer})
+
+    assert _client(handler).find_word(spelling, reading) == expected
+    assert requests == [{"path": WORD_PATH, "query": spelling, "language": "English", "no_english": False}]
+
+
+@pytest.mark.parametrize(
+    ("part_of_speech", "expected"),
+    [
+        ("Expr", ["表現"]),
+        ({"Verb": {"Godan": "Ru"}}, ["動詞"]),
+        ({"Adjective": "Keiyoushi"}, ["形容詞"]),
+        ({"Adjective": "PreNoun"}, ["連体詞"]),
+        ("Unclassified", []),
+        ({}, []),
+    ],
+)
+def test_parts_of_speech_are_japanese(part_of_speech, expected):
+    client = _client(lambda _request: httpx2.Response(200, json={"words": [_word("ご", "語", part_of_speech)]}))
+    word = client.find_word("語", "ご")
+    assert word and word.parts_of_speech == expected
+
+
+@pytest.mark.parametrize("answer", [httpx2.Response(500), httpx2.Response(200, json={"kanji": []})])
+def test_find_word_raises_on_bad_responses(answer):
+    with pytest.raises(DictionaryError):
+        _client(lambda _request: answer).find_word("語", "ご")

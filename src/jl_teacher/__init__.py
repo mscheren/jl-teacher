@@ -9,7 +9,7 @@ from flask import Flask
 from jl_teacher.alerts import AlertPlatform, Alerts
 from jl_teacher.config import Settings, load_settings
 from jl_teacher.db import init_db
-from jl_teacher.dictionary.client import JotobaClient, KanjiDictionary
+from jl_teacher.dictionary.client import Dictionary, JotobaClient
 from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.runtime import Runtime, RuntimeHolder
@@ -42,7 +42,7 @@ MAX_ATTACHMENTS = 4  # chat images per message; also sizes the request limit
 def create_app(  # pylint: disable=too-many-arguments,too-many-positional-arguments  # one per service
     settings: Settings | None = None,
     llm: LLMClient | None = None,
-    dictionary: KanjiDictionary | None = None,
+    dictionary: Dictionary | None = None,
     synthesizer: SpeechSynthesizer | None = None,
     transcriber: Transcriber | None = None,
     secrets: SecretStore | None = None,

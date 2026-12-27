@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from jl_teacher.audio import Recording
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
+from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
@@ -187,19 +188,35 @@ def dictionary_entries() -> dict[str, DictionaryEntry]:
     }
 
 
+WORDS = [
+    WordEntry("居酒屋", "いざかや", ["名詞"]),
+    WordEntry("酒場", "さかば", ["名詞"]),
+    WordEntry("推し活", "おしかつ", ["名詞", "動詞"]),
+]
+
+
 class FakeDictionary:
-    """Offline Kanji dictionary. Records every lookup in `calls`; `fail=True` raises DictionaryError."""
+    """Offline dictionary. Records the Kanji in `calls`, the words in `searched`. `fail=True` raises DictionaryError."""
 
     def __init__(self, entries: dict[str, DictionaryEntry] | None = None, fail: bool = False):
         self.entries = dictionary_entries() if entries is None else entries
+        self.words = {word.spelling: word for word in WORDS}
         self.fail = fail
         self.calls: list[list[str]] = []
+        self.searched: list[str] = []
 
     def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
         self.calls.append(chars)
         if self.fail:
-            raise DictionaryError("The Kanji dictionary (Jotoba) is not reachable.")
+            raise DictionaryError("The dictionary (Jotoba) is not reachable.")
         return {char: self.entries[char] for char in chars if char in self.entries}
+
+    def find_word(self, spelling: str, reading: str) -> WordEntry | None:
+        self.searched.append(spelling)
+        if self.fail:
+            raise DictionaryError("The dictionary (Jotoba) is not reachable.")
+        word = self.words.get(spelling)
+        return word if word and word.reading == reading else None
 
 
 def silence(seconds: float) -> bytes:

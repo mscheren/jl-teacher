@@ -15,7 +15,7 @@ from werkzeug.exceptions import HTTPException
 from jl_teacher.alerts import Alerts
 from jl_teacher.config import Settings
 from jl_teacher.db import connect
-from jl_teacher.dictionary.client import KanjiDictionary
+from jl_teacher.dictionary.client import Dictionary
 from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
@@ -83,8 +83,8 @@ def llm() -> LLMClient:
     return CancellableLLM(_runtime().llm)
 
 
-def dictionary() -> KanjiDictionary:
-    """The app's Kanji dictionary client."""
+def dictionary() -> Dictionary:
+    """The app's dictionary client."""
     return _runtime().dictionary
 
 

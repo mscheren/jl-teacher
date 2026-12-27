@@ -409,7 +409,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/repository/` | Data access for sessions and their content, the learning focus and its schedule |
 | `src/jl_teacher/images.py`, `audio.py` | Upload validation of images and recordings (magic bytes, size) |
 | `src/jl_teacher/kana.py` | Kana and Kanji character helpers, check for Japanese text |
-| `src/jl_teacher/dictionary/` | Jotoba Kanji dictionary client, shipped Japanese definitions |
+| `src/jl_teacher/dictionary/` | Jotoba client for Kanji and words, shipped Japanese definitions |
 | `src/jl_teacher/llm/` | Client, prompts and response schemas per function (fake client: `tests/fakes.py`) |
 | `src/jl_teacher/speech/` | Text to speech with Edge TTS, services for speech to text |
 | `src/jl_teacher/services/` | Image recognition, correction, conversation, chat, learning focus, settings and others |
@@ -448,8 +448,9 @@ next build, without changes in `android/`.
 
 ## Data Sources and Licences
 
-Kanji details are retrieved from [Jotoba](https://jotoba.de) (free, non-commercial, its terms allow "normal use by apps
-and scripts at a moderate pace"). The data is KANJIDIC2 of the
+Kanji details and the readings and parts of speech of words are retrieved from [Jotoba](https://jotoba.de) (free,
+non-commercial, its terms allow "normal use by apps and scripts at a moderate pace"). The data is KANJIDIC2 and JMdict
+of the
 [Electronic Dictionary Research and Development Group](https://www.edrdg.org/edrdg/licence.html), used under
 CC BY-SA 4.0 in conformance with the group's licence.
 

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from jl_teacher.config import Settings
-from jl_teacher.dictionary.client import KanjiDictionary
+from jl_teacher.dictionary.client import Dictionary
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.speech.transcription import Transcriber
 
@@ -17,7 +17,7 @@ class Runtime:
     settings: Settings
     llm: LLMClient
     transcriber: Transcriber | None  # None: speech to text is switched off
-    dictionary: KanjiDictionary
+    dictionary: Dictionary
 
 
 class RuntimeHolder:
