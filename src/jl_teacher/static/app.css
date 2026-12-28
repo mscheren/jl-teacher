@@ -451,6 +451,22 @@ body.resizing { cursor: col-resize; user-select: none; }
   color: var(--text);
 }
 .conversation-messages { max-height: 60vh; padding: 2px; }
+.conversation-end { display: flex; flex-direction: column; align-items: flex-end; gap: 16px; }
+.conversation-end:empty { display: none; }
+.conversation-end .loading { align-self: center; padding: 12px; }
+.conversation-summary {
+  align-self: stretch;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-jp);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.conversation-summary h2 { margin: 0; font-size: 1.3rem; outline: none; }
+.conversation-summary h3 { margin: 20px 0 0; font-size: 1.05rem; }
+.conversation-summary p { margin: 4px 0 0; }
+.conversation-summary ul { margin: 6px 0 0; padding-left: 1.4em; display: grid; gap: 12px; }
+.conversation-summary .edit { cursor: auto; box-shadow: none; }
 .message.spoken {
   display: flex; align-items: center; gap: 6px;
   padding: 4px 6px 4px 14px;

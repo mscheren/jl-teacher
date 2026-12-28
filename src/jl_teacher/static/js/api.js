@@ -170,6 +170,16 @@ export async function sendTurn(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/turns`, { text }, options)).json();
 }
 
+/** Close a conversation with a learning summary. Resolves with the session. */
+export async function wrapUp(id, options) {
+  return (await request("POST", `/api/sessions/${id}/summary`, undefined, options)).json();
+}
+
+/** Delete the summary of a conversation, so that it can be continued. Resolves with the session. */
+export async function resumeConversation(id) {
+  return (await request("DELETE", `/api/sessions/${id}/summary`)).json();
+}
+
 /** Recognize the speech in a recording. */
 export async function transcribe(recording) {
   const form = new FormData();

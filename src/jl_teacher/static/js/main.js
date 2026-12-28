@@ -210,10 +210,11 @@ async function reloadList() {
   }
 }
 
-/** True while the open session has an input that a new drawing would remove. */
+/** True while the open session has an input that a new drawing would remove. A hidden one stays as it is. */
 function isInUse() {
   const inputs = /** @type {NodeListOf<HTMLInputElement>} */ (all("textarea, input[type='text']", $("session-view")));
-  return isRunning(currentId()) || Array.from(inputs).some(({ value }) => value !== "") ||
+  const isFilled = (input) => input.value !== "" && !input.closest("[hidden]");
+  return isRunning(currentId()) || Array.from(inputs).some(isFilled) ||
     all(".attachment, .recording-time:not([hidden])", $("session-view")).length > 0;
 }
 

@@ -3,8 +3,11 @@
 import * as api from "./api.js";
 import { followMessages } from "./chat.js";
 import { checkLength } from "./composer.js";
-import { clearInput, initInput, placeInput, resetInput, returnText } from "./conversation-input.js";
-import { $, el, showError } from "./dom.js";
+import {
+  clearInput, hasInput, hideInput, initInput, placeInput, resetInput, returnText,
+} from "./conversation-input.js";
+import { summaryNode } from "./conversation-summary.js";
+import { $, el, loadingNode, showError } from "./dom.js";
 import { limits } from "./limits.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
@@ -12,7 +15,7 @@ import { t } from "./texts.js";
 import { initVoices, voiceFor } from "./voices.js";
 
 let app = null;  // see main.js
-let turns = null;  // requests with the text of the learner as input
+let turns = null;  // requests with the text of the learner as input, null for the summary
 
 const audioKey = (message) => `message-${message.id}`;
 const speechUrl = (sessionId, message) =>
@@ -34,31 +37,97 @@ function waitingNodes(text) {
   ];
 }
 
-function draw({ session, situation, messages }) {
+function endButton(text, onClick) {
+  return el("button", { className: "button", text, attrs: { type: "button" }, on: { click: onClick } });
+}
+
+/** What follows the messages: the summary, or a way to get one. `text` is the input of the running request. */
+function endNodes({ situation, summary }, text) {
+  if (summary) return [summaryNode(summary), endButton(t("conversation.resume"), resume)];
+  if (text === null) {
+    const loading = loadingNode(t("conversation.summarizing"), turns.cancel);
+    loading.setAttribute("role", "status");
+    return [loading];
+  }
+  return situation && text === undefined ? [endButton(t("conversation.wrap_up"), wrapUp)] : [];
+}
+
+function draw(data) {
+  const { session, situation, summary, messages } = data;
   const text = turns.running(session.id);
   const failure = turns.takeFailure(session.id);
   $("conversation-role").textContent = situation ? `相手：${situation.partner_role}` : "";
   $("conversation-messages").replaceChildren(
-    ...messages.map((message) => messageNode(session.id, message)), ...(text === undefined ? [] : waitingNodes(text)),
+    ...messages.map((message) => messageNode(session.id, message)), ...(text ? waitingNodes(text) : []),
   );
   markAudio();
-  placeInput($("conversation"), text !== undefined);
+  $("conversation-end").replaceChildren(...endNodes(data, text));
+  if (summary || text === null) hideInput();
+  else placeInput($("conversation"), text !== undefined);
   if (failure) {
-    returnText(failure.input);
+    if (failure.input) returnText(failure.input);
     if (failure.message) showError(failure.message);
   }
   followMessages($("conversation-messages"));
+  if (summary) $("conversation-end").scrollIntoView();
+}
+
+/**
+ * Pass on the answer of a request. If the conversation was changed in another window, its present state is shown.
+ * @param {number} sessionId
+ * @param {Promise<Object>} answer
+ */
+async function orReload(sessionId, answer) {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error.status === 409) setTimeout(() => reload(sessionId));  // after the failure was drawn
+    throw error;
+  }
+}
+
+async function reload(sessionId) {
+  try {
+    app.update(await api.getSession(sessionId));
+  } catch (error) {
+    showError(error.message);
+  }
+}
+
+/** Close the open conversation with a summary. */
+async function wrapUp() {
+  const sessionId = app.currentId();
+  if (turns.running(sessionId) !== undefined) return;
+  if (hasInput()) {
+    showError(t("conversation.unsent"));
+    return;
+  }
+  stopAudio();
+  const data = await turns.run(sessionId, null, (options) => orReload(sessionId, api.wrapUp(sessionId, options)));
+  if (data !== null && app.update(data)) $("conversation-end").querySelector("h2").focus();
+}
+
+/** Delete the summary and continue the open conversation. */
+async function resume() {
+  const sessionId = app.currentId();
+  try {
+    app.update(await api.resumeConversation(sessionId));
+  } catch (error) {
+    showError(error.message);
+  }
 }
 
 /** Say something in the open conversation (or in a new one if none is open) and play the answer. */
 async function say(text) {
-  if (!text.trim() || turns.running(app.currentId())) return;
+  if (!text.trim() || turns.running(app.currentId()) !== undefined) return;
   if (!checkLength(text, limits.turn, "composer.long_message")) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   stopAudio();
   clearInput();
-  const data = await turns.run(sessionId, text.trim(), (options) => api.sendTurn(sessionId, text, options));
+  const data = await turns.run(sessionId, text.trim(), (options) => (
+    orReload(sessionId, api.sendTurn(sessionId, text, options))
+  ));
   if (data === null || !app.update(data)) return;
   const answer = data.messages.at(-1);
   playAudio(audioKey(answer), speechUrl(sessionId, answer));

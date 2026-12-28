@@ -8,8 +8,9 @@ import pytest
 from playwright.sync_api import FilePayload, Page, expect
 
 from jl_teacher.llm.schemas.lookup import Lookup
+from jl_teacher.llm.schemas.summary import ConversationSummary
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, lookup, lookup_word
+from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, conversation_summary, lookup, lookup_word
 
 pytestmark = pytest.mark.e2e
 
@@ -207,9 +208,14 @@ def test_conversation_fits_on_the_phone(talking: Page):
         talking.locator("#conversation-send").tap()
         expect(talking.locator(".message.user", has_text=text).locator(".play-button")).to_be_visible()
     expect(talking.locator(".message.assistant").last).to_be_in_viewport(ratio=1)
-    box = talking.locator("#conversation-form").bounding_box()
-    assert box is not None
-    assert abs(box["y"] + box["height"] - height) <= 1
+    form = talking.locator("#conversation-form").bounding_box()
+    end = talking.locator("#conversation-end").bounding_box()
+    assert form is not None and end is not None
+    assert form["y"] + form["height"] <= end["y"]
+    assert abs(end["y"] + end["height"] - height) <= 1
+    talking.evaluate("document.querySelector('.main').scrollTop = 0")
+    form = talking.locator("#conversation-form").bounding_box()
+    assert form is not None and abs(form["y"] + form["height"] - height) <= 1  # stays in view
     assert _overflow(talking) <= 0
 
 
@@ -222,9 +228,21 @@ def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     start_boxes = [
         box.bounding_box() for box in talking.locator("[data-start=conversation] button:visible, .voice-option").all()
     ]
-    assert len(talking_boxes) == 5 and len(start_boxes) == 6
+    assert len(talking_boxes) == 6 and len(start_boxes) == 6
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
     assert _overflow(talking) <= 0
+
+
+def test_summary_on_the_phone(talking: Page, llm):
+    llm.responses[ConversationSummary] = lambda: conversation_summary(corrections=[])
+    talking.get_by_role("button", name="Wrap Up Conversation").tap()
+    expect(talking.locator(".conversation-summary h2")).to_be_in_viewport()
+    assert _overflow(talking) <= 0
+    resume = talking.get_by_role("button", name="Resume Conversation")
+    box = resume.bounding_box()
+    assert box is not None and box["height"] >= 44
+    resume.tap()
+    expect(talking.locator("#conversation-text")).to_be_in_viewport()
 
 
 @pytest.mark.parametrize("small", [False, True])

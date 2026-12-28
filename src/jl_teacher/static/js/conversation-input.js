@@ -61,6 +61,15 @@ export function clearInput() {
   draw();
 }
 
+/** True if there is a text or a recording that was not sent. */
+export const hasInput = () => voiceBar.state() !== "idle" || $("conversation-text").value.trim() !== "";
+
+/** Hide the input and drop a running recording. A text stays until the input is shown again. */
+export function hideInput() {
+  $("conversation-form").hidden = true;
+  voiceBar.cancel();
+}
+
 /** Drop everything that was not sent, also a running recording. */
 export function resetInput() {
   voiceBar.cancel();
@@ -75,14 +84,15 @@ export function returnText(text) {
 }
 
 /**
- * Show the input in an element.
+ * Show the input in an element, in the conversation above its end.
  * @param {HTMLElement} container
  * @param {boolean} isBusy - The partner is answering, so nothing can be sent.
  */
 export function placeInput(container, isBusy) {
   const form = $("conversation-form");
   const moved = form.parentElement !== container;
-  if (moved) container.append(form);
+  if (moved) container.insertBefore(form, container.querySelector(":scope > .conversation-end"));
+  form.hidden = false;
   voiceBar.setBusy(isBusy ? t("conversation.waiting") : null);
   $("record-again").disabled = $("conversation-send").hidden = isBusy;
   $("conversation-cancel").hidden = !isBusy;
