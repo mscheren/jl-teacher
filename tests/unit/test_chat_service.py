@@ -6,7 +6,6 @@ import pytest
 
 from jl_teacher.images import validate_image
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
@@ -62,7 +61,7 @@ def test_kanji_messages_without_render(conn, settings):
     session_id = sessions.create_session(conn, Kind.KANJI)
     messages.add_message(conn, session_id, "user", "Hello")
     result = kanji_messages(conn, settings, session_id)
-    assert CHAT_NO_RENDER in result[0]["content"]
+    assert "No image has been uploaded" in result[0]["content"]
     assert result[1] == {"role": "user", "content": [{"type": "text", "text": "Hello"}]}
 
 

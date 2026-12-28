@@ -14,9 +14,9 @@ from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
 from jl_teacher.llm.messages import system, user
-from jl_teacher.llm.prompts.connection_test import IMAGE_SYSTEM, STRUCTURED_SYSTEM, STRUCTURED_USER, TEXT_USER
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.schemas.connection_test import TestAnswer
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.settings_store import ModelFunction
 from jl_teacher.speech.transcription import Transcriber
 
@@ -106,7 +106,7 @@ class ConnectionTest:
         return {"function": function, "status": "warning" if messages else "ok", "message": " ".join(messages)}
 
     def _text(self, model: str, effort: str | None) -> None:
-        messages = [user(TEXT_USER)]
+        messages = [user(render_prompt("connection_test/text"))]
 
         def send() -> None:
             if not "".join(self._llm.stream(model, messages, effort)).strip():
@@ -115,12 +115,16 @@ class ConnectionTest:
         self._adapted(model, effort, send, is_structured=False)
 
     def _structured(self, model: str, effort: str | None) -> None:
-        messages = [system(STRUCTURED_SYSTEM), user(STRUCTURED_USER)]
+        messages = [
+            system(render_prompt("connection_test/structured")),
+            user(render_prompt("connection_test/structured_question")),
+        ]
         self._adapted(model, effort, lambda: self._llm.parse(model, messages, TestAnswer, effort), is_structured=True)
 
     def _image(self, model: str, effort: str | None) -> None:
         image = validate_image((SAMPLES / "kanji.png").read_bytes(), 100_000)
-        if IMAGE_TEXT not in self._llm.parse(model, [system(IMAGE_SYSTEM), user([image])], TestAnswer, effort).answer:
+        messages = [system(render_prompt("connection_test/image")), user([image])]
+        if IMAGE_TEXT not in self._llm.parse(model, messages, TestAnswer, effort).answer:
             raise LLMError("The model did not read the Kanji in the test image.")
 
     def _adapted(self, model: str, effort: str | None, send: Callable[[], object], is_structured: bool) -> None:

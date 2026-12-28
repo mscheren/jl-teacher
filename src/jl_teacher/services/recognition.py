@@ -10,8 +10,8 @@ from jl_teacher.images import ImageData
 from jl_teacher.kana import contains_kanji, is_hiragana_reading, is_kanji, is_katakana_reading, to_katakana
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.messages import system, user
-from jl_teacher.llm.prompts.kanji import RECOGNITION_SYSTEM
 from jl_teacher.llm.schemas.kanji import KanjiRecognition
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.renders import KanjiDetails, RenderResult, Word
 from jl_teacher.services.kanji_info import add_dictionary_data
@@ -80,7 +80,7 @@ def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Setti
     Raises:
         LLMError: If the request to the model fails.
     """
-    messages = [system(RECOGNITION_SYSTEM), user([image])]
+    messages = [system(render_prompt("kanji/recognize")), user([image])]
     model, effort = settings.models["recognition"]
     recognition = llm.parse(model, messages, KanjiRecognition, effort)
     result = add_dictionary_data(normalize(recognition), dictionary)

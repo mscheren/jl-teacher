@@ -9,8 +9,8 @@ from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_j
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
 from jl_teacher.llm.messages import system, user
-from jl_teacher.llm.prompts.impression import PHOTO_SYSTEM
 from jl_teacher.llm.schemas.impression import PhotoReading
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import impressions, renders, sessions
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from jl_teacher.services.titles import apply_title, shorten
@@ -43,7 +43,7 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
     image = renders.get_image(conn, session_id, render["image_id"])
     if image is None:  # deleted in the meantime
         return False
-    messages = [system(PHOTO_SYSTEM), user([image])]
+    messages = [system(render_prompt("impression/photo")), user([image])]
     model, effort = settings.models["recognition"]
     answer = llm.parse(model, messages, PhotoReading, effort)
     lines = [clean_text(line) for line in answer.lines if contains_japanese(line) or not contains_foreign_words(line)]

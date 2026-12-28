@@ -7,7 +7,7 @@ from itertools import islice
 from typing import Any, NamedTuple
 
 from jl_teacher.llm.messages import Messages, system, user
-from jl_teacher.llm.prompts.learning import FOCUS_GOAL, FOCUS_IMPRESSIONS, FOCUS_SYSTEM, FOCUS_WORDS
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import waiting_impressions
@@ -86,12 +86,13 @@ def _fitting(facts: Iterable[SessionFacts], share: Share) -> list[str]:
 
 
 def _system(options: FocusSettings, has_words: bool, has_impressions: bool) -> str:
-    points = "one point" if options.points == 1 else f"{options.points} points"
-    goal = FOCUS_GOAL.format(goal=options.goal) if options.goal else ""
-    words = FOCUS_WORDS.format(points=points) if has_words else ""
-    impressions = FOCUS_IMPRESSIONS.format(points=points) if has_impressions else ""
-    return FOCUS_SYSTEM.format(
-        points=points, language=options.language, words=words, impressions=impressions, goal=goal
+    return render_prompt(
+        "focus/report",
+        points=options.points,
+        language=options.language,
+        goal=options.goal,
+        has_words=has_words,
+        has_impressions=has_impressions,
     )
 
 

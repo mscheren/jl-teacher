@@ -8,7 +8,7 @@ from jl_teacher.config import ConfigError
 from scripts import dictionary_checks
 from scripts.build_dictionary import Page, write
 from scripts.check_android import protocol_problems
-from scripts.check_project import env_example_problems, main, requirement_problems
+from scripts.check_project import env_example_problems, main, prompt_problems, requirement_problems
 from scripts.dictionary_checks import data_problems
 
 
@@ -34,6 +34,19 @@ def test_versions_for_android():
         "android/requirements.txt has flask 3.0, uv.lock has 3.1",
         "android/requirements.txt has other 1, uv.lock has None",
         "android/requirements.txt lacks pydantic",
+    ]
+
+
+def test_names_of_prompts(tmp_path):
+    prompts = tmp_path / "prompts"
+    prompts.mkdir()
+    (prompts / "a.j2").write_text('{% include "part.j2" %}', encoding="utf-8")
+    (prompts / "old.j2").write_text("Text", encoding="utf-8")
+    (tmp_path / "code.py").write_text('render_prompt("a")\nrender_prompt(\n    "new/b", x=1)\n', encoding="utf-8")
+    assert list(prompt_problems(prompts, tmp_path)) == [
+        "The prompt new/b does not exist",
+        "The prompt part does not exist",
+        "The prompt old is not used",
     ]
 
 

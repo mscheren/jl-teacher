@@ -1,18 +1,24 @@
 """Check that files which depend on each other fit together."""
 
 import logging
+import re
 import sys
 import tomllib
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 from dotenv import dotenv_values
 
 from jl_teacher.config import PROJECT_ROOT, settings_from_mapping
 from jl_teacher.dictionary.definitions import DEFINITIONS_PATH
+from jl_teacher.llm.templates import PROMPTS_DIR, SUFFIX
 from scripts.check_android import android_problems
 from scripts.dictionary_checks import data_problems
 from scripts.export_android_requirements import OVERRIDES, TARGET
+
+_PROMPT = re.compile(r'render_prompt\(\s*"([^"]+)"')
+_PART = re.compile(r'{% (?:extends|include) "([^"]+)" %}')
 
 
 class _Recorder(dict[str, str]):
@@ -67,6 +73,28 @@ def requirement_problems(lock: dict[str, Any], requirements: str) -> Iterator[st
         yield f"android/requirements.txt lacks {name}"
 
 
+def prompt_problems(folder: Path, code: Path) -> Iterator[str]:
+    """Differences between the templates of the prompts and the ones that are used.
+
+    Args:
+        folder: The folder with the templates.
+        code: The folder with the Python code, which contains the names as text.
+
+    Yields:
+        One line per template.
+    """
+    files = {path.relative_to(folder).with_suffix("").as_posix(): path for path in folder.rglob(f"*{SUFFIX}")}
+    used = {name for path in code.rglob("*.py") for name in _PROMPT.findall(path.read_text(encoding="utf-8"))}
+    for path in files.values():
+        used |= {name.removesuffix(SUFFIX) for name in _PART.findall(path.read_text(encoding="utf-8"))}
+    yield from (f"The prompt {name} does not exist" for name in sorted(used - files.keys()))
+    yield from (f"The prompt {name} is not used" for name in sorted(files.keys() - used))
+
+
+def _prompts() -> Iterator[str]:
+    return prompt_problems(PROMPTS_DIR, PROMPTS_DIR.parents[1])
+
+
 def _env_example() -> Iterator[str]:
     values = dotenv_values(PROJECT_ROOT / ".env.example")
     return env_example_problems({name: value or "" for name, value in values.items()})
@@ -81,7 +109,7 @@ def _dictionary() -> Iterator[str]:
     return data_problems(DEFINITIONS_PATH)
 
 
-CHECKS: tuple[Callable[[], Iterator[str]], ...] = (_env_example, _requirements, _dictionary, android_problems)
+CHECKS: tuple[Callable[[], Iterator[str]], ...] = (_env_example, _requirements, _prompts, _dictionary, android_problems)
 
 
 def main() -> int:

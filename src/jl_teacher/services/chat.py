@@ -11,10 +11,8 @@ from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import Messages, assistant, history, system, user
-from jl_teacher.llm.prompts.correction import QUESTION_SYSTEM
-from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER, CHAT_SYSTEM
-from jl_teacher.llm.prompts.lookup import LOOKUP_QUESTION_SYSTEM
 from jl_teacher.llm.providers import PROVIDERS
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.repository.messages import Message
@@ -60,8 +58,8 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     The render image is attached to the first user message of the history window, so the model always sees it.
     """
     render = renders.get_render(conn, session_id)
-    recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
-    result = [system(CHAT_SYSTEM.format(recognition=recognition))]
+    recognition = json.dumps(render["result"], ensure_ascii=False) if render else None
+    result = [system(render_prompt("kanji/question", recognition=recognition))]
     recent = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
     max_bytes = PROVIDERS[settings.llm_provider].max_image_bytes
     images = _images_to_send(conn, session_id, render["image_id"] if render else None, recent, max_bytes)
@@ -102,7 +100,7 @@ def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id
         ],
         "summary": result["summary"],
     }
-    prompt = QUESTION_SYSTEM.format(correction=json.dumps(context, ensure_ascii=False))
+    prompt = render_prompt("correction/question", correction=json.dumps(context, ensure_ascii=False))
     return _with_history(conn, settings, session_id, prompt)
 
 
@@ -118,7 +116,7 @@ def lookup_messages(conn: sqlite3.Connection, settings: Settings, session_id: in
             for entry in lookup["result"]["entries"]
         ],
     }
-    prompt = LOOKUP_QUESTION_SYSTEM.format(lookup=json.dumps(context, ensure_ascii=False))
+    prompt = render_prompt("lookup/question", lookup=json.dumps(context, ensure_ascii=False))
     return _with_history(conn, settings, session_id, prompt)
 
 

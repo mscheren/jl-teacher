@@ -7,12 +7,12 @@ from pydantic import BaseModel, ValidationError
 
 from jl_teacher.llm.capabilities import AnswerFormat
 from jl_teacher.llm.messages import Messages, assistant, system, user
-from jl_teacher.llm.prompts.structured import ANSWER_FORMAT, INVALID_ANSWER
+from jl_teacher.llm.templates import render_prompt
 
 
 def _with_schema(messages: Messages, schema: dict[str, Any]) -> Messages:
     """Add the schema to the system message. Some models accept only one, at the start."""
-    text = ANSWER_FORMAT.format(schema=json.dumps(schema, ensure_ascii=False))
+    text = render_prompt("answer_format/schema", schema=json.dumps(schema, ensure_ascii=False))
     if messages and messages[0]["role"] == "system":
         return [{**messages[0], "content": f"{messages[0]['content']}\n\n{text}"}, *messages[1:]]
     return [system(text), *messages]
@@ -44,4 +44,4 @@ def second_attempt(messages: Messages, answer: str, error: ValidationError) -> M
         for problem in error.errors(include_url=False, include_input=False)
     )
     previous = [assistant(answer)] if answer else []
-    return [*messages, *previous, user(INVALID_ANSWER.format(problems=problems))]
+    return [*messages, *previous, user(render_prompt("answer_format/invalid", problems=problems))]

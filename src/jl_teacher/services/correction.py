@@ -8,8 +8,8 @@ from jl_teacher.kana import contains_japanese, is_japanese_text
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import assistant, system, user
-from jl_teacher.llm.prompts.correction import CORRECTION_RETRY, CORRECTION_SYSTEM
 from jl_teacher.llm.schemas.correction import Correction
+from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import corrections, sessions
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.services.edits import Fit, build_segments
@@ -79,14 +79,14 @@ def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionRes
     if not contains_japanese(text):
         raise NotJapaneseError(NOT_JAPANESE)
     model, effort = settings.models["correction"]
-    messages = [system(CORRECTION_SYSTEM), user(text)]
+    messages = [system(render_prompt("correction/correct")), user(text)]
     answer = llm.parse(model, messages, Correction, effort)
     if not answer.is_japanese:
         raise NotJapaneseError(NOT_JAPANESE)
     result, fit, problem = _review(text, answer)
     if problem:
         logger.warning("Correction requested again (%s): %s", fit.name, problem)
-        messages += [assistant(answer.model_dump_json()), user(CORRECTION_RETRY.format(problem=problem))]
+        messages += [assistant(answer.model_dump_json()), user(render_prompt("correction/retry", problem=problem))]
         try:
             second, second_fit, _ = _review(text, llm.parse(model, messages, Correction, effort))
         except LLMError:
