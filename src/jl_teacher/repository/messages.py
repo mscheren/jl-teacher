@@ -18,7 +18,21 @@ class Message(TypedDict):
 def add_message(
     conn: sqlite3.Connection, session_id: int, role: str, content: str, image_ids: list[int] | None = None
 ) -> int:
-    """Store a chat message with optional attachments (images of the same session) and return its id."""
+    """Store a chat message.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        role: `user` or `assistant`.
+        content: The text.
+        image_ids: Attached images of the same session.
+
+    Returns:
+        The id of the message.
+
+    Raises:
+        RuntimeError: If the database returns no id.
+    """
     cursor = conn.execute(
         "INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)", (session_id, role, content)
     )
@@ -57,7 +71,16 @@ def _with_attachments(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list
 
 
 def get_message(conn: sqlite3.Connection, session_id: int, message_id: int) -> Message | None:
-    """One message of the session, or None."""
+    """One message of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        message_id: The id of the message.
+
+    Returns:
+        The message, None if the session does not contain it.
+    """
     row = conn.execute(
         "SELECT id, role, content, created_at FROM messages WHERE id = ? AND session_id = ?", (message_id, session_id)
     ).fetchone()
@@ -65,7 +88,16 @@ def get_message(conn: sqlite3.Connection, session_id: int, message_id: int) -> M
 
 
 def recent_messages(conn: sqlite3.Connection, session_id: int, limit: int) -> list[Message]:
-    """The last `limit` messages as model context: oldest first, starting with a user message."""
+    """The last messages as context for the model.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        limit: The maximum number.
+
+    Returns:
+        The messages, oldest first, starting with one of the user.
+    """
     history = list_messages(conn, session_id, limit=limit)
     while history and history[0]["role"] != "user":
         history.pop(0)
@@ -73,7 +105,16 @@ def recent_messages(conn: sqlite3.Connection, session_id: int, limit: int) -> li
 
 
 def list_messages(conn: sqlite3.Connection, session_id: int, limit: int | None = None) -> list[Message]:
-    """Messages in chronological order; with `limit` only the most recent ones."""
+    """The messages of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        limit: Only the newest ones. None: all.
+
+    Returns:
+        The messages, oldest first.
+    """
     query = "SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id DESC"
     params: tuple[int, ...] = (session_id,)
     if limit is not None:

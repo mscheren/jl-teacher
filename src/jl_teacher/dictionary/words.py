@@ -87,7 +87,16 @@ def _similarity(entry: WordEntry, spelling: str, reading: str) -> int:
 
 
 def best_match(response: WordResponse, spelling: str, reading: str) -> WordEntry | None:
-    """The entry for a word, None if the answer only contains other words."""
+    """The entry that fits a word best.
+
+    Args:
+        response: The answer of the dictionary.
+        spelling: The dictionary form as it is usually written.
+        reading: The reading in Kana.
+
+    Returns:
+        The entry, None if the answer only contains other words.
+    """
     entries = [_entry(word) for word in response.words]
     best = max(entries, key=lambda entry: _similarity(entry, spelling, reading), default=None)
     return best if best and _similarity(best, spelling, reading) else None

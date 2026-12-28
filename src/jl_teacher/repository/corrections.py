@@ -47,7 +47,17 @@ class StoredCorrection(TypedDict):
 
 
 def add_correction(conn: sqlite3.Connection, session_id: int, text: str, result: CorrectionResult) -> bool:
-    """Store the text and its correction. Returns False if the session already has one."""
+    """Store a text and its correction.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        text: The text of the learner.
+        result: The correction.
+
+    Returns:
+        False if the session already has one.
+    """
     cursor = conn.execute(
         "INSERT INTO corrections (session_id, text, result) VALUES (?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
         (session_id, text, json.dumps(result, ensure_ascii=False)),
@@ -56,6 +66,14 @@ def add_correction(conn: sqlite3.Connection, session_id: int, text: str, result:
 
 
 def get_correction(conn: sqlite3.Connection, session_id: int) -> StoredCorrection | None:
-    """The correction of the session, or None."""
+    """The correction of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        The text with its correction, None if there is none.
+    """
     row = conn.execute("SELECT text, result FROM corrections WHERE session_id = ?", (session_id,)).fetchone()
     return {"text": row["text"], "result": json.loads(row["result"])} if row else None

@@ -168,7 +168,10 @@ class SettingsStore:
         self.path = folder / FILE_NAME
 
     def load(self) -> StoredSettings:
-        """The stored settings, empty ones if nothing was saved yet.
+        """The stored settings.
+
+        Returns:
+            The settings, empty ones if nothing was saved yet.
 
         Raises:
             StoreError: If the file is damaged, not readable or from a newer version of the app.
@@ -188,6 +191,9 @@ class SettingsStore:
 
     def save(self, settings: StoredSettings) -> None:
         """Replace the stored settings.
+
+        Args:
+            settings: The new content of the file.
 
         Raises:
             StoreError: If writing fails, or if `load()` rejects the present file, which then stays unchanged.

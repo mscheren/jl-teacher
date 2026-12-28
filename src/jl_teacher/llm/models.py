@@ -24,7 +24,18 @@ class _Models(BaseModel):
 
 
 def list_models(endpoint: Endpoint, transport: httpx2.BaseTransport | None = None) -> list[str]:
-    """The ids of all models in alphabetical order, also of those that do not fit the app. Raises LLMError."""
+    """The models that a provider offers, also those that do not fit the app.
+
+    Args:
+        endpoint: The endpoint of the provider.
+        transport: Replaces the network connection.
+
+    Returns:
+        The ids in alphabetical order.
+
+    Raises:
+        LLMError: If the request fails or the answer contains no list.
+    """
     response = ApiTransport(endpoint, transport).request("GET", MODELS_PATH)
     try:
         models = _Models.model_validate_json(response.content).data

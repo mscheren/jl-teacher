@@ -34,7 +34,17 @@ class StoredLookup(TypedDict):
 
 
 def add_lookup(conn: sqlite3.Connection, session_id: int, query: str, result: LookupResult) -> bool:
-    """Store the description and its result. Returns False if the session already has one."""
+    """Store a description and its result.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        query: The description of the learner.
+        result: The words that were found.
+
+    Returns:
+        False if the session already has one.
+    """
     cursor = conn.execute(
         "INSERT INTO lookups (session_id, query, result) VALUES (?, ?, ?) ON CONFLICT (session_id) DO NOTHING",
         (session_id, query, json.dumps(result, ensure_ascii=False)),
@@ -43,6 +53,14 @@ def add_lookup(conn: sqlite3.Connection, session_id: int, query: str, result: Lo
 
 
 def get_lookup(conn: sqlite3.Connection, session_id: int) -> StoredLookup | None:
-    """The search of the session, or None."""
+    """The search of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        The description with its result, None if there is none.
+    """
     row = conn.execute("SELECT query, result FROM lookups WHERE session_id = ?", (session_id,)).fetchone()
     return {"query": row["query"], "result": json.loads(row["result"])} if row else None

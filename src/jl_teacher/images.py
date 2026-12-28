@@ -30,12 +30,23 @@ class ImageData:
         return hashlib.sha256(self.data).hexdigest()
 
     def data_url(self) -> str:
-        """Return the image as a base64 data URL for the LLM request."""
+        """The image for a request to the model.
+
+        Returns:
+            The data URL in Base64.
+        """
         return f"data:{self.mime};base64,{base64.b64encode(self.data).decode('ascii')}"
 
 
 def detect_mime(data: bytes) -> str | None:
-    """Return the MIME type from the magic bytes, or None if the format is not supported."""
+    """Recognize the format of an image by its first bytes.
+
+    Args:
+        data: The content of the file.
+
+    Returns:
+        The MIME type, None if the format is not supported.
+    """
     for signature, mime in SIGNATURES:
         if data.startswith(signature):
             return mime
@@ -50,6 +61,9 @@ def validate_image(data: bytes, max_bytes: int) -> ImageData:
     Args:
         data: Raw file content.
         max_bytes: Upper size limit.
+
+    Returns:
+        The image with its MIME type.
 
     Raises:
         ImageError: If the file is empty, too large or not PNG, JPEG or WebP.

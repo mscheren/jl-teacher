@@ -31,6 +31,9 @@ def validate_recording(data: bytes, max_bytes: int) -> Recording:
         data: Raw file content.
         max_bytes: Upper size limit.
 
+    Returns:
+        The recording with its MIME type.
+
     Raises:
         AudioError: If the recording is empty, too large or not WebM, Ogg or MP4.
     """

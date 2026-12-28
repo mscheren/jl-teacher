@@ -138,7 +138,16 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
 
 
 def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) -> Iterator[SessionFacts]:
-    """The sessions with content that were changed since a time (UTC, as in the database), newest first."""
+    """What the learner did in the sessions that were changed since a time.
+
+    Args:
+        conn: The database connection.
+        since: The time in UTC, as in the database.
+        kinds: The functions to include.
+
+    Yields:
+        The sessions with content, newest first.
+    """
     rows = conn.execute(
         "SELECT id, kind, name FROM sessions WHERE updated_at >= ? AND kind IN (SELECT value FROM json_each(?)) "
         "ORDER BY updated_at DESC, id DESC",
@@ -151,7 +160,15 @@ def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) 
 
 
 def impression_facts(conn: sqlite3.Connection, session_ids: Iterable[int]) -> Iterator[SessionFacts]:
-    """The facts of these impressions in the same order."""
+    """The facts of these impressions in the same order.
+
+    Args:
+        conn: The database connection.
+        session_ids: The sessions of the impressions.
+
+    Yields:
+        The facts. Sessions that do not exist are left out.
+    """
     for session_id in session_ids:
         if session := get_session(conn, session_id):
             yield _facts(conn, session_id, Kind.IMPRESSION, session["name"])

@@ -12,7 +12,13 @@ class StoreError(UserError):
 
 
 def read_private(path: Path) -> bytes | None:
-    """The content of the file, None if it does not exist.
+    """Read a file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        The content, None if the file does not exist.
 
     Raises:
         StoreError: If the file cannot be read.
@@ -28,6 +34,9 @@ def read_private(path: Path) -> bytes | None:
 def set_aside(path: Path) -> None:
     """Rename the file to `<name>.bak`, replacing an older copy.
 
+    Args:
+        path: The file.
+
     Raises:
         StoreError: If the file cannot be renamed.
     """
@@ -41,6 +50,10 @@ def write_private(path: Path, content: bytes) -> None:
     """Replace the file as a whole, so an interrupted write leaves the old one.
 
     Only the owner can read the file. On Windows the permissions of the folder apply.
+
+    Args:
+        path: The file. Missing folders are created.
+        content: The new content.
 
     Raises:
         StoreError: If the file cannot be written.

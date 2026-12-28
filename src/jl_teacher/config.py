@@ -172,6 +172,9 @@ def load_settings(env_file: Path | None = None) -> Settings:
     Args:
         env_file: Optional path to a .env file; defaults to `<project root>/.env`.
 
+    Returns:
+        The validated settings.
+
     Raises:
         ConfigError: If a value is invalid. The message names the variable.
     """
@@ -185,6 +188,9 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
     Args:
         values: Setting names and values; missing names get their default.
         access_token: Cookie value required on every request, see `Settings.access_token`.
+
+    Returns:
+        The validated settings.
 
     Raises:
         ConfigError: See `load_settings`.

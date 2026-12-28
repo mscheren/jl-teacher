@@ -24,7 +24,14 @@ MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of othe
 
 
 def is_kanji(char: str) -> bool:
-    """Return True if `char` is a single CJK ideograph (Kanji)."""
+    """Whether a text is a single Kanji.
+
+    Args:
+        char: The text to check.
+
+    Returns:
+        True for one CJK ideograph.
+    """
     if len(char) != 1:
         return False
     code = ord(char)
@@ -32,12 +39,26 @@ def is_kanji(char: str) -> bool:
 
 
 def contains_kanji(text: str) -> bool:
-    """Return True if `text` contains at least one Kanji."""
+    """Whether a text contains Kanji.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True for at least one Kanji.
+    """
     return any(is_kanji(char) for char in text)
 
 
 def is_kana(char: str) -> bool:
-    """Return True if `char` is a single Hiragana or Katakana character, also in half width."""
+    """Whether a text is a single Hiragana or Katakana character.
+
+    Args:
+        char: The text to check.
+
+    Returns:
+        True for one character, also in half width.
+    """
     if len(char) != 1:
         return False
     return (
@@ -48,12 +69,25 @@ def is_kana(char: str) -> bool:
 
 
 def contains_japanese(text: str) -> bool:
-    """Return True if `text` contains at least one Kana or Kanji (Chinese text qualifies as well)."""
+    """Whether a text contains Japanese characters. Chinese text qualifies as well.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True for at least one Kana or Kanji.
+    """
     return any(is_kana(char) or is_kanji(char) for char in text)
 
 
 def is_japanese_text(text: str) -> bool:
-    """Return True if `text` is written in Japanese: it contains Kana and enough of its letters are Kana or Kanji.
+    """Whether a text is written in Japanese.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True if it contains Kana and enough of its letters are Kana or Kanji.
 
     Example:
         >>> is_japanese_text("「station」は駅という意味です。")
@@ -67,7 +101,13 @@ def is_japanese_text(text: str) -> bool:
 
 
 def to_katakana(text: str) -> str:
-    """Convert every hiragana in `text` to katakana; other characters are kept unchanged.
+    """Convert Hiragana to Katakana.
+
+    Args:
+        text: The text to convert.
+
+    Returns:
+        The text with all other characters unchanged.
 
     Example:
         >>> to_katakana("にほんご")
@@ -79,27 +119,62 @@ def to_katakana(text: str) -> str:
 
 
 def is_katakana_reading(text: str) -> bool:
-    """True if `text` is a non-empty on'yomi in Katakana (e.g. "キョウ")."""
+    """Whether a text is an on'yomi in Katakana.
+
+    Args:
+        text: The text to check, for example "キョウ".
+
+    Returns:
+        True if it is not empty and only contains Katakana.
+    """
     return bool(text) and all(KATAKANA_START <= ord(char) <= KATAKANA_END for char in text)
 
 
 def is_hiragana_reading(text: str) -> bool:
-    """True if `text` is a non-empty kun'yomi or nanori in Hiragana, optionally with "." or "-" (e.g. "た.べる")."""
+    """Whether a text is a kun'yomi or nanori in Hiragana.
+
+    Args:
+        text: The text to check, for example "た.べる".
+
+    Returns:
+        True if it contains Hiragana and otherwise only "." or "-".
+    """
     return any(HIRAGANA_START <= ord(char) <= HIRAGANA_END for char in text) and all(
         HIRAGANA_START <= ord(char) <= HIRAGANA_END or char in KUN_SEPARATORS for char in text
     )
 
 
 def contains_foreign_words(text: str) -> bool:
-    """True if `text` contains words in a foreign script. Abbreviations and units are none (CD, km, Tシャツ)."""
+    """Whether a text contains words in a foreign script.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True for foreign words. Abbreviations and units are none (CD, km, Tシャツ).
+    """
     return FOREIGN_WORDS.search(unicodedata.normalize("NFKC", text)) is not None
 
 
 def is_only_japanese(text: str) -> bool:
-    """True if `text` is written in Japanese and contains no foreign words."""
+    """Whether a text is written in Japanese without foreign words.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True if both apply.
+    """
     return is_japanese_text(text) and not contains_foreign_words(text)
 
 
 def contains_foreign_letters(text: str) -> bool:
-    """Stricter than `contains_foreign_words`, because a translation can have two letters (go)."""
+    """Stricter than `contains_foreign_words`, because a translation can have two letters (go).
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True for a foreign word or any Latin letter.
+    """
     return LATIN.search(unicodedata.normalize("NFKC", text)) is not None or contains_foreign_words(text)

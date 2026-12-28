@@ -18,18 +18,48 @@ _LOOKUP: TypeAdapter[LookupResult] = TypeAdapter(LookupResult)
 
 
 def check_render(value: dict[str, Any]) -> dict[str, Any]:
-    """The unchanged result of an image recognition. Raises a ValueError if the app could not show it."""
+    """Check that the app can show the result of an image recognition.
+
+    Args:
+        value: The result from a document.
+
+    Returns:
+        The unchanged result.
+
+    Raises:
+        ValueError: If the app could not show it.
+    """
     _RENDER.validate_python(value, strict=True)
     return value
 
 
 def check_correction(value: dict[str, Any]) -> dict[str, Any]:
-    """The unchanged result of a correction. Raises a ValueError if the app could not show it."""
+    """Check that the app can show a correction.
+
+    Args:
+        value: The result from a document.
+
+    Returns:
+        The unchanged result.
+
+    Raises:
+        ValueError: If the app could not show it.
+    """
     _CORRECTION.validate_python(value, strict=True)
     return value
 
 
 def check_lookup(value: dict[str, Any]) -> dict[str, Any]:
-    """The unchanged result of a search for a word. Raises a ValueError if the app could not show it."""
+    """Check that the app can show the result of a search for a word.
+
+    Args:
+        value: The result from a document.
+
+    Returns:
+        The unchanged result.
+
+    Raises:
+        ValueError: If the app could not show it.
+    """
     _LOOKUP.validate_python(value, strict=True)
     return value

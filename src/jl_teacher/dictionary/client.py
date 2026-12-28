@@ -41,14 +41,35 @@ class KanjiDictionary(Protocol):
     """What the services need from a Kanji dictionary."""
 
     def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
-        """Entries for the Kanji in `chars`; characters without an entry are missing from the result."""
+        """Look up Kanji.
+
+        Args:
+            chars: The characters.
+
+        Returns:
+            The entries by character. Characters without an entry are missing.
+
+        Raises:
+            DictionaryError: If the dictionary does not answer.
+        """
 
 
 class WordDictionary(Protocol):
     """What the services need from a dictionary of words."""
 
     def find_word(self, spelling: str, reading: str) -> WordEntry | None:
-        """The entry for a word in its dictionary form, None if the dictionary does not contain it."""
+        """Look up a word.
+
+        Args:
+            spelling: The dictionary form as it is usually written.
+            reading: The reading in Kana.
+
+        Returns:
+            The entry, None if the dictionary does not contain the word.
+
+        Raises:
+            DictionaryError: If the dictionary does not answer.
+        """
 
 
 class Dictionary(KanjiDictionary, WordDictionary, Protocol):
@@ -92,7 +113,13 @@ class JotobaClient:
         )
 
     def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
-        """Look up the distinct Kanji in `chars` (other characters are ignored).
+        """Look up Kanji.
+
+        Args:
+            chars: The characters. Repeated ones and those that are no Kanji are ignored.
+
+        Returns:
+            The entries by character. Characters without an entry are missing.
 
         Raises:
             DictionaryError: If a request fails or the response is not in the expected format.

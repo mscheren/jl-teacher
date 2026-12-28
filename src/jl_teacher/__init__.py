@@ -64,6 +64,9 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         alerts: Alarms and notifications of the platform. Without it, there are only hints in the app.
         open_browser: Opens the login page of a storage outside of the app. Defaults to the window of the app.
 
+    Returns:
+        The app with an initialized database.
+
     Raises:
         ConfigError: If the settings are invalid.
         MigrationError: If the database cannot be used.
@@ -76,7 +79,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     service = SettingsService(settings, SettingsStore(settings.db_path.parent), secrets)
     memory = CapabilityMemory()
 
-    def build_runtime(current: Settings) -> Runtime:
+    def _build_runtime(current: Settings) -> Runtime:
         return Runtime(
             settings=current,
             llm=llm or OpenAICompatibleClient(llm_endpoint(current), memory=memory),
@@ -94,7 +97,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
     app.config["TRUSTED_HOSTS"] = list(responses.LOCAL_HOSTS)
-    app.extensions[common.RUNTIME_KEY] = runtime = RuntimeHolder(service.effective, build_runtime)
+    app.extensions[common.RUNTIME_KEY] = runtime = RuntimeHolder(service.effective, _build_runtime)
     app.extensions[common.SETTINGS_KEY] = service
     app.extensions[common.CAPABILITIES_KEY] = memory
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()

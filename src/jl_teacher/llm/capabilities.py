@@ -29,11 +29,14 @@ class Capabilities:
         return self.formats[0]
 
     def without_rejected(self, payload: Mapping[str, Any], message: str) -> "Capabilities | None":
-        """The capabilities without the parameter that the API rejected, None if it did not reject an optional one.
+        """The capabilities without the parameter that the API rejected.
 
         Args:
             payload: The rejected request.
             message: The response of the API.
+
+        Returns:
+            The remaining capabilities, None if the API did not reject an optional parameter.
         """
         if "temperature" in payload and TEMPERATURE.search(message):
             return replace(self, temperature=False)
@@ -52,17 +55,36 @@ class CapabilityMemory:
         self._known: dict[tuple[str, str], Capabilities] = {}  # oldest first
 
     def get(self, base_url: str, model: str) -> Capabilities | None:
-        """The capabilities of a model, None if they are not known."""
+        """The capabilities of a model.
+
+        Args:
+            base_url: The address of the API.
+            model: The id of the model.
+
+        Returns:
+            The capabilities, None if they are not known.
+        """
         with self._lock:
             return self._known.get((base_url, model))
 
     def forget(self, base_url: str, model: str) -> None:
-        """Start again with the start values for a model."""
+        """Start again with the start values for a model.
+
+        Args:
+            base_url: The address of the API.
+            model: The id of the model.
+        """
         with self._lock:
             self._known.pop((base_url, model), None)
 
     def set(self, base_url: str, model: str, capabilities: Capabilities) -> None:
-        """Remember the capabilities of a model."""
+        """Remember the capabilities of a model.
+
+        Args:
+            base_url: The address of the API.
+            model: The id of the model.
+            capabilities: What the model has accepted.
+        """
         with self._lock:
             self._known[base_url, model] = capabilities
             if len(self._known) > MAX_REMEMBERED:

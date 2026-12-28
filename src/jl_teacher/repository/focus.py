@@ -64,29 +64,70 @@ def _report(row: sqlite3.Row | None) -> FocusReport | None:
 
 
 def get_report(conn: sqlite3.Connection, report_id: int) -> FocusReport | None:
-    """One report, or None if it does not exist."""
+    """One report.
+
+    Args:
+        conn: The database connection.
+        report_id: The id of the report.
+
+    Returns:
+        The report, None if it does not exist.
+    """
     return _report(conn.execute("SELECT * FROM focus_reports WHERE id = ?", (report_id,)).fetchone())
 
 
 def list_reports(conn: sqlite3.Connection) -> list[ReportEntry]:
-    """All reports, newest first."""
+    """All reports without their content.
+
+    Args:
+        conn: The database connection.
+
+    Returns:
+        The entries, newest first.
+    """
     rows = conn.execute("SELECT id, created_at, title FROM focus_reports ORDER BY id DESC")
     return [cast(ReportEntry, dict(row)) for row in rows]
 
 
 def latest_report(conn: sqlite3.Connection) -> FocusReport | None:
-    """The newest report, or None if there is none."""
+    """The newest report.
+
+    Args:
+        conn: The database connection.
+
+    Returns:
+        The report, None if there is none.
+    """
     return _report(conn.execute("SELECT * FROM focus_reports ORDER BY id DESC LIMIT 1").fetchone())
 
 
 def latest_entry(conn: sqlite3.Connection) -> ReportEntry | None:
-    """The newest report without its content, or None if there is none."""
+    """The newest report without its content.
+
+    Args:
+        conn: The database connection.
+
+    Returns:
+        The entry, None if there is none.
+    """
     row = conn.execute("SELECT id, created_at, title FROM focus_reports ORDER BY id DESC LIMIT 1").fetchone()
     return cast(ReportEntry, dict(row)) if row else None
 
 
 def save_report(conn: sqlite3.Connection, report: NewReport, report_id: int | None = None) -> int:
-    """Store a report and return its id. With `report_id` it replaces this one."""
+    """Store a report.
+
+    Args:
+        conn: The database connection.
+        report: The content.
+        report_id: The report to replace, which gets a new time. None: a new one is added.
+
+    Returns:
+        The id of the report.
+
+    Raises:
+        RuntimeError: If the database returns no id.
+    """
     cursor = conn.execute(
         "INSERT OR REPLACE INTO focus_reports (id, since, title, notification, result, source, facts_hash, offered) "
         "VALUES (:id, :since, :title, :notification, :result, :source, :facts_hash, :offered)",
@@ -103,7 +144,16 @@ def save_report(conn: sqlite3.Connection, report: NewReport, report_id: int | No
 
 
 def offers(conn: sqlite3.Connection, session_id: int, revision: int) -> list[Offer]:
-    """The reports of the model whose request contained this revision of an impression, newest first."""
+    """The reports of the model whose request contained an impression.
+
+    Args:
+        conn: The database connection.
+        session_id: The session of the impression.
+        revision: The revision of the impression.
+
+    Returns:
+        What each report did with it, newest first.
+    """
     rows = conn.execute(
         "SELECT id, EXISTS (SELECT 1 FROM json_each(result, '$.points') AS p, json_each(p.value, '$.sessions') AS s "
         "WHERE s.value = :session) AS is_used, "

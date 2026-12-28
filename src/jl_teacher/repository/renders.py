@@ -66,7 +66,19 @@ class Render(TypedDict):
 
 
 def add_image(conn: sqlite3.Connection, session_id: int, image: ImageData) -> int:
-    """Store an image for a session and return its id."""
+    """Store an image.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        image: The validated image.
+
+    Returns:
+        The id of the image.
+
+    Raises:
+        RuntimeError: If the database returns no id.
+    """
     cursor = conn.execute(
         "INSERT INTO images (session_id, sha256, mime, data) VALUES (?, ?, ?, ?)",
         (session_id, image.sha256, image.mime, image.data),
@@ -77,7 +89,16 @@ def add_image(conn: sqlite3.Connection, session_id: int, image: ImageData) -> in
 
 
 def get_image(conn: sqlite3.Connection, session_id: int, image_id: int) -> ImageData | None:
-    """An image of the given session, or None (also when it belongs to another session)."""
+    """An image of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        image_id: The id of the image.
+
+    Returns:
+        The image, None if the session does not contain it.
+    """
     row = conn.execute(
         "SELECT data, mime FROM images WHERE id = ? AND session_id = ?", (image_id, session_id)
     ).fetchone()
@@ -85,7 +106,15 @@ def get_image(conn: sqlite3.Connection, session_id: int, image_id: int) -> Image
 
 
 def get_render(conn: sqlite3.Connection, session_id: int) -> Render | None:
-    """The render of the session, or None."""
+    """The recognized image of a session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        The image with its result, None if there is none.
+    """
     row = conn.execute(
         "SELECT r.image_id, i.sha256, r.result FROM renders r JOIN images i ON i.id = r.image_id "
         "WHERE r.session_id = ?",
@@ -97,7 +126,14 @@ def get_render(conn: sqlite3.Connection, session_id: int) -> Render | None:
 
 
 def set_render(conn: sqlite3.Connection, session_id: int, image_id: int, result: RenderResult | PhotoResult) -> None:
-    """Create or replace the single render of the session. The image of a replaced render is deleted."""
+    """Create or replace the single render of the session. The image of a replaced render is deleted.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        image_id: The image, which belongs to the session.
+        result: What was recognized.
+    """
     previous = get_render(conn, session_id)
     conn.execute(
         "INSERT INTO renders (session_id, image_id, result) VALUES (?, ?, ?) "
