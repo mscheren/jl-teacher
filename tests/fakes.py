@@ -378,16 +378,12 @@ class FakeAlerts:
 
 
 class FakeShell:
-    """The functions of Android. Version 1.0 kept its settings in the same place as the secrets."""
+    """The functions of Android."""
 
-    def __init__(self, **old: str):
+    def __init__(self):
         self.vault = FakeVault()
         self.alerts = FakeAlerts()
         self.pages: list[str] = []  # opened in the browser
-        self.vault.values.update(old)
-
-    def old(self, name: str) -> str | None:
-        return self.vault.values.get(name)
 
     def browse(self, url: str) -> None:
         self.pages.append(url)

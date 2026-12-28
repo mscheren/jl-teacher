@@ -26,8 +26,6 @@ uv sync
 
 The app asks for the API key at the first start, see [Settings](#settings). Alternatively set it in a file:
 `cp .env.example .env`, then set `LLM_API_KEY`. `.env.example` describes all settings and contains their defaults.
-The names `GEMINI_API_KEY`, `GEMINI_BASE_URL`, `GEMINI_NATIVE_BASE_URL` and `GEMINI_MODEL_*` of older versions stay
-valid.
 
 ## Run
 

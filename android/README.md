@@ -149,9 +149,8 @@ uv run --with fonttools python scripts/make_android_icon.py --font-dir <director
   from Google Play. Uninstalling deletes the app data, so export the sessions on the start page of the app before.
 
 On the first start the app asks for the API key. The settings are the same page as on the desktop, see
-[Settings](../README.md#settings). An update from version 1.0 takes over the key, the model and the reasoning effort. At
-the first recording Android asks for the microphone permission. The first start after an install or update takes about
-15 seconds.
+[Settings](../README.md#settings). At the first recording Android asks for the microphone permission. The first start
+after an install or update takes about 15 seconds.
 
 Before you give the APK to others, see [Gemini Quotas and Terms](../README.md#gemini-quotas-and-terms).
 

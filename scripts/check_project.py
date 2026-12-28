@@ -14,8 +14,6 @@ from scripts.check_android import android_problems
 from scripts.dictionary_checks import data_problems
 from scripts.export_android_requirements import OVERRIDES, TARGET
 
-OLD_PREFIX = "GEMINI_"  # accepted, but not documented in .env.example
-
 
 class _Recorder(dict[str, str]):
     """Setting values that record which names are read."""
@@ -44,9 +42,8 @@ def env_example_problems(example: dict[str, str]) -> Iterator[str]:
     """
     recorder = _Recorder(example)
     settings_from_mapping(recorder)
-    used = {name for name in recorder.names if not name.startswith(OLD_PREFIX)}
-    yield from (f".env.example lacks {name}" for name in sorted(used - example.keys()))
-    yield from (f".env.example contains the unknown name {name}" for name in sorted(example.keys() - used))
+    yield from (f".env.example lacks {name}" for name in sorted(recorder.names - example.keys()))
+    yield from (f".env.example contains the unknown name {name}" for name in sorted(example.keys() - recorder.names))
 
 
 def requirement_problems(lock: dict[str, Any], requirements: str) -> Iterator[str]:

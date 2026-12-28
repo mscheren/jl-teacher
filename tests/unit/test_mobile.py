@@ -76,17 +76,6 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
     assert not (tmp_path / "secrets.json").exists()
 
 
-def test_settings_of_version_1_0_are_used(start, shell):
-    shell.vault.values.update(api_key="old-key", model="", effort="medium")
-    info = start()
-    cookies = {ACCESS_COOKIE: str(info["token"])}
-    with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
-        assert (
-            client.get(f"http://127.0.0.1:{info['port']}/api/settings").json()["providers"]["gemini"]["key_source"]
-            == "ui"
-        )
-
-
 def test_start_twice_returns_the_running_server(start):
     assert start() == start()
 

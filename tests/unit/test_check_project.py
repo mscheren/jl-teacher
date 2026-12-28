@@ -16,7 +16,7 @@ def test_names_in_the_env_example():
     problems = list(env_example_problems({"LLM_API_KEY": "", "UNKNOWN": "x"}))
     assert ".env.example lacks DB_PATH" in problems
     assert ".env.example contains the unknown name UNKNOWN" in problems
-    assert not [problem for problem in problems if "LLM_API_KEY" in problem or "GEMINI" in problem]
+    assert not [problem for problem in problems if "LLM_API_KEY" in problem]
     with pytest.raises(ConfigError, match="DB_PATH"):
         list(env_example_problems({"DB_PATH": ""}))
 

@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import pytest
@@ -12,7 +11,7 @@ NAMES = dotenv_values(PROJECT_ROOT / ".env.example").keys()
 
 @pytest.fixture
 def env_file(tmp_path, monkeypatch) -> Path:
-    for name in [*NAMES, *(name for name in os.environ if name.startswith("GEMINI_"))]:
+    for name in NAMES:
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
     path.write_text("", encoding="utf-8")
@@ -102,24 +101,12 @@ def test_api_key_is_not_in_the_representation():
     assert "key-value" not in repr(Settings(llm_api_key="key-value"))
 
 
-def test_names_of_version_1_0_are_still_valid():
-    settings = settings_from_mapping(
-        {"GEMINI_API_KEY": "key", "GEMINI_BASE_URL": "http://localhost:8080/v1", "GEMINI_MODEL_CHAT": "m"}
-    )
-    assert (settings.llm_api_key, settings.speech_api_key) == ("key", "key")
-    assert (settings.llm_base_url, settings.model_chat) == ("http://localhost:8080/v1/", "m")
-    assert settings_from_mapping({"GEMINI_MODEL_CHAT": "old", "LLM_MODEL_CHAT": "new"}).model_chat == "new"
-    with pytest.raises(ConfigError, match="GEMINI_MODEL_CHAT"):
-        settings_from_mapping({"GEMINI_MODEL_CHAT": ""})
-
-
 @pytest.mark.parametrize(
     ("values", "service"),
     [
         ({}, "gemini"),
         ({"LLM_BASE_URL": "https://api.openai.com/v1"}, "openai"),
         ({"LLM_BASE_URL": "https://api.anthropic.com/v1"}, "off"),
-        ({"LLM_BASE_URL": "https://api.anthropic.com/v1", "GEMINI_API_KEY": "g"}, "gemini"),
         ({"LLM_BASE_URL": "https://api.anthropic.com/v1", "SPEECH_SERVICE": "openai"}, "openai"),
         ({"SPEECH_SERVICE": "off"}, "off"),
     ],
@@ -129,14 +116,11 @@ def test_speech_service(values, service):
 
 
 def test_values_for_speech():
-    old = {"GEMINI_NATIVE_BASE_URL": "http://localhost:1/v1", "GEMINI_MODEL_TRANSCRIPTION": "old"}
-    settings = settings_from_mapping(old)
-    assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:1/v1/", "old")
-    settings = settings_from_mapping({**old, "SPEECH_SERVICE": "openai", "SPEECH_API_KEY": "s"})
+    settings = settings_from_mapping({"SPEECH_SERVICE": "openai", "SPEECH_API_KEY": "s"})
     preset = SPEECH_SERVICES["openai"]
     assert (settings.speech_base_url, settings.model_transcription) == (preset.base_url, preset.model)
     assert settings.speech_api_key == "s"
-    settings = settings_from_mapping({**old, "SPEECH_BASE_URL": "http://localhost:2/v1", "SPEECH_MODEL": "new"})
+    settings = settings_from_mapping({"SPEECH_BASE_URL": "http://localhost:2/v1", "SPEECH_MODEL": "new"})
     assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:2/v1/", "new")
 
 
@@ -144,12 +128,8 @@ def test_values_for_speech():
     ("values", "llm_key", "speech_key"),
     [
         ({"LLM_API_KEY": "a"}, "a", "a"),
-        ({"LLM_API_KEY": "", "GEMINI_API_KEY": "g"}, "g", "g"),
-        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g"}, "a", "g"),
         ({"LLM_API_KEY": "a", "LLM_BASE_URL": "https://example.com"}, "a", ""),
-        ({"GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "", "g"),
-        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g", "LLM_BASE_URL": "https://example.com"}, "a", "g"),
-        ({"LLM_API_KEY": "a", "GEMINI_API_KEY": "g", "SPEECH_SERVICE": "openai"}, "a", ""),
+        ({"LLM_API_KEY": "a", "SPEECH_SERVICE": "openai"}, "a", ""),
         ({"LLM_API_KEY": "a", "SPEECH_API_KEY": "s"}, "a", "s"),
     ],
 )

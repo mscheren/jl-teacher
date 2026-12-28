@@ -141,10 +141,7 @@ _CONTENT = TypeAdapter(dict[str, Any])
 
 
 def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
-    """The content in the present format. Version 1 had one section `llm` for Gemini."""
-    if version == 1:
-        llm = content.get("llm")
-        return {"providers": {} if llm is None else {"gemini": llm}}
+    """The content in the present format."""
     focus = content.get("focus")
     if version < 7 and isinstance(focus, dict) and isinstance(focus.get("kinds"), list):  # without the dictionary
         content = {**content, "focus": {**focus, "kinds": [*focus["kinds"], Kind.DICTIONARY]}}

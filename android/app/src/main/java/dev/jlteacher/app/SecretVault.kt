@@ -24,7 +24,6 @@ class SecretVault(private val preferences: SharedPreferences) {
 
     fun set(name: String, value: String) = save { putString(name, encrypt(value)) }
 
-    /** Remove the value, also one that is not encrypted. */
     fun delete(name: String) = save { remove(name) }
 
     @SuppressLint("ApplySharedPref")  // Python has to know whether the value was written
