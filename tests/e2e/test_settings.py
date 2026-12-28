@@ -8,9 +8,11 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher import create_app
+from jl_teacher.config import DEFAULT_MODEL
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
 from jl_teacher.services.connection_test import IMAGE_TEXT
+from jl_teacher.settings_store import ReminderSettings
 from jl_teacher.web.common import RUNTIME_KEY
 from tests.fakes import FakeAlerts
 
@@ -62,7 +64,7 @@ def test_save_and_reset(opened: Page, used):
     expect(opened.get_by_label("API key", exact=True)).to_have_attribute("type", "password")
     expect(opened.locator(FORM)).to_contain_text("Set in .env.")
     model = opened.get_by_label("Model", exact=True).first
-    expect(model).to_have_attribute("placeholder", "gemini-3.5-flash-lite (default)")
+    expect(model).to_have_attribute("placeholder", f"{DEFAULT_MODEL} (default)")
     opened.get_by_label("API key", exact=True).fill("new-key")
     model.fill("all")
     opened.get_by_text("Advanced").click()
@@ -83,7 +85,7 @@ def test_save_and_reset(opened: Page, used):
     opened.once("dialog", lambda dialog: dialog.accept())
     opened.get_by_role("button", name="Reset").click()
     _status(opened, "The stored settings were removed.")
-    assert (used().llm_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
+    assert (used().llm_api_key, used().model_chat) == ("test-key", DEFAULT_MODEL)
 
 
 def test_error_is_shown_at_the_field(opened: Page, used):
@@ -97,7 +99,7 @@ def test_error_is_shown_at_the_field(opened: Page, used):
         "Set in .env. Enter a key to use another one. This is not an API key. Please copy it again."
     )
     expect(key).to_be_focused()
-    assert used().model_correction == "gemini-3.5-flash-lite"
+    assert used().model_correction == DEFAULT_MODEL
     key.fill("ab")
     key.press("Enter")
     _status(opened, "Saved.")
@@ -206,7 +208,7 @@ def test_reminders_on_the_desktop(opened: Page, used):
     _save(opened)
     assert used().reminders.is_on
     assert (used().reminders.summary_time, used().reminders.weekdays) == ("05:30", (0, 1, 2, 3, 4, 5))
-    assert used().reminders.alert_times == ("08:00",)
+    assert used().reminders.alert_times == ReminderSettings().alert_times
     assert (used().focus.days, used().focus.kinds) == (14, ("correction", "conversation", "dictionary"))
     opened.reload()
     expect(toggle).to_be_checked()
@@ -272,7 +274,7 @@ def test_alerts_on_android(platform, opened: Page, used):
     section = _section(opened)
     opened.once("dialog", lambda dialog: dialog.accept())
     section.get_by_label("Create a summary automatically").click()
-    expect(section.get_by_label("Alert", exact=True)).to_have_value("08:00")
+    expect(section.get_by_label("Alert", exact=True)).to_have_value(ReminderSettings().alert_times[0])
     section.get_by_role("button", name="Add alert").click()
     expect(section.get_by_label("Alert 2", exact=True)).to_be_focused()
     section.get_by_label("Alert 2", exact=True).fill("19:00")

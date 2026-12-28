@@ -26,6 +26,7 @@ from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
 from jl_teacher.services.photo_reading import read_photo
 from jl_teacher.services.recognition import recognize_image
 from scripts.evaluation_samples import (
+    FIXTURES,
     ConversationSample,
     CorrectionSample,
     FocusSample,
@@ -33,8 +34,6 @@ from scripts.evaluation_samples import (
     LookupSample,
     PhotoSample,
 )
-
-FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
 class NoDictionary:

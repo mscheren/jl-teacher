@@ -1,60 +1,36 @@
+import os
 from pathlib import Path
 
 import pytest
 from dotenv import dotenv_values
 
 from jl_teacher.config import PROJECT_ROOT, ConfigError, Settings, load_settings, settings_from_mapping
+from jl_teacher.speech.services import SPEECH_SERVICES
 
-ENV_EXAMPLE = dotenv_values(PROJECT_ROOT / ".env.example")
+NAMES = dotenv_values(PROJECT_ROOT / ".env.example").keys()
 
 
 @pytest.fixture
 def env_file(tmp_path, monkeypatch) -> Path:
-    for name in {*ENV_EXAMPLE, *OLD_NAMES}:
+    for name in [*NAMES, *(name for name in os.environ if name.startswith("GEMINI_"))]:
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / ".env"
     path.write_text("", encoding="utf-8")
     return path
 
 
-def test_defaults(env_file, monkeypatch):
-    monkeypatch.setenv("LLM_API_KEY", "key")
-    settings = load_settings(env_file)
-    assert settings.model_recognition == "gemini-3.5-flash-lite"
-    assert settings.reasoning_effort_recognition == "medium"
-    assert (settings.model_correction, settings.reasoning_effort_correction) == ("gemini-3.5-flash-lite", "medium")
-    assert (settings.model_conversation, settings.reasoning_effort_conversation) == ("gemini-3.5-flash-lite", "medium")
-    assert settings.conversation_history_limit == 40
-    assert settings.model_transcription == "gemini-transcribe-1"
-    assert settings.max_recording_bytes == 5 * 1024 * 1024
-    assert settings.db_path == PROJECT_ROOT / "data" / "app.db"
-    assert settings.max_upload_bytes == 10 * 1024 * 1024
-    assert settings.jotoba_base_url == "https://jotoba.de"
-    assert (settings.dictionary_timeout_seconds, settings.dictionary_max_kanji) == (10, 100)
+def test_sizes_in_bytes():
+    settings = Settings(max_upload_mb=2, max_recording_mb=3)
+    assert (settings.max_upload_bytes, settings.max_recording_bytes) == (2 * 1024 * 1024, 3 * 1024 * 1024)
 
 
-OLD_NAMES = {"GEMINI_API_KEY", "GEMINI_BASE_URL", "GEMINI_NATIVE_BASE_URL", "GEMINI_MODEL_TRANSCRIPTION"} | {
-    f"GEMINI_{name[4:]}" for name in ENV_EXAMPLE if name.startswith("LLM_MODEL_")
-}
+def test_relative_path_belongs_to_the_project():
+    assert settings_from_mapping({"DB_PATH": "other/x.db"}).db_path == PROJECT_ROOT / "other" / "x.db"
 
 
-def test_env_example_contains_all_settings_with_their_defaults():
-    class Recorder(dict):
-        names = set()
-
-        def get(self, name, default=None):
-            self.names.add(name)
-            return super().get(name, default)
-
-    settings = settings_from_mapping(Recorder({**ENV_EXAMPLE, "LLM_API_KEY": "key"}))
-    assert settings == Settings("key", speech_api_key="key") == settings_from_mapping({"LLM_API_KEY": "key"})
-    assert Recorder.names - OLD_NAMES == ENV_EXAMPLE.keys()
-
-
-def test_jotoba_url_trailing_slash_is_removed(env_file, monkeypatch):
-    monkeypatch.setenv("LLM_API_KEY", "key")
-    monkeypatch.setenv("JOTOBA_BASE_URL", "http://localhost:8080/")
-    assert load_settings(env_file).jotoba_base_url == "http://localhost:8080"
+def test_trailing_slash_of_the_dictionary_is_removed():
+    settings = settings_from_mapping({"JOTOBA_BASE_URL": "http://localhost:8080/"})
+    assert settings.jotoba_base_url == "http://localhost:8080"
 
 
 @pytest.mark.parametrize("address", ["http://localhost:8080/v1", "http://localhost:8080/v1/"])
@@ -111,7 +87,7 @@ def test_settings_from_mapping_ignores_the_environment(monkeypatch):
     monkeypatch.setenv("LLM_MODEL_CHAT", "from-environment")
     cookie_value = "abc-123"
     settings = settings_from_mapping({"LLM_API_KEY": "key", "DB_PATH": "/data/app.db"}, access_token=cookie_value)
-    assert settings.model_chat == "gemini-3.5-flash-lite"
+    assert settings.model_chat != "from-environment"
     assert settings.db_path == Path("/data/app.db")
     assert settings.access_token == cookie_value
     assert cookie_value not in repr(settings)
@@ -157,7 +133,8 @@ def test_values_for_speech():
     settings = settings_from_mapping(old)
     assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:1/v1/", "old")
     settings = settings_from_mapping({**old, "SPEECH_SERVICE": "openai", "SPEECH_API_KEY": "s"})
-    assert (settings.speech_base_url, settings.model_transcription) == ("https://api.openai.com/v1/", "gpt-transcribe")
+    preset = SPEECH_SERVICES["openai"]
+    assert (settings.speech_base_url, settings.model_transcription) == (preset.base_url, preset.model)
     assert settings.speech_api_key == "s"
     settings = settings_from_mapping({**old, "SPEECH_BASE_URL": "http://localhost:2/v1", "SPEECH_MODEL": "new"})
     assert (settings.speech_base_url, settings.model_transcription) == ("http://localhost:2/v1/", "new")

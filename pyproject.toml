@@ -78,7 +78,7 @@ exclude_dirs = ["tests", ".venv"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Browser tests are deselected by default (they need Chromium); run them with: uv run pytest -m e2e
-addopts = "--cov=jl_teacher --cov-report=term-missing -m 'not e2e'"
+addopts = "--cov=jl_teacher --cov-branch --cov-report=term-missing -m 'not e2e'"
 markers = [
     "live: tests against the real Gemini API (only with RUN_LIVE_TESTS=1)",
     "e2e: browser tests with Playwright and Chromium (run with -m e2e)",

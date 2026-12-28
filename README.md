@@ -346,6 +346,7 @@ uv run --with pillow python scripts/make_test_fixtures.py   # regenerate the sam
 uv run python -m scripts.evaluate_prompts   # compare answers of the model with expected results, see below
 uv run ruff format && uv run ruff check
 uv run mypy src tests && uv run pylint src && uv run bandit -c pyproject.toml -r src
+uv run python -m scripts.check_project      # .env.example, Android and other files that depend on each other
 corepack pnpm check                # JavaScript: Biome and the types in the comments (tsc)
 ```
 

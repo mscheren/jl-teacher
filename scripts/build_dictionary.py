@@ -21,6 +21,7 @@ from typing import Any
 from jl_teacher.dictionary.definitions import DEFINITIONS_PATH
 from jl_teacher.kana import contains_japanese, contains_kanji, is_kana, to_katakana
 from scripts import kana_spellings
+from scripts.dictionary_checks import data_problems
 from scripts.kana_spellings import Section, plain, split_spellings
 
 SCHEMA = """
@@ -191,5 +192,20 @@ def build(entries: Iterable[dict[str, Any]], sections: dict[str, list[Section]],
     write(pages, path)
 
 
+def main() -> int:
+    """Create the shipped file from the paths in the command line. The present file is kept if the new one has problems.
+
+    Returns:
+        Exit code: 0 if the file was replaced, otherwise 1.
+    """
+    path = DEFINITIONS_PATH.with_suffix(".new")
+    build(read(Path(sys.argv[1])), dict(kana_spellings.read(Path(sys.argv[2]))), path)
+    if problems := list(data_problems(path)):
+        print(*problems, f"The new file is {path}", sep="\n", file=sys.stderr)
+        return 1
+    path.replace(DEFINITIONS_PATH)
+    return 0
+
+
 if __name__ == "__main__":
-    build(read(Path(sys.argv[1])), dict(kana_spellings.read(Path(sys.argv[2]))), DEFINITIONS_PATH)
+    sys.exit(main())

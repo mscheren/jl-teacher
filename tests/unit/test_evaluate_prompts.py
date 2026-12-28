@@ -8,11 +8,9 @@ from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
 from scripts import evaluate_prompts
-from scripts.evaluate_prompts import FUNCTIONS, evaluate, main, with_options
-from scripts.evaluation_checks import FIXTURES, check_conversation, check_correction, check_focus, check_image
+from scripts.evaluate_prompts import FUNCTIONS, check_names, evaluate, main, with_options
+from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image
 from scripts.evaluation_samples import (
-    CORRECTIONS,
-    IMAGES,
     ConversationSample,
     CorrectionSample,
     FocusSample,
@@ -136,14 +134,23 @@ def test_focus():
         check_focus(FakeLLMClient(fail={"LearningFocus"}), SETTINGS, FocusSample("failed", mistakes, ("に",)))
 
 
-def test_samples_fit_the_checks():
-    for sample in CORRECTIONS:
-        assert all(mistake.phrase in sample.text for mistake in sample.mistakes)
-        assert all(phrase in sample.text for phrase in sample.unnatural)
-        assert not any(fix in sample.text for mistake in sample.mistakes for fix in mistake.fixes)
-    assert all((FIXTURES / sample.file).is_file() for sample in IMAGES)
-    names = [sample.name for function in FUNCTIONS.values() for sample in function.samples]
-    assert len(names) == len(set(names))
+@pytest.mark.parametrize(
+    "values",
+    [{"mistakes": (Mistake("猫", ("犬",)),)}, {"mistakes": (Mistake("昨日", ("犬",)),)}, {"unnatural": ("猫",)}],
+)
+def test_sample_that_does_not_fit_its_text_is_rejected(values):
+    with pytest.raises(ValueError, match="wrong"):
+        CorrectionSample("wrong", TEXT, **values)
+
+
+def test_sample_without_its_image_is_rejected():
+    with pytest.raises(FileNotFoundError):
+        ImageSample("missing", "missing.png")
+
+
+def test_repeated_names_are_rejected():
+    with pytest.raises(ValueError, match="past"):
+        check_names({name: FUNCTIONS["correction"]._replace(samples=(SAMPLE,)) for name in ("a", "b")})
 
 
 def test_evaluation_continues_after_a_failure_and_repeats():
@@ -175,11 +182,12 @@ def test_stops_when_the_quota_is_exhausted(env, capsys):
     assert "4 samples not evaluated" in output
 
 
-def test_sends_nothing_without_confirmation(env, capsys):
+def test_sends_nothing_without_confirmation(env, capsys, monkeypatch):
+    monkeypatch.setitem(FUNCTIONS, "correction", FUNCTIONS["correction"]._replace(samples=(SAMPLE, SAMPLE)))
     llm = FakeLLMClient()
-    assert main(["--repeat", "2"], llm) == 0
+    assert main(["--function", "correction", "--repeat", "3"], llm) == 0
     assert not llm.calls
-    assert "70 samples, 70 to 114 requests" in capsys.readouterr().out
+    assert "6 samples, 6 to 12 requests" in capsys.readouterr().out
 
 
 def test_exit_code_and_table(env, capsys, monkeypatch):

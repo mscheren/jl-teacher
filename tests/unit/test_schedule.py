@@ -10,6 +10,7 @@ from jl_teacher.settings_store import ReminderSettings
 
 BERLIN = ZoneInfo("Europe/Berlin")
 TOKYO = ZoneInfo("Asia/Tokyo")
+TIMES = {"summary_time": "06:00", "alert_times": ("08:00",)}
 
 
 def _at(text, zone=BERLIN):
@@ -17,7 +18,7 @@ def _at(text, zone=BERLIN):
 
 
 def _schedule(zone=BERLIN, has_alerts=True, **values):
-    return Schedule(ReminderSettings(**{"is_on": True, **values}), has_alerts, zone)
+    return Schedule(ReminderSettings(**{"is_on": True, **TIMES, **values}), has_alerts, zone)
 
 
 def _next(after, zone=BERLIN, **values):

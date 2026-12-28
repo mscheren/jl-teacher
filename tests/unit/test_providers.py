@@ -1,5 +1,4 @@
-import base64
-from typing import get_args
+from dataclasses import replace
 
 import httpx2
 import pytest
@@ -8,7 +7,7 @@ from jl_teacher.config import Settings
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.models import list_models
-from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
+from jl_teacher.llm.providers import MAX_IMAGE_BYTES, PROVIDERS, check_presets, provider_of
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.llm.transport import Endpoint
 
@@ -44,16 +43,25 @@ def test_address_and_key_of_a_request(provider, base_url, header):
     assert provider_of(base_url) == provider
 
 
-def test_all_providers_have_a_preset():
-    assert tuple(PROVIDERS) == get_args(ProviderId)
-    for name, provider in PROVIDERS.items():
-        url = provider.base_url
-        for placeholder in provider.placeholders:
-            assert f"{{{placeholder}}}" in url
-            url = url.replace(f"{{{placeholder}}}", "x")
-        assert "{" not in url
-        assert not url or provider_of(url) == name
-        assert len(base64.b64encode(bytes(provider.max_image_bytes))) < 19_000_000  # leaves 1 MB for the texts
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"placeholders": {}},
+        {"placeholders": {"region": "R", "other": "O"}},
+        {"base_url": "https://example.com"},
+        {"max_image_bytes": MAX_IMAGE_BYTES + 1},
+    ],
+)
+def test_inconsistent_preset_is_rejected(values):
+    with pytest.raises(ValueError, match="Amazon Bedrock"):
+        replace(PROVIDERS["bedrock"], **values)
+
+
+def test_incomplete_presets_are_rejected():
+    with pytest.raises(ValueError, match="ProviderId"):
+        check_presets({name: preset for name, preset in PROVIDERS.items() if name != "azure"})
+    with pytest.raises(ValueError, match="belongs to openai"):
+        check_presets({**PROVIDERS, "anthropic": replace(PROVIDERS["anthropic"], base_url="https://api.openai.com")})
 
 
 @pytest.mark.parametrize(
@@ -77,9 +85,9 @@ def test_key_is_optional_only_for_other_providers():
     assert llm_endpoint(Settings(llm_provider="openai")).headers is None
 
 
-def test_time_limit_of_a_provider():
-    assert llm_endpoint(Settings(llm_provider="bedrock")).time_limit == 150
-    assert llm_endpoint(Settings()).time_limit == 60
+def test_time_limit_of_a_provider(monkeypatch):
+    monkeypatch.setitem(PROVIDERS, "bedrock", replace(PROVIDERS["bedrock"], time_limit=7))
+    assert llm_endpoint(Settings(llm_provider="bedrock")).time_limit == 7
 
 
 def _models(response) -> list[str]:

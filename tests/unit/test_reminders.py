@@ -23,6 +23,7 @@ from jl_teacher.settings_store import ReminderSettings
 from tests.fakes import LEARNER_TEXT, PNG, UNAVAILABLE, FakeDictionary, FakeLLMClient
 
 BERLIN = ZoneInfo("Europe/Berlin")
+TIMES = {"summary_time": "06:00", "alert_times": ("08:00",)}
 
 
 def _at(text):
@@ -30,13 +31,13 @@ def _at(text):
 
 
 def _schedule(has_alerts=True, **values):
-    return Schedule(ReminderSettings(is_on=True, **values), has_alerts, BERLIN)
+    return Schedule(ReminderSettings(**{"is_on": True, **TIMES, **values}), has_alerts, BERLIN)
 
 
 @pytest.fixture
 def settings(settings):
     """Reminders with a summary at 06:00."""
-    return replace(settings, reminders=ReminderSettings(is_on=True))
+    return replace(settings, reminders=ReminderSettings(is_on=True, **TIMES))
 
 
 @pytest.fixture

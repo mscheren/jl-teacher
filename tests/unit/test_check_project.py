@@ -1,0 +1,75 @@
+"""Checks between files: scripts/check_project.py, check_android.py and dictionary_checks.py."""
+
+from typing import Protocol
+
+import pytest
+
+from jl_teacher.config import ConfigError
+from scripts import dictionary_checks
+from scripts.build_dictionary import Page, write
+from scripts.check_android import protocol_problems
+from scripts.check_project import env_example_problems, main, requirement_problems
+from scripts.dictionary_checks import data_problems
+
+
+def test_names_in_the_env_example():
+    problems = list(env_example_problems({"LLM_API_KEY": "", "UNKNOWN": "x"}))
+    assert ".env.example lacks DB_PATH" in problems
+    assert ".env.example contains the unknown name UNKNOWN" in problems
+    assert not [problem for problem in problems if "LLM_API_KEY" in problem or "GEMINI" in problem]
+    with pytest.raises(ConfigError, match="DB_PATH"):
+        list(env_example_problems({"DB_PATH": ""}))
+
+
+def test_versions_for_android():
+    lock = {
+        "package": [
+            {"name": "jl-teacher", "version": "1", "dependencies": [{"name": "flask"}, {"name": "pydantic"}]},
+            {"name": "flask", "version": "3.1"},
+            {"name": "pydantic", "version": "2.9"},
+        ]
+    }
+    assert not list(requirement_problems(lock, "# comment\nflask==3.1\npydantic==2.9 ; sys_platform != 'x'\n"))
+    assert list(requirement_problems(lock, "flask==3.0\nother==1\n")) == [
+        "android/requirements.txt has flask 3.0, uv.lock has 3.1",
+        "android/requirements.txt has other 1, uv.lock has None",
+        "android/requirements.txt lacks pydantic",
+    ]
+
+
+class _Example(Protocol):
+    def get(self, name: str) -> str: ...
+
+    def set(self, name: str, value: str) -> None: ...
+
+    def clear(self) -> None: ...
+
+
+def test_functions_of_a_kotlin_class():
+    code = "class A {\n    fun get(name: String): String\n    fun set(name: String) {\n"
+    assert list(protocol_problems("A.kt", code, _Example)) == [
+        "A.kt: set has another number of parameters than in Python",
+        "A.kt lacks the function clear",
+    ]
+
+
+def test_new_data_of_the_dictionary(tmp_path, monkeypatch):
+    path = tmp_path / "new.db"
+    write({"傘": Page({("雨を防ぐもの。", "", ""): None}, {}), "靴": Page({("shoes", "", ""): None}, {})}, path)
+    monkeypatch.setattr(dictionary_checks, "MIN_DEFINITIONS", 3)
+    monkeypatch.setattr(dictionary_checks, "EXPECTED", (("傘", "", "雨"), ("靴", "", "足"), ("猫", "", "")))
+    monkeypatch.setattr(dictionary_checks, "HOMOPHONES", (("傘", ""), ("犬", "")))
+    assert list(data_problems(path)) == [
+        "Only 2 definitions",
+        "Not Japanese: shoes",
+        "Other definition of 靴: shoes",
+        "Other definition of 猫: None",
+        "Definition of a homophone for 傘",
+    ]
+
+
+@pytest.mark.parametrize(("problems", "code"), [([], 0), (["A problem"], 1)])
+def test_exit_code(monkeypatch, capsys, problems, code):
+    monkeypatch.setattr("scripts.check_project.CHECKS", (lambda: iter(problems),))
+    assert main() == code
+    assert ("A problem" in capsys.readouterr().out) == bool(problems)

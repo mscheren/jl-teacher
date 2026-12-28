@@ -29,6 +29,11 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+      - id: project
+        name: checks between files
+        entry: uv run python -m scripts.check_project
+        language: system
+        pass_filenames: false
       - id: javascript
         name: biome and tsc
         entry: corepack pnpm check

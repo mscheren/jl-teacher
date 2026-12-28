@@ -10,6 +10,7 @@ import pytest
 
 from jl_teacher.audio import Recording
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.speech.services import SPEECH_SERVICES
 from jl_teacher.speech.transcription import (
     NOT_RECOGNIZED,
     GeminiTranscriber,
@@ -26,8 +27,9 @@ RECORDING = Recording(data=WEBM, mime="audio/webm")
 def transcribe(settings, monkeypatch):
     """Transcribe RECORDING with the given response of the API. Returns the text and the request."""
     monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    gemini = replace(settings, speech_base_url="https://gemini.example.com/v1/", model_transcription="gemini-model")
 
-    def run(response, used=settings):
+    def run(response, used=gemini):
         requests = []
 
         def handle(request):
@@ -48,10 +50,10 @@ def _interaction(*texts):
 def test_request_and_answer(transcribe):
     text, request = transcribe(_interaction("ラーメンを 1 つと", "ビールをください。"))
     assert text == "ラーメンを1つとビールをください。"
-    assert str(request.url) == "https://generativelanguage.googleapis.com/v1beta/interactions"
+    assert str(request.url) == "https://gemini.example.com/v1/interactions"
     assert request.headers["x-goog-api-key"] == "test-key"
     body = json.loads(request.content)
-    assert (body["model"], body["store"]) == ("gemini-transcribe-1", False)
+    assert (body["model"], body["store"]) == ("gemini-model", False)
     audio = {"type": "audio", "data": base64.b64encode(WEBM).decode(), "mime_type": "audio/webm"}
     assert body["input"] == [audio]
     assert body["generation_config"] == {"transcription_config": {"mode": {"type": "verbatim"}}}
@@ -72,7 +74,7 @@ def test_silence_is_an_empty_text(transcribe, response):
         (httpx2.Response(429, json={}), "quota"),
         (httpx2.Response(400, json={}), "failed"),
         (httpx2.Response(401, json={}), "API key is not valid"),
-        (httpx2.Response(404, json={}), 'model "gemini-transcribe-1" is not available'),
+        (httpx2.Response(404, json={}), 'model "gemini-model" is not available'),
     ],
 )
 def test_errors(transcribe, response, message):
@@ -86,19 +88,19 @@ def openai(settings):
         settings,
         speech_service="openai",
         speech_api_key="openai-key",
-        speech_base_url="https://api.openai.com/v1/",
-        model_transcription="gpt-transcribe",
+        speech_base_url=SPEECH_SERVICES["openai"].base_url,  # a known provider needs a key
+        model_transcription="openai-model",
     )
 
 
 def test_openai_request_and_answer(transcribe, openai):
     text, request = transcribe(httpx2.Response(200, json={"text": " いくらですか? ", "usage": {}}), openai)
     assert text == "いくらですか？"
-    assert str(request.url) == "https://api.openai.com/v1/audio/transcriptions"
+    assert str(request.url) == f"{openai.speech_base_url}audio/transcriptions"
     assert request.headers["Authorization"] == "Bearer openai-key"
     assert request.headers["Content-Type"].startswith("multipart/form-data; boundary=")
     body = request.content
-    assert b'name="model"\r\n\r\ngpt-transcribe\r\n' in body
+    assert b'name="model"\r\n\r\nopenai-model\r\n' in body
     assert b'name="file"; filename="recording.webm"\r\nContent-Type: audio/webm\r\n\r\n' + WEBM in body
 
 
@@ -112,7 +114,7 @@ def test_openai_silence_is_an_empty_text(transcribe, openai):
         (httpx2.Response(200, text="<html>"), NOT_RECOGNIZED),
         (httpx2.Response(200, json={"text": None}), NOT_RECOGNIZED),
         (httpx2.Response(401, json={}), "The OpenAI API key is not valid"),
-        (httpx2.Response(404, json={}), 'model "gpt-transcribe" is not available'),
+        (httpx2.Response(404, json={}), 'model "openai-model" is not available'),
     ],
 )
 def test_openai_errors(transcribe, openai, response, message):

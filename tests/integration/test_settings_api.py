@@ -9,10 +9,11 @@ import httpx2
 import pytest
 
 from jl_teacher import create_app
+from jl_teacher.config import DEFAULT_MODEL, Settings
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.settings_store import SettingsStore
+from jl_teacher.settings_store import FocusSettings, SettingsStore
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
 from jl_teacher.web.speech import SWITCHED_OFF
@@ -57,8 +58,8 @@ def test_nothing_stored(client):
     assert (state["problem"], state["provider"]) == (None, "gemini")
     assert (_gemini(state)["key_source"], _gemini(state)["llm"]) == ("env", NOTHING)
     assert _gemini(state)["fallback"]["chat"] == {
-        "model": {"value": "gemini-3.5-flash-lite", "source": "default"},
-        "effort": {"value": "low", "source": "default"},
+        "model": {"value": DEFAULT_MODEL, "source": "default"},
+        "effort": {"value": Settings.reasoning_effort_chat, "source": "default"},
     }
     assert "test-key" not in response.get_data(as_text=True)
 
@@ -89,7 +90,7 @@ def test_key_is_kept_until_it_is_removed(client, used):
     assert used().llm_api_key == KEY
     state = _gemini(_put(client, api_key="").get_json())
     assert (state["key_source"], state["llm"]) == ("env", NOTHING)
-    assert (used().llm_api_key, used().model_chat) == ("test-key", "gemini-3.5-flash-lite")
+    assert (used().llm_api_key, used().model_chat) == ("test-key", DEFAULT_MODEL)
 
 
 @pytest.mark.parametrize(
@@ -193,7 +194,11 @@ def test_voice_input_can_be_switched_off(client):
 
 def test_reminders(client, used):
     state = client.get("/api/settings").get_json()
-    assert (state["reminders"]["is_on"], state["focus"]["points"], state["has_alerts"]) == (False, 3, False)
+    assert (state["reminders"]["is_on"], state["focus"]["points"], state["has_alerts"]) == (
+        False,
+        FocusSettings().points,
+        False,
+    )
     reminders = {"is_on": True, "summary_time": "05:30", "alert_times": ["07:00", "19:00"], "weekdays": [0, 4, 0]}
     focus = {"days": "14", "kinds": ["correction"], "language": " German ", "goal": "JLPT N4"}
     state = _put(client, reminders=reminders, focus=focus).get_json()
@@ -201,7 +206,7 @@ def test_reminders(client, used):
     assert (used().reminders.alert_times, used().reminders.is_on) == (("07:00", "19:00"), True)
     assert (used().focus.days, used().focus.language, used().focus.kinds) == (14, "German", ("correction",))
     client.post("/api/settings/reset")
-    assert (used().reminders.is_on, used().focus.days) == (False, 7)
+    assert (used().reminders.is_on, used().focus.days) == (False, FocusSettings().days)
 
 
 def test_passed_times_do_not_count_after_a_change_of_the_schedule(client, conn):
@@ -245,10 +250,11 @@ def test_model_of_the_learning_focus(client, used):
         _put(client, llm=llm)
         return used().model_focus, used().reasoning_effort_focus
 
-    assert options() == ("gemini-3.5-flash-lite", "low")
-    assert options(model="all") == ("all", "low")
+    effort = Settings.reasoning_effort_chat
+    assert options() == (DEFAULT_MODEL, effort)
+    assert options(model="all") == ("all", effort)
     assert options(model="all", chat={"model": "chat", "effort": "high"}) == ("chat", "high")
-    assert options(chat={"effort": ""}) == ("gemini-3.5-flash-lite", None)
+    assert options(chat={"effort": ""}) == (DEFAULT_MODEL, None)
     assert options(chat={"model": "chat"}, focus={"model": "own", "effort": "medium"}) == ("own", "medium")
 
 

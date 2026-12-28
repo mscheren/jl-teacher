@@ -1,6 +1,9 @@
 """Samples for scripts/evaluate_prompts.py with the results that a good model should reach."""
 
 from dataclasses import dataclass
+from pathlib import Path
+
+FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,13 @@ class CorrectionSample:
     unnatural: tuple[str, ...] = ()
     is_japanese: bool = True
 
+    def __post_init__(self) -> None:
+        """Raise a ValueError if the text lacks a mistake or already contains its correction."""
+        phrases = (*self.unnatural, *(mistake.phrase for mistake in self.mistakes))
+        fixes = [fix for mistake in self.mistakes for fix in mistake.fixes]
+        if not all(phrase in self.text for phrase in phrases) or any(fix in self.text for fix in fixes):
+            raise ValueError(f"The sample {self.name} does not fit its text")
+
 
 @dataclass(frozen=True)
 class ImageSample:
@@ -40,6 +50,10 @@ class ImageSample:
     name: str
     file: str
     lines: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Raise a FileNotFoundError if the image is missing."""
+        (FIXTURES / self.file).stat()
 
 
 @dataclass(frozen=True)
@@ -54,6 +68,10 @@ class PhotoSample:
     file: str
     parts: tuple[str, ...]
     forbidden: str = ""
+
+    def __post_init__(self) -> None:
+        """Raise a FileNotFoundError if the photo is missing."""
+        (FIXTURES / self.file).stat()
 
 
 @dataclass(frozen=True)

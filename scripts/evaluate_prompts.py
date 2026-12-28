@@ -12,7 +12,7 @@ import dataclasses
 import logging
 import sys
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from typing import Any, NamedTuple, TypeVar
 
 from pydantic import BaseModel
@@ -79,6 +79,23 @@ FUNCTIONS = {
     "photo": Function(PHOTOS, check_photo, 1, "recognition"),
     "lookup": Function(LOOKUPS, check_lookup, 2, "chat"),
 }
+
+
+def check_names(functions: Mapping[str, Function]) -> None:
+    """Check that the rows of the result can be distinguished.
+
+    Args:
+        functions: The functions by name.
+
+    Raises:
+        ValueError: If two samples have the same name.
+    """
+    names = [sample.name for function in functions.values() for sample in function.samples]
+    if repeated := {name for name in names if names.count(name) > 1}:
+        raise ValueError(f"Names of several samples: {', '.join(sorted(repeated))}")
+
+
+check_names(FUNCTIONS)
 
 
 class Outcome(NamedTuple):

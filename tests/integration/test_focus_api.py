@@ -24,8 +24,8 @@ def answers(llm, corrected):
     llm.responses[type(learning_focus())] = lambda: learning_focus(corrected)
 
 
-def test_no_report_and_no_sessions(client, llm):
-    empty = {"reports": [], "report": None, "sources": [], "days": 7}
+def test_no_report_and_no_sessions(client, llm, settings):
+    empty = {"reports": [], "report": None, "sources": [], "days": settings.focus.days}
     assert client.get("/api/focus").get_json() == empty
     assert client.post("/api/focus").get_json() == {**empty, "status": "no_sessions"}
     assert not llm.calls
