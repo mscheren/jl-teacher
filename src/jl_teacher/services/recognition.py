@@ -42,6 +42,12 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
     dictionary entries are kept only for Kanji that occur in the text. A result with Kanji is titled with its
     transcribed text, so the session name is specific to the image; the model's description is only used
     for images without Kanji.
+
+    Args:
+        recognition: The answer of the model.
+
+    Returns:
+        The result for the page.
     """
     title = " ".join(recognition.title.split())
     lines: list[list[Word]] = [
@@ -70,10 +76,15 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
 
 
 def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: ImageData) -> RenderResult:
-    """Recognize the text of an image (temperature 0) and return the render result.
+    """Recognize the text of an image.
 
-    The transcription and the contextual readings come from the model; the per-Kanji hover data comes from the
-    dictionary where available (see services/kanji_info.py).
+    Args:
+        assistant: Sends the requests to the model.
+        dictionary: Replaces the readings and meanings of the model, if it has an entry.
+        image: The validated image.
+
+    Returns:
+        The result for the page.
 
     Raises:
         LLMError: If the request to the model fails.
@@ -91,6 +102,13 @@ def set_session_render(
 
     Every session recognizes its own image; results are never shared between sessions. Uploading the image that
     is already the render of the session keeps the stored render (same result, no new request). The caller commits.
+
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        dictionary: Provides readings and meanings.
+        session_id: The id of the session.
+        image: The validated image.
 
     Returns:
         True if the image was recognized, False if the existing render was kept.

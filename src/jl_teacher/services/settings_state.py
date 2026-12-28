@@ -145,6 +145,9 @@ def settings_state(
         stored: The ones from the UI.
         has_key: By the name of a key whether it is stored.
         problem: Why the stored settings cannot be used.
+
+    Returns:
+        The state, which contains no keys.
     """
     provider = stored.provider or settings.llm_provider
     return {

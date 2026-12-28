@@ -51,6 +51,12 @@ def take_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: int, t
 
     Text that is not Japanese is answered with NOT_UNDERSTOOD. The first situation becomes the name of the session.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        session_id: The id of the session.
+        text: What the learner said.
+
     Raises:
         LLMError: If the request to the model fails or gives no usable answer. Nothing is stored.
     """

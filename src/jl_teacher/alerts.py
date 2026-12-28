@@ -39,7 +39,14 @@ class AlertPlatform(Protocol):
         """
 
     def show(self, report_id: int, title: str, text: str, is_public: bool) -> None:
-        """Show a notification that opens the report. If it is not public, the lock screen shows no content."""
+        """Show a notification that opens a report.
+
+        Args:
+            report_id: The id of the report.
+            title: The first line.
+            text: The content.
+            is_public: False: the lock screen shows no content.
+        """
 
     def problems(self) -> Sequence[str]:
         """The members of PROBLEMS that apply."""
@@ -48,7 +55,11 @@ class AlertPlatform(Protocol):
         """Ask the user to allow notifications, if the platform still permits this question."""
 
     def open(self, problem: str) -> None:
-        """Open the page of the system settings where the user can solve a problem."""
+        """Open the page of the system settings where the user can solve a problem.
+
+        Args:
+            problem: One of PROBLEMS.
+        """
 
 
 class Alerts:
@@ -93,7 +104,11 @@ class Alerts:
             self._platform.show(report["id"], report["title"], report["notification"], is_public)
 
     def problems(self) -> list[Problem]:
-        """What prevents the alerts that are switched on."""
+        """What prevents the alerts that are switched on.
+
+        Returns:
+            The problems in a fixed order, empty if the reminders are off.
+        """
         reminders = self._runtime.current().settings.reminders
         if not reminders.is_on:
             return []
@@ -108,5 +123,9 @@ class Alerts:
             logger.exception("The question about notifications failed: %s", exc)
 
     def open(self, problem: Problem) -> None:
-        """Open the system settings for a problem."""
+        """Open the system settings for a problem.
+
+        Args:
+            problem: The problem to solve.
+        """
         self._platform.open(problem)

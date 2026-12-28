@@ -23,7 +23,14 @@ class Fit(IntEnum):
 
 
 def comparable(text: str) -> str:
-    """Text without whitespace and width differences (！ and !), which do not count as changes."""
+    """Remove differences that do not count as changes.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The text without whitespace and width differences (！ and !).
+    """
     return "".join(unicodedata.normalize("NFKC", text).split())
 
 
@@ -41,7 +48,7 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
     failed: set[tuple[int, int, int]] = set()  # dead ends, so that repeated words do not multiply the search
     attempts = 0
 
-    def search(number: int, position: int, reached: int) -> list[Place] | None:
+    def _search(number: int, position: int, reached: int) -> list[Place] | None:
         nonlocal attempts
         if number == len(edits):
             return [] if target[reached:] == comparable(text[position:]) else None
@@ -55,16 +62,16 @@ def _reach(text: str, edits: list[Edit], target: str, may_skip: bool) -> list[Pl
             if not target.startswith(unchanged, reached):
                 break
             if target.startswith(replacement, reached + len(unchanged)):
-                rest = search(number + 1, index + len(edit.original), reached + len(unchanged) + len(replacement))
+                rest = _search(number + 1, index + len(edit.original), reached + len(unchanged) + len(replacement))
                 if rest is not None:
                     return [(index, edit), *rest]
             index = text.find(edit.original, index + 1)
-        rest = search(number + 1, position, reached) if may_skip and attempts < MAX_ATTEMPTS else None
+        rest = _search(number + 1, position, reached) if may_skip and attempts < MAX_ATTEMPTS else None
         if rest is None:
             failed.add((number, position, reached))
         return rest
 
-    return search(0, 0, 0)
+    return _search(0, 0, 0)
 
 
 def _is_superfluous(text: str, original: str, corrected: str) -> bool:
@@ -125,6 +132,11 @@ def _segments(text: str, places: list[Place]) -> list[Segment]:
 
 def build_segments(text: str, edits: list[Edit], corrected_text: str) -> tuple[list[Segment], Fit]:
     """Split the learner's text at the edits.
+
+    Args:
+        text: The text of the learner.
+        edits: The changes in the order of the text.
+        corrected_text: The text of the model after all changes.
 
     Returns:
         Segments in the order of the text, and how well they agree with `corrected_text`.

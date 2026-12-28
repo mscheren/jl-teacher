@@ -17,7 +17,14 @@ MAX_TURN_LENGTH = 1000
 
 @bp.post("/turns")
 def post_turn(session_id: int) -> Response | tuple[Response, int]:
-    """Say something and get the partner's answer. Body: `{"text": str}`. Nothing is stored if the model fails (502)."""
+    """Say something and get the partner's answer. Body: `{"text": str}`.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. If the model fails, status 502 and nothing is stored.
+    """
     require_session(session_id, Kind.CONVERSATION)
     raw = json_body().get("text")
     text = raw.strip() if isinstance(raw, str) else ""

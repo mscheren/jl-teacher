@@ -17,7 +17,12 @@ INTERVAL_SECONDS = 60.0
 
 
 def check(runtime: RuntimeHolder, prepare: Callable[[], object] = lambda: None) -> None:
-    """Create the learning focus if it is due. `prepare` is called before."""
+    """Create the learning focus if it is due.
+
+    Args:
+        runtime: Provides the settings and clients.
+        prepare: Called before a learning focus is created.
+    """
     current = runtime.current()
     settings = current.settings
     if not settings.reminders.is_on:
@@ -39,7 +44,15 @@ def _run(runtime: RuntimeHolder, prepare: Callable[[], object], stop: threading.
 
 
 def start_reminders(runtime: RuntimeHolder, prepare: Callable[[], object] = lambda: None) -> threading.Event:
-    """Check now and then every minute, see `check`. Returns an event that ends the thread, as the process does."""
+    """Check now and then every minute, see `check`.
+
+    Args:
+        runtime: Provides the settings and clients.
+        prepare: As for `check`.
+
+    Returns:
+        An event. Setting it ends the thread, which also ends with the process.
+    """
     stop = threading.Event()
     threading.Thread(target=_run, args=(runtime, prepare, stop), name="reminders", daemon=True).start()
     return stop

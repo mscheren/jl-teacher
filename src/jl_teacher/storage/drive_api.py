@@ -64,9 +64,19 @@ class DriveApi:
     def send(self, method: str, url: str, headers: dict[str, str] | None = None, **values: Any) -> httpx2.Response:
         """Send a request once, a second time with a new access token if the first one is rejected.
 
+        Args:
+            method: HTTP method.
+            url: Address.
+            headers: Additional headers.
+            **values: Other parameters of `httpx2.Client.request`.
+
+        Returns:
+            The response, also one with an error status other than 401.
+
         Raises:
             httpx2.HTTPError: If Google is not reachable.
             LoginError: If the user has to sign in again.
+            StorageError: If there is no access token for another reason.
         """
         for _ in range(2):
             login = {"Authorization": f"Bearer {self._tokens.current()}"}
@@ -88,7 +98,10 @@ class DriveApi:
             method: HTTP method.
             url: Address.
             expected: Status codes that are no errors, in addition to the successful ones.
-            values: Other parameters of `httpx2.Client.request`.
+            **values: Other parameters of `httpx2.Client.request`.
+
+        Returns:
+            The successful or expected response.
 
         Raises:
             LoginError: If the user has to sign in again.
@@ -111,7 +124,15 @@ class DriveApi:
         return StorageError(Text("drive.error", status=response.status_code))
 
     def account(self) -> tuple[str, str]:
-        """Id and email address of the account. Raises like `request`."""
+        """The account of the user.
+
+        Returns:
+            Its id and email address.
+
+        Raises:
+            LoginError: If the user has to sign in again.
+            StorageError: If the request fails.
+        """
         response = self.request("GET", f"{API_URL}/about", params={"fields": "user(permissionId,emailAddress)"})
         try:
             user = _About.model_validate_json(response.content).user

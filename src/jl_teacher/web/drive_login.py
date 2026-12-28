@@ -41,7 +41,8 @@ class _DriveClient(BaseModel):
 def start_login() -> Response:
     """Start the login at Google. Body: _DriveClient, or empty for the client that is connected.
 
-    Returns the address as `{"url"}`, or null if it was opened outside of the app.
+    Returns:
+        `{"url": str | null}`, null if the address was opened outside of the app.
     """
     connection = settings().storage
     if request.get_data() or not isinstance(connection, DriveConnection):
@@ -63,7 +64,11 @@ def start_login() -> Response:
 
 @bp.delete("/login")
 def cancel_login() -> Response:
-    """Drop the login. Returns the new state."""
+    """Drop the login.
+
+    Returns:
+        The new state, see `storage.get_state`.
+    """
     drive_logins().forget()
     return get_state()
 
@@ -91,6 +96,9 @@ def finish_login() -> BaseResponse | tuple[str, int]:
     """The browser comes back from Google. On Android this is another browser without the access token.
 
     Therefore this function does nothing without the state of a login that was started in the app.
+
+    Returns:
+        A redirect to the app, or a page with a message: in another browser, or with status 400 for an invalid login.
     """
     try:
         page = _finish(request.args.get("state", ""), request.args.get("code"))
@@ -103,7 +111,11 @@ def finish_login() -> BaseResponse | tuple[str, int]:
 
 @bp.post("/login/answer")
 def enter_answer() -> Response:
-    """Finish the login with the address that the browser could not open. Body: `{"address"}`. Returns the state."""
+    """Finish the login with the address that the browser could not open. Body: `{"address": str}`.
+
+    Returns:
+        The new state, see `storage.get_state`.
+    """
     address = str(json_body().get("address", "")).strip()
     values = parse_qs(address.partition("?")[2].partition("#")[0])
     try:

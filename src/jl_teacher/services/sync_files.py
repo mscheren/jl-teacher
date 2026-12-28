@@ -63,7 +63,14 @@ class SyncFiles:
         self._group(kind)[uid].discard(key)
 
     def read_version(self, uid: str, version: str) -> StoredDocument | None:
-        """A version of a session, None if it is missing.
+        """Read a version of a session.
+
+        Args:
+            uid: The uid of the session.
+            version: The id of the version.
+
+        Returns:
+            The document, None if the file is missing, too large or not readable.
 
         Raises:
             NewerFormatError: If this app is too old for it.
@@ -76,16 +83,35 @@ class SyncFiles:
         return document
 
     def write_version(self, uid: str, version: str, document: StoredDocument) -> None:
-        """Store a version of a session. Its images have to be there already."""
+        """Store a version of a session. Its images have to be there already.
+
+        Args:
+            uid: The uid of the session.
+            version: The id of the version.
+            document: The content.
+        """
         if version not in self.versions[uid]:
             self._write("session", uid, version, document.to_bytes())
 
     def delete_version(self, uid: str, version: str) -> None:
-        """Delete a version that was replaced or deleted."""
+        """Delete a version that was replaced or deleted.
+
+        Args:
+            uid: The uid of the session.
+            version: The id of the version.
+        """
         self._delete("session", uid, version)
 
     def read_image(self, uid: str, sha256: str) -> ImageData | None:
-        """An image, None if it is missing or damaged."""
+        """Read an image.
+
+        Args:
+            uid: The uid of the session.
+            sha256: The hash of the image.
+
+        Returns:
+            The image, None if it is missing or damaged.
+        """
         data = self._storage.read(_name("image", uid, sha256), MAX_IMAGE_BYTES)
         if data is None:
             return None
@@ -99,15 +125,31 @@ class SyncFiles:
         return image
 
     def write_image(self, uid: str, sha256: str, data: bytes) -> None:
-        """Store an image."""
+        """Store an image.
+
+        Args:
+            uid: The uid of the session.
+            sha256: The hash of the image.
+            data: The content.
+        """
         self._write("image", uid, sha256, data)
 
     def mark_deleted(self, uid: str, version: str, history: Collection[str]) -> None:
-        """Announce to the other devices that the user deleted this version."""
+        """Announce to the other devices that the user deleted this version.
+
+        Args:
+            uid: The uid of the session.
+            version: The id of the version.
+            history: The ids of the earlier versions.
+        """
         self._write("deleted", uid, version, json.dumps(sorted(history)).encode())
 
     def delete_images(self, uid: str) -> None:
-        """Delete all images of a session."""
+        """Delete all images of a session.
+
+        Args:
+            uid: The uid of the session.
+        """
         for sha256 in sorted(self.images[uid]):
             self._delete("image", uid, sha256)
 
@@ -119,7 +161,14 @@ class SyncFiles:
                     self._delete(kind, uid, key)
 
     def deleted_versions(self, uid: str) -> set[str]:
-        """All versions that a marker applies to, including the older ones that a device can still have."""
+        """All versions that a marker applies to, including the older ones that a device can still have.
+
+        Args:
+            uid: The uid of the session.
+
+        Returns:
+            The ids of the versions.
+        """
         deleted = set(self.markers[uid])
         for version in sorted(self.markers[uid]):
             data = self._storage.read(_name("deleted", uid, version), MAX_DOCUMENT_BYTES)

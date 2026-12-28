@@ -22,7 +22,11 @@ def _kind(value: Any) -> Kind | None:
 
 @bp.get("")
 def list_sessions() -> Response | tuple[Response, int]:
-    """Sessions of one function for the sidebar. Query parameter: `kind`."""
+    """Sessions of one function for the sidebar. Query parameter: `kind`.
+
+    Returns:
+        `{"sessions": [Session]}`, the most recently changed one first, or status 400 for an unknown function.
+    """
     kind = _kind(request.args.get("kind"))
     if kind is None:
         return json_error(400, UNKNOWN_KIND)
@@ -31,7 +35,11 @@ def list_sessions() -> Response | tuple[Response, int]:
 
 @bp.post("")
 def create_session() -> tuple[Response, int]:
-    """Create a session without a name, which is inferred from its first content. Body: `{"kind": str}`."""
+    """Create a session without a name, which is inferred from its first content. Body: `{"kind": str}`.
+
+    Returns:
+        The session as SessionPayload with status 201, or status 400 for an unknown function.
+    """
     kind = _kind(json_body().get("kind"))
     if kind is None:
         return json_error(400, UNKNOWN_KIND)
@@ -43,13 +51,27 @@ def create_session() -> tuple[Response, int]:
 
 @bp.get("/<int:session_id>")
 def get_session(session_id: int) -> Response:
-    """Session with its content and messages."""
+    """Session with its content and messages.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload.
+    """
     return jsonify(session_payload(session_id))
 
 
 @bp.patch("/<int:session_id>")
 def rename_session(session_id: int) -> Response | tuple[Response, int]:
-    """Rename a session. Body: `{"name": str}`."""
+    """Rename a session. Body: `{"name": str}`.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        `{"session": Session}`, or status 400 for an invalid name.
+    """
     require_session(session_id)
     name = json_body().get("name")
     if not isinstance(name, str) or not " ".join(name.split()):
@@ -65,7 +87,14 @@ def rename_session(session_id: int) -> Response | tuple[Response, int]:
 
 @bp.delete("/<int:session_id>")
 def delete_session(session_id: int) -> tuple[str, int]:
-    """Delete a session with all its data."""
+    """Delete a session with all its data.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        Status 204.
+    """
     require_session(session_id)
     conn = db()
     session_repo.delete_session(conn, session_id)

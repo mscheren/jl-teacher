@@ -46,7 +46,11 @@ def _require_impression(session_id: int) -> Impression:
 
 @bp.get("/impressions")
 def get_impressions() -> Response:
-    """`{"impressions": [SessionPayload]}`, newest first."""
+    """All impressions.
+
+    Returns:
+        `{"impressions": [SessionPayload]}`, newest first.
+    """
     conn = db()
     conn.execute("BEGIN")  # so that no impression is deleted in the meantime
     try:
@@ -60,6 +64,9 @@ def post_impression() -> tuple[Response, int]:
     """Add an impression as a new session.
 
     Form fields: either `image` or `text` with `source` ("text" or "voice"), and optionally `note`.
+
+    Returns:
+        The session as SessionPayload with status 201.
     """
     note = _read(request.form.get("note", ""), MAX_NOTE_LENGTH, LONG_NOTE)
     text = _read(request.form.get("text", ""), MAX_TEXT_LENGTH, LONG_TEXT)
@@ -84,7 +91,14 @@ def post_impression() -> tuple[Response, int]:
 
 @bp.patch("/sessions/<int:session_id>/impression")
 def patch_impression(session_id: int) -> Response | tuple[Response, int]:
-    """Change an impression. Body: `{"text": str, "note": str}`, a missing field stays as it is."""
+    """Change an impression. Body: `{"text": str, "note": str}`, a missing field stays as it is.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload.
+    """
     body = json_body()
     text = _read(body["text"], MAX_TEXT_LENGTH, LONG_TEXT) if "text" in body else None
     note = _read(body["note"], MAX_NOTE_LENGTH, LONG_NOTE) if "note" in body else None
@@ -98,7 +112,14 @@ def patch_impression(session_id: int) -> Response | tuple[Response, int]:
 
 @bp.post("/sessions/<int:session_id>/impression/again")
 def post_again(session_id: int) -> Response:
-    """Let the learning focus use an impression again."""
+    """Let the learning focus use an impression again.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload.
+    """
     with transaction(db()):
         practise_again(db(), session_id, _require_impression(session_id))
     return jsonify(session_payload(session_id))
@@ -106,9 +127,14 @@ def post_again(session_id: int) -> Response:
 
 @bp.post("/sessions/<int:session_id>/impression/reading")
 def post_reading(session_id: int) -> Response | tuple[Response, int]:
-    """Read the photo of an impression. A photo that was read already stays as it is. If it fails, it stays unread.
+    """Read the photo of an impression. A photo that was read already stays as it is.
 
-    Status 422 means that only this photo is concerned, 502 that the provider has a problem.
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. If it fails, the photo stays unread: status 422 if only this photo is concerned,
+        502 if the provider has a problem.
     """
     _require_impression(session_id)
     with READING_LOCK:

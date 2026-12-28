@@ -39,7 +39,14 @@ MESSAGES = {
 
 
 def password_name(connection: WebDavConnection) -> str:
-    """Name of the password in the secret store. It contains the host, so it is never sent to another server."""
+    """Name of the password in the secret store. It contains the host, so it is never sent to another server.
+
+    Args:
+        connection: The server and the folder.
+
+    Returns:
+        The name for the secret store.
+    """
     return f"webdav_password@{host(connection.url)}"
 
 
@@ -114,7 +121,7 @@ class WebDavStorage:
         url = f"{self._connection.url}{quote(name)}"
         auth = httpx2.BasicAuth(self._connection.user, self._password())
 
-        def send() -> httpx2.Response:
+        def _send() -> httpx2.Response:
             with self._client.stream(method, url, auth=auth, **values) as response:
                 data = bytearray()
                 for part in response.iter_bytes():
@@ -123,7 +130,7 @@ class WebDavStorage:
                         return httpx2.Response(413)
             return httpx2.Response(response.status_code, content=bytes(data))
 
-        response = send_repeatedly(send, _is_temporary, NOT_REACHABLE)
+        response = send_repeatedly(_send, _is_temporary, NOT_REACHABLE)
         status = response.status_code
         if response.is_success or status in expected:
             return response
@@ -139,7 +146,15 @@ class WebDavStorage:
         self.list()
 
     def list(self) -> set[str]:
-        """See CloudStorage. A missing folder is empty, `write` creates it."""
+        """List the files, see `CloudStorage.list`. A missing folder is empty, `write` creates it.
+
+        Returns:
+            The names.
+
+        Raises:
+            LoginError: If the server rejects the login.
+            StorageError: If the request fails or the address is not a folder.
+        """
         headers = {"Depth": "1", "Content-Type": "application/xml; charset=utf-8"}
         response = self._request("PROPFIND", "", (404, 413), MAX_LISTING_BYTES, headers=headers, content=PROPERTIES)
         if response.status_code == 404:
@@ -149,12 +164,33 @@ class WebDavStorage:
         return _names(response.content)
 
     def read(self, name: str, max_bytes: int) -> bytes | None:
-        """See CloudStorage."""
+        """Read a file, see `CloudStorage.read`.
+
+        Args:
+            name: The name of the file.
+            max_bytes: The largest accepted size.
+
+        Returns:
+            The content, None if the file is missing or too large.
+
+        Raises:
+            LoginError: If the server rejects the login.
+            StorageError: If the request fails.
+        """
         response = self._request("GET", name, (404, 413), max_bytes)
         return response.content if response.is_success else None
 
     def write(self, name: str, data: bytes) -> None:
-        """See CloudStorage."""
+        """Create a file, see `CloudStorage.write`.
+
+        Args:
+            name: The name of the file.
+            data: The content.
+
+        Raises:
+            LoginError: If the server rejects the login.
+            StorageError: If the request fails.
+        """
         headers = {"Content-Type": "application/octet-stream"}
         response = self._request("PUT", name, (404, 409), headers=headers, content=data)
         if not response.is_success:
@@ -162,5 +198,13 @@ class WebDavStorage:
             self._request("PUT", name, headers=headers, content=data)
 
     def delete(self, name: str) -> None:
-        """See CloudStorage."""
+        """Delete a file, see `CloudStorage.delete`.
+
+        Args:
+            name: The name of the file.
+
+        Raises:
+            LoginError: If the server rejects the login.
+            StorageError: If the request fails.
+        """
         self._request("DELETE", name, (404,))

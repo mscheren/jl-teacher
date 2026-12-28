@@ -38,7 +38,15 @@ class SpeechSynthesizer(Protocol):
     """What the app needs from a text to speech service."""
 
     def synthesize(self, text: str, voice: str) -> bytes:
-        """Return `text` spoken by the voice with this id, as audio of type AUDIO_MIME."""
+        """Speak a text.
+
+        Args:
+            text: The text.
+            voice: The id of the voice.
+
+        Returns:
+            Audio of the type AUDIO_MIME.
+        """
 
 
 async def _collect(text: str, voice: str) -> bytes:
@@ -50,7 +58,18 @@ class EdgeSynthesizer:
     """Edge TTS. Needs no key, but is not an official API and can change or fail at any time."""
 
     def synthesize(self, text: str, voice: str) -> bytes:
-        """Spoken text as MP3. Raises SpeechError if the service fails or does not answer in time."""
+        """Speak a text.
+
+        Args:
+            text: The text.
+            voice: The id of the voice.
+
+        Returns:
+            The audio as MP3.
+
+        Raises:
+            SpeechError: If the service fails or does not answer in time.
+        """
         try:
             return asyncio.run(asyncio.wait_for(_collect(text, voice), TIMEOUT_SECONDS))
         except (EdgeTTSException, aiohttp.ClientError, OSError) as exc:  # OSError includes TimeoutError

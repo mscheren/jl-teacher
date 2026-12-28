@@ -45,13 +45,16 @@ class DriveLogins:
         self._error: UserText | None = None
 
     def begin(self, client_id: str, client_secret: str, redirect_uri: str, page: str) -> str:
-        """Start a login, instead of an earlier one. Returns the address for the browser.
+        """Start a login, instead of an earlier one.
 
         Args:
             client_id: Of the OAuth client.
             client_secret: Of the OAuth client.
             redirect_uri: To which Google sends the answer.
             page: To which the user returns at the end.
+
+        Returns:
+            The address for the browser.
 
         Raises:
             StorageError: If the browser cannot be opened.
@@ -69,14 +72,17 @@ class DriveLogins:
         return attempt.url
 
     def finish(self, state: str, code: str | None) -> str:
-        """Take over the answer of Google. If the login fails, `error` contains the reason. Returns the page.
+        """Take over the answer of Google. If the login fails, `error` contains the reason.
 
         Args:
             state: From the answer. It is only valid once.
             code: From the answer, None if the user did not agree.
 
+        Returns:
+            The page to which the user returns.
+
         Raises:
-            UnknownLogin: If the state does not belong to the current login.
+            UnknownLogin: If the state does not belong to the current login, or if the login took too long.
         """
         with self._lock:
             if self._attempt is None or not hmac.compare_digest(self._attempt[0].state.encode(), state.encode()):
@@ -136,7 +142,11 @@ class DriveLogins:
             return self._error
 
     def forget(self, error: UserText | None = None) -> None:
-        """Drop the login, for example because it is connected. `error` is shown to the user."""
+        """Drop the login, for example because the storage is connected.
+
+        Args:
+            error: The reason, shown to the user.
+        """
         with self._lock:
             self._attempt = self._done = None
             self._error = error

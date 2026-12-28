@@ -84,7 +84,11 @@ class SettingsService:
         self._secrets = secrets
 
     def effective(self) -> Settings:
-        """The settings that apply. Without the values from the UI if these cannot be read."""
+        """The settings that apply.
+
+        Returns:
+            The settings, without the values from the UI if these cannot be read.
+        """
         try:
             return merge_stored(self._base, self._store.load(), self._secrets)
         except StoreError as exc:
@@ -93,6 +97,13 @@ class SettingsService:
 
     def draft(self, update: SettingsUpdate, needs_model: bool = True) -> Settings:
         """The settings that would apply after an update.
+
+        Args:
+            update: The values from the UI.
+            needs_model: False: a missing model is no error.
+
+        Returns:
+            The settings. Nothing is stored.
 
         Raises:
             IncompleteSettings: If a value without a default is missing.
@@ -127,7 +138,11 @@ class SettingsService:
         )
 
     def state(self) -> SettingsState:
-        """The stored values and the ones that apply without them."""
+        """The settings for the UI.
+
+        Returns:
+            The stored values and the ones that apply without them.
+        """
         try:
             stored = self._store.load()
             has_key = {name: bool(self._secrets.get(name)) for name in key_names(self._base, stored)}
@@ -137,6 +152,9 @@ class SettingsService:
 
     def update(self, update: SettingsUpdate) -> None:
         """Store all values or none. The key of an address that is not used anymore is removed.
+
+        Args:
+            update: The values from the UI.
 
         Raises:
             IncompleteSettings: See `draft()`.
@@ -151,6 +169,10 @@ class SettingsService:
     def set_storage(self, connection: Connection | None, secrets: dict[str, str] | None = None) -> None:
         """Store the connection to a cloud storage and its secrets by name. The previous ones are removed.
 
+        Args:
+            connection: The storage, None to disconnect.
+            secrets: The new secrets by name.
+
         Raises:
             StoreError: If the stored values cannot be read or written.
         """
@@ -159,11 +181,25 @@ class SettingsService:
         self._save(new, dict.fromkeys(secret_names(stored.storage), "") | (secrets or {}))
 
     def secret(self, name: str) -> str | None:
-        """A stored secret. Raises StoreError if it cannot be read."""
+        """A stored secret.
+
+        Args:
+            name: The name of the secret.
+
+        Returns:
+            The value, None if it is not set.
+
+        Raises:
+            StoreError: If the secrets cannot be read.
+        """
         return self._secrets.get(name)
 
     def reset(self) -> None:
-        """Remove all values and keys, also the connection to a cloud storage. Raises StoreError if this fails."""
+        """Remove all values and keys, also the connection to a cloud storage.
+
+        Raises:
+            StoreError: If this fails.
+        """
         stored = self._store.load()
         names = key_names(self._base, stored) | secret_names(stored.storage)
         self._save(StoredSettings(), dict.fromkeys(names, ""))

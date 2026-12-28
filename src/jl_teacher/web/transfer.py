@@ -19,7 +19,14 @@ MAX_IMPORT_BYTES = 2 * 1024**3
 
 @bp.get("/export")
 def export_file() -> Response:
-    """All sessions as a file. The Android app downloads it itself (SessionExport.kt)."""
+    """All sessions as a file. The Android app downloads it itself (SessionExport.kt).
+
+    Returns:
+        The database file as a download.
+
+    Raises:
+        BaseException: Whatever fails. The temporary files are removed before.
+    """
     folder = mkdtemp(prefix="jl-teacher-")
     clean_up = partial(shutil.rmtree, folder, ignore_errors=True)
     try:
@@ -38,7 +45,11 @@ def export_file() -> Response:
 
 @bp.post("/import")
 def import_file() -> Response | tuple[Response, int]:
-    """Add the sessions of an export. Body: the file."""
+    """Add the sessions of an export. Body: the file.
+
+    Returns:
+        `{"added": int, "skipped": int}`, or status 400 if the file is not usable.
+    """
     request.max_content_length = MAX_IMPORT_BYTES
     with TemporaryDirectory(prefix="jl-teacher-", ignore_cleanup_errors=True) as folder:
         path = Path(folder) / "import.db"

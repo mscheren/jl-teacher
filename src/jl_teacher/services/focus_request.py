@@ -54,7 +54,15 @@ class FocusRequest(NamedTuple):
 
 
 def cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
-    """The text in one line, with an ellipsis if it is too long."""
+    """Shorten a text to one line.
+
+    Args:
+        text: The text.
+        length: The maximum number of characters.
+
+    Returns:
+        The text, with an ellipsis if it was too long.
+    """
     text = " ".join(text.split())
     return text if len(text) <= length else text[: length - 1].rstrip() + "…"
 

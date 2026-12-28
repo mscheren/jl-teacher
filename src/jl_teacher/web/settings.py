@@ -55,13 +55,21 @@ def _store_error(exc: StoreError) -> tuple[Response, int]:
 
 @bp.get("")
 def get_settings() -> Response:
-    """The stored values and the ones from .env as SettingsState. The key itself is never sent."""
+    """The stored values and the ones from .env.
+
+    Returns:
+        A SettingsState, which never contains a key.
+    """
     return jsonify(settings_service().state())
 
 
 @bp.put("")
 def put_settings() -> Response:
-    """Store the values, all or none, and use the provider. Body: SettingsUpdate. Returns the new state."""
+    """Store the values, all or none, and use the provider. Body: SettingsUpdate.
+
+    Returns:
+        The new state as SettingsState.
+    """
     update = _update()
     settings_service().update(update)
     old = settings().reminders
@@ -77,7 +85,11 @@ def put_settings() -> Response:
 
 @bp.post("/reset")
 def reset() -> Response:
-    """Remove all values and keys. Returns the new state."""
+    """Remove all values and keys.
+
+    Returns:
+        The new state as SettingsState.
+    """
     settings_service().reset()
     apply_settings()
     return get_settings()
@@ -85,7 +97,11 @@ def reset() -> Response:
 
 @bp.post("/discard")
 def discard() -> Response:
-    """Give up stored settings that cannot be read. Their files are kept as copies. Returns the new state."""
+    """Give up stored settings that cannot be read. Their files are kept as copies.
+
+    Returns:
+        The new state as SettingsState.
+    """
     settings_service().discard()
     apply_settings()
     return get_settings()
@@ -93,7 +109,11 @@ def discard() -> Response:
 
 @bp.post("/models")
 def get_models() -> Response | tuple[Response, int]:
-    """`{"models": [str]}`, the models that a provider offers. Nothing is stored. Body: SettingsUpdate."""
+    """The models that a provider offers. Nothing is stored. Body: SettingsUpdate.
+
+    Returns:
+        `{"models": [str]}`, or status 502 if the request to the provider fails.
+    """
     draft = settings_service().draft(_update(), needs_model=False)
     try:
         return jsonify({"models": list_models(llm_endpoint(draft))})
@@ -103,7 +123,11 @@ def get_models() -> Response | tuple[Response, int]:
 
 @bp.post("/test")
 def test_connection() -> Response:
-    """`{"checks": [Check]}`, one per function. Nothing is stored. Body: SettingsUpdate."""
+    """Test the values. Nothing is stored. Body: SettingsUpdate.
+
+    Returns:
+        `{"checks": [Check]}`, see `ConnectionTest.run`.
+    """
     draft = settings_service().draft(_update())
     memory = capability_memory()
     client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(draft), memory=memory))

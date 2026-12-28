@@ -57,13 +57,24 @@ class _Changes:
         self._revisions: dict[int, int] = {}  # by local id of the session
 
     def add(self, session_ids: set[int]) -> None:
-        """Note the sessions of one synchronization."""
+        """Note the sessions of one synchronization.
+
+        Args:
+            session_ids: The local ids.
+        """
         if session_ids:
             self.revision += 1
             self._revisions.update(dict.fromkeys(session_ids, self.revision))
 
     def since(self, revision: int) -> list[int]:
-        """The sessions that were changed after a revision."""
+        """The sessions that were changed after a revision.
+
+        Args:
+            revision: The last known revision.
+
+        Returns:
+            The local ids in ascending order.
+        """
         return sorted(session_id for session_id, last in self._revisions.items() if last > revision)
 
 
@@ -104,7 +115,12 @@ class Synchronizer:
         return self._storage[1]
 
     def request(self, delay: float = 0, deletions: Deletions = Deletions.ASK) -> None:
-        """Synchronize in the background after a delay in seconds. A later request replaces one that still waits."""
+        """Synchronize in the background. A later request replaces one that still waits.
+
+        Args:
+            delay: The wait in seconds.
+            deletions: What to do if many sessions would be deleted.
+        """
         if self._connection() is None:
             return
         with self._condition:
@@ -119,7 +135,14 @@ class Synchronizer:
             self._condition.notify_all()
 
     def run_and_wait(self, timeout: float = WAIT_SECONDS) -> bool:
-        """Synchronize now. Returns False if it is not finished after `timeout` seconds or failed."""
+        """Synchronize now.
+
+        Args:
+            timeout: The longest wait in seconds.
+
+        Returns:
+            False if it is not finished in time, if it failed or if there is no storage.
+        """
         if self._connection() is None:
             return False
         with self._condition:
@@ -186,6 +209,13 @@ class Synchronizer:
     def preview(conn: sqlite3.Connection, storage: CloudStorage) -> Preview:
         """Check the access to a storage that is not connected yet, and count the sessions.
 
+        Args:
+            conn: The database connection.
+            storage: The storage.
+
+        Returns:
+            The number of sessions here, in the storage and in both.
+
         Raises:
             StorageError: If the storage cannot be used.
         """
@@ -225,7 +255,11 @@ class Synchronizer:
             disconnect()
 
     def status(self) -> SyncStatus:
-        """The present state."""
+        """The present state.
+
+        Returns:
+            The state for the page.
+        """
         settings = self._runtime.current().settings
         last = None
         if settings.storage:
@@ -245,6 +279,13 @@ class Synchronizer:
             }
 
     def changed_since(self, revision: int) -> list[int]:
-        """The local ids of the sessions that were changed by a synchronization after a revision."""
+        """The sessions that a synchronization changed.
+
+        Args:
+            revision: The last known revision.
+
+        Returns:
+            The local ids in ascending order.
+        """
         with self._condition:
             return self._changes.since(revision)

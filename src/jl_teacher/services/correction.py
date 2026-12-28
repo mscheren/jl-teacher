@@ -86,6 +86,12 @@ def correct_text(assistant: Assistant, text: str) -> CorrectionResult:
 def set_session_correction(conn: sqlite3.Connection, assistant: Assistant, session_id: int, text: str) -> bool:
     """Correct `text`, store it as the text of the session and name the session after it. The caller commits.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        session_id: The id of the session.
+        text: The text of the learner.
+
     Returns:
         False if the session got another text in the meantime, which is kept.
 

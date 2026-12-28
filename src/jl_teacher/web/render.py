@@ -23,6 +23,12 @@ bp = Blueprint("render", __name__, url_prefix="/api/sessions/<int:session_id>")
 def read_upload(file: FileStorage) -> ImageData:
     """Read and validate an uploaded file.
 
+    Args:
+        file: The file from the form.
+
+    Returns:
+        The validated image.
+
     Raises:
         ImageError: If the file is not a supported image or too large.
     """
@@ -36,6 +42,12 @@ def upload_render(session_id: int) -> Response | tuple[Response, int]:
 
     Form field: `image`. The previous render stays untouched if validation or recognition fails, and is kept as it is
     when the same image is uploaded again.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload, or an error as JSON.
     """
     require_session(session_id, Kind.KANJI)
     file = request.files.get("image")
@@ -55,7 +67,15 @@ def upload_render(session_id: int) -> Response | tuple[Response, int]:
 
 @bp.get("/images/<int:image_id>")
 def get_image(session_id: int, image_id: int) -> Response:
-    """Serve an image of the session with the MIME type detected at upload."""
+    """Serve an image of the session with the MIME type detected at upload.
+
+    Args:
+        session_id: The id of the session.
+        image_id: The id of the image.
+
+    Returns:
+        The image, or status 404.
+    """
     image = renders.get_image(db(), session_id, image_id)
     if image is None:
         reject(404, Text("image.not_found"))

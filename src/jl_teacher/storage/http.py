@@ -18,12 +18,20 @@ ATTEMPTS = 5
 
 
 def http_client() -> httpx2.Client:
-    """A client that does not follow redirects, because these could lead to a server that must not get the login."""
+    """A client that does not follow redirects, because these could lead to a server that must not get the login.
+
+    Returns:
+        The client.
+    """
     return httpx2.Client(timeout=TIMEOUT, headers={"User-Agent": USER_AGENT})
 
 
 def wait(attempt: int) -> None:
-    """Pause before the next attempt, longer every time. The random part spreads the requests of several devices."""
+    """Pause before the next attempt, longer every time. The random part spreads the requests of several devices.
+
+    Args:
+        attempt: The number of the failed attempt, starting with 0.
+    """
     time.sleep(2**attempt + random.random())  # noqa: S311  # nosec B311
 
 
@@ -37,8 +45,12 @@ def send_repeatedly(
         is_temporary: True for an answer after which the same request can succeed later.
         unreachable: Text for users if there is no answer.
 
+    Returns:
+        The last response, which can still have an error status.
+
     Raises:
         StorageError: If there is no answer.
+        AssertionError: Only after a mistake in the code.
     """
     for attempt in range(ATTEMPTS):
         is_last = attempt == ATTEMPTS - 1

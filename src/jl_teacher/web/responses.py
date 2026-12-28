@@ -121,22 +121,26 @@ def validation_text(error: ErrorDetails, default: UserText) -> UserText:
 
 
 def register_error_handlers(app: Flask) -> None:
-    """Return JSON for all HTTP errors under /api and log unexpected exceptions."""
+    """Return JSON for all HTTP errors under /api and log unexpected exceptions.
+
+    Args:
+        app: The app.
+    """
 
     @app.errorhandler(HTTPException)
-    def handle_http(exc: HTTPException) -> tuple[Response, int]:
+    def _handle_http(exc: HTTPException) -> tuple[Response, int]:
         status = exc.code or 500
         logger.info("Request rejected: %s", exc)
         return json_error(status, HTTP_ERRORS.get(status, Text("error.request", status=status)))
 
     @app.errorhandler(sqlite3.IntegrityError)
-    def handle_integrity(exc: sqlite3.IntegrityError) -> tuple[Response, int]:
+    def _handle_integrity(exc: sqlite3.IntegrityError) -> tuple[Response, int]:
         if exc.sqlite_errorname == "SQLITE_CONSTRAINT_FOREIGNKEY":  # deleted while the request was running
             return json_error(404, SESSION_NOT_FOUND)
-        return handle_unexpected(exc)
+        return _handle_unexpected(exc)
 
     @app.errorhandler(Exception)
-    def handle_unexpected(exc: Exception) -> tuple[Response, int]:
+    def _handle_unexpected(exc: Exception) -> tuple[Response, int]:
         logger.exception("Unhandled error: %s", exc)
         return json_error(500, Text("error.unexpected"))
 
@@ -149,9 +153,12 @@ def check_origin() -> None:
 
 
 def is_local_request() -> bool:
-    """True if the browser runs on the same computer and opened the app through one of LOCAL_HOSTS.
+    """Whether the browser runs on this computer.
 
     The name matters with `--host`: a website could otherwise point its own name to this computer (DNS rebinding).
+
+    Returns:
+        True if the address is local and the host is one of LOCAL_HOSTS.
     """
     try:
         address = ipaddress.ip_address(request.remote_addr or "")
@@ -174,7 +181,15 @@ def check_access_token() -> None:
 
 
 def require_session(session_id: int, kind: Kind | None = None) -> Session:
-    """The session, or a 404 response if it does not exist or belongs to another function than `kind`."""
+    """A session that has to exist. Responds with status 404 otherwise.
+
+    Args:
+        session_id: The id of the session.
+        kind: The function to which it has to belong. None: any.
+
+    Returns:
+        The session.
+    """
     session = session_repo.get_session(db(), session_id)
     if session is None or (kind is not None and session["kind"] != kind):
         reject(404, SESSION_NOT_FOUND)
@@ -182,13 +197,24 @@ def require_session(session_id: int, kind: Kind | None = None) -> Session:
 
 
 def json_body() -> dict[str, Any]:
-    """The JSON object sent with the request; empty if there is none."""
+    """The JSON object of the request.
+
+    Returns:
+        The object, empty if there is none.
+    """
     body: Any = request.get_json(silent=True)
     return body if isinstance(body, dict) else {}
 
 
 def read_text(max_length: int) -> str:
-    """The value of `text` in the JSON body. Responds with an error if it is missing or too long."""
+    """The value of `text` in the JSON body. Responds with status 400 if it is missing or too long.
+
+    Args:
+        max_length: The maximum number of characters.
+
+    Returns:
+        The text in the form of `clean_text`.
+    """
     raw = json_body().get("text")
     text = clean_text(raw) if isinstance(raw, str) else ""
     if not text:
@@ -205,6 +231,9 @@ def revalidated(key: str, mimetype: str, load: Callable[[], bytes]) -> Response:
         key: Identifies the content (not the address).
         mimetype: MIME type of the data.
         load: Creates the data. Not called if the browser has it already.
+
+    Returns:
+        The data, or status 304 if the browser has it already.
     """
     etag = hashlib.sha256(key.encode()).hexdigest()
     response = Response(status=304) if request.if_none_match.contains(etag) else Response(load(), mimetype=mimetype)

@@ -25,12 +25,23 @@ CAPABILITIES_KEY = "jl_capabilities"
 
 
 def runtime_holder(app: Flask) -> RuntimeHolder:
-    """The runtime of an app, also for use outside of a request."""
+    """The runtime of an app, also for use outside of a request.
+
+    Args:
+        app: The app.
+
+    Returns:
+        The holder of the current runtime.
+    """
     return cast(RuntimeHolder, app.extensions[RUNTIME_KEY])
 
 
 def alerts() -> Alerts | None:
-    """The alarms and notifications, None if the platform has none."""
+    """The alarms and notifications.
+
+    Returns:
+        The service, None if the platform has none.
+    """
     return cast(Alerts | None, current_app.extensions.get(ALERTS_KEY))
 
 
@@ -42,12 +53,20 @@ def apply_settings() -> None:
 
 
 def settings_service() -> SettingsService:
-    """Access to the settings from the UI."""
+    """Access to the settings from the UI.
+
+    Returns:
+        The service of the current app.
+    """
     return cast(SettingsService, current_app.extensions[SETTINGS_KEY])
 
 
 def capability_memory() -> CapabilityMemory:
-    """What the models accept, shared by all LLM clients."""
+    """What the models accept, shared by all LLM clients.
+
+    Returns:
+        The memory of the current app.
+    """
     return cast(CapabilityMemory, current_app.extensions[CAPABILITIES_KEY])
 
 
@@ -59,7 +78,11 @@ def _runtime() -> Runtime:
 
 
 def settings() -> Settings:
-    """The app's settings."""
+    """The settings that apply to the current request.
+
+    Returns:
+        The settings.
+    """
     return _runtime().settings
 
 
@@ -74,22 +97,38 @@ def assistant() -> Assistant:
 
 
 def dictionary() -> Dictionary:
-    """The app's dictionary client."""
+    """The dictionary of the app.
+
+    Returns:
+        The client.
+    """
     return _runtime().dictionary
 
 
 def synthesizer() -> SpeechSynthesizer:
-    """The app's text to speech service."""
+    """The text to speech service of the app.
+
+    Returns:
+        The client.
+    """
     return cast(SpeechSynthesizer, current_app.extensions[SYNTHESIZER_KEY])
 
 
 def transcriber() -> Transcriber | None:
-    """The app's speech to text service, None if it is switched off."""
+    """The speech to text service of the app.
+
+    Returns:
+        The client, None if speech to text is switched off.
+    """
     return _runtime().transcriber
 
 
 def db() -> sqlite3.Connection:
-    """The connection for the current request (opened on first use)."""
+    """The database connection of the current request, opened on first use.
+
+    Returns:
+        The connection, which is closed after the request.
+    """
     if "db" not in g:
         g.db = connect(settings().db_path)
     return cast(sqlite3.Connection, g.db)

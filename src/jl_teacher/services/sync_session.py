@@ -65,7 +65,14 @@ class SessionSync:
             return get_state(self._conn, uid), read_document(self._conn, session_id) if session_id else None
 
     def is_deletion(self, uid: str) -> bool:
-        """True if the user deleted the session here or on another device, and it was not changed on the other side."""
+        """Whether a session has to be deleted.
+
+        Args:
+            uid: The uid of the session.
+
+        Returns:
+            True if the user deleted it here or on another device, and it was not changed on the other side.
+        """
         try:
             state, local = self._read(uid)
         except (Incomplete, DocumentError):
@@ -82,6 +89,9 @@ class SessionSync:
 
     def run(self, uid: str) -> None:
         """Synchronize one session.
+
+        Args:
+            uid: The uid of the session.
 
         Raises:
             Incomplete: If it has to wait for the next synchronization.

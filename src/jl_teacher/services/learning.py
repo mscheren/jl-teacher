@@ -114,9 +114,13 @@ def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport 
     The caller holds CREATION_LOCK and commits.
     If the request fails, the app makes a simpler report itself. A later call for the same sessions replaces it.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+
     Returns:
-        The report. The last one if the model has already seen the same content and no impression waits. None
-        without content.
+        The report. The last one if the model has already seen the same content and no impression waits. None without
+        content.
     """
     options, texts = assistant.settings.focus, catalogue(assistant.settings.language)
     since = (datetime.now(UTC) - timedelta(days=options.days)).strftime("%Y-%m-%d %H:%M:%S")

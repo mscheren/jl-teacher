@@ -30,13 +30,27 @@ TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
 
 
 def clean_title(raw: str) -> str | None:
-    """Collapse whitespace, strip quotes and cut to the maximum length. None if nothing usable is left."""
+    """Turn an answer of the model into a name.
+
+    Args:
+        raw: The text of the model.
+
+    Returns:
+        The name in one line without quotes and with at most MAX_NAME_LENGTH characters, None if nothing usable is left.
+    """
     title = " ".join(raw.split()).strip(QUOTES + " .")
     return title[: sessions.MAX_NAME_LENGTH].strip() or None
 
 
 def shorten(text: str) -> str:
-    """The start of a text as a session name: whitespace collapsed, cut to TEXT_TITLE_LENGTH with an ellipsis."""
+    """Make a name from the start of a text.
+
+    Args:
+        text: The text.
+
+    Returns:
+        One line of at most TEXT_TITLE_LENGTH characters, followed by an ellipsis if it was cut.
+    """
     text = " ".join(text.split())
     return text if len(text) <= TEXT_TITLE_LENGTH else text[:TEXT_TITLE_LENGTH].rstrip() + "…"
 
@@ -54,7 +68,16 @@ def text_title(lines: list[list[Word]]) -> str:
 
 
 def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bool:
-    """Use `raw_title` as the session name if the session has no name. True if changed."""
+    """Name a session that has no name.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        raw_title: The proposed name.
+
+    Returns:
+        True if the name was changed.
+    """
     title = clean_title(raw_title)
     return title is not None and sessions.set_inferred_name(conn, session_id, title)
 
@@ -63,6 +86,12 @@ def infer_title_from_message(conn: sqlite3.Connection, assistant: Assistant, ses
     """Infer the session name from the first chat message (only for sessions without a name yet).
 
     Failures are logged and ignored: the session stays without a name and the chat continues.
+
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        session_id: The id of the session.
+        message: The first message of the user.
 
     Returns:
         True if the name was changed.

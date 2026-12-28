@@ -21,7 +21,14 @@ DEFAULT_PORT = 5001
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse the command line (`--host`, `--port`, `--debug`)."""
+    """Parse the command line (`--host`, `--port`, `--debug`).
+
+    Args:
+        argv: The arguments, by default the ones of the process.
+
+    Returns:
+        The values of `--host`, `--port` and `--debug`.
+    """
     parser = argparse.ArgumentParser(prog="jl-teacher", description="Start the JL Teacher web app.")
     parser.add_argument(
         "--host",
@@ -36,6 +43,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     """Start the development server.
+
+    Args:
+        argv: The arguments, by default the ones of the process.
 
     Returns:
         Exit code: 2 if the configuration is invalid, 1 if the database cannot be used (the server then does not start).

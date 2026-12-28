@@ -32,12 +32,26 @@ NOT_REACHABLE = Text("drive.not_reachable")
 
 
 def client_secret_name(client_id: str) -> str:
-    """Name of the client secret in the secret store."""
+    """Name of the client secret in the secret store.
+
+    Args:
+        client_id: Of the OAuth client.
+
+    Returns:
+        The name for the secret store.
+    """
     return f"google_client_secret@{client_id}"
 
 
 def refresh_token_name(client_id: str) -> str:
-    """Name of the refresh token in the secret store."""
+    """Name of the refresh token in the secret store.
+
+    Args:
+        client_id: Of the OAuth client.
+
+    Returns:
+        The name for the secret store.
+    """
     return f"google_refresh_token@{client_id}"
 
 
@@ -111,7 +125,19 @@ def _request_token(client: httpx2.Client, values: dict[str, str]) -> Token:
 
 
 def exchange_code(attempt: Attempt, code: str) -> Token:
-    """Get the tokens for the code from the redirect. Raises like `_request_token`, also if a permission is missing."""
+    """Get the tokens for the code from the redirect.
+
+    Args:
+        attempt: The login that the code belongs to.
+        code: From the answer of Google.
+
+    Returns:
+        The tokens.
+
+    Raises:
+        LoginError: If Google rejects the code or the client, or if a permission is missing.
+        StorageError: If Google is not reachable or answers with another error.
+    """
     with http.http_client() as client:
         token = _request_token(
             client,
@@ -139,7 +165,10 @@ class AccessTokens:
         self._current: tuple[str, float] | None = None  # with the end of its validity
 
     def current(self) -> str:
-        """A valid access token.
+        """An access token that has not expired.
+
+        Returns:
+            The token.
 
         Raises:
             LoginError: If the user has to sign in again.

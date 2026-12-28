@@ -104,12 +104,27 @@ ChatEvent = UserEvent | DeltaEvent | DoneEvent | ErrorEvent
 
 
 def image_url(session_id: int, image_id: int) -> str:
-    """URL under which an image of the session is served."""
+    """The address of an image.
+
+    Args:
+        session_id: The id of the session.
+        image_id: The id of the image.
+
+    Returns:
+        The path without the host.
+    """
     return f"/api/sessions/{session_id}/images/{image_id}"
 
 
 def render_payload(session_id: int) -> RenderPayload | None:
-    """The render of the session: the recognition result plus the image URL."""
+    """The image of a session with what was recognized.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The result with the address of the image, None if there is none.
+    """
     render = renders.get_render(db(), session_id)
     if render is None:
         return None
@@ -118,7 +133,15 @@ def render_payload(session_id: int) -> RenderPayload | None:
 
 
 def message_payload(session_id: int, message: Message) -> MessagePayload:
-    """A message with attachment URLs instead of ids."""
+    """A message with attachment URLs instead of ids.
+
+    Args:
+        session_id: The id of the session.
+        message: The stored message.
+
+    Returns:
+        The message for the page.
+    """
     return {
         "id": message["id"],
         "role": message["role"],
@@ -143,7 +166,14 @@ def named(session: Session) -> Session:
 
 
 def session_payload(session_id: int) -> SessionPayload:
-    """The session with its messages and the content of its kind."""
+    """The session with its messages and the content of its kind.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The payload. Responds with status 404 if the session does not exist.
+    """
     session = require_session(session_id)
     messages = message_repo.list_messages(db(), session_id)
     payload: SessionPayload = {
@@ -171,7 +201,14 @@ def session_payload(session_id: int) -> SessionPayload:
 
 
 def commit_result(session_id: int) -> Response | tuple[Response, int]:
-    """Commit the changes of the request and return the session. If it was cancelled, nothing is stored."""
+    """Commit the changes of the request, unless it was cancelled.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. If the request was cancelled, status 409 and nothing is stored.
+    """
     if not keep_result():
         return json_error(409, CANCELLED)
     db().commit()

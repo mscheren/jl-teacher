@@ -32,6 +32,11 @@ def _is_title(text: str) -> bool:
 def read_photo(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> bool:
     """Read the photo of an impression and name the session after it. The caller holds READING_LOCK and commits.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        session_id: The id of the session.
+
     Returns:
         False if there is no unread photo, for example because it was read in the meantime.
 
@@ -66,6 +71,10 @@ def read_before_focus(conn: sqlite3.Connection, assistant: Assistant) -> None:
     """Read the newest unread photos, so that a new report can use them. Commits.
 
     Failures are logged. Nothing is read while another photo is being read, because the report must not wait for it.
+
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
     """
     for session_id in impressions.unread_photos(conn, MAX_BEFORE_FOCUS):
         if not READING_LOCK.acquire(blocking=False):  # pylint: disable=consider-using-with  # it would wait

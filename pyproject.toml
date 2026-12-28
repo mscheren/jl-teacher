@@ -64,6 +64,16 @@ warn_return_any = false
 # a missing value or key fails the test anyway
 disable_error_code = ["index", "union-attr", "typeddict-item", "var-annotated", "func-returns-value"]
 
+[tool.pylint.main]
+load-plugins = ["pylint.extensions.docparams"]
+
+[tool.pylint.parameter_documentation]
+default-docstring-type = "google"
+accept-no-param-doc = false
+accept-no-return-doc = false
+accept-no-raise-doc = false
+accept-no-yields-doc = false
+
 [tool.pylint.format]
 max-line-length = 120
 

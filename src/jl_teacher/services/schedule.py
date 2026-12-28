@@ -50,16 +50,38 @@ class Schedule:
         return now.astimezone(self.zone).date()
 
     def upcoming(self, after: datetime) -> Iterator[Event]:
-        """The events of the next week after a time, none if the reminders are off."""
+        """The events of the next week.
+
+        Args:
+            after: The time after which they start.
+
+        Yields:
+            The events in the order of their time, none if the reminders are off.
+        """
         for days in range(WEEK):
             yield from (event for event in self._events(self._day(after) + timedelta(days=days)) if event.time > after)
 
     def due(self, after: datetime, now: datetime) -> list[Event]:
-        """The events after a time up to now. Missed ones of earlier days are left out."""
+        """The events of today that have to be handled. Missed ones of earlier days are left out.
+
+        Args:
+            after: The time up to which all events were handled.
+            now: The current time with a time zone.
+
+        Returns:
+            The events in the order of their time.
+        """
         return [event for event in self._events(self._day(now)) if after < event.time <= now]
 
     def last_summary(self, now: datetime) -> datetime | None:
-        """The latest time of a summary up to now, None if there was none in the last week."""
+        """The latest time of a summary.
+
+        Args:
+            now: The current time with a time zone.
+
+        Returns:
+            The time, None if there was none in the last week.
+        """
         for days in range(WEEK):
             for event in self._events(self._day(now) - timedelta(days=days)):
                 if event.kind == "summary" and event.time <= now:

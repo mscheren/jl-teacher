@@ -39,12 +39,23 @@ class _WebDavLogin(BaseModel):
 
 
 def synchronizer(app: Flask | None = None) -> Synchronizer:
-    """The synchronizer of an app, by default of the current one."""
+    """The synchronizer of an app.
+
+    Args:
+        app: By default the current one.
+
+    Returns:
+        The synchronizer.
+    """
     return cast(Synchronizer, (app or current_app).extensions[EXTENSION_KEY])
 
 
 def drive_logins() -> DriveLogins:
-    """The logins at Google Drive."""
+    """The logins at Google Drive.
+
+    Returns:
+        The logins of the current app.
+    """
     return cast(DriveLogins, current_app.extensions[LOGINS_KEY])
 
 
@@ -61,7 +72,11 @@ def _invalid(exc: ValidationError) -> tuple[Response, int]:
 
 
 def prepare(blueprint: Blueprint) -> None:
-    """Add the check and the error messages that all functions for storages need."""
+    """Add the check and the error messages that all functions for storages need.
+
+    Args:
+        blueprint: The blueprint of such functions.
+    """
     blueprint.before_request(check_local)
     blueprint.register_error_handler(StorageError, lambda exc: json_error(502, exc.text))
     blueprint.register_error_handler(StoreError, lambda exc: json_error(500, exc.text))
@@ -77,6 +92,15 @@ def init_app(
     """Create the synchronizer. It gets to know which sessions are in use, and when something was changed.
 
     Call it after the registration of `close_db`, because the functions run in reverse order.
+
+    Args:
+        app: The app.
+        runtime: Provides the settings.
+        service: Provides the secrets.
+        open_browser: Opens the login page outside of the app, None for the window of the app.
+
+    Returns:
+        The synchronizer, which does not run yet.
     """
     active = ActiveSessions()
     created = Synchronizer(runtime, partial(open_storage, get_secret=service.secret), active.__contains__)
@@ -94,7 +118,11 @@ def init_app(
 
 
 def check_type(name: object) -> None:
-    """Reject the type of a storage that this device does not support."""
+    """Reject the type of a storage that this device does not support.
+
+    Args:
+        name: The type from the request.
+    """
     if name not in get_args(StorageType):
         reject(400, INCOMPLETE)
     if name not in settings().storage_types:
@@ -125,7 +153,12 @@ def _requested() -> tuple[Connection, dict[str, str]]:
 
 
 def set_connection(connection: Connection | None, secrets: dict[str, str] | None = None) -> None:
-    """Store a connection with its secrets, None to disconnect, and use it from now on."""
+    """Store a connection with its secrets and use it from now on.
+
+    Args:
+        connection: The storage, None to disconnect.
+        secrets: The new secrets by name.
+    """
     settings_service().set_storage(connection, secrets)
     runtime_holder(current_app).replace()
 
@@ -135,6 +168,9 @@ def get_state() -> Response:
     """The connection, the login that is not connected yet, and the SyncStatus.
 
     Query parameter `since`: revision for the ids in `changed`.
+
+    Returns:
+        The state as JSON.
     """
     since = request.args.get("since", type=int)
     current = runtime_holder(current_app).current().settings
@@ -156,14 +192,22 @@ def get_state() -> Response:
 
 @bp.post("/preview")
 def preview() -> Response:
-    """Check a storage. Nothing is stored. Body: see `_requested`. Returns a Preview."""
+    """Check a storage. Nothing is stored. Body: see `_requested`.
+
+    Returns:
+        A Preview.
+    """
     connection, secrets = _requested()
     return jsonify(synchronizer().preview(db(), open_storage(connection, secrets.get)))
 
 
 @bp.put("")
 def connect_storage() -> Response:
-    """Use a storage and start the first synchronization. Body as in `preview`. Returns the new state."""
+    """Use a storage and start the first synchronization. Body as in `preview`.
+
+    Returns:
+        The new state, see `get_state`.
+    """
     connection, secrets = _requested()
     open_storage(connection, secrets.get).check()
     set_connection(connection, secrets)
@@ -174,7 +218,11 @@ def connect_storage() -> Response:
 
 @bp.delete("")
 def disconnect() -> Response:
-    """Stop using the storage. The files stay there. Returns the new state."""
+    """Stop using the storage. The files stay there.
+
+    Returns:
+        The new state, see `get_state`.
+    """
     set_connection(None)
     synchronizer().forget()
     return get_state()
@@ -182,7 +230,11 @@ def disconnect() -> Response:
 
 @bp.delete("/files")
 def delete_files() -> Response:
-    """Disconnect the storage and delete all files of the app there. Returns the new state."""
+    """Disconnect the storage and delete all files of the app there.
+
+    Returns:
+        The new state, see `get_state`.
+    """
     synchronizer().delete_files(lambda: set_connection(None))
     synchronizer().forget()
     return get_state()
@@ -190,7 +242,11 @@ def delete_files() -> Response:
 
 @bp.post("/sync")
 def start_sync() -> tuple[str, int]:
-    """Synchronize now. Body: `{"deletions": "ask" | "apply" | "undo"}`, what to do with many deletions."""
+    """Synchronize now. Body: `{"deletions": "ask" | "apply" | "undo"}`, what to do with many deletions.
+
+    Returns:
+        Status 202, because it runs in the background.
+    """
     try:
         deletions = Deletions[str(json_body().get("deletions", "ask")).upper()]
     except KeyError:

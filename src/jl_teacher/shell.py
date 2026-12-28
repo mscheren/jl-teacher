@@ -18,13 +18,29 @@ class Vault(Protocol):
     """Storage for secrets, encrypted with the Android Keystore (SecretVault.kt)."""
 
     def get(self, name: str) -> str | None:
-        """The secret, None if it is not set or can no longer be decrypted."""
+        """Read a secret.
+
+        Args:
+            name: The name of the secret.
+
+        Returns:
+            The value, None if it is not set or can no longer be decrypted.
+        """
 
     def set(self, name: str, value: str) -> None:
-        """Store the secret."""
+        """Store the secret.
+
+        Args:
+            name: The name of the secret.
+            value: The value.
+        """
 
     def delete(self, name: str) -> None:
-        """Remove the secret, if it is set."""
+        """Remove the secret, if it is set.
+
+        Args:
+            name: The name of the secret.
+        """
 
 
 class Shell(Protocol):
@@ -42,7 +58,11 @@ class Shell(Protocol):
         """The language of the phone as a code, for example "de"."""
 
     def browse(self, url: str) -> None:
-        """Open the login page of Google in the browser of the phone."""
+        """Open the login page of Google in the browser of the phone.
+
+        Args:
+            url: The address of the page.
+        """
 
 
 class ShellSecretStore:
@@ -59,15 +79,40 @@ class ShellSecretStore:
             raise StoreError(Text("phone.no_secure_storage")) from exc
 
     def get(self, name: str) -> str | None:
-        """See SecretStore."""
+        """Read a secret, see `SecretStore.get`.
+
+        Args:
+            name: The name of the secret.
+
+        Returns:
+            The value, None if it is not set.
+
+        Raises:
+            StoreError: If the Keystore of the phone fails.
+        """
         return self._call(lambda: self._vault.get(name))
 
     def set(self, name: str, value: str) -> None:
-        """See SecretStore."""
+        """Store a secret, see `SecretStore.set`.
+
+        Args:
+            name: The name of the secret.
+            value: The value.
+
+        Raises:
+            StoreError: If the Keystore of the phone fails.
+        """
         self._call(lambda: self._vault.set(name, value))
 
     def delete(self, name: str) -> None:
-        """See SecretStore."""
+        """Remove a secret, see `SecretStore.delete`.
+
+        Args:
+            name: The name of the secret.
+
+        Raises:
+            StoreError: If the Keystore of the phone fails.
+        """
         self._call(lambda: self._vault.delete(name))
 
     def discard(self) -> None:
@@ -75,7 +120,15 @@ class ShellSecretStore:
 
 
 def open_browser(shell: Shell, url: str) -> None:
-    """Open a login page in the browser. Raises StorageError if this fails."""
+    """Open a login page in the browser.
+
+    Args:
+        shell: The shell of the Android app.
+        url: The address of the page.
+
+    Raises:
+        StorageError: If the browser cannot be opened.
+    """
     try:
         shell.browse(url)
     except Exception as exc:  # pylint: disable=broad-exception-caught  # see ShellSecretStore
