@@ -8,6 +8,7 @@
 //   sessionsChanged(ids)  show what a synchronization changed
 
 import * as api from "./api.js";
+import { createCaptureBar } from "./capture-bar.js";
 import { initChat } from "./chat.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
@@ -39,6 +40,8 @@ const LIST_FAILED = "The list could not be loaded.";
 // page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,
 // current: {session, ...}
 const state = { page: null, pageItem: null, feature: null, sessions: [], listFailed: false, current: null };
+
+let startBar = null;  // input of an impression on the start page, see capture-bar.js
 
 const currentId = () => state.current?.session.id ?? null;
 const currentView = () => views[state.feature?.id] ?? null;
@@ -180,6 +183,7 @@ async function openRoute() {
   if (count !== routeCount) return;  // another address was opened while loading
   currentView()?.leave();
   pages[state.page]?.leave?.();
+  startBar.cancel();
   state.page = page;
   state.pageItem = page ? id : null;
   state.feature = feature;
@@ -291,6 +295,7 @@ function init() {
   for (const view of Object.values(views)) view.init(app);
   focusPage.init();
   impressionPage.init();
+  startBar = createCaptureBar($("start-capture"), $("start-impressions"), focusPage.sessionsChanged);
   initAlertProblems();
   initSidebarResize();
   initDrawer();

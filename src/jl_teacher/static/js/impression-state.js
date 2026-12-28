@@ -17,7 +17,8 @@ export const controlKey = (id, name) => `${id}:${name}`;
  * @param {HTMLElement} fallback
  */
 export function redraw(container, nodes, fallback) {
-  const focused = container.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement) : null;
+  const active = /** @type {HTMLElement} */ (document.activeElement);
+  const focused = container.contains(active) ? active : null;
   container.replaceChildren(...nodes);
   if (!focused) return;
   const { key = "" } = focused.dataset;

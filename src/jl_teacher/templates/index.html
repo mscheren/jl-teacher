@@ -50,6 +50,13 @@
       <h1>JL Teacher</h1>
       <p id="focus-news" class="focus-news" role="status" hidden></p>
       <div id="feature-cards" class="feature-cards"></div>
+      <section id="start-impressions" class="card impressions" aria-labelledby="start-impressions-title">
+        <h2 id="start-impressions-title">Add an impression</h2>
+        <p>Something you saw or heard becomes part of your <a href="#/focus">learning focus</a>.</p>
+        <div id="start-capture"></div>
+        <p class="hint">Photos are sent to the provider of the language model.
+          <span class="mouse-only">Images can also be dropped or pasted here.</span></p>
+      </section>
       <div class="transfer">
         <a href="{{ url_for('transfer.export_file') }}" class="button">Export sessions</a>
         <button type="button" id="import-sessions" class="button">Import sessions</button>

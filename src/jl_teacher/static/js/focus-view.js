@@ -8,7 +8,6 @@ import { initFocusHint, markSeen } from "./focus-hint.js";
 import { initList, loadList, openList } from "./impression-list.js";
 import { routeTo } from "./router.js";
 import { createRequests } from "./running.js";
-import { pastedImages, setupDropTarget } from "./upload.js";
 
 const PAGE = "focus";
 const TIME = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -101,18 +100,6 @@ async function create() {
   loadList();
 }
 
-function initImpressions() {
-  bar = createCaptureBar($("capture-bar"), loadList);
-  initList(isManager);
-  setupDropTarget($("impressions"), bar.addFiles);
-  document.addEventListener("paste", (event) => {
-    const files = isManager() ? pastedImages(event) : [];
-    if (files.length === 0) return;
-    event.preventDefault();
-    bar.addFiles(files);
-  });
-}
-
 /** Load a report. @param {number|null} id - Null for the latest one. */
 async function show(id) {
   openCount += 1;
@@ -136,7 +123,8 @@ export const focusPage = {
   title: "Learning Focus",
   init() {
     $("focus-create").addEventListener("click", create);
-    initImpressions();
+    bar = createCaptureBar($("capture-bar"), $("impressions"), loadList);
+    initList(isManager);
     initFocusHint(() => {
       if (isOpen() && location.hash === routeTo(PAGE) && !requests.running(PAGE)) {
         show(null);

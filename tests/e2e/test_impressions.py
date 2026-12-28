@@ -43,8 +43,12 @@ def _items(page: Page) -> Locator:
     return page.locator(".impression-item")
 
 
+def _input(page: Page) -> Locator:
+    return page.locator("#capture-bar").get_by_label("Text of the impression")
+
+
 def _write(page: Page, text: str = TEXT) -> None:
-    page.get_by_label("Text of the impression").fill(text)
+    _input(page).fill(text)
     page.locator("#capture-bar").get_by_role("button", name="Add").click()
 
 
@@ -52,7 +56,7 @@ def test_add_a_text(manager: Page, client):
     _write(manager)
     expect(_items(manager)).to_contain_text([TEXT])
     expect(_items(manager)).to_contain_text([WAITING])
-    expect(manager.get_by_label("Text of the impression")).to_have_value("")
+    expect(_input(manager)).to_have_value("")
     [item] = client.get("/api/impressions").get_json()["impressions"]
     assert item["impression"]["source"] == "text"
 
@@ -62,7 +66,7 @@ def test_add_by_voice(manager: Page, client):
     bar.get_by_role("button", name="Speak").click()
     expect(bar.locator(".voice-status")).to_have_text("Click to stop")
     bar.get_by_role("button", name="Stop recording").click()
-    expect(manager.get_by_label("Text of the impression")).to_have_value(SPOKEN_TEXT)
+    expect(_input(manager)).to_have_value(SPOKEN_TEXT)
     bar.get_by_role("button", name="Add").click()
     expect(_items(manager)).to_have_count(1)
     [item] = client.get("/api/impressions").get_json()["impressions"]
@@ -86,15 +90,15 @@ def test_drop_and_paste(manager: Page, dispatch_files, kind):
 def test_text_that_is_not_stored_stays(manager: Page):
     _write(manager, "あ" * 2001)
     expect(manager.locator("#toast")).to_contain_text("must not be longer than 2000 characters")
-    expect(manager.get_by_label("Text of the impression")).to_have_value("あ" * 2001)
+    expect(_input(manager)).to_have_value("あ" * 2001)
     expect(_items(manager)).to_have_count(0)
 
 
 def test_started_text_stays_when_the_page_is_left(manager: Page):
-    manager.get_by_label("Text of the impression").fill(TEXT)
+    _input(manager).fill(TEXT)
     manager.get_by_role("link", name="Settings").click()
     manager.get_by_role("link", name="Learning Focus").click()
-    expect(manager.get_by_label("Text of the impression")).to_have_value(TEXT)
+    expect(_input(manager)).to_have_value(TEXT)
 
 
 def test_photo_is_read_again(client, page: Page, app_url, llm):
@@ -262,11 +266,11 @@ def test_input_while_another_one_is_stored(manager: Page, dispatch_files):
     routes = _hold_route(manager, "**/api/impressions")
     with manager.expect_request("**/api/impressions"):
         _write(manager)
-    manager.get_by_label("Text of the impression").fill("空車")
+    _input(manager).fill("空車")
     dispatch_files("#impressions", "drop")
     routes[0].continue_()
     expect(_items(manager)).to_contain_text([PHOTO_NAME, TEXT])
-    expect(manager.get_by_label("Text of the impression")).to_have_value("空車")
+    expect(_input(manager)).to_have_value("空車")
 
 
 def _readings(llm) -> int:
@@ -320,3 +324,69 @@ def test_touch_targets(client, browser, app_url, llm):
         for control in page.locator("#impressions").locator("button:visible, a:visible, summary").all():
             box = control.bounding_box()
             assert box and box["height"] >= 44 and box["width"] >= 44, control.inner_text()
+
+
+@pytest.fixture
+def start(page: Page, app_url) -> Page:
+    page.goto(app_url)
+    expect(page.locator("#start-impressions")).to_be_visible()
+    return page
+
+
+def test_add_a_text_on_the_start_page(start: Page):
+    bar = start.locator("#start-capture")
+    bar.get_by_label("Text of the impression").fill(TEXT)
+    bar.get_by_role("button", name="Add").click()
+    bar.get_by_role("link", name="Add a note").click()
+    expect(start.locator("#impression-title")).to_have_text(TEXT)
+    start.locator(".sidebar .brand").click()
+    start.locator("#start-impressions").get_by_role("link", name="learning focus").click()
+    expect(_items(start)).to_contain_text([TEXT])
+
+
+@pytest.mark.parametrize("kind", ["drop", "paste"])
+def test_add_a_photo_on_the_start_page(start: Page, dispatch_files, client, kind):
+    dispatch_files("#start-impressions", kind)
+    expect(start.locator("#start-capture")).to_contain_text("Added.")
+    start.get_by_role("link", name="Learning Focus", exact=True).click()
+    expect(_items(start)).to_have_count(1)
+    expect(_items(start)).to_contain_text([PHOTO_NAME])
+
+
+def test_recording_ends_when_the_start_page_is_left(start: Page):
+    bar = start.locator("#start-capture")
+    bar.get_by_role("button", name="Speak").click()
+    expect(bar.locator(".voice-status")).to_have_text("Click to stop")
+    start.locator(".feature-item", has_text="Dictionary").click()
+    expect(bar.locator(".voice-bar")).to_have_attribute("data-voice", "idle")
+
+
+@pytest.mark.parametrize(("width", "columns"), [(360, 1), (1300, 2)])
+def test_start_page_layout(page: Page, app_url, width, columns):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(app_url)
+    boxes = [card.bounding_box() for card in page.locator(".feature-card").all()]
+    assert len({box["x"] for box in boxes if box}) == columns
+    assert page.evaluate("document.querySelector('.main').scrollWidth <= document.querySelector('.main').clientWidth")
+
+
+def test_photo_button_is_visible_on_a_phone(browser, app_url):
+    with browser.new_context(viewport={"width": 412, "height": 839}, has_touch=True, is_mobile=True) as context:
+        page = context.new_page()
+        page.goto(app_url)
+        expect(page.locator("#start-capture").get_by_role("button", name="Take photo")).to_be_in_viewport(ratio=1)
+
+
+def test_late_answer_of_the_start_page_appears_in_the_manager(start: Page):
+    routes = _hold_route(start, "**/api/impressions")
+    bar = start.locator("#start-capture")
+    bar.get_by_label("Text of the impression").fill(TEXT)
+    with start.expect_request("**/api/impressions"):
+        bar.get_by_role("button", name="Add").click()
+    start.locator("[data-page-link=focus]").click()
+    expect(start.locator("#impression-list")).to_have_text("No impressions are waiting.")
+    routes[0].continue_()
+    expect(_items(start)).to_have_count(1)
+    start.locator("[data-page-link=settings]").click()
+    start.locator(".sidebar .brand").click()
+    expect(bar.get_by_role("link", name="Add a note")).to_have_count(0)

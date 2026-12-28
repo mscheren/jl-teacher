@@ -83,7 +83,20 @@
     min-height: 0;
     padding: 16px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   }
-  .empty-state, .start-page { margin-top: 6vh; }
+  .empty-state { margin-top: 6vh; }
+  .start-page { margin-top: 0; }
+  .feature-cards { gap: 10px; margin-top: 16px; }
+  .feature-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 14px;
+    padding: 12px 14px;
+    text-align: left;
+  }
+  .feature-card .icon { grid-row: span 2; width: 28px; height: 28px; }
+  .feature-card h2 { margin: 0; font-size: 1.05rem; }
+  .feature-card p { font-size: 0.9rem; }
   .session-view { min-height: 100%; gap: 14px; }
   .session-title { font-size: 1.25rem; overflow-wrap: anywhere; }
   .session-header input { min-width: 0; font-size: 1.25rem; }

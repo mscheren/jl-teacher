@@ -214,9 +214,9 @@ A mistake that the service corrects silently does not show up in the text correc
 links to the sessions they come from. It also collects **impressions**: things that you see or hear during the day and
 want to learn.
 
-- **Add an impression**: take or choose a photo, drop or paste an image, write a text, or speak. Photos are stored at
-  once and then read with one request to the model. If this fails, for example without a network, "Try again" repeats it.
-  Opening the page also reads such photos.
+- **Add an impression**: on this page or on the start page, take or choose a photo, drop or paste an image, write a
+  text, or speak. Photos are stored at once and then read with one request to the model. If this fails, for example
+  without a network, "Try again" on this page repeats it. Opening the page also reads such photos.
 - **Text and note**: open an impression to correct its text or to add a note about the situation, for example "waiter in
   a ramen shop". The note helps the model to work out what was said if the text was misheard.
 - **Use**: "Create now" and the schedule turn waiting impressions into points, which are always in Japanese. An

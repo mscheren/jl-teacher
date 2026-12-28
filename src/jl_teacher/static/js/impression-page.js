@@ -15,7 +15,6 @@ let loadCount = 0;  // only the answer to the last request is shown
 
 const isUnread = () => item.focus.status === "unread";
 
-
 /** Show a new state. Fields with changes that are not saved keep them. */
 function show(changed) {
   const previous = item?.impression;

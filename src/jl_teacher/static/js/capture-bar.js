@@ -7,44 +7,54 @@ import { $, el, showError } from "./dom.js";
 import { sourceButtons, takePhoto } from "./image-source.js";
 import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
+import { routeTo } from "./router.js";
 import { drawTextForm } from "./text-form.js";
-import { pickFiles } from "./upload.js";
+import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 /**
  * Draw the input bar as the only content of a container.
  * @param {HTMLElement} container
- * @param {(added: Object) => void} onAdded - Takes the session of every stored impression.
- * @returns {{addFiles: (files: File[]) => Promise<void>, cancel: () => void}} `addFiles` takes dropped or pasted
- *   images. `cancel` drops a running recording or recognition, a written text stays.
+ * @param {HTMLElement} area - Takes dropped images, and pasted ones while it is visible.
+ * @param {(added: Object) => void} [onAdded] - Takes the session of every stored impression.
+ * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition when the page is left,
+ *   a written text stays.
  */
-export function createCaptureBar(container, onAdded) {
+export function createCaptureBar(container, area, onAdded = () => {}) {
   const status = el("p", { className: "hint", attrs: { role: "status" } });
   const textArea = el("div");
   let last = Promise.resolve();  // the input that is stored last
   let isSubmitting = false;
+  let storing = 0;  // number of inputs that are being stored or wait for it
+
+  function report(ids) {
+    const text = ids.length === 1 ? "Added. " : `${ids.length} images added.`;
+    status.replaceChildren(...(ids.length === 0 ? [] : [text]), ...(ids.length !== 1 ? [] : [
+      el("a", { text: "Add a note", attrs: { href: routeTo("impression", ids[0]) } }),
+    ]));
+  }
 
   async function send(requests) {
     status.textContent = "Adding...";
-    let count = 0;
+    const ids = [];
     try {
       for (const request of requests) {
         const added = await request();
-        count += 1;
+        ids.push(added.session.id);
         if (added.focus.status === "unread") readPhotos([added.session.id]);
         onAdded(added);
       }
     } catch (error) {
       showError(error.message);
     }
-    if (count > 0) status.textContent = count === 1 ? "Added." : `${count} images added.`;
-    else status.textContent = "";
-    return count === requests.length;
+    report(ids);
+    return ids.length === requests.length;
   }
 
   /** Store impressions after the ones that are being stored. Resolves with whether all were stored. */
   function store(requests) {
+    storing += 1;
     const result = last.then(() => send(requests));
-    last = result.then(() => {});
+    last = result.then(() => { storing -= 1; });
     return result;
   }
 
@@ -67,5 +77,17 @@ export function createCaptureBar(container, onAdded) {
     onCamera: isTouch() ? () => takePhoto(addFiles) : null, onSelect: () => pickFiles($("file-render"), addFiles),
   }), textArea, status);
   container.classList.add("capture-bar");
-  return { addFiles, cancel: form.cancel };
+  setupDropTarget(area, addFiles);
+  document.addEventListener("paste", (event) => {
+    const files = area.offsetParent !== null ? pastedImages(event) : [];
+    if (files.length === 0) return;
+    event.preventDefault();
+    addFiles(files);
+  });
+  return {
+    cancel() {
+      form.cancel();
+      if (storing === 0) status.textContent = "";
+    },
+  };
 }

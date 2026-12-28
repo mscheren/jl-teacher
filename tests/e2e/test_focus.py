@@ -29,7 +29,7 @@ def corrected(client, llm) -> int:
 @pytest.fixture
 def opened(page: Page, app_url) -> Page:
     page.goto(app_url)
-    page.get_by_role("link", name="Learning Focus").click()
+    page.locator("[data-page-link=focus]").click()
     expect(page.locator("#focus-hint")).to_contain_text("from the last 7 days")
     return page
 
@@ -41,7 +41,7 @@ def _create(page: Page) -> None:
 def test_empty_state(opened: Page):
     assert opened.url.endswith("#/focus")
     expect(opened).to_have_title("Learning Focus - JL Teacher")
-    expect(opened.get_by_role("link", name="Learning Focus")).to_have_attribute("aria-current", "page")
+    expect(opened.locator("[data-page-link=focus]")).to_have_attribute("aria-current", "page")
     expect(opened.get_by_role("link", name="Settings")).to_have_attribute("aria-current", "false")
     expect(opened.locator("#focus-area")).to_have_text("No learning focus yet.")
     _create(opened)
@@ -107,7 +107,7 @@ def test_request_continues_while_another_page_is_open(corrected, opened: Page, h
     _create(opened)
     expect(opened.locator("#focus-area")).to_contain_text("Reading your sessions...")
     opened.get_by_role("link", name="Settings").click()
-    opened.get_by_role("link", name="Learning Focus").click()
+    opened.locator("[data-page-link=focus]").click()
     expect(opened.locator("#focus-area")).to_contain_text("Reading your sessions...")
     expect(opened.get_by_role("button", name="Create now")).to_be_hidden()
     release.set()
@@ -145,7 +145,7 @@ def test_phone_layout(corrected, client, page: Page, app_url):
     page.set_viewport_size({"width": 360, "height": 700})
     page.goto(app_url)
     page.locator("#drawer-toggle").click()
-    page.get_by_role("link", name="Learning Focus").click()
+    page.locator("[data-page-link=focus]").click()
     expect(page.locator(REPORT)).to_be_visible()
     expect(page.locator("body")).not_to_have_class("drawer-open")
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
@@ -153,7 +153,7 @@ def test_phone_layout(corrected, client, page: Page, app_url):
 
 def test_hint_at_a_new_focus(corrected, client, page: Page, app_url, llm):
     page.goto(app_url)
-    link, badge = page.get_by_role("link", name="Learning Focus"), page.locator("#focus-badge")
+    link, badge = page.locator("[data-page-link=focus]"), page.locator("#focus-badge")
     expect(link).to_be_visible()
     expect(badge).to_be_hidden()
 

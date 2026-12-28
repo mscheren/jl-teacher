@@ -44,7 +44,9 @@ function draw(items) {
   /** @type {HTMLElement[]} */
   const nodes = [open.length > 0 ? listNode(open) : el("p", { text: "No impressions are waiting." })];
   if (done.length > 0) {
-    const details = el("details", {}, [el("summary", { text: `Already offered (${done.length})`, attrs: { "data-key": "done" } }), listNode(done)]);
+    const details = el("details", {}, [
+      el("summary", { text: `Already offered (${done.length})`, attrs: { "data-key": "done" } }), listNode(done),
+    ]);
     details.open = isOpen;
     nodes.push(details);
   }
