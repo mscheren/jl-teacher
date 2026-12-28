@@ -31,7 +31,7 @@ from jl_teacher.repository.validation import (
     check_summary,
 )
 
-FORMAT: Literal[1] = 1
+FORMAT: Literal[2] = 2  # format 1 has no summaries of conversations
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 MAX_IMAGE_BYTES = 100 * 1024 * 1024  # devices can have different limits for uploads
 
@@ -189,7 +189,7 @@ class SessionDocument(_Part):
 class StoredDocument(_Part):
     """A version of a session as it is stored in the cloud."""
 
-    format: Literal[1]
+    format: Literal[1, 2]
     history: list[Version]  # ids of all versions before this one
     session: SessionDocument
 

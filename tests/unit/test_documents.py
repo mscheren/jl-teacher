@@ -112,7 +112,7 @@ def _image(conn, uid, sha):
 def _move(source, target, session_id):
     """Write a session of `source` to `target` as another device does. Returns the local id there."""
     document = _document(source, session_id)
-    stored = parse_document(StoredDocument(format=1, history=[], session=document).to_bytes()).session
+    stored = parse_document(StoredDocument(format=2, history=[], session=document).to_bytes()).session
     images = {sha: _image(source, stored.uid, sha) for sha in missing_images(target, stored)}
     return write_document(target, stored, images)
 
@@ -244,7 +244,7 @@ def test_invalid_content_of_the_database_is_an_error(conn):
 
 
 def _stored(conn, session_id=KANJI):
-    return json.loads(StoredDocument(format=1, history=["0" * 32], session=_document(conn, session_id)).to_bytes())
+    return json.loads(StoredDocument(format=2, history=["0" * 32], session=_document(conn, session_id)).to_bytes())
 
 
 @pytest.mark.parametrize(
@@ -297,9 +297,14 @@ def test_other_files_are_rejected(data):
         parse_document(data)
 
 
+def test_document_of_the_first_format_is_readable(conn):
+    content = {**_stored(conn, CORRECTION), "format": 1}
+    assert parse_document(json.dumps(content).encode()).session == _document(conn, CORRECTION)
+
+
 def test_newer_format_is_recognized():
     with pytest.raises(NewerFormatError):
-        parse_document(b'{"format": 2, "anything": "new"}')
+        parse_document(b'{"format": 3, "anything": "new"}')
 
 
 @pytest.mark.parametrize(

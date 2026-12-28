@@ -8,6 +8,7 @@ import pytest
 from jl_teacher import db
 from jl_teacher.images import ImageData
 from jl_teacher.repository import impressions, messages, renders, sessions
+from jl_teacher.repository.document_format import FORMAT
 from jl_teacher.repository.documents import all_uids
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.sync_state import get_state, synced_at
@@ -297,7 +298,7 @@ def test_newer_format_is_not_touched(a, synced):
     (name,) = _names(synced, "session")
     newer = name.replace(name.split(".")[2], "0" * 32)
     del synced.files[name]
-    synced.files[newer] = json.dumps({"format": 2}).encode()
+    synced.files[newer] = json.dumps({"format": FORMAT + 1}).encode()
     _write(a, 1, "Next")
     before = dict(synced.files)
     assert _counts(sync(a, synced)) == {"newer": 1}
