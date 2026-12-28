@@ -26,6 +26,9 @@ class UsefulExpression(StrictSchema):
 
     phrase: str = Field(description="What the learner could say as learner_role, in Japanese.")
     usage: str = Field(description="When to say it, in one short Japanese sentence.")
+    said_by: Literal["learner_role", "partner_role", "both"] = Field(
+        description="Who says this phrase in this situation."
+    )
 
 
 class ConversationSummary(StrictSchema):

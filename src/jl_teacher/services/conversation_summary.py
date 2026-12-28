@@ -100,9 +100,11 @@ def _corrections(checked: Sequence[PhraseCorrection]) -> list[SummaryCorrection]
 
 
 def _expressions(answer: Sequence[UsefulExpression], said: Sequence[str]) -> list[SummaryExpression]:
-    """The expressions that are new for the learner and completely in Japanese."""
+    """The expressions that fit the role of the learner, are new and completely in Japanese."""
     chosen: dict[str, SummaryExpression] = {}
     for item in answer:
+        if item.said_by == "partner_role":
+            continue
         if is_only_japanese(item.phrase) and is_only_japanese(item.usage) and not _is_said(item.phrase, said):
             chosen.setdefault(_spoken(item.phrase), {"phrase": item.phrase.strip(), "usage": item.usage.strip()})
     return list(chosen.values())[:MAX_EXPRESSIONS]

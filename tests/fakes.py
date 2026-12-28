@@ -171,7 +171,8 @@ def phrase_correction(**values: Any) -> PhraseCorrection:
 
 def useful_expression(**values: Any) -> UsefulExpression:
     """The expression of `SUMMARY_RESULT`. `values` replace single fields."""
-    return UsefulExpression(**{**SUMMARY_RESULT["expressions"][0], **values})
+    fields = {**SUMMARY_RESULT["expressions"][0], "said_by": "learner_role"}
+    return UsefulExpression(**(fields | values))
 
 
 def conversation_summary(**values: Any) -> ConversationSummary:

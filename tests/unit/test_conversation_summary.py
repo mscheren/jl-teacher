@@ -194,15 +194,16 @@ def test_too_many_corrections_of_a_category(conn, settings, session_id, monkeypa
     assert _quotes(result) == ["駅に会う", "友達"]
 
 
-def test_expressions_are_new_and_japanese(conn, settings, session_id, monkeypatch):
+def test_expressions_fit_the_role_of_the_learner(conn, settings, session_id, monkeypatch):
     monkeypatch.setattr(conversation_summary, "MAX_EXPRESSIONS", 2)
     expressions = [
         useful(phrase="Check, please."),
         useful(phrase="お皿をください。", usage="Say this to pay."),
         useful(phrase="注文、お願いします"),  # said by the learner
+        useful(phrase="ご注文は何になさいますか。", said_by="partner_role"),
         useful(),
         useful(phrase="お会計をお願いします"),
-        useful(phrase="おすすめは何ですか。"),
+        useful(phrase="おすすめは何ですか。", said_by="both"),
         useful(phrase="お水をください。"),
     ]
     result, requests = _result(conn, settings, session_id, summary(expressions=expressions))
