@@ -5,7 +5,7 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 
 from jl_teacher.kana import contains_foreign_letters, contains_japanese, contains_kanji, is_japanese_text
-from jl_teacher.llm.schemas.learning import ImpressionPoint
+from jl_teacher.llm.schemas.focus import ImpressionPoint
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import ImpressionFacts, SessionFacts
 

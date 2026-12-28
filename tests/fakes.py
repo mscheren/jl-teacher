@@ -18,9 +18,9 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import Messages
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
+from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
-from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint
 from jl_teacher.llm.schemas.lookup import Lookup, Word
 from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.speech.synthesis import SpeechError

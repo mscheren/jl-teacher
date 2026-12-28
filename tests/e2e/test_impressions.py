@@ -3,8 +3,8 @@
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from jl_teacher.llm.schemas.focus import ImpressionPoint, LearningFocus
 from jl_teacher.llm.schemas.impression import PhotoReading
-from jl_teacher.llm.schemas.learning import ImpressionPoint, LearningFocus
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from tests.conftest import FIXTURES
 from tests.fakes import SPOKEN_TEXT, UNAVAILABLE, learning_focus, photo_reading

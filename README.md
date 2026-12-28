@@ -390,8 +390,9 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
 3. Add its content to `SessionPayload` and `session_payload()` in `web/payloads.py`, and what the learning focus should
    know about it to `repository/learning.py`. Add it to the stored functions of the learning focus in `_upgraded()` in
    `settings_store.py` and increase `FORMAT_VERSION`.
-4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
-   `uv run mypy src` reports the places of steps 3 and 4 that lack the new kind.
+   `uv run mypy src` reports the places that lack the new kind.
+4. If its sessions take questions, describe them in `QUESTIONS` in `services/questions.py`.
+   Without an entry, messages are answered with 404.
 5. Describe it in `static/js/features.js` with the kind as `id`. A kind that is no function, like the impressions, is
    left out there and in `FUNCTIONS` in `repository/sessions.py`.
 6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Send its

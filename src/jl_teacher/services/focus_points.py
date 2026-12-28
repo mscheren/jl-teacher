@@ -15,7 +15,7 @@ from jl_teacher.kana import (
     is_only_japanese,
     to_katakana,
 )
-from jl_teacher.llm.schemas.learning import WordToReview
+from jl_teacher.llm.schemas.focus import WordToReview
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
 from jl_teacher.services.focus_impressions import impressions_of, is_quoted, stored_point

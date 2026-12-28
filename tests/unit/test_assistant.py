@@ -35,9 +35,14 @@ class Client:
         yield from self.answers
 
 
+def _render(name, *, languages=None, **values):
+    del languages
+    return f"{name} {values}"
+
+
 @pytest.fixture(autouse=True)
 def prompts(monkeypatch):
-    monkeypatch.setattr(module, "render_prompt", lambda name, **values: f"{name} {values}")
+    monkeypatch.setattr(module, "render_prompt", _render)
 
 
 @pytest.fixture
@@ -111,5 +116,5 @@ def test_task_without_a_template_for_the_second_request(create):
 
 def test_stream(create):
     assistant, client = create("a", "b")
-    assert list(assistant.stream("chat", MESSAGES)) == ["a", "b"]
-    assert client.calls == [("c", MESSAGES, None)]
+    assert list(assistant.stream("rules", "chat", MESSAGES, goal="x")) == ["a", "b"]
+    assert client.calls == [("c", [system("rules {'goal': 'x'}"), *MESSAGES], None)]

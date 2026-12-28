@@ -7,7 +7,7 @@ import pytest
 
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint, WordToReview
+from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToReview
 from jl_teacher.repository import conversations, lookups, messages, renders, sessions
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts

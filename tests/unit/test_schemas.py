@@ -30,3 +30,18 @@ def test_strict_schemas_can_contain_others():
     inner = create_model("Inner", __base__=StrictSchema, text=(str, Field(description="A text.")))
     outer = create_model("Outer", __base__=StrictSchema, items=(list[inner], ...))
     assert outer.model_json_schema()["$defs"]["Inner"]["additionalProperties"] is False
+
+
+def test_docstring_is_not_sent():
+    class Inner(StrictSchema):
+        """For developers."""
+
+    class Outer(StrictSchema):
+        """For developers."""
+
+        purpose = "For the model."
+        items: list[Inner]
+
+    schema = Outer.model_json_schema()
+    assert schema["description"] == "For the model."
+    assert "description" not in schema["$defs"]["Inner"]

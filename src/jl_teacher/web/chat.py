@@ -8,17 +8,18 @@ import logging
 import sqlite3
 import threading
 from collections.abc import Iterator
-from typing import assert_never, cast
+from typing import cast
 
 from flask import Blueprint, Response, abort, current_app, request, stream_with_context
 
 from jl_teacher.images import ImageData, ImageError
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository import messages as message_repo
+from jl_teacher.repository import renders
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.services.chat import stream_reply
+from jl_teacher.services.questions import QUESTIONS
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import SESSION_NOT_FOUND, assistant, db, json_error, require_session
@@ -48,21 +49,13 @@ class AnsweredQuestions:
 def _check_kind(session_id: int, with_images: bool) -> Kind:
     """The kind of the session. Responds with an error if the session cannot take this message."""
     kind = Kind(require_session(session_id)["kind"])
-    match kind:
-        case Kind.KANJI:
-            pass
-        case Kind.CORRECTION | Kind.DICTIONARY if with_images:
-            abort(400, description="Images cannot be attached here.")
-        case Kind.CORRECTION:
-            if corrections.get_correction(db(), session_id) is None:
-                abort(400, description="There is no corrected text yet.")
-        case Kind.DICTIONARY:
-            if lookups.get_lookup(db(), session_id) is None:
-                abort(400, description="There is no word yet.")
-        case Kind.CONVERSATION | Kind.IMPRESSION:
-            abort(404, description=SESSION_NOT_FOUND)
-        case _:
-            assert_never(kind)
+    question = QUESTIONS.get(kind)
+    if question is None:
+        abort(404, description=SESSION_NOT_FOUND)
+    if with_images and not question.with_images:
+        abort(400, description="Images cannot be attached here.")
+    if question.context(db(), session_id) is None:
+        abort(400, description=question.missing)
     return kind
 
 

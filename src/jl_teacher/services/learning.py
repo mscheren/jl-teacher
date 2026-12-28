@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.learning import LearningFocus
+from jl_teacher.llm.schemas.focus import LearningFocus
 from jl_teacher.repository.focus import FocusPoint, FocusReport, NewReport, get_report, latest_report, save_report
 from jl_teacher.repository.learning import Mistake, SessionFacts
 from jl_teacher.services.focus_impressions import impression_points, impressions_of, stored_point

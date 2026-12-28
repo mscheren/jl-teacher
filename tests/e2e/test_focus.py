@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.learning import LearningFocus
+from jl_teacher.llm.schemas.focus import LearningFocus
 from tests.fakes import LEARNER_TEXT, UNAVAILABLE, learning_focus
 
 pytestmark = pytest.mark.e2e

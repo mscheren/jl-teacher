@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 
 from jl_teacher.llm.assistant import Task
 from jl_teacher.llm.messages import Messages, user
-from jl_teacher.llm.schemas.learning import LearningFocus
+from jl_teacher.llm.schemas.focus import LearningFocus
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind

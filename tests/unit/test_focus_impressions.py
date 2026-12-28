@@ -7,7 +7,7 @@ import pytest
 
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.schemas.learning import ImpressionPoint, LearningFocus, LearningPoint
+from jl_teacher.llm.schemas.focus import ImpressionPoint, LearningFocus, LearningPoint
 from jl_teacher.repository import impressions, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.focus_request import IMPRESSIONS, MAX_IMPRESSIONS

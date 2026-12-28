@@ -1,0 +1,58 @@
+"""The language policy decides about prompts and checks"""
+
+from dataclasses import replace
+
+import pytest
+
+from jl_teacher.llm.assistant import Assistant
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.language import ENGLISH, JAPANESE, LanguagePolicy
+from jl_teacher.llm.schemas.correction import Correction
+from jl_teacher.llm.templates import render_prompt
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.correction import correct_text
+from jl_teacher.services.questions import QUESTIONS
+from tests.fakes import LEARNER_TEXT, FakeLLMClient, correction
+
+ENGLISH_ANSWER = "Because it is a destination."
+
+
+def _in_english() -> Correction:
+    """A correct answer whose explanations are in English."""
+    answer = correction()
+    edits = [edit.model_copy(update={"explanation": "A particle is missing."}) for edit in answer.edits]
+    return answer.model_copy(update={"edits": edits, "summary": "Particles were corrected."})
+
+
+def test_explanations_follow_the_policy(settings):
+    llm = FakeLLMClient({Correction: _in_english})
+    assistant = Assistant(llm, settings)
+    assistant.languages = replace(assistant.languages, explanation=ENGLISH)
+    assert correct_text(assistant, LEARNER_TEXT)["summary"] == "Particles were corrected."
+    (_, (system, _)), *others = llm.calls
+    assert "explanation and summary only in English" in system["content"]
+    assert not others
+
+
+def _deliver(kind: Kind) -> list[str]:
+    policy = LanguagePolicy(explanation=ENGLISH)
+    return list(QUESTIONS[kind].deliver(lambda: iter([ENGLISH_ANSWER]), policy))
+
+
+def test_answers_about_a_correction_follow_the_policy():
+    assert _deliver(Kind.CORRECTION) == [ENGLISH_ANSWER]
+    prompt = render_prompt(
+        QUESTIONS[Kind.CORRECTION].prompt, correction="{}", languages=LanguagePolicy(explanation=ENGLISH)
+    )
+    assert "Answer only in English" in prompt
+    assert "Use simple English." in prompt
+
+
+def test_words_are_explained_in_japanese_whatever_the_policy_is():
+    with pytest.raises(LLMError, match="Japanese"):
+        _deliver(Kind.DICTIONARY)
+
+
+@pytest.mark.parametrize("name", ["kanji/recognize", "kanji/title"])
+def test_titles_follow_the_policy(name):
+    assert "short Japanese title" in render_prompt(name, languages=LanguagePolicy(interface=JAPANESE))

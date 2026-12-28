@@ -3,9 +3,10 @@
 import sqlite3
 from functools import partial
 
-from jl_teacher.kana import contains_japanese, is_japanese_text
+from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.language import OutputLanguage
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.repository import corrections, sessions
@@ -23,15 +24,15 @@ class NotJapaneseError(ValueError):
     """The text cannot be interpreted as Japanese. The message is safe to show to users."""
 
 
-def _language_problem(edits: list[EditSegment], summary: str) -> str | None:
-    if not all(is_japanese_text(edit["explanation"]) for edit in edits):
-        return "every edit needs an explanation in Japanese."
-    if edits and not is_japanese_text(summary):
-        return "the summary must be written in Japanese."
+def _language_problem(edits: list[EditSegment], summary: str, language: OutputLanguage) -> str | None:
+    if not all(language.accepts(edit["explanation"]) for edit in edits):
+        return f"every edit needs an explanation in {language.name}."
+    if edits and not language.accepts(summary):
+        return f"the summary must be written in {language.name}."
     return None
 
 
-def _review(text: str, answer: Correction) -> Review[CorrectionResult]:
+def _review(text: str, language: OutputLanguage, answer: Correction) -> Review[CorrectionResult]:
     """Check an answer against the text."""
     changes = [edit for edit in answer.edits if edit.original != edit.corrected]
     segments, fit = build_segments(text, changes, answer.corrected_text)
@@ -39,7 +40,7 @@ def _review(text: str, answer: Correction) -> Review[CorrectionResult]:
         return Review(None, "the edits cannot be found in the learner's text or do not contain all changes.")
     edits = [segment for segment in segments if segment["kind"] != "correct"]
     summary = answer.summary.strip() if edits else ""
-    problem = _language_problem(edits, summary)
+    problem = _language_problem(edits, summary, language)
     if problem:
         return Review(None, problem)
     has_errors = any(edit["kind"] == "error" for edit in edits)
@@ -75,7 +76,7 @@ def correct_text(assistant: Assistant, text: str) -> CorrectionResult:
     answer = assistant.ask(CORRECT, messages)
     if not answer.is_japanese:
         raise NotJapaneseError(NOT_JAPANESE)
-    result = assistant.checked(CORRECT, messages, answer, partial(_review, text))
+    result = assistant.checked(CORRECT, messages, answer, partial(_review, text, assistant.languages.explanation))
     if result is None:
         raise LLMError(UNUSABLE)
     return result

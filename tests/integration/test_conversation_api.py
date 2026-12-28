@@ -69,6 +69,11 @@ def test_only_conversations_take_turns(client):
     assert _say(client, 999).status_code == 404
 
 
+def test_conversations_take_no_questions(client, session_id, llm):
+    assert client.post(f"/api/sessions/{session_id}/messages", data={"content": "?"}).status_code == 404
+    assert not llm.calls
+
+
 def test_answer_for_a_deleted_conversation_is_dropped(app, client, session_id, llm):
     new_ids = []
 

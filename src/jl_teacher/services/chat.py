@@ -1,27 +1,21 @@
-"""Questions about the content of a session: model context per function and the streamed answer."""
+"""The streamed answer to a question about the content of a session."""
 
-import json
 import sqlite3
-from collections.abc import Callable, Iterator
-from typing import assert_never
+from collections.abc import Iterator
 
 from jl_teacher.config import Settings
 from jl_teacher.images import ImageData
-from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.messages import Messages, history, model_answer, system, user
+from jl_teacher.llm.messages import Messages, history, model_answer, user
 from jl_teacher.llm.providers import PROVIDERS
-from jl_teacher.llm.templates import render_prompt
-from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository import messages as message_repo
+from jl_teacher.repository import renders
 from jl_teacher.repository.messages import Message
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.questions import QUESTIONS
 
 RENDER_IMAGE_LABEL = "[Analysed image]"
 OMITTED_IMAGE_LABEL = "[An image that is no longer attached]"
-NOT_JAPANESE = "The model did not answer in Japanese. Please try again."
-LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
 
 
 def _images_to_send(
@@ -52,17 +46,15 @@ def _user_content(message: Message, images: dict[int, ImageData]) -> list[str | 
     return [*text, *(images.get(image_id, OMITTED_IMAGE_LABEL) for image_id in message["image_ids"])]
 
 
-def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
-    """Model context for a Kanji session: system prompt with the recognition result, then the recent history.
+def _with_images(conn: sqlite3.Connection, settings: Settings, session_id: int, recent: list[Message]) -> Messages:
+    """The messages with their images.
 
-    The render image is attached to the first user message of the history window, so the model always sees it.
+    The analysed image is attached to the first message of the history window, so the model always sees it.
     """
     render = renders.get_render(conn, session_id)
-    recognition = json.dumps(render["result"], ensure_ascii=False) if render else None
-    result = [system(render_prompt("kanji/question", recognition=recognition))]
-    recent = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
     max_bytes = PROVIDERS[settings.llm_provider].max_image_bytes
     images = _images_to_send(conn, session_id, render["image_id"] if render else None, recent, max_bytes)
+    result: Messages = []
     for index, message in enumerate(recent):
         if message["role"] == "assistant":
             result.append(model_answer(message["content"]))
@@ -74,108 +66,31 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     return result
 
 
-def _with_history(conn: sqlite3.Connection, settings: Settings, session_id: int, prompt: str) -> Messages:
-    """The system prompt and the recent messages of a session without images."""
-    return [system(prompt), *history(message_repo.recent_messages(conn, session_id, settings.chat_history_limit))]
-
-
-def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
-    """Model context for a correction session: system prompt with text and edits, then the recent history."""
-    correction = corrections.get_correction(conn, session_id)
-    if correction is None:
-        raise ValueError(f"Session {session_id} has no correction")
-    result = correction["result"]
-    context = {
-        "text": correction["text"],
-        "intended_meaning": result["intended_meaning"],
-        "edits": [
-            {
-                "original": segment["before"] + segment["removed"] + segment["after"],
-                "corrected": segment["before"] + segment["added"] + segment["after"],
-                "kind": segment["kind"],
-                "explanation": segment["explanation"],
-            }
-            for segment in result["segments"]
-            if segment["kind"] != "correct"
-        ],
-        "summary": result["summary"],
-    }
-    prompt = render_prompt("correction/question", correction=json.dumps(context, ensure_ascii=False))
-    return _with_history(conn, settings, session_id, prompt)
-
-
-def lookup_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
-    """Model context for a dictionary session: system prompt with the entries, then the recent history."""
-    lookup = lookups.get_lookup(conn, session_id)
-    if lookup is None:
-        raise ValueError(f"Session {session_id} has no word")
-    context = {
-        "description": lookup["query"],
-        "entries": [
-            {key: value for key, value in entry.items() if key not in ("source", "page", "check")}
-            for entry in lookup["result"]["entries"]
-        ],
-    }
-    prompt = render_prompt("lookup/question", lookup=json.dumps(context, ensure_ascii=False))
-    return _with_history(conn, settings, session_id, prompt)
-
-
-def japanese_only(answer: Callable[[], Iterator[str]]) -> Iterator[str]:
-    """Pass on a streamed answer once its start is Japanese. An answer in another language is requested once more.
-
-    Raises:
-        LLMError: If the second answer is not Japanese either.
-    """
-    for _ in range(2):
-        held: str | None = ""  # None once the answer is passed on
-        for piece in answer():
-            if held is None:
-                yield piece
-                continue
-            held += piece
-            if len(held) >= LANGUAGE_CHECK_CHARS and is_japanese_text(held):
-                yield held
-                held = None
-        if held is None:
-            return
-        if is_japanese_text(held) or not held.strip():
-            yield held
-            return
-    raise LLMError(NOT_JAPANESE)
-
-
-def without_other_languages(answer: Callable[[], Iterator[str]]) -> Iterator[str]:
-    """Pass on an answer after its last piece if it is completely Japanese. Otherwise it is requested once more.
-
-    Raises:
-        LLMError: If the second answer contains words of another language as well.
-    """
-    for _ in range(2):
-        text = "".join(answer())
-        if not text.strip() or is_only_japanese(text):
-            yield text
-            return
-    raise LLMError(NOT_JAPANESE)
-
-
 def stream_reply(conn: sqlite3.Connection, assistant: Assistant, session_id: int, kind: Kind) -> Iterator[str]:
     """Stream the assistant's answer to the latest user message.
 
+    Args:
+        conn: The database.
+        assistant: Sends the request.
+        session_id: The session, whose last message is the question.
+        kind: The kind of the session.
+
+    Yields:
+        The answer in pieces.
+
     Raises:
-        LLMError: If the request to the model fails.
-        ValueError: If sessions of this kind take no questions.
+        LLMError: If the request to the model fails or the answer is in the wrong language twice.
+        ValueError: If the session takes no questions or has no content yet.
     """
+    question = QUESTIONS.get(kind)
+    if question is None:
+        raise ValueError(f"Session {session_id} takes no questions")
+    values = question.context(conn, session_id)
+    if values is None:
+        raise ValueError(f"Session {session_id} has no content yet")
     settings = assistant.settings
-    match kind:
-        case Kind.KANJI:
-            yield from assistant.stream("chat", kanji_messages(conn, settings, session_id))
-        case Kind.CORRECTION:
-            messages = correction_messages(conn, settings, session_id)
-            yield from japanese_only(lambda: assistant.stream("chat", messages))
-        case Kind.DICTIONARY:
-            messages = lookup_messages(conn, settings, session_id)
-            yield from without_other_languages(lambda: assistant.stream("chat", messages))
-        case Kind.CONVERSATION | Kind.IMPRESSION:
-            raise ValueError(f"Session {session_id} takes no questions")
-        case _:
-            assert_never(kind)
+    recent = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
+    messages = _with_images(conn, settings, session_id, recent) if question.with_images else history(recent)
+    yield from question.deliver(
+        lambda: assistant.stream(question.prompt, "chat", messages, **values), assistant.languages
+    )
