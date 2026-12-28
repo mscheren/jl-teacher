@@ -8,7 +8,7 @@ import pytest
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToReview
-from jl_teacher.repository import conversations, lookups, messages, renders, sessions
+from jl_teacher.repository import conversations, lookups, messages, renders, sessions, summaries
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
@@ -17,7 +17,7 @@ from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
 from jl_teacher.services.learning import UNUSABLE, create_focus
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.settings_store import FocusSettings
-from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
+from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, SUMMARY_RESULT, UNAVAILABLE, FakeLLMClient, learning_focus
 
 ALWAYS = "2000-01-01 00:00:00"
 
@@ -116,6 +116,56 @@ def test_facts_of_a_conversation(conn):
     [facts] = _facts(conn)
     assert (facts["context"], facts["texts"]) == ("ラーメン屋で食事する", ["ラーメンをください。", "水もください。"])
     assert (facts["mistakes"], facts["questions"]) == ([], [])
+
+
+def _close(conn, session_id, **values) -> None:
+    last = messages.list_messages(conn, session_id)[-1]["id"]
+    assert summaries.add_summary(conn, session_id, {**SUMMARY_RESULT, **values}, last)
+
+
+def test_facts_of_a_closed_conversation(conn):
+    session_id = _conversation(conn, "友達と駅に会う。")
+    unnatural = {**SUMMARY_RESULT["corrections"][0], "category": "unnatural"}
+    _close(conn, session_id, corrections=[*SUMMARY_RESULT["corrections"], unnatural])
+    [facts] = _facts(conn)
+    assert (facts["context"], facts["texts"]) == ("ラーメン屋で食事する", [])
+    mistake = {"original": "駅に会う", "corrected": "駅で会う", "explanation": "場所は「で」です。"}
+    assert facts["mistakes"] == [{**mistake, "kind": "error"}, {**mistake, "kind": "suggestion"}]
+    summaries.delete_summary(conn, session_id)
+    [facts] = _facts(conn)
+    assert (facts["texts"], facts["mistakes"]) == (["友達と駅に会う。"], [])
+
+
+def test_wrapping_up_leads_to_a_new_report(conn, create):
+    session_id = _conversation(conn, "友達と駅に会う。")
+    first = create()
+    _close(conn, session_id)
+    second = create()
+    assert second["id"] != first["id"]
+    summaries.delete_summary(conn, session_id)
+    assert create()["id"] != second["id"]
+
+
+def test_report_without_the_model_for_closed_conversations(conn, create):
+    session_id, other = _conversation(conn, "友達と駅に会う。"), _conversation(conn, "はい。")
+    _close(conn, session_id)
+    _close(conn, other, corrections=[])
+    points = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
+    assert [(point["topic"], point["sessions"]) for point in points] == [
+        ("駅に会う → 駅で会う", [session_id]),
+        (str(PLACEHOLDER_NAMES[Kind.CONVERSATION]), [other]),
+    ]
+
+
+def test_most_useful_mistakes_of_a_long_summary_are_kept(conn, create):
+    session_id = _conversation(conn, "友達と駅に会う。")
+    long = {**SUMMARY_RESULT["corrections"][0], "explanation": "長" * 390}
+    _close(conn, session_id, corrections=[{**long, "quote": str(number)} for number in range(15)])
+    llm = FakeLLMClient()
+    create(llm)
+    sent = [mistake["original"] for mistake in _sent(llm)[0]["mistakes"]]
+    assert 0 < len(sent) < 15
+    assert sent == [str(number) for number in range(len(sent))]
 
 
 def test_facts_of_an_image(conn):

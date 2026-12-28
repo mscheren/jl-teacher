@@ -58,7 +58,7 @@ def cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
 
 
 def _session_json(facts: SessionFacts, max_length: int) -> str:
-    """A session for the request, without its oldest content if it is too long."""
+    """A session for the request, without its oldest texts and last mistakes if it is too long."""
     lists: dict[str, list[Any]] = {
         "mistakes": [{name: cut(str(value)) for name, value in mistake.items()} for mistake in facts["mistakes"]],
         "texts": [cut(text) for text in facts["texts"]],
@@ -75,7 +75,8 @@ def _session_json(facts: SessionFacts, max_length: int) -> str:
         text = json.dumps(start | {name: items for name, items in lists.items() if items}, ensure_ascii=False)
         if len(text) <= max_length or not any(lists.values()):
             return text
-        max(lists.values(), key=lambda items: len(str(items))).pop(0)
+        longest = max(lists, key=lambda name: len(str(lists[name])))
+        lists[longest].pop(-1 if longest == "mistakes" else 0)  # a summary starts with the most useful mistake
 
 
 def _fitting(facts: Iterable[SessionFacts], share: Share) -> list[str]:

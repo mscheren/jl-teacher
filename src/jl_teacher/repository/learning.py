@@ -11,12 +11,13 @@ from jl_teacher.repository.impressions import Source, get_impression
 from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind, get_session
+from jl_teacher.repository.summaries import SummaryResult, get_summary
 
 MAX_DEFINITIONS = 3
 
 
 class Mistake(TypedDict):
-    """A corrected passage of a text. A suggestion is a passage that is correct but unnatural."""
+    """A corrected passage of a text or conversation. A suggestion is a passage that is correct but unnatural."""
 
     original: str
     corrected: str
@@ -49,7 +50,7 @@ class SessionFacts(TypedDict):
     function: Kind
     name: str  # empty if the session has none
     context: str  # summary of a correction or scenario of a conversation
-    texts: list[str]  # lines of an image or sentences of the learner in a conversation, oldest first
+    texts: list[str]  # lines of an image or sentences of the learner in an open conversation, oldest first
     mistakes: list[Mistake]
     questions: list[str]  # oldest first
     word: WordFacts | None  # of a dictionary session
@@ -79,6 +80,18 @@ def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mist
         if segment["kind"] != "correct"
     ]
     return correction["result"]["summary"], mistakes
+
+
+def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:
+    return [
+        {
+            "original": item["quote"],
+            "corrected": item["better"],
+            "kind": "suggestion" if item["category"] == "unnatural" else "error",
+            "explanation": item["explanation"],
+        }
+        for item in summary["corrections"]
+    ]
 
 
 def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
@@ -127,7 +140,11 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             facts["questions"] = messages
         case Kind.CONVERSATION:
             situation = get_situation(conn, session_id)
-            facts["context"], facts["texts"] = situation["scenario"] if situation else "", messages
+            facts["context"] = situation["scenario"] if situation else ""
+            if summary := get_summary(conn, session_id):
+                facts["mistakes"] = _summary_mistakes(summary)  # replace the sentences that they were found in
+            else:
+                facts["texts"] = messages
         case Kind.DICTIONARY:
             facts["word"], facts["questions"] = _word(conn, session_id), messages
         case Kind.IMPRESSION:
