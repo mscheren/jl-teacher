@@ -20,7 +20,7 @@ function position(box, anchor) {
 
 /**
  * Attach details to an element, which has to be focusable.
- * @param {HTMLElement} anchor
+ * @param {HTMLElement} anchor - The element.
  * @param {string} label - Accessible name of the sheet.
  * @param {() => Node} content - Creates the details.
  */
@@ -43,6 +43,7 @@ export function attachDetails(anchor, label, content) {
   anchor.addEventListener("keydown", (event) => { if (event.key === "Enter") showSheet(); });
 }
 
+/** Hide the details. */
 export function hidePopover() {
   popover().hidden = true;
 }

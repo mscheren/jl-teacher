@@ -7,12 +7,20 @@ import { closeSheet, openSheet } from "./sheet.js";
 import { t } from "./texts.js";
 import { pickFiles } from "./upload.js";
 
-/** Open the camera and call onFiles with the photo. */
+/**
+ * Open the camera and call onFiles with the photo.
+ * @param {(files: File[]) => void} onFiles - Takes the photo. The list can be empty.
+ */
 export function takePhoto(onFiles) {
   pickFiles($("file-camera"), onFiles);
 }
 
-/** Buttons "Take photo" and "Choose image". Without `onCamera` only the second one. */
+/**
+ * The buttons "Take photo" and "Choose image".
+ * @param {{onCamera: (() => void)|null, onSelect: () => void}} handlers - Without `onCamera` there is only the second
+ *   button.
+ * @returns {HTMLElement} The element with the buttons.
+ */
 export function sourceButtons({ onCamera, onSelect }) {
   return el("div", { className: "source-buttons" }, [
     onCamera ? el("button", { className: "button primary", attrs: { type: "button" }, on: { click: onCamera } },
@@ -25,7 +33,7 @@ export function sourceButtons({ onCamera, onSelect }) {
 /**
  * Let the user choose images: directly with the file picker, on touch devices after asking for camera or picker.
  * @param {HTMLInputElement} input - Hidden file input for the picker.
- * @param {(files: File[]) => void} onFiles
+ * @param {(files: File[]) => void} onFiles - Takes the images, which can be none.
  */
 export function chooseImages(input, onFiles) {
   if (!isTouch()) {

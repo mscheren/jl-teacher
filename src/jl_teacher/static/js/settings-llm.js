@@ -24,9 +24,9 @@ const LIKE_CHAT = t("settings.like_chat");
 
 /**
  * A value that applies if a field is empty, with its source.
- * @param {string} value
+ * @param {string} value - The value.
  * @param {string} source - "env" or "default".
- * @returns {string}
+ * @returns {string} The text for the placeholder.
  */
 export const sourceText = (value, source) => (
   source === "env" ? t("settings.from_env", { value }) : t("settings.from_default", { value })
@@ -111,6 +111,7 @@ function modelListButton(root, read) {
  * @param {Object} state - See ProviderState in services/settings_state.py.
  * @param {() => Object} read - Returns the values of the form.
  * @param {boolean} isOpen - Show the settings per function.
+ * @returns {HTMLElement} The section.
  */
 export function providerFields(state, read, isOpen) {
   const { llm, fallback } = state;
@@ -133,7 +134,12 @@ export function providerFields(state, read, isOpen) {
   return root;
 }
 
-/** The values of the form as in the API. Empty fields and an unchanged address are not stored. */
+/**
+ * The values of the form as in the API. Empty fields and an unchanged address are not stored.
+ * @param {Object} form - The form element.
+ * @param {Object} state - The ProviderState of the selected provider.
+ * @returns {Object} The values `llm` and `api_key` of SettingsUpdate.
+ */
 export function readProvider(form, { base_url: defaultUrl, fallback }) {
   const value = (name) => form.elements.namedItem(name).value.trim();
   const effort = (name) => (value(name) === UNSET ? null : value(name));

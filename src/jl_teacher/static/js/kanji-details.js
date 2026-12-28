@@ -18,6 +18,7 @@ function readingRow(label, values) {
  * Create the details element.
  * @param {string} char - The Kanji.
  * @param {Object|undefined} info - {meanings, onyomi, kunyomi, nanori, source} from the render result.
+ * @returns {HTMLElement} The element.
  */
 export function kanjiDetails(char, info) {
   const character = el("div", { className: "details-char", text: char, attrs: { lang: "ja" } });

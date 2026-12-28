@@ -4,179 +4,304 @@
 import { downscale } from "./downscale.js";
 import { readEvents, request } from "./http.js";
 
+/**
+ * The sessions of a function.
+ * @param {string} kind - The function, see `id` in features.js.
+ * @returns {Promise<Object[]>} The most recently changed one first.
+ */
 export async function listSessions(kind) {
   return (await (await request("GET", `/api/sessions?kind=${kind}`)).json()).sessions;
 }
 
+/**
+ * Create a session without a name.
+ * @param {string} kind - The function, see `id` in features.js.
+ * @returns {Promise<Object>} See SessionPayload in web/payloads.py.
+ */
 export async function createSession(kind) {
   return (await request("POST", "/api/sessions", { kind })).json();
 }
 
+/**
+ * A session with its messages and content.
+ * @param {number} id - The session.
+ * @returns {Promise<Object>} See SessionPayload in web/payloads.py.
+ */
 export async function getSession(id) {
   return (await request("GET", `/api/sessions/${id}`)).json();
 }
 
+/**
+ * Rename a session.
+ * @param {number} id - The session.
+ * @param {string} name - The new name.
+ * @returns {Promise<Object>} The entry as in `listSessions`.
+ */
 export async function renameSession(id, name) {
   return (await (await request("PATCH", `/api/sessions/${id}`, { name })).json()).session;
 }
 
+/**
+ * Delete a session with all its data.
+ * @param {number} id - The session.
+ */
 export async function deleteSession(id) {
   await request("DELETE", `/api/sessions/${id}`);
 }
 
-/** Add the sessions of an exported file. Resolves with {added, skipped}, the numbers of sessions. */
+/**
+ * Add the sessions of an exported file.
+ * @param {File} file - The export.
+ * @returns {Promise<{added: number, skipped: number}>} The numbers of sessions.
+ */
 export async function importSessions(file) {
   return (await request("POST", "/api/import", file)).json();
 }
 
-/** The settings from the UI and the values that apply without them, see SettingsState in services/settings.py. */
+/**
+ * The settings from the UI and the values that apply without them.
+ * @returns {Promise<Object>} See SettingsState in services/settings_state.py.
+ */
 export async function getSettings() {
   return (await request("GET", "/api/settings")).json();
 }
 
 /**
- * Store the settings, all or none, and use the provider. On invalid values the error has the messages by field
- * name in `cause`.
+ * Store the settings, all or none, and use the provider. On invalid values the error has the messages by field name in
+ * `cause`.
  * @param {Object} update - See SettingsUpdate in services/settings.py.
+ * @returns {Promise<Object>} The new state as in `getSettings`.
  */
 export async function saveSettings(update) {
   return (await request("PUT", "/api/settings", update)).json();
 }
 
-/** Remove all settings and keys. */
+/**
+ * Remove all settings and keys.
+ * @returns {Promise<Object>} The new state as in `getSettings`.
+ */
 export async function resetSettings() {
   return (await request("POST", "/api/settings/reset")).json();
 }
 
-/** The models that a provider offers. Errors and the parameter as in `saveSettings`. */
+/**
+ * The models that a provider offers. Errors as in `saveSettings`.
+ * @param {Object} update - As for `saveSettings`, but not stored.
+ * @returns {Promise<string[]>} The ids of the models.
+ */
 export async function listModels(update) {
   return (await (await request("POST", "/api/settings/models", update)).json()).models;
 }
 
 /**
  * Test a provider with values that are not saved. Errors as in `saveSettings`.
- * @returns {Promise<{function: string, status: string, messages: string[]}[]>} See Check in connection_test.py.
+ * @param {Object} update - As for `saveSettings`, but not stored.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<{function: string, status: string, messages: string[]}[]>} See Check in
+ *   services/connection_test.py.
  */
 export async function testConnection(update, options) {
   return (await (await request("POST", "/api/settings/test", update, options)).json()).checks;
 }
 
-/** Give up stored settings that cannot be read. */
+/**
+ * Give up stored settings that cannot be read.
+ * @returns {Promise<Object>} The new state as in `getSettings`.
+ */
 export async function discardSettings() {
   return (await request("POST", "/api/settings/discard")).json();
 }
 
 /**
- * A report with the learning focus and the history, see FocusPayload in web/focus.py.
+ * A report with the learning focus and the history.
  * @param {number|null} id - Null for the latest report.
+ * @returns {Promise<Object>} See FocusPayload in web/focus.py.
  */
 export async function getFocus(id) {
   return (await request("GET", id === null ? "/api/focus" : `/api/focus/${id}`)).json();
 }
 
-/** The latest report without its content as {report: {id, created_at, title} | null}. */
+/**
+ * The latest report without its content.
+ * @returns {Promise<{report: {id: number, created_at: string, title: string}|null}>} Null if there is none.
+ */
 export async function getLatestFocus() {
   return (await request("GET", "/api/focus/latest")).json();
 }
 
-/** Create a report about the recent sessions, see CreatedPayload in web/focus.py. */
+/**
+ * Create a report about the recent sessions.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<Object>} See CreatedPayload in web/focus.py.
+ */
 export async function createFocus(options) {
   return (await request("POST", "/api/focus", undefined, options)).json();
 }
 
 /**
- * The connected cloud storage and the state of the synchronization, see `get_state` in web/storage.py.
+ * The connected cloud storage and the state of the synchronization.
  * @param {number|null} since - Revision for the ids in `changed`. Null for none.
+ * @returns {Promise<Object>} See `get_state` in web/storage.py.
  */
 export async function getStorage(since) {
   return (await request("GET", since === null ? "/api/storage" : `/api/storage?since=${since}`)).json();
 }
 
 /**
- * Start the login at Google. Resolves with the address of its page, null if the browser of the phone shows it.
+ * Start the login at Google.
  * @param {Object} [client] - {type, client_id, client_secret}. Without it, the client of the connected storage.
+ * @returns {Promise<string|null>} The address of its page, null if the browser of the phone shows it.
  */
 export async function startLogin(client) {
   return (await (await request("POST", "/api/storage/login", client)).json()).url;
 }
 
-/** Finish the login with the address that the browser shows. Resolves with the state as in `getStorage`. */
+/**
+ * Finish the login with the address that the browser shows.
+ * @param {string} address - The address with the answer of Google.
+ * @returns {Promise<Object>} The state as in `getStorage`.
+ */
 export async function sendLoginAddress(address) {
   return (await request("POST", "/api/storage/login/answer", { address })).json();
 }
 
-/** Drop a login that is not connected. Resolves with the state as in `getStorage`. */
+/**
+ * Drop a login that is not connected.
+ * @returns {Promise<Object>} The state as in `getStorage`.
+ */
 export async function cancelLogin() {
   return (await request("DELETE", "/api/storage/login")).json();
 }
 
-/** Check a storage that is not connected yet. Resolves with the numbers of sessions as {here, storage, both}. */
+/**
+ * Check a storage that is not connected yet.
+ * @param {Object} connection - The type of the storage and its fields, see `_requested` in web/storage.py.
+ * @returns {Promise<{here: number, storage: number, both: number}>} The numbers of sessions.
+ */
 export async function previewStorage(connection) {
   return (await request("POST", "/api/storage/preview", connection)).json();
 }
 
-/** Connect a storage and start the first synchronization. Resolves with the state as in `getStorage`. */
+/**
+ * Connect a storage and start the first synchronization.
+ * @param {Object} connection - As for `previewStorage`.
+ * @returns {Promise<Object>} The state as in `getStorage`.
+ */
 export async function connectStorage(connection) {
   return (await request("PUT", "/api/storage", connection)).json();
 }
 
-/** Stop the synchronization on this device. Resolves with the state as in `getStorage`. */
+/**
+ * Stop the synchronization on this device.
+ * @returns {Promise<Object>} The state as in `getStorage`.
+ */
 export async function disconnectStorage() {
   return (await request("DELETE", "/api/storage")).json();
 }
 
-/** Delete all files of the app in the storage and disconnect it. Resolves with the state as in `getStorage`. */
+/**
+ * Delete all files of the app in the storage and disconnect it.
+ * @returns {Promise<Object>} The state as in `getStorage`.
+ */
 export async function deleteStorageFiles() {
   return (await request("DELETE", "/api/storage/files")).json();
 }
 
-/** Synchronize now. @param {string} deletions - "ask", "apply" or "undo" if many sessions were deleted. */
+/**
+ * Synchronize now.
+ * @param {string} deletions - What to do if many sessions were deleted: "ask", "apply" or "undo".
+ */
 export async function startSync(deletions) {
   await request("POST", "/api/storage/sync", { deletions });
 }
 
-/** What prevents the notifications on this device: "notifications", "exact", "battery". */
+/**
+ * What prevents the notifications on this device.
+ * @returns {Promise<string[]>} "notifications", "exact" or "battery".
+ */
 export async function listAlertProblems() {
   return (await (await request("GET", "/api/alerts")).json()).problems;
 }
 
-/** Open the system settings for one of these problems. */
+/**
+ * Open the system settings for a problem.
+ * @param {string} problem - One of `listAlertProblems`.
+ */
 export async function openAlertSettings(problem) {
   await request("POST", `/api/alerts/${problem}`);
 }
 
-/** Cancel a request to the model. Returns false if its result is already stored. */
+/**
+ * Cancel a request to the model.
+ * @param {string} requestId - The `id` of its options.
+ * @returns {Promise<boolean>} False if its result is already stored.
+ */
 export async function cancelRequest(requestId) {
   return (await (await request("POST", `/api/requests/${requestId}/cancel`)).json()).cancelled;
 }
 
+/**
+ * Recognize an image and make it the one of the session.
+ * @param {number} id - The session.
+ * @param {File} file - The image.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
 export async function uploadRender(id, file, options) {
   const form = new FormData();
   form.append("image", await downscale(file));
   return (await request("POST", `/api/sessions/${id}/render`, form, options)).json();
 }
 
+/**
+ * Correct a text.
+ * @param {number} id - The session.
+ * @param {string} text - What the learner wrote.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
 export async function correctText(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/correction`, { text }, options)).json();
 }
 
-/** Find the word for a description. Resolves with the session. */
+/**
+ * Find the word for a description.
+ * @param {number} id - The session.
+ * @param {string} text - The description.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
 export async function findWord(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/lookup`, { text }, options)).json();
 }
 
-/** Say something in a conversation. Resolves with the session including the answer. */
+/**
+ * Say something in a conversation.
+ * @param {number} id - The session.
+ * @param {string} text - What the learner says.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<Object>} The session as in `getSession`, including the answer.
+ */
 export async function sendTurn(id, text, options) {
   return (await request("POST", `/api/sessions/${id}/turns`, { text }, options)).json();
 }
 
-/** Recognize the speech in a recording. */
+/**
+ * Recognize the speech in a recording.
+ * @param {Blob} recording - The recording.
+ * @returns {Promise<string>} The text.
+ */
 export async function transcribe(recording) {
   const form = new FormData();
   form.append("audio", recording, "recording");
   return (await (await request("POST", "/api/transcriptions", form)).json()).text;
 }
 
+/**
+ * Load the audio of a message or a voice.
+ * @param {string} url - The address in the API.
+ * @returns {Promise<Blob>} The audio.
+ */
 export async function fetchAudio(url) {
   return (await request("GET", url)).blob();
 }
@@ -186,8 +311,8 @@ export async function fetchAudio(url) {
  * @param {number} id - Session id.
  * @param {string} content - Message text.
  * @param {File[]} files - Image attachments.
- * @param {(event: Object) => void} onEvent
- * @param {{id: string, signal: AbortSignal}} options
+ * @param {(event: Object) => void} onEvent - Takes the events, see ChatEvent in web/payloads.py.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
  */
 export async function sendMessage(id, content, files, onEvent, options) {
   const form = new FormData();
@@ -196,7 +321,13 @@ export async function sendMessage(id, content, files, onEvent, options) {
   await readEvents(await request("POST", `/api/sessions/${id}/messages`, form, options), onEvent, options.signal);
 }
 
-/** Request the answer to the last message of a chat again. The events are the same as for a new message. */
+/**
+ * Request the answer to the last message of a chat again.
+ * @param {number} id - The session.
+ * @param {number} messageId - The message without an answer.
+ * @param {(event: Object) => void} onEvent - As for `sendMessage`.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ */
 export async function repeatMessage(id, messageId, onEvent, options) {
   const url = `/api/sessions/${id}/messages/${messageId}/answer`;
   await readEvents(await request("POST", url, undefined, options), onEvent, options.signal);

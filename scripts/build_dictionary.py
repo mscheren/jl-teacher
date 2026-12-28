@@ -89,7 +89,13 @@ def _is_reference(text: str, target: str) -> bool:
 
 
 def add_entry(pages: dict[str, Page], entry: dict[str, Any], sections: Iterable[Section]) -> None:
-    """Add an entry to the page of its headword. `sections` are the ones of this page."""
+    """Add an entry to the page of its headword.
+
+    Args:
+        pages: The pages by headword, which are changed.
+        entry: An entry of the source.
+        sections: The spellings on this page with their definitions.
+    """
     if "redirect" in entry:
         pages.setdefault(entry["title"], Page()).links[entry["redirect"]] = None
         return
@@ -150,7 +156,11 @@ def _move_links(pages: dict[str, Page]) -> None:
 
 
 def finish(pages: dict[str, Page]) -> None:
-    """Separate links and definitions. Drop what is neither."""
+    """Separate links and definitions. Drop what is neither.
+
+    Args:
+        pages: The pages by headword, which are changed.
+    """
     _move_links(pages)
     for headword, page in pages.items():
         meanings: dict[tuple[str, str, str], None] = {}
@@ -162,7 +172,12 @@ def finish(pages: dict[str, Page]) -> None:
 
 
 def write(pages: dict[str, Page], path: Path) -> None:
-    """Write the pages to a new database."""
+    """Write the pages to a new database.
+
+    Args:
+        pages: The pages by headword.
+        path: The database. An existing file is replaced.
+    """
     path.unlink(missing_ok=True)
     with closing(sqlite3.connect(path)) as conn:
         conn.executescript(SCHEMA)
@@ -178,13 +193,26 @@ def write(pages: dict[str, Page], path: Path) -> None:
 
 
 def read(source: Path) -> Iterator[dict[str, Any]]:
-    """The entries of the source."""
+    """The entries of the source.
+
+    Args:
+        source: The compressed file of kaikki.org.
+
+    Yields:
+        One entry after another.
+    """
     with gzip.open(source, "rt", encoding="utf-8") as file:
         yield from map(json.loads, file)
 
 
 def build(entries: Iterable[dict[str, Any]], sections: dict[str, list[Section]], path: Path) -> None:
-    """Create the database. `sections` contains the spellings by headword."""
+    """Create the database.
+
+    Args:
+        entries: The entries of the source.
+        sections: The spellings with their definitions by headword.
+        path: The database. An existing file is replaced.
+    """
     pages: dict[str, Page] = {}
     for entry in entries:
         add_entry(pages, entry, sections.get(entry.get("word", ""), []))

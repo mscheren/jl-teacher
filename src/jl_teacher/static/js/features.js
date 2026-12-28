@@ -41,5 +41,9 @@ export const FEATURES = [
   },
 ];
 
-/** The function with this id, or null. */
+/**
+ * Find a function.
+ * @param {string} id - The id of the function.
+ * @returns {Object|null} One of FEATURES, null if there is none.
+ */
 export const featureById = (id) => FEATURES.find((feature) => feature.id === id) ?? null;

@@ -9,13 +9,15 @@ import { drawTextForm } from "./text-form.js";
 
 /**
  * Create the view, see main.js. Its elements in the template are `<name>-start` and `<name>-area`.
- * @param {Object} options
- * @param {string} options.name
+ * @param {Object} options - What differs between the functions.
+ * @param {string} options.name - The name of the view.
  * @param {{label: string, placeholder: string, button: string}} options.input - See drawTextForm().
- * @param {number} options.maxLength
+ * @param {number} options.maxLength - The maximum number of characters.
  * @param {string} options.loading - Text while the request is running.
- * @param {(sessionId: number, text: string, options: Object) => Promise<Object>} options.send
+ * @param {(sessionId: number, text: string, options: Object) => Promise<Object>} options.send - Sends the text, see
+ *   api.js.
  * @param {(data: Object) => HTMLElement|null} options.draw - The result of a session, null if there is none yet.
+ * @returns {Object} The view with the functions that main.js calls.
  */
 export function createTextView({ name, input, maxLength, loading, send, draw }) {
   let app = null;  // see main.js

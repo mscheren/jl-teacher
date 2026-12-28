@@ -10,8 +10,8 @@ import { hasVoiceInput } from "./voice-setting.js";
 
 /**
  * Draw the form as the only content of a container.
- * @param {HTMLElement} container
- * @param {Object} options
+ * @param {HTMLElement} container - The element.
+ * @param {Object} options - The content and the reactions.
  * @param {string} options.label - Name of the input for screen readers.
  * @param {string} options.placeholder - What to write. The keys that work on this device are added.
  * @param {string} options.button - Text of the button.
@@ -20,8 +20,8 @@ import { hasVoiceInput } from "./voice-setting.js";
  * @param {string} [options.text] - Content of the input at the start.
  * @param {string} [options.error] - Why the text was rejected.
  * @returns {{cancel: () => void, clear: (sent: string) => void}} `clear` empties the input unless it was changed since
- *   `sent` was submitted. `cancel` drops a running recording or recognition. Call it before the form is drawn
- *   again and when the view is left.
+ *   `sent` was submitted. `cancel` drops a running recording or recognition. Call it before the form is drawn again and
+ *   when the view is left.
  */
 export function drawTextForm(container, { label, placeholder, button, onSubmit, rows = 5, text = "", error = "" }) {
   const input = el("textarea", {

@@ -21,7 +21,10 @@ function shortText({ is_running: isRunning, error, held, synced_at: syncedAt }) 
   return syncedAt ? t("storage.done") : t("storage.never");
 }
 
-/** Show a state from the API. */
+/**
+ * Show a state from the API.
+ * @param {Object} state - As from `getStorage` in api.js.
+ */
 export function applySyncState(state) {
   shown += 1;
   const link = $("sync-state");
@@ -51,7 +54,10 @@ export async function refreshSyncState() {
   }
 }
 
-/** Call `handler` with every state, for the open settings page. Null removes it. */
+/**
+ * Call `handler` with every state, for the open settings page. Null removes it.
+ * @param {((state: Object) => void)|null} handler - Takes the state.
+ */
 export function watchSyncState(handler) {
   onState = handler ?? (() => {});
 }

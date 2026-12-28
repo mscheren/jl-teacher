@@ -22,14 +22,15 @@ let cancelCurrent = null;  // cancels the running recording
 export const cancelRecording = () => cancelCurrent?.();
 
 /**
- * Create a voice bar. Its states are "idle", "starting" (waiting for the microphone, e.g. while the user is asked
- * for the permission), "recording" (until the button is pressed again) and "recognizing".
- * @param {Object} options
+ * Create a voice bar. Its states are "idle", "starting" (waiting for the microphone, e.g. while the user is asked for
+ * the permission), "recording" (until the button is pressed again) and "recognizing".
+ * @param {Object} options - The content and the reactions.
  * @param {() => void} options.onState - The state has changed.
  * @param {(text: string) => void} options.onText - Takes the recognized text. The bar is idle again.
  * @param {() => void} [options.onCancelBusy] - Cancel what setBusy() waits for.
  * @param {HTMLElement[]} [options.idleStart] - Shown to the left of the button while idle and not busy.
  * @param {HTMLElement[]} [options.idleEnd] - Shown to the right of the button while idle and not busy.
+ * @returns {Object} The element and the functions to control it.
  */
 export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], idleEnd = [] }) {
   let state = "idle";

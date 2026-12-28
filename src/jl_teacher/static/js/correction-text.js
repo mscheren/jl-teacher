@@ -33,7 +33,7 @@ function editNode(segment) {
 /**
  * Create the text with its corrections and the summary.
  * @param {{segments: Object[], summary: string}} correction - See build_segments() in services/edits.py.
- * @returns {HTMLElement}
+ * @returns {HTMLElement} The element.
  */
 export function correctionNode({ segments, summary }) {
   return el("div", { className: "correction", attrs: { lang: "ja" } }, [

@@ -38,12 +38,27 @@ class NoDictionary:
     """Knows no Kanji and no words, so that the evaluation sends no requests to Jotoba."""
 
     def lookup(self, chars: list[str]) -> dict[str, DictionaryEntry]:
-        """See `KanjiDictionary.lookup`."""
+        """Find nothing.
+
+        Args:
+            chars: Not used.
+
+        Returns:
+            Always empty.
+        """
         del chars
         return {}
 
     def find_word(self, spelling: str, reading: str) -> WordEntry | None:
-        """See `WordDictionary.find_word`."""
+        """Find nothing.
+
+        Args:
+            spelling: Not used.
+            reading: Not used.
+
+        Returns:
+            Always None.
+        """
         del spelling, reading
         return None
 
@@ -59,7 +74,15 @@ def _database() -> Iterator[sqlite3.Connection]:
 
 
 def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | None:
-    """Correct the text. Returns the reason if the sample failed."""
+    """Correct the text.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The text with the expected changes.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     try:
         segments = correct_text(assistant, sample.text)["segments"]
     except NotJapaneseError:
@@ -79,30 +102,38 @@ def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | No
         corrected += new
         position += len(old)
 
-    def touches(place: range, phrase: str) -> bool:
+    def _touches(place: range, phrase: str) -> bool:
         starts = [start for start in range(len(sample.text)) if sample.text.startswith(phrase, start)]
         return any(place.start < start + len(phrase) and start < place.stop for start in starts)
 
     problems = []
     for mistake in sample.mistakes:
-        if not any(kind == "error" and touches(place, mistake.phrase) for kind, place, _ in edits):
+        if not any(kind == "error" and _touches(place, mistake.phrase) for kind, place, _ in edits):
             problems.append(f"no error at {mistake.phrase}")
         elif not any(fix in corrected for fix in mistake.fixes):
             problems.append(f"wrong correction of {mistake.phrase}: {corrected}")
     phrases = [mistake.phrase for mistake in sample.mistakes]
     if sample.unnatural and not any(
-        kind == "suggestion" and touches(place, phrase) for kind, place, _ in edits for phrase in sample.unnatural
+        kind == "suggestion" and _touches(place, phrase) for kind, place, _ in edits for phrase in sample.unnatural
     ):
         problems.append(f"no suggestion at {', '.join(sample.unnatural)}")
     for kind, place, description in edits:
-        is_expected = any(touches(place, phrase) for phrase in phrases)
+        is_expected = any(_touches(place, phrase) for phrase in phrases)
         if not is_expected and (kind == "error" or not sample.unnatural):
             problems.append(f"unexpected {kind} {description}")
     return "; ".join(problems) or None
 
 
 def check_image(assistant: Assistant, sample: ImageSample) -> str | None:
-    """Recognize the image. Returns the reason if the sample failed."""
+    """Recognize the image.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The image with the expected lines.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     image = validate_image((FIXTURES / sample.file).read_bytes(), assistant.settings.max_upload_bytes)
     result = recognize_image(assistant, NoDictionary(), image)
     lines = ["".join(word["text"] for word in line) for line in result["lines"]] if result["status"] == "kanji" else []
@@ -112,7 +143,15 @@ def check_image(assistant: Assistant, sample: ImageSample) -> str | None:
 
 
 def check_photo(assistant: Assistant, sample: PhotoSample) -> str | None:
-    """Read the photo of an impression. Returns the reason if the sample failed."""
+    """Read the photo of an impression.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The photo with the expected text.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     image = validate_image((FIXTURES / sample.file).read_bytes(), assistant.settings.max_upload_bytes)
     with _database() as conn:
         session_id = add_photo(conn, image, "")
@@ -132,7 +171,15 @@ def check_photo(assistant: Assistant, sample: PhotoSample) -> str | None:
 
 
 def check_conversation(assistant: Assistant, sample: ConversationSample) -> str | None:
-    """Start a conversation in a temporary database. Returns the reason if the sample failed."""
+    """Start a conversation in a temporary database.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The first message with the expected role of the model.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     with _database() as conn:
         session_id = sessions.create_session(conn, Kind.CONVERSATION)
         take_turn(conn, assistant, session_id, sample.text)
@@ -146,7 +193,15 @@ def check_conversation(assistant: Assistant, sample: ConversationSample) -> str 
 
 
 def check_lookup(assistant: Assistant, sample: LookupSample) -> str | None:
-    """Search for the word. Returns the reason if the sample failed."""
+    """Search for the word.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The description with the expected words.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     try:
         entries = look_up(assistant, Dictionaries(NoDictionary(), DefinitionDictionary()), sample.text)["entries"]
     except NotFoundError:
@@ -186,7 +241,15 @@ def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str
 
 
 def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
-    """Create the learning focus for sessions with these mistakes. Returns the reason if the sample failed."""
+    """Create the learning focus for the sessions of the sample.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The content of the sessions with the expected topics.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
     with _database() as conn:
         for mistake in reversed(sample.mistakes):
             _add_mistake(conn, *mistake)

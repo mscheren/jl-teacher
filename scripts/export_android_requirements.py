@@ -18,7 +18,15 @@ OVERRIDES = {"markupsafe": "3.0.3"}
 
 
 def apply_overrides(requirements: str, overrides: dict[str, str]) -> str:
-    """Replace the pinned versions of the packages in `overrides`; other lines stay as they are."""
+    """Replace the pinned versions of packages.
+
+    Args:
+        requirements: The content of a requirements file.
+        overrides: The versions by package.
+
+    Returns:
+        The content with the other lines unchanged.
+    """
     lines = []
     for line in requirements.splitlines():
         name = line.split("==")[0]

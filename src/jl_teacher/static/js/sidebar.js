@@ -61,7 +61,8 @@ function keepFocus(list) {
  * @param {Object[]} sessions - Sessions from the API.
  * @param {number|null} activeId - The open session.
  * @param {string|null} hint - Shown below the sessions.
- * @param {{onOpen: (id) => void, onRename: (id, name) => void, onDelete: (session) => void}} handlers
+ * @param {{onOpen: (id) => void, onRename: (id, name) => void, onDelete: (session) => void}} handlers - Called by the
+ *   controls of a session.
  */
 export function drawSessions(sessions, activeId, hint, handlers) {
   if (sessions.some(({ id }) => id === editedId)) {

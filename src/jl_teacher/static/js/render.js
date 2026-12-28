@@ -35,7 +35,7 @@ function kanjiBox(render) {
 
 /**
  * Draw the render area.
- * @param {HTMLElement} container
+ * @param {HTMLElement} container - The element.
  * @param {Object|null} render - Render payload from the API, or null if the analysis has none.
  * @param {{onSelect: () => void, onCamera: () => void, onReplace: () => void}} handlers - Open the file picker, the
  *   camera, or whatever suits the device to replace the image.
@@ -68,7 +68,11 @@ export function drawRender(container, render, handlers) {
   container.replaceChildren(el("div", { className: "render" }, [image, kanjiBox(render)]));
 }
 
-/** Show the analysing state. */
+/**
+ * Show the analysing state.
+ * @param {HTMLElement} container - The element.
+ * @param {() => void} onCancel - Called by the button.
+ */
 export function drawLoading(container, onCancel) {
   hidePopover();
   container.replaceChildren(loadingNode(t("kanji.analysing"), onCancel));

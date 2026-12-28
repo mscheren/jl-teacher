@@ -15,11 +15,11 @@ import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 /**
  * Draw the input bar as the only content of a container.
- * @param {HTMLElement} container
+ * @param {HTMLElement} container - Its content is replaced.
  * @param {HTMLElement} area - Takes dropped images, and pasted ones while it is visible.
  * @param {(added: Object) => void} [onAdded] - Takes the session of every stored impression.
- * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition when the page is left,
- *   a written text stays.
+ * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition when the page is left, a written
+ *   text stays.
  */
 export function createCaptureBar(container, area, onAdded = () => {}) {
   const status = el("p", { className: "hint", attrs: { role: "status" } });

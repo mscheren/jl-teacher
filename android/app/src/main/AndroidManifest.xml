@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Gemini, Jotoba and Edge TTS. The camera app takes the photos, so no camera permission is needed. -->
+    <!-- Models, speech, dictionary and storage. The camera app takes the photos, so no camera permission is needed. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Voice input. A WebView needs both for a recording. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

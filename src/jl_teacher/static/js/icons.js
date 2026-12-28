@@ -60,6 +60,7 @@ const SHAPES = {
  * Create an icon. Decorative: the button around it carries the accessible name.
  * @param {string} name - A key of SHAPES.
  * @returns {SVGSVGElement} With the classes "icon" and "icon-<name>"; the size comes from CSS.
+ * @throws {Error} If there is no such icon.
  */
 export function icon(name) {
   const shapes = SHAPES[name];

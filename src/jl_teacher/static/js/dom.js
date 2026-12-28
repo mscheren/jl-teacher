@@ -5,27 +5,27 @@ import { t } from "./texts.js";
 
 /**
  * An element of the page. Without a type, because the id does not tell which kind of element it is.
- * @param {string} id
- * @returns {any}
+ * @param {string} id - The id of the element.
+ * @returns {any} The element, null if there is none.
  */
 export const $ = (id) => document.getElementById(id);
 
 /**
  * All elements that match a selector.
- * @param {string} selector
- * @param {ParentNode} [root]
- * @returns {NodeListOf<HTMLElement>}
+ * @param {string} selector - The CSS selector.
+ * @param {ParentNode} [root] - Where to search, by default the page.
+ * @returns {NodeListOf<HTMLElement>} The elements in the order of the page.
  */
 export const all = (selector, root = document) => root.querySelectorAll(selector);
 
 /**
  * Create an element.
  * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag
- * @param {{className?: string, text?: string, attrs?: Object, on?: Object}} [props] - attrs: attributes,
- *   on: event handlers ({click: fn}).
- * @param {Array<Node|string|null>} [children]
- * @returns {HTMLElementTagNameMap[K]}
+ * @param {K} tag - The name of the element.
+ * @param {{className?: string, text?: string, attrs?: Object, on?: Object}} [props] - attrs: attributes, on: event
+ *   handlers ({click: fn}).
+ * @param {Array<Node|string|null>} [children] - The content, null is left out.
+ * @returns {HTMLElementTagNameMap[K]} The element.
  */
 export function el(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -39,7 +39,12 @@ export function el(tag, props = {}, children = []) {
   return node;
 }
 
-/** Spinner with a text and a cancel button. */
+/**
+ * Spinner with a text and a cancel button.
+ * @param {string} text - What is running.
+ * @param {() => void} onCancel - Called by the button.
+ * @returns {HTMLElement} The element.
+ */
 export function loadingNode(text, onCancel) {
   return el("div", { className: "loading" }, [
     el("div", { className: "spinner" }), el("span", { text }),
@@ -49,7 +54,10 @@ export function loadingNode(text, onCancel) {
 
 let toastTimer = null;
 
-/** Show an error message for a few seconds. */
+/**
+ * Show an error message for a few seconds.
+ * @param {string} message - The text.
+ */
 export function showError(message) {
   const toast = document.getElementById("toast");
   toast.textContent = message;
@@ -59,11 +67,11 @@ export function showError(message) {
 }
 
 /**
- * Replace the content of an element with an inline text input; resolves with the new value or null (cancelled).
- * Enter and Escape return the focus to the element that had it before.
+ * Replace the content of an element with an inline text input; resolves with the new value or null (cancelled). Enter
+ * and Escape return the focus to the element that had it before.
  * @param {HTMLElement} target - Element whose text is edited (hidden while editing).
  * @param {string} value - Initial value.
- * @returns {Promise<string|null>}
+ * @returns {Promise<string|null>} The new value, null if it was cancelled.
  */
 export function inlineEdit(target, value) {
   return new Promise((resolve) => {

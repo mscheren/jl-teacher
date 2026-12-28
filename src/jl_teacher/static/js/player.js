@@ -21,12 +21,16 @@ export function markAudio() {
   }
 }
 
-/** Allow or prevent playback with the buttons. */
+/**
+ * Allow or prevent playback with the buttons.
+ * @param {boolean} value - False disables the buttons.
+ */
 export function setAudioEnabled(value) {
   enabled = value;
   markAudio();
 }
 
+/** Stop what is playing. */
 export function stopAudio() {
   current = null;
   audio.pause();
@@ -38,7 +42,7 @@ export function stopAudio() {
 /**
  * Play audio and stop what is playing. Failures are shown to the user.
  * @param {string} key - The data-audio value of the elements that belong to the audio.
- * @param {string} url
+ * @param {string} url - The address of the audio.
  */
 export async function playAudio(key, url) {
   stopAudio();
@@ -66,6 +70,7 @@ export async function playAudio(key, url) {
  * @param {string} key - See playAudio().
  * @param {string} label - Accessible name.
  * @param {() => string} url - Evaluated on every click, because the voice can change.
+ * @returns {HTMLButtonElement} The button.
  */
 export function playButton(key, label, url) {
   return el("button", {

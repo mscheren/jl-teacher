@@ -21,10 +21,19 @@ export function parseRoute(hash) {
   return { page, feature, id: (page || feature) && number ? Number(number) : null };
 }
 
-/** The address of a function or page, or of one of its sessions or items. */
+/**
+ * The address of a function or page, or of one of its sessions or items.
+ * @param {string} name - The function or page.
+ * @param {number|null} [id] - The session or item.
+ * @returns {string} The value for `location.hash`.
+ */
 export const routeTo = (name, id = null) => (id === null ? `#/${name}` : `#/${name}/${id}`);
 
-/** The address one level up, or null on the start page. */
+/**
+ * The address one level up.
+ * @param {string} hash - The present address.
+ * @returns {string|null} Null on the start page.
+ */
 export function parentRoute(hash) {
   const { page, feature, id } = parseRoute(hash);
   if (!page && !feature) return null;

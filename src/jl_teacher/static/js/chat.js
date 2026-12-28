@@ -27,7 +27,10 @@ function messageNode(message) {
   return el("div", { className: `message ${message.role}` }, [images, message.content || null]);
 }
 
-/** Keep the end of a message list in view. In the phone layout the whole page scrolls instead of the list. */
+/**
+ * Keep the end of a message list in view. In the phone layout the whole page scrolls instead of the list.
+ * @param {HTMLElement} list - The element with the messages.
+ */
 export function followMessages(list) {
   const scroller = isNarrow() ? document.querySelector(".main") : list;
   scroller.scrollTop = scroller.scrollHeight;
@@ -59,7 +62,10 @@ function repeatButton(message) {
   });
 }
 
-/** Draw the history of the open session with its running or failed question. */
+/**
+ * Draw the history of the open session with its running or failed question.
+ * @param {Object[]} messages - See MessagePayload in web/payloads.py.
+ */
 export function drawMessages(messages) {
   const list = $("chat-messages");
   const question = requests.running(app.currentId());
@@ -203,7 +209,10 @@ function showAnswer({ session, message }) {
   redraw();
 }
 
-/** Wire up the composer. */
+/**
+ * Wire up the composer.
+ * @param {Object} shared - The state of the page, see main.js.
+ */
 export function initChat(shared) {
   app = shared;
   requests = createRequests(app, redraw);

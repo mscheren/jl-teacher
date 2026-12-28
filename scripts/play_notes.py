@@ -8,7 +8,15 @@ MORE = "More changes: see the release on GitHub"
 
 
 def shorten(notes: str, limit: int = LIMIT) -> str:
-    """Plain text of the notes. Too long notes end after the last complete line that fits."""
+    """Plain text of the notes for the Play Store.
+
+    Args:
+        notes: The notes in Markdown.
+        limit: The maximum number of characters.
+
+    Returns:
+        The text. Too long notes end after the last complete line that fits.
+    """
     lines = [line.removeprefix("### ") for line in notes.strip().splitlines() if line.strip()]
     text = "\n".join(lines)
     if len(text) <= limit:

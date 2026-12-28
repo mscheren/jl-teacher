@@ -45,9 +45,10 @@ function serviceFields(service, state, llmAddress) {
 /**
  * The section for speech to text.
  * @param {Object} speech - See SpeechState in services/settings_state.py.
- * @param {string} automatic - The service that fits the provider of the language model.
+ * @param {string} automatic - The service without a choice: the one of .env, or the one that fits the provider.
  * @param {string} chosen - The selected service, empty for the automatic one.
  * @param {HTMLInputElement} llmAddress - The field with the address of the language model.
+ * @returns {HTMLElement} The section.
  */
 export function speechFields(speech, automatic, chosen, llmAddress) {
   const names = { off: t("recording.off") };
@@ -68,7 +69,13 @@ export function speechFields(speech, automatic, chosen, llmAddress) {
   ]);
 }
 
-/** The values of the section as in the API. The values of the other services are kept. */
+/**
+ * The values of the section as in the API. The values of the other services are kept.
+ * @param {Object} form - The form element.
+ * @param {Object} speech - The present SpeechState.
+ * @param {string} automatic - As for `speechFields`.
+ * @returns {Object} The values `speech` and `speech_api_key` of SettingsUpdate.
+ */
 export function readSpeech(form, { services }, automatic) {
   const input = (name) => form.elements.namedItem(name);
   const choice = input("speech.service").value;

@@ -25,7 +25,16 @@ LINE_STEP = 90
 
 
 def horizontal(lines: list[str], font: ImageFont.FreeTypeFont, width: int = 760) -> Image.Image:
-    """Lines written left to right, top to bottom."""
+    """Lines written left to right, top to bottom.
+
+    Args:
+        lines: The text.
+        font: The font.
+        width: The width of the image in pixels.
+
+    Returns:
+        The image.
+    """
     image = Image.new("RGB", (width, 2 * MARGIN + LINE_STEP * len(lines)), "white")
     draw = ImageDraw.Draw(image)
     for index, line in enumerate(lines):
@@ -34,7 +43,15 @@ def horizontal(lines: list[str], font: ImageFont.FreeTypeFont, width: int = 760)
 
 
 def poster(lines: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
-    """Lines in white on a coloured background with a border."""
+    """Lines in white on a coloured background with a border.
+
+    Args:
+        lines: The text.
+        font: The font.
+
+    Returns:
+        The image.
+    """
     image = Image.new("RGB", (480, 2 * MARGIN + LINE_STEP * len(lines)), "#b03030")
     draw = ImageDraw.Draw(image)
     draw.rectangle((12, 12, image.width - 13, image.height - 13), outline="#f0d060", width=6)
@@ -44,13 +61,30 @@ def poster(lines: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
 
 
 def draw_columns(draw: ImageDraw.ImageDraw, columns: list[str], font: ImageFont.FreeTypeFont, right: int, top: int):
-    """Columns written top to bottom, the first column on the right (tategaki)."""
+    """Draw columns from top to bottom, the first one on the right (tategaki).
+
+    Args:
+        draw: Draws on the image.
+        columns: The text.
+        font: The font.
+        right: The right edge in pixels.
+        top: The upper edge in pixels.
+    """
     for index, column in enumerate(columns):
         x = right - LINE_STEP * (index + 1)
         draw.text((x, top), column, font=font, fill="black", direction="ttb", features=["vert"])
 
 
 def vertical(columns: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
+    """An image with only vertical columns.
+
+    Args:
+        columns: The text.
+        font: The font.
+
+    Returns:
+        The image.
+    """
     height = 2 * MARGIN + SIZE * max(len(column) for column in columns)
     width = 2 * MARGIN + LINE_STEP * len(columns)
     image = Image.new("RGB", (width, height), "white")
@@ -59,7 +93,16 @@ def vertical(columns: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
 
 
 def mixed(heading: str, columns: list[str], font: ImageFont.FreeTypeFont) -> Image.Image:
-    """A horizontal heading above vertical columns, as on posters or book covers."""
+    """A horizontal heading above vertical columns, as on posters or book covers.
+
+    Args:
+        heading: The horizontal text.
+        columns: The vertical text.
+        font: The font.
+
+    Returns:
+        The image.
+    """
     width = 2 * MARGIN + max(SIZE * len(heading), LINE_STEP * len(columns))
     top = MARGIN + LINE_STEP + 20
     height = top + SIZE * max(len(column) for column in columns) + MARGIN
@@ -71,6 +114,11 @@ def mixed(heading: str, columns: list[str], font: ImageFont.FreeTypeFont) -> Ima
 
 
 def main() -> None:
+    """Write all images to the folder of the fixtures.
+
+    Raises:
+        SystemExit: If the font does not exist.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--font", type=Path, default=DEFAULT_FONT, help="TrueType/TTC font with Japanese glyphs")
     args = parser.parse_args()

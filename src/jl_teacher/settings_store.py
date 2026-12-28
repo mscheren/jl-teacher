@@ -56,7 +56,7 @@ def _check_language(value: str) -> str:
 Language = Annotated[str, AfterValidator(_check_language)]  # of the interface, see catalogue.py
 Function = Annotated[Kind, AfterValidator(_check_function)]
 Time = Annotated[str, AfterValidator(_check_time)]  # local time, for example 06:00
-Weekday = Annotated[int, Field(ge=0, le=6)]  # 0: Monday
+Weekday = Annotated[int, Field(ge=0, le=6)]
 
 
 class _Section(BaseModel):
@@ -64,22 +64,28 @@ class _Section(BaseModel):
 
 
 class FunctionSettings(_Section):
-    """Model and reasoning effort of one function. None: not set in the UI."""
+    """Model and reasoning effort of one function."""
 
-    model: ModelName | None = None
-    effort: Literal["", Effort] | None = None  # empty: the parameter is not sent
+    model: ModelName | None = Field(
+        default=None, description="None: the model for all functions, for the focus the one of the chat."
+    )
+    effort: Literal["", Effort] | None = Field(
+        default=None, description="Empty: the parameter is not sent. None: as in .env, for the focus as for the chat."
+    )
 
 
 class LLMSettings(_Section):
     """One provider. A model of a function takes precedence over the one for all functions."""
 
-    base_url: BaseUrl | None = None
-    model: ModelName | None = None
-    recognition: FunctionSettings = FunctionSettings()
-    chat: FunctionSettings = FunctionSettings()
-    correction: FunctionSettings = FunctionSettings()
-    conversation: FunctionSettings = FunctionSettings()
-    focus: FunctionSettings = FunctionSettings()  # not set: as for the chat
+    base_url: BaseUrl | None = Field(default=None, description="None: the address of the preset or of .env.")
+    model: ModelName | None = Field(
+        default=None, description="For functions without a model of their own. None: as in .env."
+    )
+    recognition: FunctionSettings = Field(default=FunctionSettings(), description="Images, needs a vision model.")
+    chat: FunctionSettings = Field(default=FunctionSettings(), description="Questions and the dictionary.")
+    correction: FunctionSettings = Field(default=FunctionSettings(), description="Text correction.")
+    conversation: FunctionSettings = Field(default=FunctionSettings(), description="Conversation partner.")
+    focus: FunctionSettings = Field(default=FunctionSettings(), description="Learning focus. Not set: as for the chat.")
 
     def functions(self) -> dict[ModelFunction, FunctionSettings]:
         """The settings by function.
@@ -93,50 +99,62 @@ class LLMSettings(_Section):
 class SpeechServiceSettings(_Section):
     """One service for speech to text."""
 
-    base_url: BaseUrl | None = None
-    model: ModelName | None = None
+    base_url: BaseUrl | None = Field(default=None, description="None: the address of the preset or of .env.")
+    model: ModelName | None = Field(default=None, description="None: the model of the preset or of .env.")
 
 
 class SpeechSettings(_Section):
     """Speech to text."""
 
-    service: SpeechChoice | None = None  # None: the one that fits the provider of the language model
-    services: dict[SpeechServiceId, SpeechServiceSettings] = {}
+    service: SpeechChoice | None = Field(
+        default=None, description="None: the one of .env, or the one that fits another provider."
+    )
+    services: dict[SpeechServiceId, SpeechServiceSettings] = Field(default={}, description="Values per service.")
 
 
 class FocusSettings(_Section):
     """What the learning focus is made of and how it is written."""
 
-    days: int = Field(default=7, ge=1, le=90)
-    max_sessions: int = Field(default=20, ge=1, le=50)
-    kinds: Annotated[tuple[Function, ...], AfterValidator(_check_choice)] = FUNCTIONS
-    points: int = Field(default=3, ge=1, le=10)
-    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+    days: int = Field(default=7, ge=1, le=90, description="Length of the period.")
+    max_sessions: int = Field(
+        default=20, ge=1, le=50, description="Only the newest ones. Words and impressions have limits of their own."
+    )
+    kinds: Annotated[tuple[Function, ...], AfterValidator(_check_choice)] = Field(
+        default=FUNCTIONS, description="Functions whose sessions are used."
+    )
+    points: int = Field(default=3, ge=1, le=10, description="The most points, including words and impressions.")
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = Field(
+        default="", description="The goal in the words of the learner, part of the prompt."
+    )
 
 
 class ReminderSettings(_Section):
     """When the learning focus is created automatically and shown as a notification."""
 
-    is_on: bool = False
-    summary_time: Time = "06:00"
-    alert_times: tuple[Time, ...] = Field(default=("08:00",), min_length=1, max_length=10)
-    weekdays: Annotated[tuple[Weekday, ...], AfterValidator(_check_choice)] = tuple(range(7))
-    skip_unchanged: bool = True  # no alert without new sessions
-    show_text: bool = False  # on the lock screen
-    is_exact: bool = False  # alerts on time, needs a permission
+    is_on: bool = Field(default=False, description="Whether the learning focus is created automatically.")
+    summary_time: Time = Field(default="06:00", description="When the learning focus is created.")
+    alert_times: tuple[Time, ...] = Field(
+        default=("08:00",), min_length=1, max_length=10, description="When notifications are shown."
+    )
+    weekdays: Annotated[tuple[Weekday, ...], AfterValidator(_check_choice)] = Field(
+        default=tuple(range(7)), description="Days of the schedule, 0 is Monday."
+    )
+    skip_unchanged: bool = Field(default=True, description="No notification if the last summary had nothing new.")
+    show_text: bool = Field(default=False, description="Whether the lock screen shows the content of a notification.")
+    is_exact: bool = Field(default=False, description="Notifications at the exact time, which needs a permission.")
 
 
 class StoredSettings(_Section):
     """Content of the settings file."""
 
-    version: int = FORMAT_VERSION
-    language: Language | None = None  # None: as in Settings
-    provider: ProviderId | None = None  # the one in use, None: not selected in the UI
-    providers: dict[ProviderId, LLMSettings] = {}
-    speech: SpeechSettings = SpeechSettings()
-    focus: FocusSettings = FocusSettings()
-    reminders: ReminderSettings = ReminderSettings()
-    storage: Connection | None = None  # None: the sessions stay on this device
+    version: int = Field(default=FORMAT_VERSION, description="Format of the file.")
+    language: Language | None = Field(default=None, description="Language of the interface. None: see `Settings`.")
+    provider: ProviderId | None = Field(default=None, description="The one in use. None: the one of .env.")
+    providers: dict[ProviderId, LLMSettings] = Field(default={}, description="Values per provider.")
+    speech: SpeechSettings = Field(default=SpeechSettings(), description="Speech to text.")
+    focus: FocusSettings = Field(default=FocusSettings(), description="Content of the learning focus.")
+    reminders: ReminderSettings = Field(default=ReminderSettings(), description="Schedule of the learning focus.")
+    storage: Connection | None = Field(default=None, description="None: the sessions stay on this device.")
 
 
 class _Header(BaseModel):

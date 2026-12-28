@@ -7,15 +7,20 @@ import { dropPhoto, isReading, readingError, readPhotos } from "./photo-reader.j
 import { routeTo } from "./router.js";
 import { t } from "./texts.js";
 
-/** Identifies a control of an impression, see `redraw`. */
+/**
+ * Identifies a control of an impression, see `redraw`.
+ * @param {number|string} id - The session.
+ * @param {string} name - The control.
+ * @returns {string} The value for `data-key`.
+ */
 export const controlKey = (id, name) => `${id}:${name}`;
 
 /**
  * Replace the content of a container. The focus stays on the same control, or moves to the link of its impression or to
  * `fallback`.
- * @param {HTMLElement} container
- * @param {Node[]} nodes
- * @param {HTMLElement} fallback
+ * @param {HTMLElement} container - The element.
+ * @param {Node[]} nodes - The new content.
+ * @param {HTMLElement} fallback - Gets the focus if neither the same control nor the link exists.
  */
 export function redraw(container, nodes, fallback) {
   const active = /** @type {HTMLElement} */ (document.activeElement);
@@ -28,7 +33,11 @@ export function redraw(container, nodes, fallback) {
   (find(key) ?? find(controlKey(key.split(":")[0], "open")) ?? fallback).focus();
 }
 
-/** One line about the use in the learning focus. */
+/**
+ * One line about the use in the learning focus.
+ * @param {Object} item - See SessionPayload in web/payloads.py.
+ * @returns {HTMLElement} The line.
+ */
 export function statusNode({ session: { id }, focus: { status, report } }) {
   const line = (...content) => el("p", { className: "hint impression-status" }, content);
   if (status === "used") {
@@ -46,7 +55,8 @@ export function statusNode({ session: { id }, focus: { status, report } }) {
 /**
  * The buttons that suit the status.
  * @param {Object} item - See SessionPayload in web/payloads.py.
- * @param {{onChange: (item: Object) => void, onDelete: () => void}} handlers
+ * @param {{onChange: (item: Object) => void, onDelete: () => void}} handlers - Called after a change.
+ * @returns {Node[]} The buttons.
  */
 export function actionNodes({ session: { id, name }, focus: { status } }, { onChange, onDelete }) {
   const button = (text, click) => el("button", {

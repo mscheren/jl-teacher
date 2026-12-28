@@ -11,7 +11,10 @@ function setOpen(open) {
   all(".main")[0].inert = open;  // no focus or taps behind the drawer
 }
 
-/** Close the drawer. Returns whether it was open. */
+/**
+ * Close the drawer.
+ * @returns {boolean} Whether it was open.
+ */
 export function closeDrawer() {
   if (!isOpen()) return false;
   setOpen(false);
@@ -19,6 +22,7 @@ export function closeDrawer() {
   return true;
 }
 
+/** Wire up the drawer with the sidebar of the phone layout. */
 export function initDrawer() {
   $("drawer-toggle").addEventListener("click", () => {
     if (closeDrawer()) return;

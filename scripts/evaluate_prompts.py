@@ -49,7 +49,18 @@ class TimedClient:
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
-        """See `LLMClient.parse`."""
+        """Request a structured answer, see `LLMClient.parse`.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            schema: The structure of the answer.
+            effort: The reasoning effort, None to leave it out.
+            temperature: 0 for the most probable answer.
+
+        Returns:
+            The validated answer.
+        """
         start = time.monotonic()
         try:
             return self._llm.parse(model, messages, schema, effort, temperature=temperature)
@@ -57,7 +68,16 @@ class TimedClient:
             self.seconds.append(time.monotonic() - start)
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """See `LLMClient.stream`. Not timed, because no sample uses it."""
+        """Request a text, see `LLMClient.stream`. Not timed, because no sample uses it.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            effort: The reasoning effort, None to leave it out.
+
+        Returns:
+            The answer in pieces.
+        """
         return self._llm.stream(model, messages, effort)
 
 
@@ -112,7 +132,17 @@ class Outcome(NamedTuple):
 
 
 def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repeat: int) -> Iterator[Outcome]:
-    """Yield the outcome of every sample, one after another. Ends early after the quota is exhausted."""
+    """Send the samples, one after another. Ends early after the quota is exhausted.
+
+    Args:
+        llm: The client for the requests.
+        settings: Contains model, reasoning effort and language.
+        functions: Names from FUNCTIONS.
+        repeat: Runs per sample.
+
+    Yields:
+        The outcome of every run.
+    """
     for name in functions:
         function = FUNCTIONS[name]
         for sample in function.samples:
@@ -129,7 +159,17 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
 
 
 def with_options(settings: Settings, model: str | None, effort: str | None, language: str) -> Settings:
-    """The settings with the options: model and reasoning effort (NO_EFFORT for none), if given, and the language."""
+    """The settings with the options of the command line.
+
+    Args:
+        settings: The ones from .env.
+        model: Replaces all models. None: no change.
+        effort: Replaces the reasoning effort, NO_EFFORT for none. None: no change.
+        language: The language of the interface.
+
+    Returns:
+        The changed settings.
+    """
     models = {}
     for name, options in settings.models.items():
         if effort:
@@ -146,7 +186,14 @@ def _positive(value: str) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse the command line."""
+    """Parse the command line.
+
+    Args:
+        argv: The arguments, by default the ones of the process.
+
+    Returns:
+        The options.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--function", choices=FUNCTIONS, help="evaluate only this function (default: all)")
     parser.add_argument("--model", help="model (default: from .env)")

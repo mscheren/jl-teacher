@@ -56,7 +56,10 @@ function draw(items) {
   announce(items);
 }
 
-/** Show the current impressions. Returns them, or null if they could not be loaded or a newer request was started. */
+/**
+ * Show the current impressions.
+ * @returns {Promise<Object[]|null>} Null if they could not be loaded or a newer request was started.
+ */
 export async function loadList() {
   loadCount += 1;
   const count = loadCount;
@@ -77,7 +80,10 @@ export async function openList() {
   readPhotos((items ?? []).filter(({ focus }) => focus.status === "unread").map(({ session }) => session.id));
 }
 
-/** @param {() => boolean} isVisible - Whether the list has to follow the reading of the photos. */
+/**
+ * Wire up the list.
+ * @param {() => boolean} isVisible - Whether the list has to follow the reading of the photos.
+ */
 export function initList(isVisible) {
   onPhotoChange(() => { if (isVisible()) loadList(); });
 }

@@ -78,6 +78,7 @@ function detailFields(focus, reminders, hasAlerts, isOpen) {
  * The section for the learning focus.
  * @param {Object} state - See SettingsState in services/settings_state.py.
  * @param {boolean} isOpen - Show the details.
+ * @returns {HTMLElement} The section.
  */
 export function focusFields({ focus, reminders, has_alerts: hasAlerts }, isOpen) {
   const toggle = checkbox("reminders.is_on", t("reminder.is_on"), reminders.is_on);
@@ -94,7 +95,12 @@ export function focusFields({ focus, reminders, has_alerts: hasAlerts }, isOpen)
   ]);
 }
 
-/** The values of the section as in the API. The ones that this device does not show are kept. */
+/**
+ * The values of the section as in the API. The ones that this device does not show are kept.
+ * @param {Object} form - The form element.
+ * @param {Object} state - The present SettingsState.
+ * @returns {Object} The sections `focus` and `reminders` of SettingsUpdate.
+ */
 export function readFocus(form, { reminders, has_alerts: hasAlerts }) {
   const input = (name) => form.elements.namedItem(name);
   const text = (name) => input(name).value.trim();

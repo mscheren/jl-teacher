@@ -34,7 +34,15 @@ FAVICON_X, FAVICON_Y, FAVICON_SIZE, FAVICON_RADIUS = 25, 26.5, 58, 10
 
 
 def glyph_path(font: TTFont, char: str) -> str:
-    """SVG path data of `char`, scaled to an ink height of KANJI_HEIGHT and centred on (KANJI_X, KANJI_Y)."""
+    """The outline of a character, scaled to an ink height of KANJI_HEIGHT and centred on (KANJI_X, KANJI_Y).
+
+    Args:
+        font: The font.
+        char: The character.
+
+    Returns:
+        SVG path data.
+    """
     glyph_set = font.getGlyphSet()
     glyph = glyph_set[font.getBestCmap()[ord(char)]]
     bounds = BoundsPen(glyph_set)
@@ -49,14 +57,32 @@ def glyph_path(font: TTFont, char: str) -> str:
 
 
 def path_element(data: str, fill_attribute: str, data_attribute: str) -> str:
-    """A path of a vector drawable or SVG, with the path data wrapped to stay within the line length."""
+    """A path of a vector drawable or SVG, with the path data wrapped to stay within the line length.
+
+    Args:
+        data: SVG path data.
+        fill_attribute: The name of the attribute for the colour.
+        data_attribute: The name of the attribute for the path data.
+
+    Returns:
+        The element.
+    """
     lines = textwrap.wrap(data, width=100, break_on_hyphens=False)
     wrapped = "\n".join(f"            {line}" for line in lines)
     return f'    <path\n        {fill_attribute}="{COLOUR}"\n        {data_attribute}="\n{wrapped}" />\n'
 
 
 def drawable(content: str, size: int, viewport: int) -> str:
-    """A square vector drawable of `size` dp."""
+    """A square vector drawable.
+
+    Args:
+        content: The elements in it.
+        size: The size in dp.
+        viewport: The size in the units of the path data.
+
+    Returns:
+        The XML file.
+    """
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         + GENERATED_NOTE
@@ -67,19 +93,41 @@ def drawable(content: str, size: int, viewport: int) -> str:
 
 
 def foreground(data: str) -> str:
-    """The foreground of the app icon with the path `data`."""
+    """The foreground of the app icon.
+
+    Args:
+        data: SVG path data.
+
+    Returns:
+        The XML file.
+    """
     return drawable(path_element(data, "android:fillColor", "android:pathData"), 108, 108)
 
 
 def notification(data: str) -> str:
-    """The icon for notifications with the path `data`. Android uses only its shape."""
+    """The icon for notifications. Android uses only its shape.
+
+    Args:
+        data: SVG path data.
+
+    Returns:
+        The XML file.
+    """
     path = path_element(data, "android:fillColor", "android:pathData")
     group = f'    <group android:translateX="{-FAVICON_X}" android:translateY="{-FAVICON_Y}">\n{path}    </group>\n'
     return drawable(group, 24, FAVICON_SIZE)
 
 
 def favicon(data: str, background: str) -> str:
-    """The favicon SVG: the path `data` on a rounded square of colour `background`."""
+    """The favicon: the speech bubble with the character on a rounded square.
+
+    Args:
+        data: SVG path data.
+        background: The colour of the square.
+
+    Returns:
+        The SVG file.
+    """
     return (
         GENERATED_NOTE + '<svg xmlns="http://www.w3.org/2000/svg" '
         f'viewBox="{FAVICON_X} {FAVICON_Y} {FAVICON_SIZE} {FAVICON_SIZE}">\n'
@@ -89,7 +137,14 @@ def favicon(data: str, background: str) -> str:
 
 
 def background_colour() -> str:
-    """The colour of the Android icon background."""
+    """The colour of the Android icon background.
+
+    Returns:
+        The colour as in the XML file, for example `#RRGGBB`.
+
+    Raises:
+        ValueError: If the file contains no colour.
+    """
     solid = ET.parse(BACKGROUND).getroot().find("solid")  # noqa: S314 - file of this repository
     if solid is None:
         raise ValueError(f"No <solid> element in {BACKGROUND}")
