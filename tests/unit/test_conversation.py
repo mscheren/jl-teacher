@@ -1,13 +1,16 @@
+from contextlib import closing
+
 import pytest
 
+from jl_teacher.db import connect
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
-from jl_teacher.repository import conversations, messages, sessions
+from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
+from jl_teacher.services.conversation import NOT_UNDERSTOOD, ConversationClosedError, take_turn
 from tests.errors import raises
-from tests.fakes import PARTNER_REPLY, FakeLLMClient, conversation_turn
+from tests.fakes import PARTNER_REPLY, SUMMARY_RESULT, FakeLLMClient, conversation_turn
 
 SITUATION = {"scenario": "ラーメン屋で食事する", "learner_role": "客", "partner_role": "店員"}
 
@@ -100,3 +103,20 @@ def test_two_unusable_answers_store_nothing(conn, settings, session_id, turn):
     with raises(LLMError, "conversation.not_usable"):
         take_turn(conn, Assistant(_llm(turn, turn), settings), session_id, "注文お願いします。")
     assert _contents(conn, session_id) == []
+
+
+def test_conversation_is_closed_directly_before_the_turn_is_stored(conn, settings, session_id, monkeypatch):
+    take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "注文お願いします。")
+    conn.commit()
+    last = messages.list_messages(conn, session_id)[-1]["id"]
+    add_message = messages.add_message
+
+    def close_first(*args):
+        with closing(connect(settings.db_path)) as other:
+            summaries.add_summary(other, session_id, SUMMARY_RESULT, last)
+            other.commit()
+        return add_message(*args)
+
+    monkeypatch.setattr(messages, "add_message", close_first)
+    with raises(ConversationClosedError, "conversation.closed"):
+        take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "はい。")

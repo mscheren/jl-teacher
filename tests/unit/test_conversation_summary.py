@@ -11,7 +11,7 @@ from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services import conversation_summary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
-from jl_teacher.services.conversation_summary import ConversationChangedError, NothingToSummarizeError, wrap_up
+from jl_teacher.services.conversation_summary import ConversationChangedError, NothingToSummarizeError, resume, wrap_up
 from jl_teacher.services.correction import NO_ERRORS
 from tests.errors import raises
 from tests.fakes import (
@@ -138,12 +138,38 @@ def test_mistakes_do_not_disappear_with_the_second_answer(conn, settings, sessio
         _result(conn, settings, session_id, answer, summary(corrections=[]))
 
 
-@pytest.mark.parametrize("second", [[wrong(category="unnatural"), UNUSABLE[-1]], [wrong(category="unnatural")]])
-def test_unusable_errors_are_not_denied(conn, settings, session_id, second):
-    first = summary(corrections=[wrong(category="unnatural"), UNUSABLE[-1]])
-    result, _ = _result(conn, settings, session_id, first, summary(corrections=second))
-    assert _quotes(result) == ["駅に会う"]
+UNNATURAL = wrong(category="unnatural")
+UNUSABLE_UNNATURAL = wrong(category="unnatural", quote="学校に会う")
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ([UNNATURAL, UNUSABLE[-1]], [UNNATURAL, UNUSABLE[-1]]),
+        ([UNNATURAL, UNUSABLE[-1]], [UNNATURAL]),
+        ([UNNATURAL, UNUSABLE_UNNATURAL], [UNUSABLE[-1]]),
+        ([UNNATURAL, wrong(category="unnatural", quote="予定です"), UNUSABLE_UNNATURAL], [wrong()]),
+    ],
+)
+def test_errors_that_are_not_used_are_not_denied(conn, settings, session_id, first, second):
+    result, _ = _result(conn, settings, session_id, summary(corrections=first), summary(corrections=second))
+    assert {item["category"] for item in result["corrections"]} == {"unnatural"}
     assert NO_ERRORS not in result["overview"]
+
+
+def test_only_changes_move_the_conversation_in_the_list(conn, settings, session_id):
+    old = "2026-01-01 10:00:00"
+
+    def is_moved(action):
+        conn.execute("UPDATE sessions SET updated_at = ?", (old,))
+        action()
+        return sessions.get_session(conn, session_id)["updated_at"] != old
+
+    assistant = Assistant(_llm(summary()), settings)
+    assert is_moved(lambda: wrap_up(conn, assistant, session_id))
+    assert not is_moved(lambda: wrap_up(conn, assistant, session_id))
+    assert is_moved(lambda: resume(conn, session_id))
+    assert not is_moved(lambda: resume(conn, session_id))
 
 
 def test_answer_with_more_corrections_is_used(conn, settings, session_id):

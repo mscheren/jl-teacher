@@ -42,6 +42,7 @@
   "composer.long_text": "The text must not be longer than {limit} characters. It has {length}.",
   "conversation.auto_send": "Send automatically",
   "conversation.changed": "The conversation was changed in the meantime.",
+  "conversation.closed": "This conversation was wrapped up. Resume it to continue.",
   "conversation.delete_question": "Delete the conversation \"{name}\"?",
   "conversation.description": "Practise a situation in Japanese by voice or text.",
   "conversation.input_example": "Say something in Japanese",

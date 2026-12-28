@@ -6,12 +6,22 @@ import pytest
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.conversation import ConversationTurn
+from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.responses import SESSION_NOT_FOUND
 from jl_teacher.web.speech import NO_SPEECH, SAMPLE_TEXT
-from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT, UNAVAILABLE, WEBM, conversation_turn, silence
+from tests.fakes import (
+    PARTNER_REPLY,
+    SPOKEN_TEXT,
+    SUMMARY_RESULT,
+    UNAVAILABLE,
+    WEBM,
+    conversation_summary,
+    conversation_turn,
+    silence,
+)
 
 NANAMI, KEITA = (voice.id for voice in VOICES)
 
@@ -89,6 +99,101 @@ def test_answer_for_a_deleted_conversation_is_dropped(app, client, session_id, l
     response = _say(client, session_id)
     assert (response.status_code, response.get_json()) == (404, {"error": str(SESSION_NOT_FOUND)})
     assert client.get(f"/api/sessions/{new_ids[0]}").get_json()["messages"] == []
+
+
+def _wrap_up(client, session_id):
+    return client.post(f"/api/sessions/{session_id}/summary")
+
+
+def _resume(client, session_id):
+    return client.delete(f"/api/sessions/{session_id}/summary")
+
+
+def _get(client, session_id):
+    return client.get(f"/api/sessions/{session_id}").get_json()
+
+
+@pytest.fixture
+def talked(client, session_id) -> int:
+    """A conversation in which the learner said something that contains the quote of the summary."""
+    assert _say(client, session_id, "友達と駅に会う。").get_json()["summary"] is None
+    return session_id
+
+
+def test_conversation_is_wrapped_up_and_resumed(client, talked, llm):
+    before = _get(client, talked)
+    closed = _wrap_up(client, talked).get_json()
+    assert closed["summary"] == SUMMARY_RESULT
+    assert closed["messages"] == before["messages"]
+    assert _get(client, talked) == closed
+    opened = _resume(client, talked).get_json()
+    assert opened["summary"] is None
+    assert opened["messages"] == before["messages"]
+    assert len(_say(client, talked).get_json()["messages"]) == 4
+    assert _wrap_up(client, talked).get_json()["summary"] == SUMMARY_RESULT
+    assert llm.kinds().count("parse:ConversationSummary") == 2
+
+
+def test_wrapping_up_and_resuming_twice_change_nothing(client, talked, llm):
+    assert _wrap_up(client, talked).get_json() == _wrap_up(client, talked).get_json()
+    assert llm.kinds().count("parse:ConversationSummary") == 1
+    assert _resume(client, talked).get_json() == _resume(client, talked).get_json()
+
+
+def test_closed_conversation_takes_no_turns(client, talked, llm):
+    closed = _wrap_up(client, talked).get_json()
+    calls = len(llm.calls)
+    for text in ("はい。", "Hello"):
+        response = _say(client, talked, text)
+        assert (response.status_code, response.get_json()["error"]) == (409, str(Text("conversation.closed")))
+    assert len(llm.calls) == calls
+    assert _get(client, talked) == closed
+
+
+def test_nothing_to_wrap_up(client, session_id, llm):
+    _say(client, session_id, "Hello")
+    response = _wrap_up(client, session_id)
+    assert response.status_code == 422
+    assert response.get_json()["error"] == str(Text("conversation.nothing_to_summarize"))
+    assert llm.calls == []
+
+
+def test_failed_summary_keeps_the_conversation_open(client, talked, llm):
+    llm.fail.add("ConversationSummary")
+    response = _wrap_up(client, talked)
+    assert (response.status_code, response.get_json()["error"]) == (502, UNAVAILABLE)
+    assert _get(client, talked)["summary"] is None
+
+
+def test_turn_during_the_summary(app, client, talked, llm):
+    def respond():
+        assert _say(app.test_client(), talked).status_code == 200
+        return conversation_summary()
+
+    llm.responses[ConversationSummary] = respond
+    response = _wrap_up(client, talked)
+    assert (response.status_code, response.get_json()["error"]) == (409, str(Text("conversation.changed")))
+    data = _get(client, talked)
+    assert (len(data["messages"]), data["summary"]) == (4, None)
+
+
+def test_summary_during_a_turn(app, client, talked, llm):
+    def respond():
+        assert _wrap_up(app.test_client(), talked).status_code == 200
+        return conversation_turn()
+
+    llm.responses[ConversationTurn] = respond
+    response = _say(client, talked)
+    assert (response.status_code, response.get_json()["error"]) == (409, str(Text("conversation.closed")))
+    data = _get(client, talked)
+    assert (len(data["messages"]), data["summary"]) == (2, SUMMARY_RESULT)
+
+
+def test_only_conversations_are_wrapped_up(client):
+    kanji = client.post("/api/sessions", json={"kind": "kanji"}).get_json()["session"]["id"]
+    for session_id in (kanji, 999):
+        assert _wrap_up(client, session_id).status_code == 404
+        assert _resume(client, session_id).status_code == 404
 
 
 def test_messages_of_both_sides_are_spoken(client, session_id, synthesizer):

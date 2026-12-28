@@ -4,7 +4,6 @@ import json
 import sqlite3
 from collections import Counter
 from collections.abc import Sequence
-from functools import partial
 from typing import NamedTuple
 
 from jl_teacher.catalogue import Text, UserError
@@ -118,14 +117,8 @@ def _has_errors(answer: ConversationSummary) -> bool:
     return any(item.category != "unnatural" for item in _audible(answer))
 
 
-def _review(
-    transcript: _Transcript, language: OutputLanguage, had_errors: bool, answer: ConversationSummary
-) -> Review[SummaryResult]:
-    """Check an answer against the conversation. Entries that are not usable are left out.
-
-    `had_errors` is True if the first answer contained errors. The summary never claims that there are none if the
-    model reported some, even if they are not usable.
-    """
+def _review(transcript: _Transcript, language: OutputLanguage, answer: ConversationSummary) -> Review[SummaryResult]:
+    """Check an answer against the conversation. Entries that are not usable are left out."""
     said = [_spoken(line["content"]) for line in transcript.lines if line["role"] == "user"]
     audible = _audible(answer)
     unusable_score = min(len(audible), 1)  # a second answer without corrections must not replace unusable ones
@@ -137,12 +130,23 @@ def _review(
     if problem and not corrections:
         return Review(None, problem, unusable_score)
     result: SummaryResult = {
-        "overview": ("" if had_errors or _has_errors(answer) else NO_ERRORS) + answer.overview.strip(),
+        "overview": answer.overview.strip(),
         "corrections": corrections,
         "expressions": _expressions(answer.expressions, said),
         "is_partial": transcript.is_partial,
     }
     return Review(result, problem, len(corrections))
+
+
+def resume(conn: sqlite3.Connection, session_id: int) -> None:
+    """Open a closed conversation again, which deletes its summary. Nothing happens if it is open.
+
+    Args:
+        conn: The caller commits.
+        session_id: The conversation.
+    """
+    if summaries.delete_summary(conn, session_id):
+        sessions.touch_session(conn, session_id)
 
 
 def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> None:
@@ -172,10 +176,17 @@ def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> 
     request = [user(json.dumps(lines, ensure_ascii=False))]
     values = {"situation": situation, "corrections": MAX_CORRECTIONS, "expressions": MAX_EXPRESSIONS}
     answer = assistant.ask(SUMMARY, request, **values)
-    review = partial(_review, transcript, assistant.languages.explanation, _has_errors(answer))
+    answers: list[ConversationSummary] = []
+
+    def review(candidate: ConversationSummary) -> Review[SummaryResult]:
+        answers.append(candidate)
+        return _review(transcript, assistant.languages.explanation, candidate)
+
     result = assistant.checked(SUMMARY, request, answer, review, **values)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))
+    if not any(map(_has_errors, answers)):  # also not in an answer or a correction that is not used
+        result["overview"] = NO_ERRORS + result["overview"]
     if not summaries.add_summary(conn, session_id, result, history[-1]["id"]):
         raise ConversationChangedError(Text("conversation.changed"))
     sessions.touch_session(conn, session_id)

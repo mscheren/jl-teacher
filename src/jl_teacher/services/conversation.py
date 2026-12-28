@@ -3,13 +3,13 @@
 import logging
 import sqlite3
 
-from jl_teacher.catalogue import Text
+from jl_teacher.catalogue import Text, UserError
 from jl_teacher.kana import contains_japanese, is_japanese_text
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import history, user
 from jl_teacher.llm.schemas.conversation import ConversationTurn
-from jl_teacher.repository import conversations, sessions
+from jl_teacher.repository import conversations, sessions, summaries
 from jl_teacher.repository import messages as message_repo
 from jl_teacher.services.titles import apply_title
 
@@ -22,6 +22,15 @@ TURN = Task(
     schema=ConversationTurn,
     temperature=0.4,  # some variety, higher values lead to wrong Japanese
 )
+
+
+class ConversationClosedError(UserError):
+    """The conversation has a summary, so nothing can be said."""
+
+
+def _check_open(conn: sqlite3.Connection, session_id: int) -> None:
+    if summaries.get_summary(conn, session_id):
+        raise ConversationClosedError(Text("conversation.closed"))
 
 
 def _is_usable(turn: ConversationTurn) -> bool:
@@ -52,10 +61,14 @@ def take_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: int, t
     Text that is not Japanese is answered with NOT_UNDERSTOOD. The first situation becomes the name of the session.
 
     Raises:
+        ConversationClosedError: If the conversation is closed, also if this happened during the request. The caller
+            rolls back.
         LLMError: If the request to the model fails or gives no usable answer. Nothing is stored.
     """
+    _check_open(conn, session_id)
     turn = _request_turn(conn, assistant, session_id, text) if contains_japanese(text) else None
     message_repo.add_message(conn, session_id, "user", text)
+    _check_open(conn, session_id)  # again, because no other connection can write after the first change
     message_repo.add_message(conn, session_id, "assistant", turn.reply.strip() if turn else NOT_UNDERSTOOD)
     if turn:
         conversations.set_situation(

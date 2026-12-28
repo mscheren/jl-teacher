@@ -11,9 +11,10 @@ from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
+from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.llm.transport import Endpoint
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
-from tests.fakes import LEARNER_TEXT, PNG
+from tests.fakes import LEARNER_TEXT, PNG, conversation_summary
 
 HEADERS = {REQUEST_ID_HEADER: "request-1"}
 
@@ -145,3 +146,17 @@ def test_stored_answer_cannot_be_cancelled(client, llm, cancel):
     assert results == [False]
     assert events[-1]["type"] == "done"
     assert events[-1]["session"]["name"] == "Name"
+
+
+def test_cancelled_summary_is_not_stored(client, llm, cancel):
+    session = _create(client, "conversation")
+    before = _say(client, session).get_json()
+
+    def respond():
+        assert cancel()
+        return conversation_summary(corrections=[])
+
+    llm.responses[ConversationSummary] = respond
+    response = client.post(f"{session}/summary", headers=HEADERS)
+    assert (response.status_code, response.get_json()) == (409, {"error": str(CANCELLED)})
+    assert client.get(session).get_json() == before
