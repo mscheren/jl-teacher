@@ -172,7 +172,7 @@ async function submit() {
   const sessionId = app.currentId();
   const content = $("chat-input").value.trim();
   if (sessionId === null || requests.running(sessionId) || (!content && attachments.length === 0)) return;
-  if (!checkLength(content, limits.question, "message")) return;
+  if (!checkLength(content, limits.question, "composer.long_message")) return;
   const question = { content, images: attachments, stored: null, answer: "" };
   setComposer("", []);
   const files = question.images.map(({ file }) => file);

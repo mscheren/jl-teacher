@@ -108,7 +108,7 @@ def _requirements() -> Iterator[str]:
 
 
 def _catalogue() -> Iterator[str]:
-    return catalogue_problems(LOCALES_DIR, LOCALES_DIR.with_name("templates"), LOCALES_DIR.parent)
+    return catalogue_problems(LOCALES_DIR, LOCALES_DIR.parent)
 
 
 def _dictionary() -> Iterator[str]:

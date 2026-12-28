@@ -10,6 +10,7 @@ from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 from flask import Flask, Response, abort, jsonify, make_response, request
+from flask.json.provider import DefaultJSONProvider
 from pydantic_core import ErrorDetails
 from werkzeug.exceptions import HTTPException
 
@@ -49,10 +50,29 @@ def page_texts() -> dict[str, Any]:
     """The values that every template gets.
 
     Returns:
-        `t(key, **values)` for the texts of the interface, and `language` with the code of the language.
+        `t(key, **values)` for the texts of the interface, `texts` with all of them for JavaScript, and `language` with
+        the code of the language.
     """
     texts = _texts()
-    return {"t": texts.text, "language": texts.language}
+    return {"t": texts.text, "texts": texts.entries, "language": texts.language}
+
+
+class TranslatingJson(DefaultJSONProvider):
+    """Writes every Text in the language of the interface."""
+
+    sort_keys = False  # keep Kanji in order of appearance
+
+    @staticmethod
+    def default(o: Any) -> Any:
+        """The value to write for an object that JSON does not know.
+
+        Args:
+            o: The object.
+
+        Returns:
+            The sentence of a Text, or what Flask writes for the object.
+        """
+        return translated(o) if isinstance(o, Text) else DefaultJSONProvider.default(o)
 
 
 def json_error(status: int, text: UserText) -> tuple[Response, int]:
@@ -65,7 +85,7 @@ def json_error(status: int, text: UserText) -> tuple[Response, int]:
     Returns:
         `{"error": str}` in the language of the interface, and the status.
     """
-    return jsonify({"error": translated(text)}), status
+    return jsonify({"error": text}), status
 
 
 def reject(status: int, text: UserText) -> NoReturn:

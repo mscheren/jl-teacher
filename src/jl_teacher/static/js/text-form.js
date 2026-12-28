@@ -4,6 +4,7 @@ import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
+import { t } from "./texts.js";
 import { createVoiceBar } from "./voice-bar.js";
 import { hasVoiceInput } from "./voice-setting.js";
 
@@ -46,7 +47,7 @@ export function drawTextForm(container, { label, placeholder, button, onSubmit, 
   const composer = el("div", { className: "composer" }, [
     hasVoiceInput() ? el("button", {
       className: "icon-button record-button", on: { click: bar.listen },
-      attrs: { type: "button", title: "Speak", "aria-label": "Speak" },
+      attrs: { type: "button", title: t("recording.speak"), "aria-label": t("recording.speak") },
     }, [icon("mic")]) : null,
     input, el("button", { className: "button primary", text: button, attrs: { type: "submit" } }),
   ]);

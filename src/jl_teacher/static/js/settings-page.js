@@ -4,11 +4,12 @@ import * as api from "./api.js";
 import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
 import { focusFields, readFocus } from "./settings-focus.js";
-import { FUNCTIONS, providerFields, readProvider } from "./settings-llm.js";
+import { FUNCTION_NAMES, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
 import { openStorage } from "./settings-storage.js";
 import { connectionTest } from "./settings-test.js";
 import { refreshSyncState } from "./sync-state.js";
+import { t } from "./texts.js";
 import { setVoiceInput } from "./voice-setting.js";
 
 /** Show a message below the form. */
@@ -26,7 +27,7 @@ function report(text) {
  */
 async function change(root, send, done) {
   root.inert = true;
-  report("Saving...");
+  report(t("settings.saving"));
   try {
     const state = await send();
     draw(state);
@@ -40,41 +41,36 @@ async function change(root, send, done) {
 }
 
 function reset(form) {
-  if (!confirm("Remove the API keys and all settings that are stored in the app, and disconnect the cloud storage?")) {
+  if (!confirm(t("settings.reset_question"))) {
     return;
   }
   change(form, api.resetSettings, () => {
     refreshSyncState();
-    return "The stored settings were removed.";
+    return t("settings.reset_done");
   });
 }
 
 function problemNode(problem) {
   const root = el("div", { className: "card" }, [
-    el("p", { className: "form-error", text: `${problem} They are not used and cannot be changed.` }),
-    el("p", {
-      text: "Repair the file and start the app again, or start with empty settings. The file is then renamed.",
-    }),
+    el("p", { className: "form-error", text: t("settings.problem", { problem }) }),
+    el("p", { text: t("settings.repair") }),
     el("button", {
-      className: "button", text: "Start with empty settings", attrs: { type: "button" },
-      on: { click: () => change(root, api.discardSettings, () => "The settings are empty now.") },
+      className: "button", text: t("settings.discard"), attrs: { type: "button" },
+      on: { click: () => change(root, api.discardSettings, () => t("settings.discarded")) },
     }),
   ]);
   return root;
 }
 
 function introduction() {
-  return el("p", {
-    text: "The app needs an API key of a provider for language models. " +
-      "Your texts and images are sent to this provider.",
-  });
+  return el("p", { text: t("settings.intro") });
 }
 
 /** The result of saving. The app shortens an address that ends with the path of a function. */
 function savedText(entered, { provider, providers }) {
   const used = providers[provider].llm.base_url;
   const isChanged = entered && used && entered.replace(/\/*$/, "/") !== used;
-  return isChanged ? `Saved. The address was changed to ${used}` : "Saved.";
+  return isChanged ? t("settings.saved_address", { address: used }) : t("settings.saved");
 }
 
 /** Show the settings. @param {Object} state - See SettingsState in services/settings_state.py. */
@@ -116,20 +112,22 @@ function draw(state) {
     },
   } }, [
     isReady ? null : introduction(),
-    field("Provider", selection),
+    field(t("settings.provider"), selection),
     provider,
-    connectionTest(read, { ...FUNCTIONS, speech: "Voice input" }),
+    connectionTest(read, { ...FUNCTION_NAMES, speech: t("recording.title") }),
     focusFields(state, isFocusOpen),
     el("div", { className: "settings-buttons" }, [
-      el("button", { className: "button primary", text: "Save", attrs: { type: "submit" } }),
-      el("button", { className: "button", text: "Reset", attrs: { type: "button" }, on: { click: () => reset(form) } }),
+      el("button", { className: "button primary", text: t("action.save"), attrs: { type: "submit" } }),
+      el("button", {
+        className: "button", text: t("settings.reset"), attrs: { type: "button" }, on: { click: () => reset(form) },
+      }),
     ]),
   ]);
   $("settings-area").replaceChildren(form);
 }
 
 export const settingsPage = {
-  title: "Settings",
+  title: t("settings.title"),
   async open() {
     $("settings-status").textContent = "";
     $("settings-area").replaceChildren();

@@ -64,7 +64,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   }
 
   async function submit(text, isSpoken) {
-    if (isSubmitting || !text.trim() || !checkLength(text, limits.impression, "text")) return;
+    if (isSubmitting || !text.trim() || !checkLength(text, limits.impression, "composer.long_text")) return;
     isSubmitting = true;
     if (await store([() => addText(text, isSpoken ? "voice" : "text")])) form.clear(text);
     isSubmitting = false;

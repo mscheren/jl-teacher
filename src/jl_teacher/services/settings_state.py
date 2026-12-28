@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Any, Literal, TypedDict
 
-from jl_teacher.catalogue import UserText
+from jl_teacher.catalogue import Text, UserText
 from jl_teacher.config import DEFAULT_EFFORTS, Settings
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import llm_key_name
@@ -24,13 +24,13 @@ class Fallback(TypedDict):
 class ProviderState(TypedDict):
     """What the UI shows for a provider."""
 
-    label: str
+    label: str | Text
     template: str  # the address with its placeholders
-    placeholders: dict[str, str]  # descriptions by name
+    placeholders: dict[str, Text]  # descriptions by name
     key_page: str
     is_key_required: bool
     lists_models: bool
-    notes: tuple[str, ...]
+    notes: tuple[Text, ...]
     key_source: KeySource
     llm: dict[str, Any]  # the stored LLMSettings
     base_url: str  # applies if none is stored, empty if there is none
@@ -41,8 +41,8 @@ class ProviderState(TypedDict):
 class SpeechServiceState(TypedDict):
     """What the UI shows for a service for speech to text."""
 
-    label: str
-    note: str
+    label: str | Text
+    note: Text
     key_page: str
     key_source: KeySource
     stored: dict[str, Any]  # the SpeechServiceSettings

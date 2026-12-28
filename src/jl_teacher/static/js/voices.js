@@ -3,6 +3,7 @@
 import { $, all } from "./dom.js";
 import { playButton } from "./player.js";
 import { loadChoice, saveChoice } from "./storage.js";
+import { t } from "./texts.js";
 
 const STORAGE_KEY = "jl-teacher-voice";
 const select = () => $("voice-select");
@@ -33,7 +34,7 @@ export function initVoices() {
   select().addEventListener("change", () => choose(select().value));
   for (const radio of radios()) {
     radio.addEventListener("change", () => choose(radio.value));
-    const label = `Play a sample of ${radio.dataset.name}`;
+    const label = t("voice.sample", { name: radio.dataset.name });
     const button = playButton(`sample-${radio.value}`, label, () => `/api/voices/${radio.value}/sample`);
     radio.closest(".voice-option").append(button);
   }

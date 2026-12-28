@@ -2,6 +2,7 @@
 
 import { getStorage } from "./api.js";
 import { $ } from "./dom.js";
+import { t } from "./texts.js";
 
 const INTERVAL = 15_000;
 const RUNNING_INTERVAL = 1_000;
@@ -14,10 +15,10 @@ let onChange = (_changed) => {};
 let onState = () => {};
 
 function shortText({ is_running: isRunning, error, held, synced_at: syncedAt }) {
-  if (isRunning) return "Synchronizing...";
-  if (error) return "Synchronization failed";
-  if (held) return "Synchronization needs your answer";
-  return syncedAt ? "Synchronized" : "Not synchronized yet";
+  if (isRunning) return t("storage.running");
+  if (error) return t("storage.failed");
+  if (held) return t("storage.needs_answer");
+  return syncedAt ? t("storage.done") : t("storage.never");
 }
 
 /** Show a state from the API. */

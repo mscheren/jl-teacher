@@ -3,7 +3,7 @@
   {{ t("voice.female", name=voice.name) if voice.gender == "female" else t("voice.male", name=voice.name) }}
 {%- endmacro -%}
 <!DOCTYPE html>
-<html lang="{{ language }}">
+<html lang="{{ language }}" data-to-light="{{ t('menu.to_light') }}" data-to-dark="{{ t('menu.to_dark') }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport"
@@ -13,6 +13,7 @@
   <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mobile.css') }}">
+  <script type="application/json" id="texts">{{ texts | tojson }}</script>
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body data-limits='{{ limits | tojson }}'
@@ -121,7 +122,7 @@
             <textarea id="impression-note" rows="2" placeholder="{{ t('impression.note_example') }}"></textarea>
           </div>
           <div class="impression-actions">
-            <button type="submit" id="impression-save" class="button primary">{{ t("impression.save") }}</button>
+            <button type="submit" id="impression-save" class="button primary">{{ t("action.save") }}</button>
             <span id="impression-saved" class="hint" role="status"></span>
           </div>
         </form>
@@ -170,7 +171,7 @@
     <section id="session-view" class="session-view" hidden>
       <header class="session-header">
         <h1 id="session-title" class="session-title" title="{{ t('session.rename_hint') }}"></h1>
-        <button type="button" id="rename-session" class="icon-button" {{ label("session.rename") }}
+        <button type="button" id="rename-session" class="icon-button" {{ label("action.rename") }}
                 data-icon="pencil"></button>
       </header>
 
@@ -195,8 +196,8 @@
             <button type="button" id="chat-attach" class="icon-button attach-button" {{ label("chat.attach") }}
                     data-icon="image" data-features="kanji"></button>
             <textarea id="chat-input" rows="2" aria-label="{{ t('chat.question') }}"></textarea>
-            <button type="submit" id="chat-send" class="button primary">{{ t("composer.send") }}</button>
-            <button type="button" id="chat-cancel" class="button" hidden>{{ t("composer.cancel") }}</button>
+            <button type="submit" id="chat-send" class="button primary">{{ t("action.send") }}</button>
+            <button type="button" id="chat-cancel" class="button" hidden>{{ t("action.cancel") }}</button>
           </div>
         </form>
       </section>
@@ -228,8 +229,8 @@
             <button type="button" id="record-again" class="icon-button record-button"
                     {{ label("conversation.record_again") }} data-icon="mic" data-states="confirm"></button>
             <textarea id="conversation-text" rows="2" lang="ja" aria-label="{{ t('conversation.message') }}"></textarea>
-            <button type="submit" id="conversation-send" class="button primary">{{ t("composer.send") }}</button>
-            <button type="button" id="conversation-cancel" class="button" hidden>{{ t("composer.cancel") }}</button>
+            <button type="submit" id="conversation-send" class="button primary">{{ t("action.send") }}</button>
+            <button type="button" id="conversation-cancel" class="button" hidden>{{ t("action.cancel") }}</button>
           </div>
         </form>
       </section>
@@ -244,7 +245,7 @@
   <dialog id="sheet" class="sheet">
     <div class="sheet-panel">
       <div id="sheet-content"></div>
-      <button type="button" id="sheet-close" class="icon-button sheet-close" {{ label("sheet.close") }}
+      <button type="button" id="sheet-close" class="icon-button sheet-close" {{ label("action.close") }}
               data-icon="close"></button>
     </div>
   </dialog>

@@ -4,6 +4,7 @@
 import { fetchAudio } from "./api.js";
 import { all, el, showError } from "./dom.js";
 import { icon } from "./icons.js";
+import { t } from "./texts.js";
 
 const audio = new Audio();
 let current = null;  // {key, state}
@@ -56,7 +57,7 @@ export async function playAudio(key, url) {
     if (current !== request) return;  // stopped by the user or by other audio
     stopAudio();
     showError(error.name === "NotAllowedError"
-      ? "The browser blocked the playback. Use the play button." : error.message);
+      ? t("voice.blocked") : error.message);
   }
 }
 

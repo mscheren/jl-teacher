@@ -1,6 +1,7 @@
 // DOM helpers. Text is always set via textContent, never as HTML (model output is untrusted).
 
 import { limits } from "./limits.js";
+import { t } from "./texts.js";
 
 /**
  * An element of the page. Without a type, because the id does not tell which kind of element it is.
@@ -42,7 +43,7 @@ export function el(tag, props = {}, children = []) {
 export function loadingNode(text, onCancel) {
   return el("div", { className: "loading" }, [
     el("div", { className: "spinner" }), el("span", { text }),
-    el("button", { className: "button", text: "Cancel", attrs: { type: "button" }, on: { click: onCancel } }),
+    el("button", { className: "button", text: t("action.cancel"), attrs: { type: "button" }, on: { click: onCancel } }),
   ]);
 }
 
@@ -67,7 +68,7 @@ export function showError(message) {
 export function inlineEdit(target, value) {
   return new Promise((resolve) => {
     const previous = document.activeElement;
-    const input = el("input", { attrs: { type: "text", maxlength: limits.name, "aria-label": "Name" } });
+    const input = el("input", { attrs: { type: "text", maxlength: limits.name, "aria-label": t("session.name") } });
     input.value = value;
     target.hidden = true;
     target.after(input);

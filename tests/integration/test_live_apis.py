@@ -55,7 +55,7 @@ def test_connection_test_finds_no_problems(live):
     memory = CapabilityMemory()
     client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
     checks = ConnectionTest(client, GeminiTranscriber(settings), memory, settings).run()
-    assert [(check["status"], check["message"]) for check in checks] == [("ok", "")] * 6
+    assert [(check["status"], check["messages"]) for check in checks] == [("ok", ())] * 6
 
 
 def test_words_in_the_dictionary(live):

@@ -4,6 +4,7 @@
 
 (() => {
   const STORAGE_KEY = "jl-teacher-theme";
+  const { toLight, toDark } = document.documentElement.dataset;
   const system = window.matchMedia("(prefers-color-scheme: dark)");
 
   function stored() {
@@ -33,7 +34,7 @@
   function apply() {
     const theme = current();
     document.documentElement.dataset.theme = theme;
-    const label = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+    const label = theme === "dark" ? toLight : toDark;
     for (const button of toggles()) {
       button.title = label;
       button.setAttribute("aria-label", label);

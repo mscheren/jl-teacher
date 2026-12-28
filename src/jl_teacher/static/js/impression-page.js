@@ -66,7 +66,8 @@ async function save() {
   const id = openId;
   const text = $("impression-text").value;
   const note = $("impression-note").value;
-  if (!checkLength(text, limits.impression, "text") || !checkLength(note, limits.note, "note")) return;
+  if (!checkLength(text, limits.impression, "composer.long_text")) return;
+  if (!checkLength(note, limits.note, "composer.long_note")) return;
   $("impression-save").disabled = true;
   try {
     const changed = await changeImpression(id, isUnread() ? { note } : { text, note });

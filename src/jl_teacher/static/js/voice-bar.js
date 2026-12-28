@@ -6,14 +6,14 @@ import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
 import { setAudioEnabled, stopAudio } from "./player.js";
 import { MAX_SECONDS, startRecording } from "./recorder.js";
+import { t } from "./texts.js";
 
-const press = () => (isTouch() ? "Tap" : "Click");
 const formatTime = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 const STATUS = {
-  starting: () => "Starting the microphone...",
-  recording: () => `${press()} to stop`,
-  recognizing: () => "Recognizing speech...",
+  starting: () => t("recording.starting"),
+  recording: () => (isTouch() ? t("recording.tap_to_stop") : t("recording.click_to_stop")),
+  recognizing: () => t("recording.recognizing"),
 };
 
 let cancelCurrent = null;  // cancels the running recording
@@ -43,7 +43,7 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
     on: { click: () => { if (state === "recording") recording.stop(); else listen(); } },
   }, [icon("mic"), icon("stop")]);
   const cancelButton = el("button", {
-    className: "button", text: "Cancel", attrs: { type: "button" },
+    className: "button", text: t("action.cancel"), attrs: { type: "button" },
     on: { click: () => { if (state === "idle") onCancelBusy(); else cancel(); } },
   });
   const time = el("span", { className: "recording-time" });
@@ -56,7 +56,7 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
   ]);
 
   function draw() {
-    const label = state === "recording" ? "Stop recording" : "Speak";
+    const label = state === "recording" ? t("recording.stop") : t("recording.speak");
     const isFree = state === "idle" && busyText === null;
     element.dataset.voice = state;
     button.title = label;
@@ -65,7 +65,8 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
     for (const node of [...idleStart, ...idleEnd]) node.hidden = !isFree;
     cancelButton.hidden = isFree;
     time.hidden = state !== "recording";
-    status.textContent = STATUS[state]?.() ?? busyText ?? `${press()} to speak`;
+    status.textContent = STATUS[state]?.() ?? busyText ??
+      (isTouch() ? t("recording.tap_to_speak") : t("recording.click_to_speak"));
   }
 
   function setState(value) {

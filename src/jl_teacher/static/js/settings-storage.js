@@ -8,11 +8,9 @@ import {
   nextcloudConnection, nextcloudFields, webDavConnection, webDavFields,
 } from "./settings-webdav.js";
 import { applySyncState, watchSyncState } from "./sync-state.js";
+import { LOCALE, parts, t } from "./texts.js";
 
-const INTRODUCTION = "Keeps your sessions the same on several devices. The files are not encrypted, so the provider " +
-  "of the storage can read them. API keys, settings and the learning focus are not transferred.";
-
-const webDav = { button: "Connect", start: connect, describe: ({ user, url }) => `${user}, ${url}` };
+const webDav = { button: t("storage.connect"), start: connect, describe: ({ user, url }) => `${user}, ${url}` };
 
 /**
  * By type: label, the fields for a new connection, the body for the API, the button and what it does. Nextcloud is a
@@ -20,12 +18,11 @@ const webDav = { button: "Connect", start: connect, describe: ({ user, url }) =>
  */
 const TYPES = {
   folder: {
-    label: "Folder on this computer",
-    fields: () => [field("Folder", textInput("storage.path", "", "", { required: "" }),
-      "Complete path of an existing folder, for example in the folder of OneDrive or Dropbox. Select the same folder " +
-      "on every computer.")],
+    label: t("folder.title"),
+    fields: () => [field(t("folder.path"), textInput("storage.path", "", "", { required: "" }),
+      t("folder.path_hint"))],
     read: (form) => ({ type: "folder", path: form.elements.namedItem("storage.path").value.trim() }),
-    button: "Connect",
+    button: t("storage.connect"),
     start: connect,
     describe: ({ path }) => path,
   },
@@ -37,7 +34,7 @@ const TYPES = {
       client_id: form.elements.namedItem("storage.client_id").value.trim(),
       client_secret: form.elements.namedItem("storage.client_secret").value.trim(),
     }),
-    button: "Sign in with Google",
+    button: t("drive.sign_in"),
     start: signIn,
     describe: ({ email }) => email,
   },
@@ -45,7 +42,7 @@ const TYPES = {
   webdav: { label: "WebDAV", fields: webDavFields, read: webDavConnection, ...webDav },
 };
 
-const sessions = (count) => (count === 1 ? "1 session" : `${count} sessions`);
+const sessions = (count) => t("storage.sessions", { count });
 
 function button(text, onClick, className = "button") {
   return el("button", { className, text, attrs: { type: "button" }, on: { click: onClick } });
@@ -72,14 +69,12 @@ async function run(text, action) {
 }
 
 function question({ here, storage, both }) {
-  return `This device has ${sessions(here)}, the storage ${sessions(storage)}. ${both} of them are on both sides.\n\n` +
-    `After the synchronization both sides have all ${here + storage - both}. Nothing is deleted, and the database is ` +
-    "copied before.\n\nThe files in the storage are not encrypted. Connect?";
+  return t("storage.question", { here: sessions(here), storage: sessions(storage), both, all: here + storage - both });
 }
 
 /** Go to the login page. It leads back to the settings. @param {Object} [client] - Default: the connected one. */
 function signIn(client) {
-  run("Opening the login...", async () => {
+  run(t("storage.opening_login"), async () => {
     const url = await api.startLogin(client);
     if (url === null) return api.getStorage(null);
     location.assign(url);
@@ -88,7 +83,7 @@ function signIn(client) {
 }
 
 function connect(connection) {
-  run("Checking the storage...", async () => {
+  run(t("storage.checking"), async () => {
     if (!confirm(question(await api.previewStorage(connection)))) return null;
     return api.connectStorage(connection);
   });
@@ -111,7 +106,7 @@ function connectForm(names) {
       start(read(form));
     },
   } }, [
-    field("Storage", type), fields, el("div", { className: "settings-buttons" }, [submit]),
+    field(t("storage.type_label"), type), fields, el("div", { className: "settings-buttons" }, [submit]),
   ]);
   return form;
 }
@@ -120,36 +115,36 @@ function connectForm(names) {
 function waitingNode() {
   const input = textInput("storage.address", "", "http://127.0.0.1:");
   return el("div", { className: "settings-form" }, [
-    el("p", { text: "Continue in the browser. Then return to this app." }),
+    el("p", { text: t("drive.continue") }),
     el("details", {}, [
-      el("summary", { text: "The browser shows an error" }),
-      field("Address", input, "Copy the address from the browser after you agreed, and insert it here."),
-      button("Use the address", () => run("Signing in...", () => api.sendLoginAddress(input.value))),
+      el("summary", { text: t("drive.browser_error") }),
+      field(t("settings.address"), input, t("drive.copy_address")),
+      button(t("drive.use_address"), () => run(t("drive.signing_in"), () => api.sendLoginAddress(input.value))),
     ]),
-    el("div", { className: "settings-buttons" }, [button("Cancel", () => run("", api.cancelLogin))]),
+    el("div", { className: "settings-buttons" }, [button(t("action.cancel"), () => run("", api.cancelLogin))]),
   ]);
 }
 
 /** After the login at Google, before the storage is used. */
 function signedInNode(account) {
+  const [before, name, after] = parts("drive.account", { account });
   return el("div", { className: "settings-form" }, [
-    el("p", {}, ["Signed in at Google Drive as ", el("strong", { text: account }), "."]),
+    el("p", {}, [before, el("strong", { text: name }), after]),
     el("div", { className: "settings-buttons" }, [
-      button("Connect", () => connect({ type: "google_drive" }), "button primary"),
-      button("Cancel", () => run("", api.cancelLogin)),
+      button(t("storage.connect"), () => connect({ type: "google_drive" }), "button primary"),
+      button(t("action.cancel"), () => run("", api.cancelLogin)),
     ]),
   ]);
 }
 
 function disconnect() {
-  if (!confirm("Stop the synchronization on this device? The sessions stay here and in the storage.")) return;
-  run("Disconnecting...", api.disconnectStorage);
+  if (!confirm(t("storage.disconnect_question"))) return;
+  run(t("storage.disconnecting"), api.disconnectStorage);
 }
 
 function deleteFiles() {
-  if (!confirm("Delete all files of the app in the storage and disconnect it? The sessions on this device stay.\n\n" +
-    "Other connected devices upload their sessions again, so disconnect them first.")) return;
-  run("Deleting...", api.deleteStorageFiles);
+  if (!confirm(t("storage.delete_question"))) return;
+  run(t("storage.deleting"), api.deleteStorageFiles);
 }
 
 const synchronize = (deletions) => run("", async () => {
@@ -160,10 +155,10 @@ const synchronize = (deletions) => run("", async () => {
 const LOCAL_TIME = { dateStyle: "medium", timeStyle: "short" };
 
 function lastTime({ is_running: isRunning, synced_at: time }) {
-  if (isRunning) return "Synchronizing...";
-  if (!time) return "Not synchronized yet.";
-  const local = new Date(`${time.replace(" ", "T")}Z`).toLocaleString(undefined, /** @type {any} */ (LOCAL_TIME));
-  return `Last synchronization: ${local}`;
+  if (isRunning) return t("storage.running");
+  if (!time) return t("storage.never_long");
+  const local = new Date(`${time.replace(" ", "T")}Z`).toLocaleString(LOCALE, /** @type {any} */ (LOCAL_TIME));
+  return t("storage.last", { time: local });
 }
 
 /** What needs the attention of the user. */
@@ -171,17 +166,17 @@ function problems({ error, waiting, damaged, newer, login }) {
   return [
     login.error,
     error,
-    waiting ? `${sessions(waiting)} will follow with the next synchronization.` : null,
-    damaged ? `${sessions(damaged)} could not be read.` : null,
-    newer ? `${sessions(newer)} need a newer version of the app. Please update it.` : null,
+    waiting ? t("storage.waiting", { count: waiting }) : null,
+    damaged ? t("storage.damaged", { count: damaged }) : null,
+    newer ? t("storage.newer", { count: newer }) : null,
   ].filter(Boolean);
 }
 
 function heldNode(held) {
   return el("div", { className: "storage-question" }, [
-    el("p", { text: `${sessions(held)} were deleted since the last synchronization. Delete them on all devices?` }),
+    el("p", { text: t("storage.held", { count: held }) }),
     el("div", { className: "settings-buttons" }, [
-      button("Delete", () => synchronize("apply")), button("Restore", () => synchronize("undo")),
+      button(t("action.delete"), () => synchronize("apply")), button(t("storage.restore"), () => synchronize("undo")),
     ]),
   ]);
 }
@@ -197,10 +192,10 @@ function connectedNode(state) {
     state.login.is_waiting ? waitingNode() : null,
     el("div", { className: "settings-buttons" }, [
       state.needs_login && connection.type === "google_drive" && !state.login.is_waiting
-        ? button("Sign in again", () => signIn(), "button primary") : null,
-      button("Synchronize now", () => synchronize("ask")),
-      button("Disconnect", disconnect),
-      button("Delete cloud data", deleteFiles),
+        ? button(t("drive.sign_in_again"), () => signIn(), "button primary") : null,
+      button(t("storage.now"), () => synchronize("ask")),
+      button(t("storage.disconnect"), disconnect),
+      button(t("storage.delete"), deleteFiles),
     ]),
   ]);
 }
@@ -221,7 +216,9 @@ function draw(state) {
   if (content === drawn) return;
   drawn = content;
   $("storage-area").replaceChildren(
-    ...[el("p", { text: INTRODUCTION }), ...(connection ? [connectedNode(state)] : startNode(state))].filter(Boolean),
+    ...[
+      el("p", { text: t("storage.intro") }), ...(connection ? [connectedNode(state)] : startNode(state)),
+    ].filter(Boolean),
   );
 }
 

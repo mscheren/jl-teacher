@@ -1,3 +1,6 @@
+import json
+import re
+
 import pytest
 
 from jl_teacher.catalogue import Catalogue, Entry, Japanese, Text, UserError, catalogue, read_entries
@@ -41,12 +44,15 @@ def test_repeated_keys_are_an_error(tmp_path):
 
 
 def test_texts_are_escaped_in_pages(app, client, monkeypatch):
-    monkeypatch.setitem(
-        app.template_context_processors, None, [lambda: {"t": lambda *_, **__: 'L\'a "x" <b>|c|', "language": "en"}]
-    )
+    text = 'L\'a "x" <b>|c|</script>'
+    values = {"t": lambda *_, **__: text, "texts": {"a.b": text}, "language": "en"}
+    monkeypatch.setitem(app.template_context_processors, None, [lambda: values])
     page = client.get("/").get_data(as_text=True)
-    assert 'title="L&#39;a &#34;x&#34; &lt;b&gt;|c|" aria-label="L&#39;a' in page
+    assert 'title="L&#39;a &#34;x&#34; &lt;b&gt;|c|&lt;/script&gt;" aria-label="L&#39;a' in page
     assert "<b>" not in page
+    content = re.search(r'<script type="application/json" id="texts">(.*?)</script>', page)
+    assert content
+    assert json.loads(content[1]) == {"a.b": text}
 
 
 def test_texts_are_shown_in_the_language_of_the_catalogue():

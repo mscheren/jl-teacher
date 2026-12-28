@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.urls import GEMINI_HOST
 
@@ -14,11 +15,11 @@ SpeechChoice = Literal["gemini", "openai", "off"]
 class SpeechService:
     """A preset. The address and the model can be changed."""
 
-    label: str
+    label: str | Text
     base_url: str
     model: str
     key_page: str
-    note: str
+    note: Text
 
 
 SPEECH_SERVICES: dict[SpeechServiceId, SpeechService] = {
@@ -27,14 +28,14 @@ SPEECH_SERVICES: dict[SpeechServiceId, SpeechService] = {
         base_url=f"https://{GEMINI_HOST}/v1beta/",
         model="gemini-transcribe-1",
         key_page=PROVIDERS["gemini"].key_page,
-        note="Keeps mistakes of the speaker in the text, so that they can be corrected.",
+        note=Text("recording.gemini_note"),
     ),
     "openai": SpeechService(
-        label="OpenAI-compatible",
+        label=Text("recording.openai_compatible"),
         base_url="https://api.openai.com/v1/",
         model="gpt-transcribe",
         key_page=PROVIDERS["openai"].key_page,
-        note="The model may correct mistakes of the speaker silently. The correction then does not show them.",
+        note=Text("recording.openai_note"),
     ),
 }
 

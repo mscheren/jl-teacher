@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jl_teacher.catalogue import DEFAULT_LANGUAGE, PLACEHOLDER, Entry, read_entries
 
+_LITERAL = re.compile(r"""(["'])([a-z]+\.[a-z_]+)\1""")
 _USE = re.compile(r"""\b(?:t|label)\((["'])([^"']+)\1""")
 
 
@@ -83,13 +84,12 @@ def _key_problems(place: str, call: ast.Call, default: Mapping[str, Entry]) -> I
             yield f"{place} has no constant key"
 
 
-def catalogue_problems(folder: Path, templates: Path, code: Path) -> Iterator[str]:
+def catalogue_problems(folder: Path, code: Path) -> Iterator[str]:
     """Differences between the languages, and between the default language and the keys that are used.
 
     Args:
         folder: The folder with one file per language.
-        templates: The folder with the templates of the pages.
-        code: The folder with the Python files.
+        code: The folder with the Python files, the templates and the scripts of the page.
 
     Yields:
         One line per problem.
@@ -99,7 +99,10 @@ def catalogue_problems(folder: Path, templates: Path, code: Path) -> Iterator[st
         entries = read_entries(path)
         yield from form_problems(path.stem, entries)
         yield from language_problems(path.stem, entries, default)
-    used = {key for path in templates.rglob("*.html") for _, key in _USE.findall(path.read_text(encoding="utf-8"))}
+    used = {key for path in code.rglob("*.html") for _, key in _USE.findall(path.read_text(encoding="utf-8"))}
+    # TypeScript finds unknown keys in the scripts
+    for path in code.rglob("*.js"):
+        used |= default.keys() & {key for _, key in _LITERAL.findall(path.read_text(encoding="utf-8"))}
     for place, call in _python_uses(code):
         yield from _key_problems(place, call, default)
         used |= {arg.value for arg in call.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)}

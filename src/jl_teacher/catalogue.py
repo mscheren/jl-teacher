@@ -15,7 +15,7 @@ LOCALES_DIR = Path(__file__).with_name("locales")
 DEFAULT_LANGUAGE = "en"
 PLACEHOLDER = re.compile(r"\{(\w+)\}", re.ASCII)  # like \w in JavaScript
 
-# A text, or its plural forms `one` and `other`. Two "|" enclose the part that becomes a link.
+# A text, or its plural forms `one` and `other`. Two "|" enclose the part that is marked up, for example as a link.
 type Entry = str | Mapping[str, str]
 
 
@@ -78,6 +78,11 @@ class Catalogue:
         self.language = language
         self._entries = entries
         self._fallback = fallback
+
+    @property
+    def entries(self) -> dict[str, Entry]:
+        """All texts by their key, in the default language if this one lacks a text."""
+        return {**self._fallback, **self._entries}
 
     def text(self, key: str, /, **values: object) -> str:
         """A text of the interface.

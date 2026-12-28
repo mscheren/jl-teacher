@@ -1,22 +1,24 @@
 // Recording from the microphone. The microphone is released as soon as a recording ends.
 
+import { t } from "./texts.js";
+
 export const MAX_SECONDS = 120;
 
 const BITS_PER_SECOND = 32000;  // sufficient for speech
 const FORMATS = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"];  // see SIGNATURES in audio.py
 const PROBLEMS = {
-  NotAllowedError: "The microphone is blocked. Allow it in the settings or type instead.",
-  NotFoundError: "No microphone was found.",
+  NotAllowedError: t("recording.blocked"),
+  NotFoundError: t("recording.no_microphone"),
 };
 
 async function openMicrophone() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    throw new Error("The browser offers the microphone only on localhost or with HTTPS. Type instead.");
+    throw new Error(t("recording.needs_https"));
   }
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: true });
   } catch (error) {
-    throw new Error(PROBLEMS[error.name] ?? "The microphone could not be started.");
+    throw new Error(PROBLEMS[error.name] ?? t("recording.not_started"));
   }
 }
 

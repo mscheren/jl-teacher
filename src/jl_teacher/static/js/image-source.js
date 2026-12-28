@@ -4,6 +4,7 @@ import { isTouch } from "./device.js";
 import { $, el } from "./dom.js";
 import { icon } from "./icons.js";
 import { closeSheet, openSheet } from "./sheet.js";
+import { t } from "./texts.js";
 import { pickFiles } from "./upload.js";
 
 /** Open the camera and call onFiles with the photo. */
@@ -15,9 +16,9 @@ export function takePhoto(onFiles) {
 export function sourceButtons({ onCamera, onSelect }) {
   return el("div", { className: "source-buttons" }, [
     onCamera ? el("button", { className: "button primary", attrs: { type: "button" }, on: { click: onCamera } },
-      [icon("camera"), "Take photo"]) : null,
+      [icon("camera"), t("image.take")]) : null,
     el("button", { className: "button", attrs: { type: "button" }, on: { click: onSelect } },
-      [icon("image"), "Choose image"]),
+      [icon("image"), t("image.choose")]),
   ]);
 }
 
@@ -31,7 +32,7 @@ export function chooseImages(input, onFiles) {
     pickFiles(input, onFiles);
     return;
   }
-  openSheet("Add an image", [sourceButtons({
+  openSheet(t("image.add"), [sourceButtons({
     onCamera: () => { closeSheet(); takePhoto(onFiles); },
     onSelect: () => { closeSheet(); pickFiles(input, onFiles); },
   })]);

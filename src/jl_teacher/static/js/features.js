@@ -1,41 +1,43 @@
 // The functions of the app. `id` is the kind of the sessions in the API and the first part of the address.
 
+import { t } from "./texts.js";
+
 export const FEATURES = [
   {
     id: "kanji",
-    title: "Kanji Renderer",
-    description: "Render Kanji from an image with readings and meanings.",
+    title: t("function.kanji"),
+    description: t("kanji.description"),
     icon: "scan",
-    newLabel: "New analysis",
-    emptyList: "No analyses yet.",
-    deleteQuestion: (name) => `Delete the analysis "${name}" with its image and chat?`,
+    newLabel: t("kanji.new"),
+    emptyList: t("kanji.none"),
+    deleteQuestion: (name) => t("kanji.delete_question", { name }),
   },
   {
     id: "correction",
-    title: "Text Correction",
-    description: "Have a Japanese text checked, with an explanation for every mistake.",
+    title: t("function.correction"),
+    description: t("correction.description"),
     icon: "check",
-    newLabel: "New analysis",
-    emptyList: "No analyses yet.",
-    deleteQuestion: (name) => `Delete the analysis "${name}" with its text and chat?`,
+    newLabel: t("correction.new"),
+    emptyList: t("correction.none"),
+    deleteQuestion: (name) => t("correction.delete_question", { name }),
   },
   {
     id: "conversation",
-    title: "Conversation Partner",
-    description: "Practise a situation in Japanese by voice or text.",
+    title: t("function.conversation"),
+    description: t("conversation.description"),
     icon: "bubble",
-    newLabel: "New conversation",
-    emptyList: "No conversations yet.",
-    deleteQuestion: (name) => `Delete the conversation "${name}"?`,
+    newLabel: t("conversation.new"),
+    emptyList: t("conversation.none"),
+    deleteQuestion: (name) => t("conversation.delete_question", { name }),
   },
   {
     id: "dictionary",
-    title: "Dictionary",
-    description: "Describe a word in Japanese or English to find it, with a definition in Japanese.",
+    title: t("function.dictionary"),
+    description: t("dictionary.description"),
     icon: "book",
-    newLabel: "New word",
-    emptyList: "No words yet.",
-    deleteQuestion: (name) => `Delete the word "${name}" with its chat?`,
+    newLabel: t("dictionary.new"),
+    emptyList: t("dictionary.none"),
+    deleteQuestion: (name) => t("dictionary.delete_question", { name }),
   },
 ];
 

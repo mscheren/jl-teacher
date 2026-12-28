@@ -30,7 +30,7 @@ export function createTextView({ name, input, maxLength, loading, send, draw }) 
 
   /** Send a text as the text of the open session (or of a new session if none is open). */
   async function submit(text) {
-    if (!text.trim() || !checkLength(text, maxLength, "text")) return;
+    if (!text.trim() || !checkLength(text, maxLength, "composer.long_text")) return;
     const sessionId = await app.openForInput();
     if (sessionId === null) return;
     const data = await requests.run(sessionId, text, (options) => send(sessionId, text, options));

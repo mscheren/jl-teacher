@@ -86,7 +86,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
 
     init_db(settings.db_path)
     app = Flask(__name__)
-    app.json.sort_keys = False  # type: ignore[attr-defined]  # keep Kanji in order of appearance
+    app.json = responses.TranslatingJson(app)
     # up to MAX_ATTACHMENTS chat images or one recording, plus form overhead
     app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024 + max(
         settings.max_upload_bytes * MAX_ATTACHMENTS, settings.max_recording_bytes

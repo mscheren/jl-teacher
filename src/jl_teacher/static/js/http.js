@@ -1,7 +1,9 @@
 // HTTP requests to the app. They throw an Error with a user-readable message on failure.
 
-const NOT_REACHABLE = "The app does not answer. Please start it again.";
-export const INTERRUPTED = "The answer was interrupted. Please try again.";
+import { t } from "./texts.js";
+
+const NOT_REACHABLE = t("error.no_answer");
+export const INTERRUPTED = t("error.interrupted");
 
 /** Wait for the network. Browsers describe connection errors in their own words, so they get a readable message. */
 async function connected(promise, message, signal) {
@@ -40,7 +42,7 @@ async function responseError(response) {
   } catch {
     // no JSON, for example from a proxy
   }
-  const error = new Error(data.error || `Request failed (${response.status}).`, { cause: data.fields });
+  const error = new Error(data.error || t("error.failed", { status: response.status }), { cause: data.fields });
   return Object.assign(error, { status: response.status });
 }
 

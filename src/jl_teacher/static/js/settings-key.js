@@ -2,10 +2,11 @@
 
 import { el } from "./dom.js";
 import { field, textInput } from "./form.js";
+import { t } from "./texts.js";
 
 const STATES = {
-  ui: "Stored. Enter another key to replace it.",
-  env: "Set in .env. Enter a key to use another one.",
+  ui: t("settings.key_stored"),
+  env: t("settings.key_in_env"),
 };
 
 /**
@@ -15,10 +16,10 @@ const STATES = {
  */
 export function keyField(name, label, { key_source: source, key_page: page, is_key_required: isRequired = true }) {
   const attrs = { type: "password", autocomplete: "new-password" };
-  const input = textInput(name, "", source ? "Key is set" : "", attrs);
-  const link = el("a", { text: "Create a key", attrs: { href: page, target: "_blank", rel: "noopener" } });
+  const input = textInput(name, "", source ? t("settings.key_set") : "", attrs);
+  const link = el("a", { text: t("settings.create_key"), attrs: { href: page, target: "_blank", rel: "noopener" } });
   return el("div", {}, [
-    field(label, input, STATES[source] ?? (isRequired ? "No key is set." : "No key is set. It is optional.")),
+    field(label, input, STATES[source] ?? (isRequired ? t("settings.key_missing") : t("settings.key_optional"))),
     page && !source ? el("p", { className: "hint" }, [link]) : null,
   ]);
 }

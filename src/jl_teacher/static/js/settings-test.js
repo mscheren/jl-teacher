@@ -4,8 +4,9 @@ import * as api from "./api.js";
 import { el } from "./dom.js";
 import { showFieldErrors } from "./form.js";
 import { newId } from "./running.js";
+import { t } from "./texts.js";
 
-const LABELS = { ok: "OK", warning: "Warning", error: "Error" };
+const LABELS = { ok: t("test.ok"), warning: t("test.warning"), error: t("test.error") };
 
 /**
  * A button that tests the provider, and the results by function.
@@ -19,24 +20,24 @@ export function connectionTest(read, names) {
 
   async function test() {
     running = { id: newId(), controller: new AbortController() };
-    button.textContent = "Cancel";
-    status.textContent = "Testing...";
+    button.textContent = t("action.cancel");
+    status.textContent = t("test.running");
     results.replaceChildren();
     try {
       const checks = await api.testConnection(read(), { id: running.id, signal: running.controller.signal });
       const failed = checks.filter((check) => check.status !== "ok");
-      status.textContent = failed.length ? "The test found problems." : "The connection works.";
-      results.replaceChildren(...checks.map((check) => el("li", {}, [
-        el("strong", { className: `check-${check.status}`, text: LABELS[check.status] }),
-        ` ${names[check.function]}${check.message ? `: ${check.message}` : ""}`,
+      status.textContent = failed.length ? t("test.problems") : t("test.works");
+      results.replaceChildren(...checks.map(({ function: name, status: result, messages }) => el("li", {}, [
+        el("strong", { className: `check-${result}`, text: LABELS[result] }),
+        ` ${names[name]}${messages.length ? `: ${messages.join(" ")}` : ""}`,
       ])));
       showFieldErrors(button.closest("form"), {});
     } catch (error) {
-      status.textContent = running.controller.signal.aborted ? "The test was cancelled." : error.message;
+      status.textContent = running.controller.signal.aborted ? t("test.cancelled") : error.message;
       if (error.cause) showFieldErrors(button.closest("form"), error.cause);
     }
     running = null;
-    button.textContent = "Test connection";
+    button.textContent = t("test.start");
   }
 
   function cancel() {
@@ -45,15 +46,12 @@ export function connectionTest(read, names) {
   }
 
   const button = el("button", {
-    className: "button", text: "Test connection", attrs: { type: "button" },
+    className: "button", text: t("test.start"), attrs: { type: "button" },
     on: { click: () => (running ? cancel() : test()) },
   });
   return el("div", { className: "settings-test" }, [
     button,
-    el("p", {
-      className: "hint",
-      text: "Sends about 5 small requests to the providers, more if the model rejects a parameter. Nothing is saved.",
-    }),
+    el("p", { className: "hint", text: t("test.hint") }),
     status, results,
   ]);
 }

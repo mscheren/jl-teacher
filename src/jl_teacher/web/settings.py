@@ -16,7 +16,7 @@ from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
 from jl_teacher.speech.transcription import create_transcriber
 from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
 from jl_teacher.web.common import alerts, apply_settings, capability_memory, db, settings, settings_service
-from jl_teacher.web.responses import is_local_request, json_error, reject, translated, validation_text
+from jl_teacher.web.responses import is_local_request, json_error, reject, validation_text
 
 bp = Blueprint("settings", __name__, url_prefix="/api/settings")
 
@@ -45,8 +45,7 @@ def _field_errors(exc: ValidationError | IncompleteSettings) -> tuple[Response, 
     else:
         errors = exc.errors(include_url=False, include_input=False)
         fields = {".".join(map(str, error["loc"])): validation_text(error, INVALID_VALUE) for error in errors}
-    body = {"error": translated(INVALID), "fields": {name: translated(text) for name, text in fields.items()}}
-    return jsonify(body), 400
+    return jsonify({"error": INVALID, "fields": fields}), 400
 
 
 @bp.errorhandler(StoreError)
@@ -57,9 +56,7 @@ def _store_error(exc: StoreError) -> tuple[Response, int]:
 @bp.get("")
 def get_settings() -> Response:
     """The stored values and the ones from .env as SettingsState. The key itself is never sent."""
-    state = settings_service().state()
-    problem = state["problem"]
-    return jsonify({**state, "problem": translated(problem) if problem else None})
+    return jsonify(settings_service().state())
 
 
 @bp.put("")
@@ -106,18 +103,10 @@ def get_models() -> Response | tuple[Response, int]:
 
 @bp.post("/test")
 def test_connection() -> Response:
-    """`{"checks": [{"function", "status", "message"}]}`, see Check. Nothing is stored. Body: SettingsUpdate."""
+    """`{"checks": [Check]}`, one per function. Nothing is stored. Body: SettingsUpdate."""
     draft = settings_service().draft(_update())
     memory = capability_memory()
     client = CancellableLLM(OpenAICompatibleClient(llm_endpoint(draft), memory=memory))
     service = create_transcriber(draft)
     transcriber = CancellableTranscriber(service) if service else None
-    checks = [
-        {
-            "function": check["function"],
-            "status": check["status"],
-            "message": " ".join(translated(text) for text in check["messages"]),
-        }
-        for check in ConnectionTest(client, transcriber, memory, draft).run()
-    ]
-    return jsonify({"checks": checks})
+    return jsonify({"checks": ConnectionTest(client, transcriber, memory, draft).run()})

@@ -73,7 +73,7 @@ function askForText(text) {
   const input = el("textarea", { attrs: { rows: "5", lang: "ja", "aria-label": "Text of the impression" } });
   input.value = text;
   ask(el("div", { className: "field" }, [input]), async () => {
-    if (!input.value.trim() || !checkLength(input.value, limits.impression, "text")) return null;
+    if (!input.value.trim() || !checkLength(input.value, limits.impression, "composer.long_text")) return null;
     return addText(input.value, "text");
   });
 }

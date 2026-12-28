@@ -20,7 +20,7 @@ from jl_teacher.storage.factory import open_storage
 from jl_teacher.storage.webdav import password_name
 from jl_teacher.web.active_sessions import ActiveSessions
 from jl_teacher.web.common import db, runtime_holder, settings, settings_service
-from jl_teacher.web.responses import is_local_request, json_body, json_error, reject, translated, validation_text
+from jl_teacher.web.responses import is_local_request, json_body, json_error, reject, validation_text
 
 bp = Blueprint("storage", __name__, url_prefix="/api/storage")
 
@@ -138,18 +138,16 @@ def get_state() -> Response:
     """
     since = request.args.get("since", type=int)
     current = runtime_holder(current_app).current().settings
-    logins, status = drive_logins(), synchronizer().status()
-    login_error, error = logins.error, status["error"]
+    logins = drive_logins()
     state: dict[str, Any] = {
         "types": current.storage_types,
         "connection": current.storage.model_dump() if current.storage else None,
         "login": {
             "account": logins.done.connection.email if logins.done else None,
-            "error": translated(login_error) if login_error else None,
+            "error": logins.error,
             "is_waiting": logins.is_external and logins.is_waiting,
         },
-        **status,
-        "error": translated(error) if error else None,
+        **synchronizer().status(),
         # after the revision in the status, so that no change is missed
         "changed": [] if since is None else synchronizer().changed_since(since),
     }

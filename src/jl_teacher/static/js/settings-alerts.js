@@ -2,12 +2,12 @@
 
 import { listAlertProblems, openAlertSettings } from "./api.js";
 import { el, showError } from "./dom.js";
+import { t } from "./texts.js";
 
 const PROBLEMS = {
-  notifications: ["Notifications are not allowed for this app.", "Allow notifications"],
-  exact: ["Punctual alerts are not allowed for this app.", "Allow punctual alerts"],
-  battery: ["Android can delay or stop the alerts to save energy. They are more reliable if the battery use of this " +
-    "app is unrestricted.", "Open app settings"],
+  notifications: [t("reminder.no_notifications"), t("reminder.allow_notifications")],
+  exact: [t("reminder.not_exact"), t("reminder.allow_exact")],
+  battery: [t("reminder.battery"), t("reminder.open_settings")],
 };
 
 /** @type {HTMLElement|null} */

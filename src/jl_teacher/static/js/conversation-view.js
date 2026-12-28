@@ -51,7 +51,8 @@ function draw({ session, situation, messages }) {
 
 /** Say something in the open conversation (or in a new one if none is open) and play the answer. */
 async function say(text) {
-  if (!text.trim() || turns.running(app.currentId()) || !checkLength(text, limits.turn, "message")) return;
+  if (!text.trim() || turns.running(app.currentId())) return;
+  if (!checkLength(text, limits.turn, "composer.long_message")) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   stopAudio();

@@ -68,7 +68,7 @@ def _effort(effort: str | None, capabilities: Capabilities) -> dict[str, str]:
 def llm_endpoint(settings: Settings) -> Endpoint:
     """The endpoint for the language model."""
     provider = PROVIDERS[settings.llm_provider]
-    label = host(settings.llm_base_url) if settings.llm_provider == "other" else provider.label
+    label = host(settings.llm_base_url) if settings.llm_provider == "other" else str(provider.label)
     headers = provider.headers(settings.llm_api_key)
     return Endpoint(label, settings.llm_base_url, headers, provider.time_limit, provider.capabilities)
 

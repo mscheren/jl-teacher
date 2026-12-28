@@ -4,29 +4,41 @@ import * as api from "./api.js";
 import { el } from "./dom.js";
 import { field, select, showFieldErrors, textInput } from "./form.js";
 import { keyField } from "./settings-key.js";
+import { t } from "./texts.js";
 
-const SOURCES = { env: "from .env", default: "default" };
-export const FUNCTIONS = {
-  recognition: "Recognition of images",
-  chat: "Dictionary and questions in the chat",
-  correction: "Text correction",
-  conversation: "Conversation partner",
-  focus: "Learning focus",
+/** @type {Object<string, string>} */
+export const FUNCTION_NAMES = {
+  recognition: t("settings.function_recognition"),
+  chat: t("settings.function_chat"),
+  correction: t("settings.function_correction"),
+  conversation: t("settings.function_conversation"),
+  focus: t("settings.function_focus"),
 };
-const EFFORTS = { "": "Off (for models that reject it)", low: "Low", medium: "Medium", high: "High" };
+const EFFORTS = {
+  "": t("settings.effort_off"),
+  low: t("settings.effort_low"), medium: t("settings.effort_medium"), high: t("settings.effort_high"),
+};
 const UNSET = "unset";  // an empty effort is a value of its own
 const MODEL_LIST = "model-list";
-const LIKE_CHAT = "As for the chat";
+const LIKE_CHAT = t("settings.like_chat");
 
-const fallbackText = ({ value, source }, names = {}) => (value ? `${names[value] ?? value} (${SOURCES[source]})` : "");
-const effortText = (fallback) => `${EFFORTS[fallback.value]} (${SOURCES[fallback.source]})`;
+/**
+ * A value that applies if a field is empty, with its source.
+ * @param {string} value
+ * @param {string} source - "env" or "default".
+ * @returns {string}
+ */
+export const sourceText = (value, source) => (
+  source === "env" ? t("settings.from_env", { value }) : t("settings.from_default", { value })
+);
+const modelText = ({ value, source }) => (value ? sourceText(value, source) : "");
 const modelInput = (name, value, placeholder) => textInput(name, value, placeholder, { list: MODEL_LIST });
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** What applies if the model for all functions is empty. */
 function commonFallback(fallback) {
   const models = Object.values(fallback).map(({ model }) => model);
-  return models.every(({ value }) => value === models[0].value) ? fallbackText(models[0]) : "Different per function";
+  return models.every(({ value }) => value === models[0].value) ? modelText(models[0]) : t("settings.different");
 }
 
 /** The values of the placeholders in an address, null if it does not fit the template. */
@@ -51,18 +63,22 @@ function addressFields({ template, placeholders, llm, base_url: fallback }) {
     );
   };
   for (const input of inputs) input.addEventListener("input", fill);
-  return [...names.map((name, index) => field(placeholders[name], inputs[index])), field("Address", address)];
+  return [
+    ...names.map((name, index) => field(placeholders[name], inputs[index])), field(t("settings.address"), address),
+  ];
 }
 
 function functionFields(name, { llm, fallback }) {
   const { model, effort } = llm[name];
   const isLikeChat = name === "focus";
-  const efforts = [[UNSET, isLikeChat ? LIKE_CHAT : effortText(fallback[name].effort)], ...Object.entries(EFFORTS)];
-  const placeholder = isLikeChat ? LIKE_CHAT : llm.model ?? fallbackText(fallback[name].model);
+  const { value, source } = fallback[name].effort;
+  const unset = isLikeChat ? LIKE_CHAT : sourceText(EFFORTS[value], source);
+  const efforts = [[UNSET, unset], ...Object.entries(EFFORTS)];
+  const placeholder = isLikeChat ? LIKE_CHAT : llm.model ?? modelText(fallback[name].model);
   return el("fieldset", { className: "settings-function" }, [
-    el("legend", { text: FUNCTIONS[name] }),
-    field("Model", modelInput(`llm.${name}.model`, model ?? "", placeholder)),
-    field("Reasoning effort", select(`llm.${name}.effort`, efforts, effort ?? UNSET)),
+    el("legend", { text: FUNCTION_NAMES[name] }),
+    field(t("settings.model"), modelInput(`llm.${name}.model`, model ?? "", placeholder)),
+    field(t("settings.effort"), select(`llm.${name}.effort`, efforts, effort ?? UNSET)),
   ]);
 }
 
@@ -71,12 +87,12 @@ function modelListButton(root, read) {
   const status = el("p", { className: "hint", attrs: { role: "status" } });
   const load = async () => {
     button.disabled = true;
-    status.textContent = "Loading...";
+    status.textContent = t("settings.loading");
     try {
       const models = await api.listModels(read());
       const options = models.map((id) => el("option", { attrs: { value: id } }));
       root.querySelector(`#${MODEL_LIST}`).replaceChildren(...options);
-      status.textContent = `${models.length} models. They are suggested when you type in a model field.`;
+      status.textContent = t("settings.models", { count: models.length });
       showFieldErrors(button.closest("form"), {});
     } catch (error) {
       status.textContent = error.message;
@@ -85,7 +101,7 @@ function modelListButton(root, read) {
     button.disabled = false;
   };
   const button = el("button", {
-    className: "button", text: "Load available models", attrs: { type: "button" }, on: { click: load },
+    className: "button", text: t("settings.load_models"), attrs: { type: "button" }, on: { click: load },
   });
   return el("div", { className: "settings-models" }, [button, status]);
 }
@@ -98,36 +114,37 @@ function modelListButton(root, read) {
  */
 export function providerFields(state, read, isOpen) {
   const { llm, fallback } = state;
-  const isAdvanced = Object.keys(FUNCTIONS).some((name) => llm[name].model !== null || llm[name].effort !== null);
+  const isAdvanced = Object.keys(fallback).some((name) => llm[name].model !== null || llm[name].effort !== null);
   const root = el("div", { className: "settings-provider" });
   root.append(
     ...state.notes.map((text) => el("p", { className: "hint", text })),
     ...addressFields(state),
-    keyField("api_key", "API key", state),
-    field("Model", modelInput("llm.model", llm.model ?? "", commonFallback(fallback)), "Used for all functions."),
+    keyField("api_key", t("settings.key"), state),
+    field(t("settings.model"), modelInput("llm.model", llm.model ?? "", commonFallback(fallback)),
+      t("settings.model_hint")),
     el("datalist", { attrs: { id: MODEL_LIST } }),
     ...(state.lists_models ? [modelListButton(root, read)] : []),
     el("details", { attrs: isOpen || isAdvanced ? { open: "" } : {} }, [
-      el("summary", { text: "Advanced" }),
-      el("p", { className: "hint", text: "A model that is set here is used instead of the one for all functions." }),
-      ...Object.keys(FUNCTIONS).map((name) => functionFields(name, state)),
+      el("summary", { text: t("settings.advanced") }),
+      el("p", { className: "hint", text: t("settings.advanced_hint") }),
+      ...Object.keys(fallback).map((name) => functionFields(name, state)),
     ]),
   );
   return root;
 }
 
 /** The values of the form as in the API. Empty fields and an unchanged address are not stored. */
-export function readProvider(form, { base_url: fallback }) {
+export function readProvider(form, { base_url: defaultUrl, fallback }) {
   const value = (name) => form.elements.namedItem(name).value.trim();
   const effort = (name) => (value(name) === UNSET ? null : value(name));
-  const functions = Object.keys(FUNCTIONS).map((name) => [
+  const functions = Object.keys(fallback).map((name) => [
     name, { model: value(`llm.${name}.model`) || null, effort: effort(`llm.${name}.effort`) },
   ]);
   const url = value("llm.base_url");
   return {
     api_key: value("api_key") || null,
     llm: {
-      base_url: url === fallback ? null : url || null,
+      base_url: url === defaultUrl ? null : url || null,
       model: value("llm.model") || null,
       ...Object.fromEntries(functions),
     },

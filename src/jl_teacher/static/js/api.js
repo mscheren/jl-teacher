@@ -55,7 +55,7 @@ export async function listModels(update) {
 
 /**
  * Test a provider with values that are not saved. Errors as in `saveSettings`.
- * @returns {Promise<{function: string, status: string, message: string}[]>} See Check in services/connection_test.py.
+ * @returns {Promise<{function: string, status: string, messages: string[]}[]>} See Check in connection_test.py.
  */
 export async function testConnection(update, options) {
   return (await (await request("POST", "/api/settings/test", update, options)).json()).checks;

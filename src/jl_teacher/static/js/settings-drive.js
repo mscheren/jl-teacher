@@ -2,25 +2,28 @@
 
 import { el } from "./dom.js";
 import { field, textInput } from "./form.js";
+import { parts, t } from "./texts.js";
 
 const CONSOLE = "https://console.cloud.google.com";
+/** @type {[import("./texts.js").TextKey, string][]} */
 const STEPS = [
-  ["Create a project", "/projectcreate", " in the Google Cloud Console, or use an existing one."],
-  ["Activate the Google Drive API", "/apis/library/drive.googleapis.com", " for the project."],
-  ["Set up the consent screen", "/auth/overview", ". Then publish the app under \"Audience\", because in the state " +
-    "\"Testing\" the login ends after 7 days."],
-  ["Create a client", "/auth/clients", " of type \"Desktop app\" and download its JSON file."],
+  ["drive.step_project", "/projectcreate"],
+  ["drive.step_api", "/apis/library/drive.googleapis.com"],
+  ["drive.step_consent", "/auth/overview"],
+  ["drive.step_client", "/auth/clients"],
 ];
 
-const WRONG_TYPE = "This client has another type. Please create a client of type \"Desktop app\".";
-const WRONG_FILE = "This is not the JSON file of a Google client.";
+const WRONG_TYPE = t("drive.wrong_type");
+const WRONG_FILE = t("drive.wrong_file");
 
 function instruction() {
   return el("details", {}, [
-    el("summary", { text: "How to get a client" }),
-    el("ol", { className: "storage-steps" }, STEPS.map(([text, path, rest]) => el("li", {}, [
-      el("a", { text, attrs: { href: `${CONSOLE}${path}`, target: "_blank", rel: "noopener" } }), rest,
-    ]))),
+    el("summary", { text: t("drive.instruction") }),
+    el("ol", { className: "storage-steps" }, STEPS.map(([key, path]) => {
+      const [before, text, after] = parts(key);
+      const attrs = { href: `${CONSOLE}${path}`, target: "_blank", rel: "noopener" };
+      return el("li", {}, [before, el("a", { text, attrs }), after]);
+    })),
   ]);
 }
 
@@ -43,7 +46,7 @@ export function driveFields() {
   const id = textInput("storage.client_id", "", "....apps.googleusercontent.com");
   const secret = textInput("storage.client_secret", "", "", { type: "password", autocomplete: "new-password" });
   const file = el("input", { attrs: { type: "file", name: "storage.client_file", accept: ".json,application/json" } });
-  const fileField = field("JSON file of the client", file);
+  const fileField = field(t("drive.file"), file);
   file.addEventListener("change", async () => {
     const error = fileField.querySelector(".form-error");
     error.textContent = "";
@@ -56,10 +59,9 @@ export function driveFields() {
     }
   });
   return [
-    el("p", { className: "hint", text: "The app uses your own client for the login. It only gets access to the files " +
-      "that it creates itself, in the folder \"JL Teacher\"." }),
+    el("p", { className: "hint", text: t("drive.intro") }),
     instruction(), fileField,
-    field("Client id", id, "Use the same client on every device. The files of another client are not visible."),
-    field("Client secret", secret),
+    field(t("drive.client_id"), id, t("drive.client_id_hint")),
+    field(t("drive.client_secret"), secret),
   ];
 }

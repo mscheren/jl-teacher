@@ -395,7 +395,7 @@ def test_connection_test_uses_values_that_are_not_saved(client, used, folder, mo
         {
             "function": "chat",
             "status": "error",
-            "message": "The OpenAI API key is not valid. Please check it in the settings.",
+            "messages": ["The OpenAI API key is not valid. Please check it in the settings."],
         }
     ]
     assert requests[0].headers["Authorization"] == f"Bearer {KEY}"
@@ -417,6 +417,6 @@ def test_cancelled_connection_test_sends_nothing_more(client, app, llm, transcri
     monkeypatch.setattr("jl_teacher.web.settings.create_transcriber", lambda _settings: transcriber)
     body = {"provider": "gemini", **SECTIONS}
     checks = client.post("/api/settings/test", json=body, headers={REQUEST_ID_HEADER: "request-1"}).get_json()["checks"]
-    assert [check["function"] for check in checks if check["message"] == str(CANCELLED)] == ["chat", "speech"]
+    assert [check["function"] for check in checks if check["messages"] == [str(CANCELLED)]] == ["chat", "speech"]
     assert not llm.calls
     assert not transcriber.calls

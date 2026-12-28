@@ -2,11 +2,12 @@
 
 import { importSessions } from "./api.js";
 import { $ } from "./dom.js";
+import { t } from "./texts.js";
 
 /** What happened to the sessions of the file. */
 function summary({ added, skipped }) {
-  const text = `${added} ${added === 1 ? "session" : "sessions"} added`;
-  return skipped > 0 ? `${text}, ${skipped} skipped (already in the app).` : `${text}.`;
+  return skipped > 0
+    ? t("transfer.added_and_skipped", { count: added, skipped }) : t("transfer.added", { count: added });
 }
 
 /**
@@ -27,7 +28,7 @@ export function initTransfer(onImported) {
     input.value = "";  // the same file can be chosen again
     if (!file) return;
     button.toggleAttribute("disabled", true);
-    report("Importing...");
+    report(t("transfer.running"));
     try {
       const result = await importSessions(file);
       report(summary(result));

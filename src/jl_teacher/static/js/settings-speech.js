@@ -3,6 +3,8 @@
 import { el } from "./dom.js";
 import { field, select, textInput } from "./form.js";
 import { keyField } from "./settings-key.js";
+import { sourceText } from "./settings-llm.js";
+import { t } from "./texts.js";
 
 const AUTOMATIC = "";
 
@@ -23,8 +25,8 @@ function serviceFields(service, state, llmAddress) {
   const address = textInput(
     fieldName(service, "base_url"), stored.base_url ?? fallback, "https://", { inputmode: "url" },
   );
-  const key = keyField("speech_api_key", "API key for voice input", state);
-  const common = el("p", { className: "hint", text: "Uses the API key of the language model." });
+  const key = keyField("speech_api_key", t("recording.key"), state);
+  const common = el("p", { className: "hint", text: t("recording.common_key") });
   const drawKey = () => {
     const isCommon = hostOf(address.value) === hostOf(llmAddress.value);
     key.hidden = isCommon;
@@ -32,11 +34,11 @@ function serviceFields(service, state, llmAddress) {
   };
   for (const input of [address, llmAddress]) input.addEventListener("input", drawKey);
   drawKey();
-  const placeholder = `${model.value} (${model.source === "env" ? "from .env" : "default"})`;
+  const placeholder = sourceText(model.value, model.source);
   return [
     el("p", { className: "hint", text: state.note }),
-    field("Address for voice input", address), key, common,
-    field("Model for voice input", textInput(fieldName(service, "model"), stored.model ?? "", placeholder)),
+    field(t("recording.address"), address), key, common,
+    field(t("recording.model"), textInput(fieldName(service, "model"), stored.model ?? "", placeholder)),
   ];
 }
 
@@ -48,21 +50,21 @@ function serviceFields(service, state, llmAddress) {
  * @param {HTMLInputElement} llmAddress - The field with the address of the language model.
  */
 export function speechFields(speech, automatic, chosen, llmAddress) {
-  const names = { off: "Off" };
+  const names = { off: t("recording.off") };
   for (const [id, { label }] of Object.entries(speech.services)) names[id] = label;
-  const options = [[AUTOMATIC, `Automatic: ${names[automatic]}`], ...Object.entries(names)];
+  const options = [[AUTOMATIC, t("recording.automatic", { name: names[automatic] })], ...Object.entries(names)];
   const selection = select("speech.service", options, chosen);
   const fields = el("div", { className: "settings-provider" });
   const draw = () => {
     const service = selection.value || automatic;
     fields.replaceChildren(...(service === "off"
-      ? [el("p", { className: "hint", text: "The microphone is hidden. Texts are entered with the keyboard." })]
+      ? [el("p", { className: "hint", text: t("recording.hidden") })]
       : serviceFields(service, speech.services[service], llmAddress)));
   };
   selection.addEventListener("change", draw);
   draw();
   return el("fieldset", { className: "settings-section" }, [
-    el("legend", { text: "Voice input" }), field("Service", selection), fields,
+    el("legend", { text: t("recording.title") }), field(t("recording.service"), selection), fields,
   ]);
 }
 

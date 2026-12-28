@@ -1,26 +1,26 @@
 // Fields for a WebDAV server on the settings page, with a shorter form for Nextcloud.
 
 import { field, textInput } from "./form.js";
+import { t } from "./texts.js";
 
 const input = (form, name) => form.elements.namedItem(`storage.${name}`).value.trim();
 
 const loginFields = (userHint, passwordLabel, passwordHint) => [
-  field("User name", textInput("storage.user", ""), userHint),
+  field(t("webdav.user"), textInput("storage.user", ""), userHint),
   field(passwordLabel, textInput("storage.password", "", "", { type: "password", autocomplete: "new-password" }),
     passwordHint),
 ];
 
 export const nextcloudFields = () => [
-  field("Address of the server", textInput("storage.server", "", "https://cloud.example.com"),
-    "The app uses the folder \"JL Teacher\" there."),
-  ...loginFields("As in the WebDAV address in the settings of the \"Files\" page. It can differ from the email " +
-    "address.", "App password", "Create one in the personal settings of Nextcloud under \"Security\"."),
+  field(t("webdav.server"), textInput("storage.server", "", "https://cloud.example.com"),
+    t("webdav.server_hint")),
+  ...loginFields(t("webdav.user_hint"), t("webdav.app_password"), t("webdav.app_password_hint")),
 ];
 
 export const webDavFields = () => [
-  field("Address of the folder", textInput("storage.url", "", "https://dav.example.com/JL Teacher"),
-    "The folder is created if it is missing. It should only be used by the app."),
-  ...loginFields("", "Password", ""),
+  field(t("webdav.url"), textInput("storage.url", "", "https://dav.example.com/JL Teacher"),
+    t("webdav.url_hint")),
+  ...loginFields("", t("webdav.password"), ""),
 ];
 
 const connection = (form, url) => ({

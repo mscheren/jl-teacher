@@ -2,14 +2,15 @@
 
 import { $, all, el, inlineEdit } from "./dom.js";
 import { icon } from "./icons.js";
+import { t } from "./texts.js";
 
 let editedId = null;  // the session that is being renamed
 let drawLater = null;  // draws the list that arrived during the renaming
 
-function actionButton(iconName, title, name, onClick) {
+function actionButton(iconName, title, label, onClick) {
   return el("button", {
     className: "icon-button",
-    attrs: { type: "button", title, "aria-label": `${title} ${name}` },
+    attrs: { type: "button", title, "aria-label": label },
     on: { click: (event) => { event.stopPropagation(); onClick(); } },
   }, [icon(iconName)]);
 }
@@ -25,8 +26,9 @@ function sessionNode(session, active, handlers) {
   };
   name.addEventListener("dblclick", (event) => { event.stopPropagation(); rename(); });
   const actions = el("span", { className: "actions" }, [
-    actionButton("pencil", "Rename", session.name, rename),
-    actionButton("close", "Delete", session.name, () => handlers.onDelete(session)),
+    actionButton("pencil", t("action.rename"), t("session.rename_name", { name: session.name }), rename),
+    actionButton("close", t("action.delete"), t("session.delete_name", { name: session.name }),
+      () => handlers.onDelete(session)),
   ]);
   return el("div", {
     className: `session-item${active ? " active" : ""}`,

@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Literal, get_args
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.capabilities import Capabilities
 from jl_teacher.urls import GEMINI_HOST, host
 
@@ -17,11 +18,11 @@ MAX_IMAGE_BYTES = 14_250_000  # about 19 MB in Base64, which leaves 1 MB of the 
 class Provider:  # pylint: disable=too-many-instance-attributes  # one per property
     """A preset. The values are from the documentation of the provider."""
 
-    label: str
+    label: str | Text  # a name, or a text if it is a description
     hosts: str  # regular expression for the hosts that belong to the provider
     base_url: str  # with placeholders such as {region}, empty if the user has to enter it
     model: str  # default for all functions, empty if the user has to enter it
-    placeholders: dict[str, str] = field(default_factory=dict)  # descriptions by name
+    placeholders: dict[str, Text] = field(default_factory=dict)  # descriptions by name
     key_page: str = ""  # where the user creates a key
     key_header: str = "Authorization"
     is_key_required: bool = True
@@ -29,7 +30,7 @@ class Provider:  # pylint: disable=too-many-instance-attributes  # one per prope
     time_limit: float = 60.0  # seconds for a request with its retries
     capabilities: Capabilities = Capabilities()  # start values, corrected by the answers of the API
     max_image_bytes: int = 14_000_000  # images per request: most accept 20 MB and Base64 adds a third
-    notes: tuple[str, ...] = ()
+    notes: tuple[Text, ...] = ()
 
     def __post_init__(self) -> None:
         """Raise a ValueError if the values do not fit together."""
@@ -57,7 +58,7 @@ PROVIDERS: dict[ProviderId, Provider] = {
         base_url=f"https://{GEMINI_HOST}/v1beta/openai/",
         model="gemini-3.5-flash-lite",
         key_page="https://aistudio.google.com/apikey",
-        notes=("Free quota available. Google may use the content of free requests to improve its products.",),
+        notes=(Text("provider.gemini_note"),),
     ),
     "openai": Provider(
         label="OpenAI",
@@ -70,26 +71,26 @@ PROVIDERS: dict[ProviderId, Provider] = {
         label="Azure / Microsoft Foundry",
         hosts=r".+\.(openai|services\.ai|cognitiveservices)\.azure\.com",
         base_url="https://{resource}.openai.azure.com/openai/v1/",
-        placeholders={"resource": "Name of the Azure resource"},
+        placeholders={"resource": Text("provider.azure_resource")},
         model="",
         key_page="https://ai.azure.com",
         key_header="api-key",
-        notes=("The model is the name of your deployment.",),
+        notes=(Text("provider.azure_note"),),
     ),
     "bedrock": Provider(
         label="Amazon Bedrock",
         hosts=r"bedrock-runtime\..+\.amazonaws\.com|bedrock-mantle\..+\.api\.aws",
         base_url="https://bedrock-runtime.{region}.amazonaws.com/openai/v1/",
-        placeholders={"region": "AWS region, for example eu-central-1"},
+        placeholders={"region": Text("provider.bedrock_region")},
         model="global.openai.gpt-6.1-terra",
         key_page="https://console.aws.amazon.com/bedrock",
         lists_models=False,  # only the endpoint bedrock-mantle
         time_limit=150.0,  # the first request with a new response schema can take 90 s
         max_image_bytes=2_500_000,  # Gemma accepts 3.5 MB per request
         notes=(
-            "Only models with the API Chat Completions work, for example not the Claude and Nova models.",
-            "Use a long-term key. Short-term keys end after 12 hours at the latest.",
-            "Models whose id starts with global. can be processed in every AWS region.",
+            Text("provider.bedrock_models"),
+            Text("provider.bedrock_key"),
+            Text("provider.bedrock_global"),
         ),
     ),
     "anthropic": Provider(
@@ -101,17 +102,17 @@ PROVIDERS: dict[ProviderId, Provider] = {
         lists_models=False,
         capabilities=Capabilities(formats=("json_schema", "prompt"), temperature=False),
         notes=(
-            "Anthropic intends this interface for tests and comparisons.",
-            "The reasoning effort is ignored.",
+            Text("provider.anthropic_tests"),
+            Text("provider.anthropic_effort"),
         ),
     ),
     "other": Provider(
-        label="Other (OpenAI-compatible)",
+        label=Text("provider.other"),
         hosts=".*",
         base_url="",
         model="",
         is_key_required=False,
-        notes=("For example OpenRouter, Mistral, Groq, Ollama or LM Studio. Local servers often need no key.",),
+        notes=(Text("provider.other_note"),),
     ),
 }
 
@@ -143,4 +144,4 @@ def provider_of(base_url: str) -> ProviderId:
 def provider_label(base_url: str) -> str:
     """The name of the provider for messages, the host if it is not one of the presets."""
     provider = provider_of(base_url)
-    return host(base_url) if provider == "other" else PROVIDERS[provider].label
+    return host(base_url) if provider == "other" else str(PROVIDERS[provider].label)
