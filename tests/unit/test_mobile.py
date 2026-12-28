@@ -38,6 +38,16 @@ def start(tmp_path, ca_bundle, shell, monkeypatch):
     mobile.stop()
 
 
+@pytest.fixture
+def port(monkeypatch) -> int:
+    """A preferred port that is free on this computer."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        number = probe.getsockname()[1]
+    monkeypatch.setattr(mobile, "PREFERRED_PORT", number)
+    return number
+
+
 def _get(info, path="/api/sessions?kind=kanji", token=None) -> int:
     cookies = {ACCESS_COOKIE: token} if token is not None else {}
     with httpx2.Client(cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
@@ -89,20 +99,20 @@ def test_stop_and_restart_with_new_token(start):
     assert second["token"] != first["token"]
 
 
-def test_port_is_kept_over_restarts(start):
+def test_port_is_kept_over_restarts(start, port):
     first = start()
-    assert first["port"] == mobile.PREFERRED_PORT
+    assert first["port"] == port
     assert _get(first, token=first["token"]) == 200  # a used connection must not block the port
     mobile.stop()
-    assert start()["port"] == mobile.PREFERRED_PORT
+    assert start()["port"] == port
 
 
-def test_other_port_if_the_preferred_one_is_taken(start):
+def test_other_port_if_the_preferred_one_is_taken(start, port):
     with socket.socket() as other:
-        other.bind(("127.0.0.1", mobile.PREFERRED_PORT))
+        other.bind(("127.0.0.1", port))
         other.listen()
         info = start()
-        assert info["port"] != mobile.PREFERRED_PORT
+        assert info["port"] != port
         assert _get(info, token=info["token"]) == 200
 
 
