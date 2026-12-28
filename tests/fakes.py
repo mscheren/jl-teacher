@@ -23,6 +23,7 @@ from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 from jl_teacher.llm.schemas.lookup import Lookup, Word
+from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
 from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.repository.summaries import SummaryResult
 from jl_teacher.speech.synthesis import SpeechError
@@ -161,6 +162,28 @@ SUMMARY_RESULT: SummaryResult = {
     "is_partial": False,
 }
 
+
+def phrase_correction(**values: Any) -> PhraseCorrection:
+    """The correction of `SUMMARY_RESULT`. `values` replace single fields."""
+    fields = {**SUMMARY_RESULT["corrections"][0], "sounds_same": False}
+    return PhraseCorrection(**(fields | values))
+
+
+def useful_expression(**values: Any) -> UsefulExpression:
+    """The expression of `SUMMARY_RESULT`. `values` replace single fields."""
+    return UsefulExpression(**{**SUMMARY_RESULT["expressions"][0], **values})
+
+
+def conversation_summary(**values: Any) -> ConversationSummary:
+    """The answer of the model that leads to `SUMMARY_RESULT`. `values` replace single fields."""
+    fields = {
+        "overview": SUMMARY_RESULT["overview"],
+        "corrections": [phrase_correction()],
+        "expressions": [useful_expression()],
+    }
+    return ConversationSummary(**(fields | values))
+
+
 LOOKUP_RESULT: LookupResult = {
     "entries": [
         {
@@ -218,6 +241,7 @@ class FakeLLMClient:
             ConversationTurn: conversation_turn,
             LearningFocus: learning_focus,
             Lookup: lookup,
+            ConversationSummary: conversation_summary,
             PhotoReading: photo_reading,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }

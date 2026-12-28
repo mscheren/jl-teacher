@@ -1,0 +1,236 @@
+"""Summary of a conversation. `session_id` is a conversation in which the learner said ORDER and MEET."""
+
+import json
+
+import pytest
+
+from jl_teacher.llm.assistant import Assistant
+from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.schemas.summary import ConversationSummary
+from jl_teacher.repository import conversations, messages, sessions, summaries
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services import conversation_summary
+from jl_teacher.services.conversation import NOT_UNDERSTOOD
+from jl_teacher.services.conversation_summary import ConversationChangedError, NothingToSummarizeError, wrap_up
+from jl_teacher.services.correction import NO_ERRORS
+from tests.errors import raises
+from tests.fakes import (
+    PARTNER_REPLY,
+    FakeLLMClient,
+)
+from tests.fakes import conversation_summary as summary
+from tests.fakes import phrase_correction as wrong
+from tests.fakes import useful_expression as useful
+
+ORDER = "注文お願いします。"
+MEET = "友達と、駅に会う予定です！"
+
+
+@pytest.fixture
+def session_id(conn) -> int:
+    session_id = sessions.create_session(conn, Kind.CONVERSATION)
+    conversations.set_situation(conn, session_id, "ラーメン屋で食事する", "客", "店員")
+    for text in (ORDER, MEET):
+        messages.add_message(conn, session_id, "user", text)
+        messages.add_message(conn, session_id, "assistant", PARTNER_REPLY)
+    return session_id
+
+
+def _llm(*answers):
+    """Answers with the given summaries in order."""
+    remaining = iter(answers)
+    return FakeLLMClient(responses={ConversationSummary: lambda: next(remaining)})
+
+
+def _result(conn, settings, session_id, *answers):
+    """The stored summary and the number of requests."""
+    llm = _llm(*answers)
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    return summaries.get_summary(conn, session_id), len(llm.calls)
+
+
+def _quotes(result):
+    return [item["quote"] for item in result["corrections"]]
+
+
+def test_summary_is_requested_and_stored(conn, settings, session_id):
+    llm = _llm(summary())
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert summaries.get_summary(conn, session_id) == {
+        "overview": "店でラーメンを注文しました。",
+        "corrections": [
+            {"category": "grammar", "quote": "駅に会う", "better": "駅で会う", "explanation": "場所は「で」です。"}
+        ],
+        "expressions": [{"phrase": "お会計をお願いします。", "usage": "店でお金を払う時に使います。"}],
+        "is_partial": False,
+    }
+    system, request = llm.calls[0][1]
+    assert "learner_role: 客\npartner_role: 店員" in system["content"]
+    assert json.loads(request["content"]) == [
+        {"speaker": "learner", "text": ORDER},
+        {"speaker": "partner", "text": PARTNER_REPLY},
+        {"speaker": "learner", "text": MEET},
+        {"speaker": "partner", "text": PARTNER_REPLY},
+    ]
+
+
+def test_closed_conversation_is_not_requested_again(conn, settings, session_id):
+    first, _ = _result(conn, settings, session_id, summary())
+    assert _result(conn, settings, session_id) == (first, 0)
+
+
+@pytest.mark.parametrize("corrections", [[], [wrong(category="unnatural")], [wrong(sounds_same=True)]])
+def test_overview_says_that_there_are_no_errors(conn, settings, session_id, corrections):
+    result, requests = _result(conn, settings, session_id, summary(corrections=corrections))
+    assert result["overview"] == f"{NO_ERRORS}店でラーメンを注文しました。"
+    assert requests == 1
+
+
+@pytest.mark.parametrize(
+    "correction",
+    [
+        wrong(quote="会う", better="合う", sounds_same=True),
+        wrong(quote="予定", better="予定。"),
+        wrong(quote="です", better="デス"),
+    ],
+)
+def test_differences_that_nobody_hears_are_left_out(conn, settings, session_id, correction):
+    result, requests = _result(conn, settings, session_id, summary(corrections=[correction, wrong()]))
+    assert (_quotes(result), requests) == (["駅に会う"], 1)
+
+
+@pytest.mark.parametrize("quote", ["友達と駅に会う", "「駅に会う」", "駅ニ会う"])
+def test_quote_can_differ_in_what_nobody_hears(conn, settings, session_id, quote):
+    result, requests = _result(conn, settings, session_id, summary(corrections=[wrong(quote=quote)]))
+    assert (_quotes(result), requests) == ([quote], 1)
+
+
+UNUSABLE = [
+    wrong(quote="学校に会う"),
+    wrong(quote="ご注文は何に"),  # said by the partner
+    wrong(quote="お願いします。友達と"),  # from two messages
+    wrong(quote="。"),
+    wrong(better=""),
+    wrong(better="at the station"),
+    wrong(explanation="The particle marks the place."),
+]
+
+
+@pytest.mark.parametrize("correction", UNUSABLE)
+def test_unusable_correction_is_reported_and_left_out(conn, settings, session_id, correction):
+    llm = _llm(*[summary(corrections=[correction, wrong()])] * 2)
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert _quotes(summaries.get_summary(conn, session_id)) == ["駅に会う"]
+    assert len(llm.calls) == 2
+    assert "Your answer cannot be used" in llm.calls[1][1][-1]["content"]
+
+
+@pytest.mark.parametrize("answer", [summary(corrections=[UNUSABLE[0]]), summary(overview="You ordered ramen.")])
+def test_unusable_answer_is_never_shown_as_free_of_mistakes(conn, settings, session_id, answer):
+    with raises(LLMError, "conversation.not_usable"):
+        _result(conn, settings, session_id, answer, answer)
+    assert summaries.get_summary(conn, session_id) is None
+
+
+@pytest.mark.parametrize("answer", [summary(corrections=[UNUSABLE[0]]), summary(overview="You ordered ramen.")])
+def test_mistakes_do_not_disappear_with_the_second_answer(conn, settings, session_id, answer):
+    with raises(LLMError, "conversation.not_usable"):
+        _result(conn, settings, session_id, answer, summary(corrections=[]))
+
+
+@pytest.mark.parametrize("second", [[wrong(category="unnatural"), UNUSABLE[-1]], [wrong(category="unnatural")]])
+def test_unusable_errors_are_not_denied(conn, settings, session_id, second):
+    first = summary(corrections=[wrong(category="unnatural"), UNUSABLE[-1]])
+    result, _ = _result(conn, settings, session_id, first, summary(corrections=second))
+    assert _quotes(result) == ["駅に会う"]
+    assert NO_ERRORS not in result["overview"]
+
+
+def test_answer_with_more_corrections_is_used(conn, settings, session_id):
+    first = summary(corrections=[wrong(), wrong(quote="予定です", better="つもりです"), UNUSABLE[0]])
+    result, _ = _result(conn, settings, session_id, first, summary())
+    assert _quotes(result) == ["駅に会う", "予定です"]
+
+
+def test_repeated_correction_is_listed_once(conn, settings, session_id):
+    result, _ = _result(conn, settings, session_id, summary(corrections=[wrong(), wrong(quote="駅に、会う")]))
+    assert _quotes(result) == ["駅に会う"]
+
+
+def test_too_many_corrections_of_a_category(conn, settings, session_id, monkeypatch):
+    monkeypatch.setattr(conversation_summary, "MAX_CORRECTIONS", 1)
+    corrections = [
+        wrong(),
+        wrong(quote="予定です", better="つもりです"),
+        wrong(category="word", quote="友達", better="同僚"),
+    ]
+    result, _ = _result(conn, settings, session_id, summary(corrections=corrections))
+    assert _quotes(result) == ["駅に会う", "友達"]
+
+
+def test_expressions_are_new_and_japanese(conn, settings, session_id, monkeypatch):
+    monkeypatch.setattr(conversation_summary, "MAX_EXPRESSIONS", 2)
+    expressions = [
+        useful(phrase="Check, please."),
+        useful(phrase="お皿をください。", usage="Say this to pay."),
+        useful(phrase="注文、お願いします"),  # said by the learner
+        useful(),
+        useful(phrase="お会計をお願いします"),
+        useful(phrase="おすすめは何ですか。"),
+        useful(phrase="お水をください。"),
+    ]
+    result, requests = _result(conn, settings, session_id, summary(expressions=expressions))
+    assert [item["phrase"] for item in result["expressions"]] == ["お会計をお願いします。", "おすすめは何ですか。"]
+    assert requests == 1
+
+
+def test_messages_that_were_not_understood_are_left_out(conn, settings, session_id):
+    messages.add_message(conn, session_id, "user", "ぬぽらげ")
+    messages.add_message(conn, session_id, "assistant", NOT_UNDERSTOOD)
+    llm = _llm(summary())
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert [line["text"] for line in json.loads(llm.calls[0][1][1]["content"])] == [
+        ORDER,
+        PARTNER_REPLY,
+        MEET,
+        PARTNER_REPLY,
+    ]
+    assert summaries.get_summary(conn, session_id)["is_partial"] is False
+
+
+@pytest.mark.parametrize(("spare", "lines"), [(0, 2), (-1, 1), (len(PARTNER_REPLY), 3)])
+def test_start_of_a_long_conversation_is_left_out(conn, settings, session_id, monkeypatch, spare, lines):
+    monkeypatch.setattr(conversation_summary, "MAX_CHARACTERS", len(MEET + PARTNER_REPLY) + spare)
+    llm = _llm(summary(corrections=[]))
+    if lines == 1:  # only the partner is left
+        with raises(NothingToSummarizeError, "conversation.nothing_to_summarize"):
+            wrap_up(conn, Assistant(llm, settings), session_id)
+        return
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert len(json.loads(llm.calls[0][1][1]["content"])) == lines
+    assert summaries.get_summary(conn, session_id)["is_partial"] is True
+
+
+def test_nothing_to_summarize(conn, settings):
+    session_id = sessions.create_session(conn, Kind.CONVERSATION)
+    llm = _llm()
+    for _ in range(2):  # without messages, then without an understood one
+        with raises(NothingToSummarizeError, "conversation.nothing_to_summarize"):
+            wrap_up(conn, Assistant(llm, settings), session_id)
+        messages.add_message(conn, session_id, "user", "Hello")
+        messages.add_message(conn, session_id, "assistant", NOT_UNDERSTOOD)
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize("change", ["turn", "deleted"])
+def test_change_during_the_request(conn, settings, session_id, change):
+    def answer():
+        if change == "turn":
+            messages.add_message(conn, session_id, "user", "はい")
+        else:
+            sessions.delete_session(conn, session_id)
+        return summary()
+
+    with raises(ConversationChangedError, "conversation.changed"):
+        wrap_up(conn, Assistant(FakeLLMClient(responses={ConversationSummary: answer}), settings), session_id)
+    assert summaries.get_summary(conn, session_id) is None
