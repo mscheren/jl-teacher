@@ -9,6 +9,9 @@ class Shell(private val context: Context) {
     @JvmField val vault = SecretVault(context.getSharedPreferences("settings", Context.MODE_PRIVATE))
     @JvmField val alerts = Alerts(context)
 
+    /** The language of the phone as a code, for example "de". */
+    fun language(): String = context.resources.configuration.locales[0].language
+
     /** Open the login page of Google in the browser, because Google does not allow it in a WebView. */
     fun browse(url: String) {
         require(url.startsWith("https://accounts.google.com/")) { "Not a login page" }

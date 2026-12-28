@@ -16,6 +16,7 @@ from jl_teacher.services.settings_state import SettingsState, settings_state
 from jl_teacher.settings_merge import key_names, merge_stored
 from jl_teacher.settings_store import (
     FocusSettings,
+    Language,
     LLMSettings,
     ReminderSettings,
     SettingsStore,
@@ -54,6 +55,7 @@ class SettingsUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
+    language: Language | None  # None: the one without a choice
     provider: ProviderId
     llm: LLMSettings
     speech: SpeechSettings
@@ -115,6 +117,7 @@ class SettingsService:
     def _changed(stored: StoredSettings, update: SettingsUpdate) -> StoredSettings:
         providers = {**stored.providers, update.provider: update.llm}
         return StoredSettings(
+            language=update.language,
             provider=update.provider,
             providers=providers,
             speech=update.speech,

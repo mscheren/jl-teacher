@@ -31,7 +31,7 @@ HTTP_ERRORS = {404: Text("error.no_address"), 413: Text("error.upload_too_large"
 
 def _texts() -> Catalogue:
     """The texts in the language of the interface."""
-    return catalogue()
+    return catalogue(settings().language)
 
 
 def translated(text: UserText) -> str:

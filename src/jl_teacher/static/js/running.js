@@ -6,6 +6,7 @@ import { showError } from "./dom.js";
 import { t } from "./texts.js";
 
 let finished = 0;
+let others = 0;  // see tracked()
 const requestsOfViews = [];  // the running requests by session id, one map per view
 
 /** An id for `options` in api.js. crypto.randomUUID() is missing on other devices, because it needs HTTPS. */
@@ -15,6 +16,30 @@ export function newId() {
 
 /** True while a request of a session runs in any view. */
 export const isRunning = (sessionId) => requestsOfViews.some((running) => running.has(sessionId));
+
+/**
+ * Keep track of work that is no request of a session, for example an import.
+ * @template T
+ * @param {Promise<T>} work
+ * @returns {Promise<T>} The same result.
+ */
+export async function tracked(work) {
+  others += 1;
+  try {
+    return await work;
+  } finally {
+    others -= 1;
+  }
+}
+
+/** True while a request of any view or other tracked work runs. */
+export const isAnyRunning = () => others > 0 || requestsOfViews.some((running) => running.size > 0);
+
+/** Cancel the requests of all sessions, also on the server, before the page is left. */
+export async function cancelAll() {
+  const requests = requestsOfViews.flatMap((running) => Array.from(running.values()));
+  await Promise.allSettled(requests.map(({ id }) => cancelRequest(id)));
+}
 
 /** The number of finished requests. If it changes while a session is loaded, the loaded data can be outdated. */
 export const finishedRequests = () => finished;

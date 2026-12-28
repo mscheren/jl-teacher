@@ -62,6 +62,8 @@ options of the [learning focus](#learning-focus). Changes apply at once.
   to be entered again. Addresses with `http://` are only possible in the local network.
 - **Android**: the keys are encrypted with the Android Keystore instead of being stored in `secrets.json`.
 - **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
+- **Language**: the interface is available in English and German. The Android app starts with the language of the phone,
+  which it reads once at the start. Japanese content stays Japanese.
 - **Damaged file**: the app then uses `.env` and the defaults, and the page shows the reason. "Start with empty
   settings" renames the file to `<name>.bak`.
 
@@ -399,9 +401,15 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
    `createTextView()` from `static/js/text-view.js` creates the view for one text per session with questions.
 7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
-   The texts belong into `locales/en.json` and are used with `t("area.name")`, in templates and in
+   The texts belong into every file in `locales/` and are used with `t("area.name")`, in templates and in
    JavaScript (`static/js/texts.js`). Errors for users carry `Text("area.name", value=...)`, and `web/responses.py`
    translates them.
+
+### Adding a Language
+
+Copy `locales/en.json` to `locales/<code>.json` and translate it, including `language.name`. The app offers every file
+in this folder. `uv run python -m scripts.check_project` reports missing keys, placeholders and plural forms. The texts
+outside of the page are in `android/app/src/main/res/values-<code>/strings.xml`.
 
 ### Changing the Database
 

@@ -91,6 +91,12 @@ def test_file_of_version_6_gets_the_dictionary(store):
     assert store.load() == StoredSettings(focus=FocusSettings(kinds=(Kind.CORRECTION, Kind.DICTIONARY), points=5))
 
 
+def test_language_without_a_file_is_not_used(store):
+    store.path.parent.mkdir()
+    store.path.write_text(f'{{"version": {FORMAT_VERSION}, "language": "xx", "provider": "openai"}}', encoding="utf-8")
+    assert store.load() == StoredSettings(provider="openai")
+
+
 def test_storage(store):
     settings = StoredSettings(storage=FolderConnection(type="folder", path="/data/shared"))
     store.save(settings)

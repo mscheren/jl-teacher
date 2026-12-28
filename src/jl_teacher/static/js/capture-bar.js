@@ -8,6 +8,7 @@ import { sourceButtons, takePhoto } from "./image-source.js";
 import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
+import { tracked } from "./running.js";
 import { drawTextForm } from "./text-form.js";
 import { t } from "./texts.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
@@ -54,7 +55,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   /** Store impressions after the ones that are being stored. Resolves with whether all were stored. */
   function store(requests) {
     storing += 1;
-    const result = last.then(() => send(requests));
+    const result = tracked(last.then(() => send(requests)));
     last = result.then(() => { storing -= 1; });
     return result;
   }

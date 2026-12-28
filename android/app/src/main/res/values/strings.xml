@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">JL Teacher</string>
+    <string name="app_name" translatable="false">JL Teacher</string>
     <string name="no_camera">No camera app found.</string>
     <string name="no_browser">No browser found.</string>
     <string name="export_saved">Sessions exported.</string>

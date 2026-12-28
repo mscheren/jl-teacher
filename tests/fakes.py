@@ -397,6 +397,10 @@ class FakeShell:
         self.vault = FakeVault()
         self.alerts = FakeAlerts()
         self.pages: list[str] = []  # opened in the browser
+        self.phone_language = "en"
+
+    def language(self) -> str:
+        return self.phone_language
 
     def browse(self, url: str) -> None:
         self.pages.append(url)

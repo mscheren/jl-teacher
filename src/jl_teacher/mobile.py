@@ -15,6 +15,7 @@ from werkzeug.serving import BaseWSGIServer, make_server
 
 from jl_teacher import create_app
 from jl_teacher.alerts import Alerts
+from jl_teacher.catalogue import supported_language
 from jl_teacher.config import ConfigError, settings_from_mapping
 from jl_teacher.shell import Shell, ShellSecretStore, open_browser
 from jl_teacher.web.common import ALERTS_KEY
@@ -66,7 +67,9 @@ def _create_app(data_dir: str, ca_bundle: str, shell: Shell, token: str | None) 
         raise ConfigError(f"CA bundle not found: {ca_bundle}")
     os.environ["SSL_CERT_FILE"] = ca_bundle
     settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
-    settings = replace(settings, storage_types=("google_drive", "webdav"))
+    settings = replace(
+        settings, storage_types=("google_drive", "webdav"), language=supported_language(shell.language())
+    )
     secret_store = ShellSecretStore(shell.vault)
     browser = partial(open_browser, shell)
     return create_app(settings, secrets=secret_store, alerts=shell.alerts, open_browser=browser)

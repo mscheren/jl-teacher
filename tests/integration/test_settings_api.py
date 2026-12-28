@@ -24,7 +24,7 @@ from jl_teacher.web.speech import SWITCHED_OFF
 from tests.fakes import WEBM, with_models
 
 KEY = "new-key-123"
-SECTIONS = {"llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+SECTIONS = {"language": None, "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
 UNSET = {"model": None, "effort": None}
 NOTHING = {
     "base_url": None,
@@ -420,3 +420,18 @@ def test_cancelled_connection_test_sends_nothing_more(client, app, llm, transcri
     assert [check["function"] for check in checks if check["messages"] == [str(CANCELLED)]] == ["chat", "speech"]
     assert not llm.calls
     assert not transcriber.calls
+
+
+def test_language_of_the_interface(client):
+    assert '<html lang="en"' in client.get("/").get_data(as_text=True)
+    state = _put(client, language="de").get_json()
+    assert (state["language"]["used"], state["language"]["default"]) == ("de", "en")
+    assert '<html lang="de"' in client.get("/").get_data(as_text=True)
+    assert client.get("/api/sessions/99").get_json() == {"error": "Sitzung nicht gefunden."}
+    assert _put(client, language=None).get_json()["language"]["used"] == "en"
+
+
+@pytest.mark.parametrize("language", ["xx", "../en", ""])
+def test_unknown_language_is_rejected(client, language):
+    response = _put(client, language=language)
+    assert (response.status_code, response.get_json()["fields"]) == (400, {"language": "Please select a language."})

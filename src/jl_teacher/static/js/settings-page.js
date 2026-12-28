@@ -3,36 +3,64 @@
 import * as api from "./api.js";
 import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
+import { cancelAll, isAnyRunning } from "./running.js";
 import { focusFields, readFocus } from "./settings-focus.js";
 import { FUNCTION_NAMES, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
 import { openStorage } from "./settings-storage.js";
 import { connectionTest } from "./settings-test.js";
+import { loadChoice, saveChoice } from "./storage.js";
 import { refreshSyncState } from "./sync-state.js";
 import { t } from "./texts.js";
 import { setVoiceInput } from "./voice-setting.js";
 
-/** Show a message below the form. */
+const REPORT_KEY = "jl-teacher-settings-report";  // the message for the page after a change of the language
+
+/** Show a message below the form. @param {string} text */
 function report(text) {
   const status = $("settings-status");
   status.textContent = text;
   status.scrollIntoView({ block: "nearest" });
 }
 
+/** Whether a text outside of this form was entered that a new page would not have. */
+const hasInput = () => Array.from(all("#storage-area input, .capture-bar textarea")).some(
+  (node) => /** @type {HTMLInputElement} */ (node).value.trim() !== "",
+);
+
+/** Whether to use a language. The page has to be loaded again for another one, which can lose work. */
+function canUse(language) {
+  const isSafe = language === document.documentElement.lang || !(isAnyRunning() || hasInput());
+  return isSafe || confirm(t("settings.reload_question"));
+}
+
+/** Load the page again in the new language and show a message there. */
+async function reload(message) {
+  saveChoice(REPORT_KEY, JSON.stringify(message));
+  await cancelAll();
+  location.reload();
+}
+
+/** @typedef {[import("./texts.js").TextKey, Object<string, string>?]} Message - Arguments of `t`. */
+
 /**
  * Send a change and draw the new state. The form stays as it is if that fails.
  * @param {HTMLElement} root - Locked while the request runs.
  * @param {() => Promise<Object>} send - Resolves with the new state.
- * @param {(state: Object) => string} done - Returns the message for the new state.
+ * @param {(state: Object) => Message} done - Returns the message for the new state.
  */
 async function change(root, send, done) {
   root.inert = true;
   report(t("settings.saving"));
   try {
     const state = await send();
+    if (state.language.used !== document.documentElement.lang) {
+      await reload(done(state));
+      return;
+    }
     draw(state);
     $("settings-area").querySelector("[type=submit]")?.focus();
-    report(done(state));
+    report(t(...done(state)));
   } catch (error) {
     root.inert = false;
     report(error.message);
@@ -40,13 +68,11 @@ async function change(root, send, done) {
   }
 }
 
-function reset(form) {
-  if (!confirm(t("settings.reset_question"))) {
-    return;
-  }
+function reset(form, language) {
+  if (!confirm(t("settings.reset_question")) || !canUse(language)) return;
   change(form, api.resetSettings, () => {
     refreshSyncState();
-    return t("settings.reset_done");
+    return ["settings.reset_done"];
   });
 }
 
@@ -56,7 +82,7 @@ function problemNode(problem) {
     el("p", { text: t("settings.repair") }),
     el("button", {
       className: "button", text: t("settings.discard"), attrs: { type: "button" },
-      on: { click: () => change(root, api.discardSettings, () => t("settings.discarded")) },
+      on: { click: () => change(root, api.discardSettings, () => ["settings.discarded"]) },
     }),
   ]);
   return root;
@@ -66,11 +92,14 @@ function introduction() {
   return el("p", { text: t("settings.intro") });
 }
 
-/** The result of saving. The app shortens an address that ends with the path of a function. */
+/**
+ * The result of saving. The app shortens an address that ends with the path of a function.
+ * @returns {Message}
+ */
 function savedText(entered, { provider, providers }) {
   const used = providers[provider].llm.base_url;
   const isChanged = entered && used && entered.replace(/\/*$/, "/") !== used;
-  return isChanged ? t("settings.saved_address", { address: used }) : t("settings.saved");
+  return isChanged ? ["settings.saved_address", { address: used }] : ["settings.saved"];
 }
 
 /** Show the settings. @param {Object} state - See SettingsState in services/settings_state.py. */
@@ -80,14 +109,16 @@ function draw(state) {
     $("settings-area").replaceChildren(problemNode(state.problem));
     return;
   }
-  const { providers, speech } = state;
+  const { language, providers, speech } = state;
   let form = null;
   const sections = /** @type {NodeListOf<HTMLDetailsElement>} */ (all("details", $("settings-area")));
   const [isOpen = false, isFocusOpen = false] = Array.from(sections, (section) => section.open);
   const selection = select("provider", Object.entries(providers).map(([id, { label }]) => [id, label]), state.provider);
+  const languages = select("language", Object.entries(language.names), language.used);
   const read = () => {
     const provider = providers[selection.value];
     return {
+      language: languages.value === language.default ? null : languages.value,
       provider: selection.value, ...readProvider(form, provider), ...readSpeech(form, speech, provider.speech),
       ...readFocus(form, state),
     };
@@ -108,10 +139,12 @@ function draw(state) {
     submit: (event) => {
       event.preventDefault();
       const update = read();
+      if (!canUse(languages.value)) return;
       change(form, () => api.saveSettings(update), (saved) => savedText(update.llm.base_url, saved));
     },
   } }, [
     isReady ? null : introduction(),
+    field(t("settings.language"), languages),
     field(t("settings.provider"), selection),
     provider,
     connectionTest(read, { ...FUNCTION_NAMES, speech: t("recording.title") }),
@@ -119,7 +152,8 @@ function draw(state) {
     el("div", { className: "settings-buttons" }, [
       el("button", { className: "button primary", text: t("action.save"), attrs: { type: "submit" } }),
       el("button", {
-        className: "button", text: t("settings.reset"), attrs: { type: "button" }, on: { click: () => reset(form) },
+        className: "button", text: t("settings.reset"), attrs: { type: "button" },
+        on: { click: () => reset(form, language.default) },
       }),
     ]),
   ]);
@@ -134,6 +168,9 @@ export const settingsPage = {
     const hasLogin = openStorage();
     try {
       draw(await api.getSettings());
+      const message = loadChoice(REPORT_KEY);
+      saveChoice(REPORT_KEY, null);
+      if (message) report(t(.../** @type {Message} */ (JSON.parse(message))));
     } catch (error) {
       report(error.message);
     }

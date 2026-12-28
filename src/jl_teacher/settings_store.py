@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
 
-from jl_teacher.catalogue import InvalidValueError, Text
+from jl_teacher.catalogue import InvalidValueError, Text, languages
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
@@ -18,7 +18,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 7  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 8  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelFunction = Literal["recognition", "chat", "correction", "conversation", "focus"]  # fields of LLMSettings
@@ -47,6 +47,13 @@ def _check_function(value: Kind) -> Kind:
     return value
 
 
+def _check_language(value: str) -> str:
+    if value not in languages():
+        raise InvalidValueError(Text("settings.no_language"))
+    return value
+
+
+Language = Annotated[str, AfterValidator(_check_language)]  # of the interface, see catalogue.py
 Function = Annotated[Kind, AfterValidator(_check_function)]
 Time = Annotated[str, AfterValidator(_check_time)]  # local time, for example 06:00
 Weekday = Annotated[int, Field(ge=0, le=6)]  # 0: Monday
@@ -124,6 +131,7 @@ class StoredSettings(_Section):
     """Content of the settings file."""
 
     version: int = FORMAT_VERSION
+    language: Language | None = None  # None: as in Settings
     provider: ProviderId | None = None  # the one in use, None: not selected in the UI
     providers: dict[ProviderId, LLMSettings] = {}
     speech: SpeechSettings = SpeechSettings()
@@ -144,6 +152,8 @@ def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
     focus = content.get("focus")
     if version < 7 and isinstance(focus, dict) and isinstance(focus.get("kinds"), list):  # without the dictionary
         content = {**content, "focus": {**focus, "kinds": [*focus["kinds"], Kind.DICTIONARY]}}
+    if content.get("language") not in list(languages()):  # its file was removed
+        content = {**content, "language": None}
     return {**content, "version": FORMAT_VERSION}
 
 
