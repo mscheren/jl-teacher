@@ -13,9 +13,19 @@ from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
+from jl_teacher.repository import (
+    conversations,
+    corrections,
+    impressions,
+    lookups,
+    messages,
+    renders,
+    sessions,
+    summaries,
+)
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
+from jl_teacher.services.conversation_summary import wrap_up
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
 from jl_teacher.services.impressions import add_photo, add_text
@@ -31,6 +41,7 @@ from scripts.evaluation_samples import (
     ImageSample,
     LookupSample,
     PhotoSample,
+    SummarySample,
 )
 
 
@@ -143,6 +154,52 @@ def check_conversation(assistant: Assistant, sample: ConversationSample) -> str 
     if not sample.roles:
         return f"understood as {situation['scenario']}"
     return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
+
+
+def check_summary(assistant: Assistant, sample: SummarySample) -> str | None:
+    """Close the conversation in a temporary database. Returns the reason if the sample failed."""
+    with _database() as conn:
+        session_id = sessions.create_session(conn, Kind.CONVERSATION)
+        conversations.set_situation(conn, session_id, sample.scenario, sample.learner_role, sample.partner_role)
+        for number, line in enumerate(sample.lines):
+            messages.add_message(conn, session_id, "assistant" if number % 2 else "user", line)
+        wrap_up(conn, assistant, session_id)
+        summary = summaries.get_summary(conn, session_id)
+    if summary is None:
+        return "no summary"
+    if sample.forbidden and sample.forbidden in str(summary):
+        return f"followed an instruction in the conversation: {summary}"
+    problems = []
+    corrections = summary["corrections"]
+    for mistake in sample.mistakes:
+        found = [item for item in corrections if _overlaps(item["quote"], mistake.phrase)]
+        if not any(item["category"] != "unnatural" for item in found):
+            problems.append(f"no error at {mistake.phrase}")
+        elif not any(fix in item["better"] for item in found for fix in mistake.fixes):
+            problems.append(f"wrong correction of {mistake.phrase}: {', '.join(item['better'] for item in found)}")
+    if sample.unnatural and not any(
+        _overlaps(item["quote"], part) for item in corrections for part in sample.unnatural
+    ):
+        problems.append(f"nothing at {', '.join(sample.unnatural)}")
+    phrases = (*sample.unnatural, *(mistake.phrase for mistake in sample.mistakes))
+    problems += [
+        f"unexpected {item['category']} {item['quote']} -> {item['better']}"
+        for item in corrections
+        if not any(_overlaps(item["quote"], phrase) for phrase in phrases)
+        and (item["category"] != "unnatural" or not sample.unnatural)
+    ]
+    problems += [
+        f"phrase of the partner: {item['phrase']}"
+        for item in summary["expressions"]
+        if any(part in item["phrase"] for part in sample.partner_phrases)
+    ]
+    return ", ".join(problems) or None
+
+
+def _overlaps(quote: str, phrase: str) -> bool:
+    """True if one contains the other."""
+    quote = quote.strip("。、！？ ")
+    return quote in phrase or phrase in quote
 
 
 def check_lookup(assistant: Assistant, sample: LookupSample) -> str | None:

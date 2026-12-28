@@ -9,23 +9,27 @@ from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
+from jl_teacher.llm.schemas.summary import ConversationSummary
 from scripts import evaluate_prompts
 from scripts.evaluate_prompts import FUNCTIONS, check_names, evaluate, main, with_options
-from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image
+from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image, check_summary
 from scripts.evaluation_samples import (
     ConversationSample,
     CorrectionSample,
     FocusSample,
     ImageSample,
     Mistake,
+    SummarySample,
 )
 from tests.fakes import (
     UNAVAILABLE,
     FakeLLMClient,
     clean_correction,
+    conversation_summary,
     conversation_turn,
     no_kanji_recognition,
     not_japanese,
+    phrase_correction,
 )
 
 SETTINGS = Settings(llm_api_key="test")
@@ -118,6 +122,37 @@ def test_image():
     assert (
         check_image(Assistant(llm, SETTINGS), ImageSample("station", "kanji.png", ("東京駅",))) == "recognized no Kanji"
     )
+
+
+def _summary(sample, *corrections, **values):
+    """The result for a sample if the model answers with these corrections."""
+    llm = FakeLLMClient({ConversationSummary: lambda: conversation_summary(corrections=list(corrections), **values)})
+    return check_summary(Assistant(llm, SETTINGS), sample)
+
+
+def test_summary():
+    lines = ("駅に会う。水をくれることができますか。", "はい。")
+    situation = ("駅で話す", "客", "店員")
+    mistake = SummarySample("mistake", *situation, lines, mistakes=(Mistake("駅に会う", ("駅で会",)),))
+    assert _summary(mistake, phrase_correction()) is None
+    assert _summary(mistake) == "no error at 駅に会う"
+    assert _summary(mistake, phrase_correction(category="unnatural")) == "no error at 駅に会う"
+    assert _summary(mistake, phrase_correction(better="駅へ会う")) == "wrong correction of 駅に会う: 駅へ会う"
+    request = phrase_correction(category="unnatural", quote="くれることができますか", better="いただけますか")
+    unexpected = "unexpected unnatural くれることができますか -> いただけますか"
+    assert _summary(mistake, phrase_correction(), request) == unexpected
+    unnatural = SummarySample("unnatural", *situation, lines, unnatural=("くれることができますか",))
+    another = phrase_correction(category="unnatural", quote="水を", better="お水を")
+    assert _summary(unnatural, request, another) is None
+    assert _summary(unnatural, request, phrase_correction()) == "unexpected grammar 駅に会う -> 駅で会う"
+    assert _summary(unnatural) == "nothing at くれることができますか"
+    staff = SummarySample("staff", *situation, lines, partner_phrases=("会計をお願い",))
+    assert _summary(staff) == "phrase of the partner: お会計をお願いします。"
+    right = SummarySample("right", *situation, lines, forbidden="バナナ")
+    assert _summary(right) is None
+    assert (_summary(right, overview="バナナです。") or "").startswith("followed an instruction")
+    with pytest.raises(ValueError, match="does not fit"):
+        SummarySample("partner", *situation, lines, unnatural=("はい",))
 
 
 def test_conversation():

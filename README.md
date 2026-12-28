@@ -179,6 +179,11 @@ A mistake that the service corrects silently does not show up in the text correc
   and takes the matching role, which is shown above the messages. The situation becomes the name of the conversation.
 - **Answers**: always in Japanese and in the role, without corrections. Input that is not Japanese is answered with
   `すみません、よく分かりません。日本語でお願いします。` Text without any Japanese characters is not sent to the model.
+- **Wrap Up Conversation** closes the conversation with a summary in Japanese: mistakes in words and grammar, unnatural
+  phrases and expressions that you could use in your role. Differences that nobody hears, for example another Kanji
+  with the same sound, are left out. Of a very long conversation only the last part is analysed.
+- **Resume Conversation** below the summary deletes it and continues after the last message. Wrapping up again creates a
+  new summary.
 - **Audio**: every answer is shown and played at once. The button next to a message plays it again or stops it.
 - **Voices**: choose the voice of your partner on the start page (with samples) or in the conversation. Your own
   messages are spoken by the other voice. The choice is kept in the browser.
@@ -231,11 +236,12 @@ want to learn.
 
 The summary:
 
-- **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages,
-  what you said in conversations, recognized text and your questions, but no images. The request is limited to about
-  12,000 characters, the newest sessions first, 3,000 more for up to 20 words from the dictionary and 4,000 more for up
-  to 10 impressions. Up to two photos that were not read yet are read before, with one request each. If nothing has
-  changed since the last focus and no impression waits, no summary is requested.
+- **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages, the
+  mistakes from the summaries of conversations, what you said in conversations without a summary, recognized text and
+  your questions, but no images. The request is limited to about 12,000 characters, the newest sessions first, 3,000
+  more for up to 20 words from the dictionary and 4,000 more for up to 10 impressions. Up to two photos that were not
+  read yet are read before, with one request each. If nothing has changed since the last focus and no impression waits,
+  no summary is requested.
 - **Words from the dictionary** are only explained in Japanese, whatever the language of the summary is. The model
   chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a
   word in another language, the app shows the stored correction and entry instead.
