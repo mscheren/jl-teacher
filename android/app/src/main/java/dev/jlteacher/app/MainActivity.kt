@@ -29,8 +29,10 @@ import java.util.concurrent.Executors
 class MainActivity : ComponentActivity() {
     private lateinit var container: FrameLayout
     private lateinit var web: WebView
-    private var address: PythonServer.Address? = null
+    @Volatile
+    private var address: PythonServer.Address? = null  // also read by the thread of the WebView
     private var fragment: String? = null
+    private val shared = SharedContent(this)
     private val question = { runOnUiThread { if (!isDestroyed) askUser.launch(POST_NOTIFICATIONS) } }
     private val askUser = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         web.evaluateJavascript("window.jlTeacher && window.jlTeacher.updateAlertProblems()", null)
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         fragment = if (savedInstanceState == null) focusFragment(intent) else savedInstanceState.getString(FRAGMENT)
+        if (savedInstanceState == null) shared.take(intent)
         Alerts.question = question
         container = FrameLayout(this).apply { padForSystemBarsAndKeyboard() }
         setContentView(container)
@@ -50,9 +53,10 @@ class MainActivity : ComponentActivity() {
         startServer()
     }
 
-    /** The user tapped a notification while the app is open. */
+    /** The user tapped a notification or shared something while the app is open. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (shared.take(intent) && web.url != null) shared.show(web)
         val target = focusFragment(intent) ?: return
         if (web.url == null) fragment = target else web.evaluateJavascript("location.hash = '$target'", null)
     }
@@ -102,6 +106,11 @@ class MainActivity : ComponentActivity() {
                 if (isExport) export.start()
                 return isExport
             }
+
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
+                if (isOwnPage(request.url) && request.url.path == SharedContent.PATH) shared.response() else null
+
+            override fun onPageFinished(view: WebView, url: String) = shared.show(view)
         }
     }
 

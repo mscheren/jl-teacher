@@ -217,6 +217,8 @@ want to learn.
 - **Add an impression**: on this page or on the start page, take or choose a photo, drop or paste an image, write a
   text, or speak. Photos are stored at once and then read with one request to the model. If this fails, for example
   without a network, "Try again" on this page repeats it. Opening the page also reads such photos.
+- **On Android**: "Share" in other apps, for example the gallery or the browser, offers JL Teacher. The app shows the
+  photo or text and stores it after "Add". Photos in the format HEIC are not supported.
 - **Text and note**: open an impression to correct its text or to add a note about the situation, for example "waiter in
   a ramen shop". The note helps the model to work out what was said if the text was misheard.
 - **Use**: "Create now" and the schedule turn waiting impressions into points, which are always in Japanese. An
@@ -463,6 +465,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/js/focus-view.js`, `focus-hint.js` | Page of the learning focus, hint at a new one |
 | `src/jl_teacher/static/js/capture-bar.js`, `impression-*.js` | Input, list and page of the impressions |
+| `src/jl_teacher/static/js/share-sheet.js` | Content from the share menu of Android |
 | `src/jl_teacher/static/js/photo-reader.js` | Reads the photos of impressions one after another |
 | `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/sync-state.js` | State of the synchronization in the sidebar, sessions that it changed |

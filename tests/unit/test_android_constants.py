@@ -58,5 +58,20 @@ def test_functions_of_the_entry_point(function):
     assert hasattr(mobile, _find("PythonServer.kt", rf'fun {function}\([^"]*?call\("(\w+)"'))
 
 
+def test_functions_of_the_page():
+    """The functions that Kotlin calls exist in the page, and the fields of shared content have the same names."""
+    calls = set(re.findall(r"window\.jlTeacher\.(\w+)\(", "".join(path.read_text() for path in KOTLIN.glob("*.kt"))))
+    scripts = PROJECT_ROOT / "src/jl_teacher/static/js"
+    exported = re.search(r"jlTeacher: \{ (.+?) \}", (scripts / "shell.js").read_text(encoding="utf-8"))
+    assert exported and calls == set(exported[1].split(", "))
+    fields = re.findall(r'\.put\("(\w+)"', (KOTLIN / "SharedContent.kt").read_text(encoding="utf-8"))
+    assert f"share({{ {', '.join(fields)} }})" in (scripts / "share-sheet.js").read_text(encoding="utf-8")
+
+
+def test_shared_image_is_no_address_of_the_server(app):
+    path = _find("SharedContent.kt", r'PATH = "(.+)"')
+    assert path not in {rule.rule for rule in app.url_map.iter_rules()}
+
+
 def test_login_page():
     assert AUTHORIZATION_URL.startswith(_find("Shell.kt", r'startsWith\("(.+?)"\)'))

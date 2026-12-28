@@ -221,6 +221,8 @@ Gradle daemon after each build.
   PKCE, so the answer is worthless for other apps.
 - Photos are taken by the camera app (no camera permission) and deleted from the app cache on the next start. The
   uploaded copies are stored in the app database.
+- Other apps can hand over a photo or text through the share menu. It is shown first and only stored after "Add". The
+  photo is read with the permission that the other app gives, files of JL Teacher itself are refused.
 - Other apps cannot start the reminders. A notification can only open a learning focus.
 
 ## Troubleshooting
