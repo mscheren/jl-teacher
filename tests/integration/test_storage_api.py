@@ -88,7 +88,7 @@ def test_database_is_copied_before_the_first_synchronization(a, folder):
 
 def test_connection_is_kept_after_a_restart_and_a_change_of_the_settings(a, folder):
     a.connect(folder)
-    body = {"provider": "gemini", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+    body = {"language": None, "provider": "gemini", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
     assert a.client.put("/api/settings", json=body).status_code == 200
     again = Device(a.settings, a.llm)
     assert again.state()["connection"] == {"type": "folder", "path": str(folder)}

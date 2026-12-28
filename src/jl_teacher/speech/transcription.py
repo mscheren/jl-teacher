@@ -32,7 +32,14 @@ class Transcriber(Protocol):
     """What the app needs from a speech to text service."""
 
     def transcribe(self, recording: Recording) -> str:
-        """Return the spoken text in the spoken language, empty if nothing was said."""
+        """Recognize speech.
+
+        Args:
+            recording: The validated recording.
+
+        Returns:
+            The text in the spoken language, empty if nothing was said.
+        """
 
 
 class _Content(BaseModel):
@@ -49,7 +56,14 @@ class _Interaction(BaseModel):
 
 
 def normalize(text: str) -> str:
-    """Write Japanese text the usual way: the model puts spaces around digits and uses half-width ? and !."""
+    """Write Japanese text the usual way: the model puts spaces around digits and uses half-width ? and !.
+
+    Args:
+        text: The transcript of the model.
+
+    Returns:
+        The text. Without Japanese characters only the spaces around it are removed.
+    """
     if not contains_japanese(text):
         return text.strip()
     return _SPACES.sub("", text).translate(_FULL_WIDTH).strip()
@@ -66,7 +80,17 @@ class GeminiTranscriber:
         self._transport = ApiTransport(endpoint, transport)
 
     def transcribe(self, recording: Recording) -> str:
-        """Spoken text, normalized. Raises LLMError on API failures."""
+        """Recognize speech.
+
+        Args:
+            recording: The validated recording.
+
+        Returns:
+            The normalized text, empty if nothing was said.
+
+        Raises:
+            LLMError: If the request fails or the answer is not usable.
+        """
         audio = {"type": "audio", "data": base64.b64encode(recording.data).decode("ascii"), "mime_type": recording.mime}
         payload = {
             "model": self._model,
@@ -98,7 +122,17 @@ class OpenAITranscriber:
         self._transport = ApiTransport(Endpoint(self._label, base_url, headers), transport)
 
     def transcribe(self, recording: Recording) -> str:
-        """Spoken text, normalized. Raises LLMError on API failures."""
+        """Recognize speech.
+
+        Args:
+            recording: The validated recording.
+
+        Returns:
+            The normalized text, empty if nothing was said.
+
+        Raises:
+            LLMError: If the request fails or the answer is not usable.
+        """
         name = f"recording.{EXTENSIONS[recording.mime]}"
         files = {"file": (name, recording.data, recording.mime)}
         response = self._transport.request("POST", TRANSCRIPTIONS_PATH, {"model": self._model}, files=files)
@@ -110,7 +144,14 @@ class OpenAITranscriber:
 
 
 def create_transcriber(settings: Settings) -> Transcriber | None:
-    """The client for the service in the settings, None if speech to text is switched off."""
+    """The client for speech to text.
+
+    Args:
+        settings: The settings of the app.
+
+    Returns:
+        The client for the service in the settings, None if speech to text is switched off.
+    """
     match settings.speech_service:
         case "gemini":
             return GeminiTranscriber(settings)

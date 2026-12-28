@@ -23,6 +23,7 @@ function pause() {
   stopAudio();
 }
 
+/** Offer the functions to the Android app as `window.jlTeacher`. */
 export function initShell() {
   Object.assign(window, { jlTeacher: { back, pause, share, updateAlertProblems } });
 }

@@ -22,16 +22,18 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => {
 
 /**
  * A text of the interface.
- * @param {TextKey} key
+ * @param {TextKey} key - The key in the catalogue.
  * @param {Object<string, string|number>} [values] - For the placeholders. `count` selects the plural form.
- * @returns {string}
+ * @returns {string} The text.
+ * @throws {Error} If a value is missing.
  */
 export const t = (key, values = {}) => fill(entry(key, values), values);
 
 /**
  * The parts of a text in which some are marked up, for example as links.
- * @param {TextKey} key
- * @param {Object<string, string|number>} [values]
+ * @param {TextKey} key - The key in the catalogue.
+ * @param {Object<string, string|number>} [values] - As for `t`.
  * @returns {string[]} Every second one is marked, the first one is not.
+ * @throws {Error} If a value is missing.
  */
 export const parts = (key, values = {}) => entry(key, values).split("|").map((part) => fill(part, values));

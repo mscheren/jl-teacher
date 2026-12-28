@@ -27,7 +27,10 @@ function draw(report) {
   );
 }
 
-/** The latest report is shown on its page. */
+/**
+ * The latest report is shown on its page.
+ * @param {Object} report - See FocusReport in repository/focus.py.
+ */
 export function markSeen(report) {
   seen = keyOf(report);
   saveChoice(SEEN_KEY, seen);

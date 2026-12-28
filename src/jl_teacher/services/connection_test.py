@@ -53,7 +53,11 @@ class ConnectionTest:
         self._settings = settings
 
     def run(self) -> list[Check]:
-        """The results by function. Without a text answer, the other functions of the language model are not tested."""
+        """Test all functions with real requests.
+
+        Returns:
+            The results. Without a text answer, the other functions of the language model are not tested.
+        """
         for options in self._settings.models.values():
             self._memory.forget(self._settings.llm_base_url, options.model)
         checks = [self._check("chat", "error", self._text)]

@@ -222,7 +222,10 @@ function draw(state) {
   );
 }
 
-/** Show the section on the open settings page and keep it up to date. Resolves with true after a login. */
+/**
+ * Show the section on the open settings page and keep it up to date.
+ * @returns {Promise<boolean>} True after a login, also after a failed one.
+ */
 export async function openStorage() {
   drawn = null;
   report("");

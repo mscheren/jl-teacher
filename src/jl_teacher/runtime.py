@@ -43,7 +43,11 @@ class RuntimeHolder:
         self._runtime = build(load())
 
     def current(self) -> Runtime:
-        """The runtime for a new request."""
+        """The runtime for a new request.
+
+        Returns:
+            The runtime. The request keeps it until its end.
+        """
         return self._runtime
 
     def replace(self) -> None:

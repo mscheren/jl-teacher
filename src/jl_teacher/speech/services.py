@@ -41,7 +41,14 @@ SPEECH_SERVICES: dict[SpeechServiceId, SpeechService] = {
 
 
 def default_choice(provider: ProviderId) -> SpeechChoice:
-    """The service that fits a provider of the language model."""
+    """The service that fits a provider of the language model.
+
+    Args:
+        provider: The provider of the language model.
+
+    Returns:
+        The service, `off` if the provider has none.
+    """
     if provider in ("gemini", "openai"):
         return provider
     return "off"

@@ -33,7 +33,10 @@ function draw() {
   if (!hasVoiceInput()) $("use-voice").hidden = true;
 }
 
-/** Focus the main control with a mouse and keyboard, unless the user is busy elsewhere on the page. */
+/**
+ * Focus the main control with a mouse and keyboard, unless the user is busy elsewhere on the page.
+ * @param {boolean} [force] - Also if another element has the focus.
+ */
 export function focusInput(force = false) {
   const { activeElement } = document;
   const isFree = activeElement === document.body || $("conversation-form").contains(activeElement);
@@ -76,7 +79,10 @@ export function resetInput() {
   clearInput();
 }
 
-/** Return a text that could not be sent, in front of what was typed in the meantime. */
+/**
+ * Return a text that could not be sent, in front of what was typed in the meantime.
+ * @param {string} text - The text.
+ */
 export function returnText(text) {
   const input = $("conversation-text");
   input.value = [text, input.value].filter(Boolean).join("\n");
@@ -85,7 +91,7 @@ export function returnText(text) {
 
 /**
  * Show the input in an element, in the conversation above its end.
- * @param {HTMLElement} container
+ * @param {HTMLElement} container - The element.
  * @param {boolean} isBusy - The partner is answering, so nothing can be sent.
  */
 export function placeInput(container, isBusy) {

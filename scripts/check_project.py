@@ -31,7 +31,15 @@ class _Recorder(dict[str, str]):
         self.names: set[str] = set()
 
     def get(self, key: str, default: Any = None) -> Any:
-        """See `dict.get`."""
+        """Remember the key, see `dict.get`.
+
+        Args:
+            key: The key.
+            default: Returned without the key.
+
+        Returns:
+            The value.
+        """
         self.names.add(key)
         return super().get(key, default)
 

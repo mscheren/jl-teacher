@@ -40,11 +40,14 @@ class DefinitionDictionary:
         self._uri = f"{path.resolve().as_uri()}?mode=ro&immutable=1"
 
     def find(self, spellings: Sequence[str], reading: str) -> Definitions | None:
-        """The definitions of a word, None if there are none.
+        """The definitions of a word.
 
         Args:
             spellings: All known spellings of the word, the preferred one first.
             reading: In Kana. It selects the meanings if several words have the same spelling.
+
+        Returns:
+            The definitions, None if there are none.
         """
         word = _Word(spellings, to_katakana(reading), any(map(contains_kanji, spellings)))
         with closing(sqlite3.connect(self._uri, uri=True)) as conn:

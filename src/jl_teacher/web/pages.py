@@ -13,7 +13,11 @@ bp = Blueprint("pages", __name__)
 
 @bp.get("/")
 def index() -> str:
-    """Render the app shell."""
+    """Render the app shell.
+
+    Returns:
+        The page as HTML.
+    """
     limits = {  # read by static/js/limits.js, the lengths are in characters
         "attachments": current_app.config["MAX_ATTACHMENTS"],
         "description": lookup.MAX_QUERY_LENGTH,

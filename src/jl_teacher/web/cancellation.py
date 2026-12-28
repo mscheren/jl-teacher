@@ -39,15 +39,36 @@ class Cancellations:
             return decision
 
     def cancel(self, request_id: str) -> bool:
-        """Cancel a request, even if it has not arrived yet. Returns False if its result is already stored."""
+        """Cancel a request, even if it has not arrived yet.
+
+        Args:
+            request_id: The id of the request.
+
+        Returns:
+            False if its result is already stored.
+        """
         return self._decide(request_id, True)
 
     def keep(self, request_id: str) -> bool:
-        """Announce that the result is stored now. Returns False if the request was cancelled before."""
+        """Announce that the result is stored now.
+
+        Args:
+            request_id: The id of the request.
+
+        Returns:
+            False if the request was cancelled before.
+        """
         return not self._decide(request_id, False)
 
     def is_cancelled(self, request_id: str) -> bool:
-        """True if the request was cancelled."""
+        """Whether a request was cancelled.
+
+        Args:
+            request_id: The id of the request.
+
+        Returns:
+            True if `cancel` came before `keep`.
+        """
         with self._lock:
             return self._decisions.get(request_id, False)
 
@@ -57,7 +78,11 @@ def _cancellations() -> Cancellations:
 
 
 def keep_result() -> bool:
-    """Call directly before the result of the current request is stored. If False, it was cancelled: store nothing."""
+    """Announce that the result of the current request is stored next.
+
+    Returns:
+        False if the request was cancelled. Then nothing may be stored.
+    """
     request_id = request.headers.get(REQUEST_ID_HEADER)
     return request_id is None or _cancellations().keep(request_id)
 
@@ -77,12 +102,38 @@ class CancellableLLM:
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
-        """See LLMClient. Raises LLMError if the request was cancelled."""
+        """Request a structured answer, see `LLMClient.parse`.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            schema: The structure of the answer.
+            effort: The reasoning effort, None to leave it out.
+            temperature: 0 for the most probable answer.
+
+        Returns:
+            The validated answer.
+
+        Raises:
+            LLMError: If the request fails or was cancelled.
+        """
         _check()
         return self._client.parse(model, messages, schema, effort, temperature=temperature)
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """See LLMClient. Raises LLMError if the request was cancelled."""
+        """Request a text, see `LLMClient.stream`.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            effort: The reasoning effort, None to leave it out.
+
+        Yields:
+            The answer in pieces.
+
+        Raises:
+            LLMError: If the request fails or was cancelled.
+        """
         _check()
         for piece in self._client.stream(model, messages, effort):
             _check()
@@ -96,12 +147,29 @@ class CancellableTranscriber:
         self._transcriber = transcriber
 
     def transcribe(self, recording: Recording) -> str:
-        """See Transcriber. Raises LLMError if the request was cancelled."""
+        """Recognize speech, see `Transcriber.transcribe`.
+
+        Args:
+            recording: The validated recording.
+
+        Returns:
+            The text, empty if nothing was said.
+
+        Raises:
+            LLMError: If the request fails or was cancelled.
+        """
         _check()
         return self._transcriber.transcribe(recording)
 
 
 @bp.post("/cancel")
 def cancel(request_id: str) -> Response:
-    """Cancel a request. Returns `{"cancelled": bool}`, false if its result is already stored."""
+    """Cancel a request.
+
+    Args:
+        request_id: The id from the header REQUEST_ID_HEADER.
+
+    Returns:
+        `{"cancelled": bool}`, false if the result is already stored.
+    """
     return jsonify({"cancelled": _cancellations().cancel(request_id)})

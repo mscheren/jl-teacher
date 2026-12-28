@@ -21,6 +21,9 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
     Args:
         db_path: Path of the SQLite file; parent directories are created if needed.
+
+    Returns:
+        The connection. The caller closes it.
     """
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path, timeout=10)
@@ -32,7 +35,18 @@ def connect(db_path: Path) -> sqlite3.Connection:
 
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[None]:
-    """Keep all other connections from writing until the end of the block. An exception undoes all changes."""
+    """Keep all other connections from writing until the end of the block. An exception undoes all changes.
+
+    Args:
+        conn: The database connection.
+
+    Yields:
+        Nothing. The changes are committed after the block.
+
+    Raises:
+        BaseException: Whatever the block raises.
+        sqlite3.OperationalError: If another connection keeps the database locked.
+    """
     conn.execute("BEGIN IMMEDIATE")
     try:
         yield
@@ -44,10 +58,13 @@ def transaction(conn: sqlite3.Connection) -> Iterator[None]:
 
 @contextmanager
 def exclusive(path: Path) -> Iterator[bool]:
-    """Reserve something for the block, across all processes. False if another one has reserved it.
+    """Reserve something for the block, across all processes.
 
     Args:
         path: File that stands for it. The system releases it if the process ends.
+
+    Yields:
+        Whether it is reserved. False if another process has reserved it.
     """
     with closing(sqlite3.connect(path, timeout=0)) as conn:
         try:
@@ -60,17 +77,31 @@ def exclusive(path: Path) -> Iterator[bool]:
 
 
 def backup_path(db_path: Path) -> Path:
-    """The copy of the database from before the last migration."""
+    """The copy of the database from before the last migration.
+
+    Args:
+        db_path: The database.
+
+    Returns:
+        The path of the copy, which may not exist.
+    """
     return db_path.with_name(f"{db_path.name}.bak")
 
 
 def latest_version() -> int:
-    """The version of the database structure that this app uses."""
+    """The version of the database structure that this app uses.
+
+    Returns:
+        The number of the newest migration.
+    """
     return len(list(MIGRATIONS_DIR.glob("*.sql")))
 
 
 def init_db(db_path: Path) -> None:
     """Create the database or apply the missing migrations, all of them or none.
+
+    Args:
+        db_path: The database.
 
     Raises:
         MigrationError: If a migration or the backup fails, or if the database belongs to a newer version of the app.
@@ -108,7 +139,12 @@ def _migrate(conn: sqlite3.Connection, db_path: Path) -> None:
 
 
 def back_up(db_path: Path, path: Path) -> None:
-    """Copy the committed content of the database, including the WAL file. An existing file is replaced."""
+    """Copy the committed content of the database, including the WAL file. An existing file is replaced.
+
+    Args:
+        db_path: The database.
+        path: The file for the copy.
+    """
     path.unlink(missing_ok=True)
     # a separate connection, because SQLite cannot copy from one with a write transaction
     with closing(sqlite3.connect(db_path)) as source, closing(sqlite3.connect(path)) as target:

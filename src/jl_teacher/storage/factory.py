@@ -19,6 +19,9 @@ def open_storage(connection: Connection, get_secret: Callable[[str], str | None]
     Args:
         connection: From the settings or the UI.
         get_secret: Returns a secret by its name, see `secret_names`. Called when the storage needs it.
+
+    Returns:
+        The storage.
     """
     if isinstance(connection, FolderConnection):
         return FolderStorage(Path(connection.path).expanduser())
@@ -29,7 +32,14 @@ def open_storage(connection: Connection, get_secret: Callable[[str], str | None]
 
 
 def secret_names(connection: Connection | None) -> set[str]:
-    """The names of all secrets that belong to a connection."""
+    """The secrets that belong to a connection.
+
+    Args:
+        connection: From the settings or the UI, None if there is none.
+
+    Returns:
+        The names in the secret store.
+    """
     if connection is None or isinstance(connection, FolderConnection):
         return set()
     if isinstance(connection, WebDavConnection):

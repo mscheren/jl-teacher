@@ -15,11 +15,13 @@ async function connected(promise, message, signal) {
 }
 
 /**
- * @param {string} method
- * @param {string} url
+ * Send a request.
+ * @param {string} method - The HTTP method.
+ * @param {string} url - The address.
  * @param {FormData|Blob|Object} [body] - Any other object than a form or a file is sent as JSON.
- * @param {{id?: string, signal?: AbortSignal}} [options]
+ * @param {{id?: string, signal?: AbortSignal}} [options] - To cancel it, see api.js.
  * @returns {Promise<Response|null>} Null if the answer has no content.
+ * @throws {Error} With a message for the user, the `status` of the answer and messages by field name in `cause`.
  */
 export async function request(method, url, body, { id, signal } = {}) {
   const options = { method, headers: id ? { "X-Request-Id": id } : {}, signal };
@@ -46,7 +48,13 @@ async function responseError(response) {
   return Object.assign(error, { status: response.status });
 }
 
-/** Call onEvent for every NDJSON event of a streamed answer. */
+/**
+ * Call onEvent for every NDJSON event of a streamed answer.
+ * @param {Response} response - The answer of `request`.
+ * @param {(event: Object) => void} onEvent - Takes an event.
+ * @param {AbortSignal} [signal] - The one of the request.
+ * @throws {Error} If the connection breaks.
+ */
 export async function readEvents(response, onEvent, signal) {
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

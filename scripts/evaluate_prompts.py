@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, TypeVar
 
 from pydantic import BaseModel
 
+from jl_teacher.catalogue import DEFAULT_LANGUAGE, languages
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
@@ -49,7 +50,18 @@ class TimedClient:
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
-        """See `LLMClient.parse`."""
+        """Request a structured answer, see `LLMClient.parse`.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            schema: The structure of the answer.
+            effort: The reasoning effort, None to leave it out.
+            temperature: 0 for the most probable answer.
+
+        Returns:
+            The validated answer.
+        """
         start = time.monotonic()
         try:
             return self._llm.parse(model, messages, schema, effort, temperature=temperature)
@@ -57,7 +69,16 @@ class TimedClient:
             self.seconds.append(time.monotonic() - start)
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """See `LLMClient.stream`. Not timed, because no sample uses it."""
+        """Request a text, see `LLMClient.stream`. Not timed, because no sample uses it.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            effort: The reasoning effort, None to leave it out.
+
+        Returns:
+            The answer in pieces.
+        """
         return self._llm.stream(model, messages, effort)
 
 
@@ -113,7 +134,17 @@ class Outcome(NamedTuple):
 
 
 def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repeat: int) -> Iterator[Outcome]:
-    """Yield the outcome of every sample, one after another. Ends early after the quota is exhausted."""
+    """Send the samples, one after another. Ends early after the quota is exhausted.
+
+    Args:
+        llm: The client for the requests.
+        settings: Contains model, reasoning effort and language.
+        functions: Names from FUNCTIONS.
+        repeat: Runs per sample.
+
+    Yields:
+        The outcome of every run.
+    """
     for name in functions:
         function = FUNCTIONS[name]
         for sample in function.samples:
@@ -129,14 +160,24 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
                     return
 
 
-def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
-    """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
+def with_options(settings: Settings, model: str | None, effort: str | None, language: str) -> Settings:
+    """The settings with the options of the command line.
+
+    Args:
+        settings: The ones from .env.
+        model: Replaces all models. None: no change.
+        effort: Replaces the reasoning effort, NO_EFFORT for none. None: no change.
+        language: The language of the interface.
+
+    Returns:
+        The changed settings.
+    """
     models = {}
     for name, options in settings.models.items():
         if effort:
             options = options._replace(effort=None if effort == NO_EFFORT else effort)
         models[name] = options._replace(model=model or options.model)
-    return dataclasses.replace(settings, models=models)
+    return dataclasses.replace(settings, models=models, language=language)
 
 
 def _positive(value: str) -> int:
@@ -147,11 +188,21 @@ def _positive(value: str) -> int:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse the command line."""
+    """Parse the command line.
+
+    Args:
+        argv: The arguments, by default the ones of the process.
+
+    Returns:
+        The options.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--function", choices=FUNCTIONS, help="evaluate only this function (default: all)")
     parser.add_argument("--model", help="model (default: from .env)")
     parser.add_argument("--effort", choices=(*REASONING_EFFORTS, NO_EFFORT), help="reasoning (default: from .env)")
+    parser.add_argument(
+        "--language", choices=languages(), default=DEFAULT_LANGUAGE, help="language of titles and learning focus"
+    )
     parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")
     parser.add_argument("--yes", action="store_true", help="send the requests")
     return parser.parse_args(argv)
@@ -170,7 +221,7 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
     args = parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     try:
-        settings = with_options(load_settings(), args.model, args.effort)
+        settings = with_options(load_settings(), args.model, args.effort, args.language)
     except ConfigError as exc:
         print(f"Invalid configuration: {exc}", file=sys.stderr)
         return 2

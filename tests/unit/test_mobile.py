@@ -8,8 +8,10 @@ import pytest
 
 from jl_teacher import mobile
 from jl_teacher.config import ConfigError
+from jl_teacher.settings_store import SettingsStore, StoredSettings
 from jl_teacher.shell import open_browser
 from jl_teacher.storage.base import StorageError
+from jl_teacher.web.common import RUNTIME_KEY
 from jl_teacher.web.responses import ACCESS_COOKIE
 from tests.errors import raises
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET
@@ -65,6 +67,21 @@ def test_start_serves_the_app_only_with_token(start, tmp_path, ca_bundle):
     assert os.environ["SSL_CERT_FILE"] == ca_bundle
 
 
+@pytest.mark.parametrize(("phone", "page"), [("de", "de"), ("fr", "en")])
+def test_interface_has_the_language_of_the_phone(start, shell, phone, page):
+    shell.phone_language = phone
+    info = start()
+    with httpx2.Client(cookies={ACCESS_COOKIE: str(info["token"])}, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
+        assert f'<html lang="{page}"' in client.get(f"http://127.0.0.1:{info['port']}/").text
+
+
+def test_chosen_language_replaces_the_one_of_the_phone(start, shell, tmp_path):
+    SettingsStore(tmp_path).save(StoredSettings(language="en"))
+    shell.phone_language = "de"
+    start()
+    assert mobile._state["server"].app.extensions[RUNTIME_KEY].current().settings.language == "en"  # noqa: SLF001
+
+
 def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
     info = start()
     cookies = {ACCESS_COOKIE: str(info["token"])}
@@ -72,6 +89,7 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
     with httpx2.Client(base_url=url, cookies=cookies, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
         assert "data-needs-setup" in client.get("/").text
         body = {
+            "language": None,
             "provider": "gemini",
             "llm": {"model": "m"},
             "speech": {},

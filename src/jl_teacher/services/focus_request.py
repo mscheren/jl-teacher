@@ -6,14 +6,15 @@ from collections.abc import Iterable, Sequence
 from itertools import islice
 from typing import Any, NamedTuple
 
-from jl_teacher.llm.assistant import Task
+from jl_teacher.catalogue import Catalogue, catalogue
+from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.messages import Messages, user
 from jl_teacher.llm.schemas.focus import LearningFocus
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import waiting_impressions
-from jl_teacher.settings_store import FocusSettings
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 
 REPORT = Task(prompt="focus/report", function="focus", schema=LearningFocus)
 MAX_TEXT_LENGTH = 400
@@ -39,6 +40,7 @@ class FocusRequest(NamedTuple):
     Attributes:
         messages: The messages after the prompt.
         values: The values for the prompt.
+        facts: What the learner did. Sessions without a name have a placeholder in the language of the interface.
         basis: The part of the request that shows whether there is something new. Impressions are not part of it,
             because they leave the request after they were used.
         offered: The impressions in the messages, see `NewReport`.
@@ -52,7 +54,15 @@ class FocusRequest(NamedTuple):
 
 
 def cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
-    """The text in one line, with an ellipsis if it is too long."""
+    """Shorten a text to one line.
+
+    Args:
+        text: The text.
+        length: The maximum number of characters.
+
+    Returns:
+        The text, with an ellipsis if it was too long.
+    """
     text = " ".join(text.split())
     return text if len(text) <= length else text[: length - 1].rstrip() + "…"
 
@@ -92,11 +102,23 @@ def _fitting(facts: Iterable[SessionFacts], share: Share) -> list[str]:
     return sessions
 
 
-def focus_request(conn: sqlite3.Connection, options: FocusSettings, since: str) -> FocusRequest:
+def _named(facts: SessionFacts, texts: Catalogue) -> SessionFacts:
+    """The facts with a placeholder if the session has no name."""
+    return {**facts, "name": facts["name"] or texts.render(PLACEHOLDER_NAMES[facts["function"]])}
+
+
+def focus_request(conn: sqlite3.Connection, assistant: Assistant, since: str) -> FocusRequest:
     """The request for the sessions since a time (UTC, as in the database) and the impressions that wait.
 
-    `facts` is empty if there are none.
+    Args:
+        conn: The database connection.
+        assistant: Provides the options of the learning focus and the languages.
+        since: The start of the period.
+
+    Returns:
+        The request. `facts` is empty if there is nothing to analyse.
     """
+    options, texts_of_app = assistant.settings.focus, catalogue(assistant.settings.language)
     others: Sequence[Kind] = [kind for kind in options.kinds if kind != Kind.DICTIONARY]
     lookups: Sequence[Kind] = [kind for kind in options.kinds if kind == Kind.DICTIONARY]
     sessions = list(islice(recent_facts(conn, since, others), options.max_sessions))
@@ -106,11 +128,13 @@ def focus_request(conn: sqlite3.Connection, options: FocusSettings, since: str) 
     texts = _fitting(sessions, SESSIONS) + _fitting(words, LOOKUPS)
     offered = _fitting(impressions, IMPRESSIONS)
     impressions = impressions[: len(offered)]
-    values = {"points": options.points, "language": options.language, "goal": options.goal, "has_words": bool(words)}
+    values = {"points": options.points, "goal": options.goal, "has_words": bool(words)}
     return FocusRequest(
         messages=[user("[" + ",\n".join(texts + offered) + "]")],
         values={**values, "has_impressions": bool(offered)},
-        facts=sessions + words + impressions,
-        basis=json.dumps([render_prompt(REPORT.prompt, **values, has_impressions=False), texts]),
+        facts=[_named(session, texts_of_app) for session in sessions + words + impressions],
+        basis=json.dumps(
+            [render_prompt(REPORT.prompt, languages=assistant.languages, **values, has_impressions=False), texts]
+        ),
         offered={str(session["session"]): revisions[session["session"]] for session in impressions},
     )

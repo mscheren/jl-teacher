@@ -45,14 +45,32 @@ class FolderStorage:
         return self._path
 
     def list(self) -> set[str]:
-        """See CloudStorage."""
+        """List the files, see `CloudStorage.list`.
+
+        Returns:
+            The names.
+
+        Raises:
+            StorageError: If the folder cannot be read.
+        """
         try:
             return {entry.name for entry in os.scandir(self._path_of_folder())}
         except OSError as exc:
             raise StorageError(Text("folder.not_readable", path=self._path, reason=exc.strerror)) from exc
 
     def read(self, name: str, max_bytes: int) -> bytes | None:
-        """See CloudStorage."""
+        """Read a file, see `CloudStorage.read`.
+
+        Args:
+            name: The name of the file.
+            max_bytes: The largest accepted size.
+
+        Returns:
+            The content, None if the file is missing, too large or cannot be read.
+
+        Raises:
+            StorageError: If the folder is missing.
+        """
         try:
             with (self._path_of_folder() / name).open("rb") as file:
                 data = file.read(max_bytes + 1)
@@ -62,14 +80,31 @@ class FolderStorage:
         return data if len(data) <= max_bytes else None
 
     def write(self, name: str, data: bytes) -> None:
-        """See CloudStorage. The file gets its name at the end, so that no sync program uploads half of it."""
+        """Create a file, see `CloudStorage.write`.
+
+        It gets its name at the end, so that no sync program uploads half of it.
+
+        Args:
+            name: The name of the file.
+            data: The content.
+
+        Raises:
+            StorageError: If the file cannot be written.
+        """
         try:
             write_private(self._path_of_folder() / name, data)
         except StoreError as exc:
             raise StorageError(exc.text) from exc
 
     def delete(self, name: str) -> None:
-        """See CloudStorage."""
+        """Delete a file, see `CloudStorage.delete`.
+
+        Args:
+            name: The name of the file.
+
+        Raises:
+            StorageError: If the file cannot be deleted.
+        """
         try:
             (self._path_of_folder() / name).unlink(missing_ok=True)
         except OSError as exc:

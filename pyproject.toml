@@ -1,7 +1,7 @@
 [project]
 name = "jl-teacher"
-version = "1.5.0"
-description = "Local web app for learning Japanese: Kanji renderer, text correction and conversation partner (Gemini)"
+version = "1.6.0"
+description = "Local web app for learning Japanese with a language model of your choice"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -63,6 +63,16 @@ disallow_any_generics = false
 warn_return_any = false
 # a missing value or key fails the test anyway
 disable_error_code = ["index", "union-attr", "typeddict-item", "var-annotated", "func-returns-value"]
+
+[tool.pylint.main]
+load-plugins = ["pylint.extensions.docparams"]
+
+[tool.pylint.parameter_documentation]
+default-docstring-type = "google"
+accept-no-param-doc = false
+accept-no-return-doc = false
+accept-no-raise-doc = false
+accept-no-yields-doc = false
 
 [tool.pylint.format]
 max-line-length = 120

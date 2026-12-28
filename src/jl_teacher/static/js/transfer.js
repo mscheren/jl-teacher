@@ -2,6 +2,7 @@
 
 import { importSessions } from "./api.js";
 import { $ } from "./dom.js";
+import { tracked } from "./running.js";
 import { t } from "./texts.js";
 
 /** What happened to the sessions of the file. */
@@ -30,7 +31,7 @@ export function initTransfer(onImported) {
     button.toggleAttribute("disabled", true);
     report(t("transfer.running"));
     try {
-      const result = await importSessions(file);
+      const result = await tracked(importSessions(file));
       report(summary(result));
       onImported();
     } catch (error) {

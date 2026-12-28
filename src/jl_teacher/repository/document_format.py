@@ -168,12 +168,20 @@ class SessionDocument(_Part):
         return content
 
     def content_hash(self) -> str:
-        """The same for equal content on every device."""
+        """Identify the content.
+
+        Returns:
+            The SHA-256 hash, which is the same for equal content on every device.
+        """
         content = json.dumps(self.model_dump(mode="json"), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(content.encode()).hexdigest()
 
     def images(self) -> set[str]:
-        """The hashes of all images."""
+        """The images of the session.
+
+        Returns:
+            The hashes, each one once.
+        """
         images = {image for message in self.messages for image in message.images}
         return images | {self.render.image} if self.render else images
 
@@ -186,12 +194,22 @@ class StoredDocument(_Part):
     session: SessionDocument
 
     def to_bytes(self) -> bytes:
-        """The content of the file."""
+        """The content of the file.
+
+        Returns:
+            The JSON in UTF-8.
+        """
         return self.model_dump_json().encode()
 
 
 def parse_document(data: bytes) -> StoredDocument:
     """Check a document from the cloud.
+
+    Args:
+        data: The content of the file.
+
+    Returns:
+        The validated document.
 
     Raises:
         NewerFormatError: If this version of the app is too old for it.
@@ -217,7 +235,15 @@ def parse_document(data: bytes) -> StoredDocument:
 
 
 def stored(session: SessionDocument, history: Iterable[str]) -> StoredDocument:
-    """A version of a session with the ids of the versions before it."""
+    """A version of a session with the ids of the versions before it.
+
+    Args:
+        session: The content of the session.
+        history: The ids of the earlier versions.
+
+    Returns:
+        The document for the storage.
+    """
     return StoredDocument(format=FORMAT, history=sorted(history), session=session)
 
 
@@ -225,5 +251,12 @@ def version_id(parents: list[str], content_hash: str) -> str:
     """The id of a version.
 
     It depends on the previous versions, because a content can be repeated, for example if a name is changed back.
+
+    Args:
+        parents: The ids of the versions that this one replaces, the newest first.
+        content_hash: The hash of the content.
+
+    Returns:
+        The id with 32 hexadecimal digits.
     """
     return hashlib.sha256(json.dumps([parents, content_hash]).encode()).hexdigest()[:32]

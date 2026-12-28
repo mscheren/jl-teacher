@@ -14,21 +14,44 @@ from jl_teacher.repository.sessions import new_session_id
 
 
 def all_uids(conn: sqlite3.Connection) -> set[str]:
-    """The uids of all sessions."""
+    """The uids of all sessions.
+
+    Args:
+        conn: The database connection.
+
+    Returns:
+        The uids, which are the same on all devices.
+    """
     return {row["uid"] for row in conn.execute("SELECT uid FROM sessions")}
 
 
 def find_session(conn: sqlite3.Connection, uid: str) -> int | None:
-    """The local id of a session, None if it does not exist here."""
+    """Find a session by its uid.
+
+    Args:
+        conn: The database connection.
+        uid: The id that is the same on all devices.
+
+    Returns:
+        The local id, None if the session does not exist here.
+    """
     row = conn.execute("SELECT id FROM sessions WHERE uid = ?", (uid,)).fetchone()
     return row["id"] if row else None
 
 
 def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument | None:
-    """The content of a session, None if it does not exist.
+    """The content of a session for other devices.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        The document, None if the session does not exist.
 
     Raises:
         DocumentError: If the database contains something that other devices would reject.
+        ValueError: If a stored result is no JSON.
     """
     session = conn.execute(
         "SELECT uid, kind, name, name_source, created_at, updated_at FROM sessions WHERE id = ?", (session_id,)
@@ -54,7 +77,15 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
 
 
 def missing_images(conn: sqlite3.Connection, document: SessionDocument) -> set[str]:
-    """The hashes of the images that the session in the database does not have yet."""
+    """The hashes of the images that the session in the database does not have yet.
+
+    Args:
+        conn: The database connection.
+        document: The document that is imported.
+
+    Returns:
+        The hashes of the missing images.
+    """
     rows = conn.execute(
         "SELECT i.sha256 FROM images AS i JOIN sessions AS s ON s.id = i.session_id WHERE s.uid = ?", (document.uid,)
     )
@@ -62,7 +93,16 @@ def missing_images(conn: sqlite3.Connection, document: SessionDocument) -> set[s
 
 
 def read_image(conn: sqlite3.Connection, uid: str, sha256: str) -> bytes | None:
-    """The content of an image of a session, None if it does not exist."""
+    """The content of an image.
+
+    Args:
+        conn: The database connection.
+        uid: The uid of its session.
+        sha256: The hash of the image.
+
+    Returns:
+        The content, None if the image does not exist.
+    """
     row = conn.execute(
         "SELECT i.data FROM images AS i JOIN sessions AS s ON s.id = i.session_id WHERE s.uid = ? AND i.sha256 = ?",
         (uid, sha256),

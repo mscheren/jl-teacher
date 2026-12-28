@@ -21,7 +21,11 @@ function choose(id) {
   saveChoice(STORAGE_KEY, id);
 }
 
-/** The voice that speaks a message. */
+/**
+ * The voice that speaks a message.
+ * @param {string} role - `user` or `assistant`.
+ * @returns {string} The id of the voice.
+ */
 export function voiceFor(role) {
   const partner = select().value;
   return role === "assistant" ? partner : voiceIds().find((id) => id !== partner) ?? partner;

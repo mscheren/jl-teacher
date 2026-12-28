@@ -43,12 +43,26 @@ class Endpoint:
 
 
 def no_answer(label: str) -> Text:
-    """The text about an exceeded time limit."""
+    """The text about an exceeded time limit.
+
+    Args:
+        label: Name of the provider.
+
+    Returns:
+        The text for the user.
+    """
     return Text("model.no_answer", provider=label)
 
 
 def blocked(label: str) -> Text:
-    """The text about a request or an answer that a content filter stopped."""
+    """The text about a request or an answer that a content filter stopped.
+
+    Args:
+        label: Name of the provider.
+
+    Returns:
+        The text for the user.
+    """
     return Text("model.blocked", provider=label)
 
 
@@ -60,6 +74,10 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
         status: HTTP status, None if there was no HTTP error status.
         model: The requested model, empty if the request is not for a model.
         body: The response. It is only evaluated, never part of the text.
+
+    Returns:
+        The error with a text for the user, `QuotaError` for an exhausted quota, `InvalidRequestError` for a rejected
+        content.
     """
     if status == 429:
         if NO_CREDIT in body:
@@ -85,7 +103,15 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
 
 
 def connection_error(label: str, exc: Exception) -> LLMError:
-    """The error for a request that failed without an HTTP status."""
+    """The error for a request that failed without an HTTP status.
+
+    Args:
+        label: Name of the provider.
+        exc: The error of the HTTP client, or of the check of a streamed answer.
+
+    Returns:
+        The error with a text for the user.
+    """
     return LLMError(no_answer(label)) if isinstance(exc, httpx2.TimeoutException) else status_error(label, None)
 
 
@@ -141,7 +167,11 @@ class ApiTransport:
         return response
 
     def deadline(self) -> float:
-        """The end of the time limit for a request that starts now, for `request()`."""
+        """The end of the time limit for a request that starts now.
+
+        Returns:
+            The time for `request`, as in `time.monotonic()`.
+        """
         return time.monotonic() + self._endpoint.time_limit
 
     def request(  # pylint: disable=too-many-arguments
@@ -156,15 +186,19 @@ class ApiTransport:
     ) -> httpx2.Response:
         """Send a request with retries within the time limit. Fails at once if the server asks for a wait beyond it.
 
-        Returns a successful response (body unread if `stream`) or raises LLMError.
-
         Args:
             method: HTTP method.
             path: Path below the base URL.
-            payload: JSON body, with the key `model` if the request is for a model.
+            payload: JSON body with the key `model`.
             files: Uploads as (file name, content, MIME type) by field. The payload is then sent as form fields.
             stream: Leave the body unread. The caller closes the response.
             deadline: Shared by several requests, see `deadline()`. By default the request has its own time limit.
+
+        Returns:
+            The successful response, its body unread if `stream`.
+
+        Raises:
+            LLMError: If the request fails, see `status_error` for the types.
         """
         if self._endpoint.headers is None:
             raise LLMError(NO_API_KEY)

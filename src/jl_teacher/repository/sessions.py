@@ -34,19 +34,45 @@ class Session(TypedDict):
 
 
 def list_sessions(conn: sqlite3.Connection, kind: Kind) -> list[Session]:
-    """All sessions of a function, most recently changed first."""
+    """All sessions of a function, most recently changed first.
+
+    Args:
+        conn: The database connection.
+        kind: The function.
+
+    Returns:
+        The sessions, also those without a name.
+    """
     rows = conn.execute("SELECT * FROM sessions WHERE kind = ? ORDER BY updated_at DESC, id DESC", (kind,))
     return [cast(Session, dict(row)) for row in rows]
 
 
 def get_session(conn: sqlite3.Connection, session_id: int) -> Session | None:
-    """One session, or None if it does not exist."""
+    """One session.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        The session, None if it does not exist.
+    """
     row = conn.execute("SELECT * FROM sessions WHERE id = ?", (session_id,)).fetchone()
     return cast(Session, dict(row)) if row else None
 
 
 def new_session_id(conn: sqlite3.Connection) -> int:
-    """An id that no session has had before."""
+    """An id that no session has had before.
+
+    Args:
+        conn: The database connection.
+
+    Returns:
+        The id. It is not used again, even if the session is deleted.
+
+    Raises:
+        RuntimeError: If the database returns no id.
+    """
     session_id = conn.execute(
         "INSERT INTO session_ids SELECT 1 + max("
         "coalesce((SELECT max(id) FROM session_ids), 0), coalesce((SELECT max(id) FROM sessions), 0))"
@@ -57,14 +83,31 @@ def new_session_id(conn: sqlite3.Connection) -> int:
 
 
 def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
-    """Create a session without a name and return its id."""
+    """Create a session without a name.
+
+    Args:
+        conn: The database connection.
+        kind: The function.
+
+    Returns:
+        The id of the session.
+    """
     session_id = new_session_id(conn)
     conn.execute("INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, '', ?)", (session_id, kind, uuid4().hex))
     return session_id
 
 
 def rename_session(conn: sqlite3.Connection, session_id: int, name: str) -> bool:
-    """Set a user-chosen name; inference never overwrites it afterwards. Returns False if the session is missing."""
+    """Set a name of the user, which an inferred name never replaces.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        name: The name.
+
+    Returns:
+        False if the session does not exist.
+    """
     cursor = conn.execute(
         "UPDATE sessions SET name = ?, name_source = 'user', updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         (name, session_id),
@@ -73,10 +116,13 @@ def rename_session(conn: sqlite3.Connection, session_id: int, name: str) -> bool
 
 
 def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str, is_replacing: bool = False) -> bool:
-    """Set an inferred name, but only while the session has no name.
+    """Set an inferred name, which never replaces one of the user.
 
     Args:
-        is_replacing: Also replace an inferred name, but never one of the user.
+        conn: The database connection.
+        session_id: The id of the session.
+        name: The name.
+        is_replacing: Also replace an earlier inferred name.
 
     Returns:
         True if the name was changed.
@@ -90,16 +136,37 @@ def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str, is_r
 
 
 def needs_name(conn: sqlite3.Connection, session_id: int) -> bool:
-    """True while the session has no name."""
+    """Whether a session still has no name.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        False if it has a name or does not exist.
+    """
     row = conn.execute("SELECT name_source FROM sessions WHERE id = ?", (session_id,)).fetchone()
     return row is not None and row["name_source"] == "default"
 
 
 def touch_session(conn: sqlite3.Connection, session_id: int) -> None:
-    """Mark the session as changed (sidebar order)."""
+    """Mark a session as changed, which moves it to the top of the list.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+    """
     conn.execute("UPDATE sessions SET updated_at = CURRENT_TIMESTAMP WHERE id = ?", (session_id,))
 
 
 def delete_session(conn: sqlite3.Connection, session_id: int) -> bool:
-    """Delete a session with all its data. Returns False if it did not exist."""
+    """Delete a session with all its data.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        False if it did not exist.
+    """
     return conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,)).rowcount > 0

@@ -50,7 +50,15 @@ class _Check:
         self._is_reachable = True
 
     def run(self, term: str, reading: str) -> tuple[Literal["found", "missing", "unreachable"], WordEntry | None]:
-        """The status of the word and its entry, if there is one."""
+        """Look up a word of the model.
+
+        Args:
+            term: The dictionary form as it is usually written.
+            reading: The reading in Kana.
+
+        Returns:
+            The status and the entry, None if there is none. After a failure no further word is looked up.
+        """
         if self._is_reachable:
             try:
                 word = self._words.find_word(term, reading)
@@ -113,7 +121,7 @@ def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> Loo
     """
     check = _Check(dictionaries.words)
 
-    def review(answer: Lookup) -> Review[list[LookupEntry]]:
+    def _review(answer: Lookup) -> Review[list[LookupEntry]]:
         entries, is_complete = _entries(answer, check, dictionaries.definitions)
         return Review(entries or None, None if is_complete else PROBLEM)
 
@@ -121,7 +129,7 @@ def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> Loo
     answer = assistant.ask(SEARCH, messages)
     if not answer.is_understood:
         raise NotFoundError(NOT_FOUND)
-    entries = assistant.checked(SEARCH, messages, answer, review)
+    entries = assistant.checked(SEARCH, messages, answer, _review)
     if entries is None:
         raise LLMError(UNUSABLE)
     return {"entries": entries}
@@ -129,6 +137,12 @@ def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> Loo
 
 def set_session_lookup(conn: sqlite3.Connection, session_id: int, query: str, result: LookupResult) -> bool:
     """Store the result of a search and name the session after the best word. The caller commits.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+        query: The description of the learner.
+        result: The words that were found.
 
     Returns:
         False if the session got another search in the meantime, which is kept.

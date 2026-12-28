@@ -12,6 +12,7 @@ const LABELS = { ok: t("test.ok"), warning: t("test.warning"), error: t("test.er
  * A button that tests the provider, and the results by function.
  * @param {() => Object} read - Returns the values of the form.
  * @param {Object<string, string>} names - The names of the functions.
+ * @returns {HTMLElement} The element with both.
  */
 export function connectionTest(read, names) {
   const status = el("p", { attrs: { role: "status" } });

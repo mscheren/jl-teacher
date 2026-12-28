@@ -8,6 +8,7 @@ from typing import Any, NamedTuple, get_args
 
 from dotenv import load_dotenv
 
+from jl_teacher.catalogue import DEFAULT_LANGUAGE
 from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
 from jl_teacher.settings_store import MODEL_FUNCTIONS, Effort, FocusSettings, ModelFunction, ReminderSettings
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, default_choice
@@ -79,6 +80,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     has_alerts: bool = False  # the platform shows notifications while the app is closed
     storage: Connection | None = None
     storage_types: tuple[StorageType, ...] = ("folder", "google_drive", "webdav")  # the ones that the platform supports
+    language: str = DEFAULT_LANGUAGE  # of the interface, see catalogue.py
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
     max_recording_mb: int = 5
@@ -170,6 +172,9 @@ def load_settings(env_file: Path | None = None) -> Settings:
     Args:
         env_file: Optional path to a .env file; defaults to `<project root>/.env`.
 
+    Returns:
+        The validated settings.
+
     Raises:
         ConfigError: If a value is invalid. The message names the variable.
     """
@@ -183,6 +188,9 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
     Args:
         values: Setting names and values; missing names get their default.
         access_token: Cookie value required on every request, see `Settings.access_token`.
+
+    Returns:
+        The validated settings.
 
     Raises:
         ConfigError: See `load_settings`.

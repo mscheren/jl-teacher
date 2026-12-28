@@ -2,7 +2,14 @@
 
 import { all, el } from "./dom.js";
 
-/** A single-line input. `attrs` can replace the type. */
+/**
+ * A single-line input.
+ * @param {string} name - The name of the field.
+ * @param {string} value - The content.
+ * @param {string} [placeholder] - Shown while it is empty.
+ * @param {Object} [attrs] - Attributes, which can replace the type.
+ * @returns {HTMLInputElement} The input.
+ */
 export function textInput(name, value, placeholder = "", attrs = {}) {
   const input = el("input", {
     attrs: {
@@ -15,9 +22,10 @@ export function textInput(name, value, placeholder = "", attrs = {}) {
 
 /**
  * A selection.
- * @param {string} name
+ * @param {string} name - The name of the field.
  * @param {string[][]} options - Pairs of value and text.
  * @param {string} value - The selected one.
+ * @returns {HTMLSelectElement} The selection.
  */
 export function select(name, options, value) {
   const nodes = options.map(([key, text]) => el("option", { text, attrs: { value: key } }));
@@ -26,7 +34,13 @@ export function select(name, options, value) {
   return node;
 }
 
-/** An input, a text area or a selection with its label. The hint is read out together with the label. */
+/**
+ * An input, a text area or a selection with its label.
+ * @param {string} label - The label.
+ * @param {HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement} input - The control.
+ * @param {string} [hint] - Shown below it and read out together with the label.
+ * @returns {HTMLElement} The element with both.
+ */
 export function field(label, input, hint = "") {
   const id = `field-${input.name}`;
   input.id = id;
@@ -38,7 +52,14 @@ export function field(label, input, hint = "") {
   ]);
 }
 
-/** A checkbox with its label. */
+/**
+ * A checkbox with its label.
+ * @param {string} name - The name of the field.
+ * @param {string} label - The label.
+ * @param {boolean} isChecked - The state.
+ * @param {string} [hint] - Shown below it and read out together with the label.
+ * @returns {HTMLElement} The element with both.
+ */
 export function checkbox(name, label, isChecked, hint = "") {
   const id = `field-${name}`;
   const input = el("input", { attrs: { type: "checkbox", name, id, "aria-describedby": `${id}-hint` } });
@@ -51,10 +72,11 @@ export function checkbox(name, label, isChecked, hint = "") {
 
 /**
  * Checkboxes with a common name.
- * @param {string} label
- * @param {string} name
+ * @param {string} label - The label of the group.
+ * @param {string} name - The common name of the fields.
  * @param {string[][]} options - Pairs of value and text.
  * @param {string[]} values - The selected ones.
+ * @returns {HTMLElement} The group.
  */
 export function checkboxGroup(label, name, options, values) {
   const boxes = options.map(([value, text]) => {
@@ -71,7 +93,7 @@ export function checkboxGroup(label, name, options, values) {
 
 /**
  * Show the messages at their fields, remove older ones and move the focus to the first wrong field.
- * @param {HTMLElement} root
+ * @param {HTMLElement} root - Contains the fields.
  * @param {Object<string, string>} messages - By field name.
  */
 export function showFieldErrors(root, messages) {

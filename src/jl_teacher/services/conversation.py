@@ -60,6 +60,12 @@ def take_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: int, t
 
     Text that is not Japanese is answered with NOT_UNDERSTOOD. The first situation becomes the name of the session.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        session_id: The id of the session.
+        text: What the learner said.
+
     Raises:
         ConversationClosedError: If the conversation is closed, also if this happened during the request. The caller
             rolls back.

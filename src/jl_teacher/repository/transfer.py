@@ -34,7 +34,12 @@ class ImportResult(TypedDict):
 
 
 def export_sessions(db_path: Path, target: Path) -> None:
-    """Write all sessions to the new file `target`, without the remains of deleted ones and the state of the sync."""
+    """Write all sessions to the new file `target`, without the remains of deleted ones and the state of the sync.
+
+    Args:
+        db_path: The database.
+        target: The path of the file, which must not exist.
+    """
     with closing(connect(db_path)) as conn:
         conn.execute("VACUUM INTO ?", (str(target),))
     with closing(sqlite3.connect(target)) as conn:

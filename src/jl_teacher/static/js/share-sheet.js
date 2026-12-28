@@ -13,7 +13,11 @@ import { IMAGE_TYPES } from "./upload.js";
 
 let count = 0;  // only the content that was shared last is shown
 
-/** The text without the address and the quotation marks that browsers add. A page without a text has its title. */
+/**
+ * The text without the address and the quotation marks that browsers add.
+ * @param {{text: string, subject: string}} content - What the other app shared.
+ * @returns {string} The cleaned text, the title if nothing is left of it, and the original text if there is no title.
+ */
 export function sharedText({ text, subject }) {
   const quoted = text.trim().replace(/(^|\s)https?:\/\/[!-~]+$/, "").trim();
   return quoted.replace(/^["“]([^"“”]*)["”]$/, "$1") || subject || text;

@@ -33,7 +33,10 @@ export async function updateAlertProblems() {
   }
 }
 
-/** The present problems with the saved settings. Updated when the user returns from the system settings. */
+/**
+ * The present problems with the saved settings. Updated when the user returns from the system settings.
+ * @returns {HTMLElement} The element, which is updated in place.
+ */
 export function alertProblems() {
   shown = el("div", { className: "alert-problems", attrs: { role: "status" } });
   updateAlertProblems();

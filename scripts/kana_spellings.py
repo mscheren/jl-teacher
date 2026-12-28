@@ -31,7 +31,14 @@ type Section = tuple[list[str], set[str]]  # spellings and definitions, see `pla
 
 
 def plain(text: str) -> str:
-    """The Japanese characters of a definition without a note at its start, to compare it between the sources."""
+    """The Japanese characters of a definition, to compare it between the sources.
+
+    Args:
+        text: The definition.
+
+    Returns:
+        The characters without a note at the start.
+    """
     text = re.sub(r"^[（(【][^（()）【】]*[)）】]", "", text.strip())
     return "".join(char for char in text if is_kana(char) or is_kanji(char))
 
@@ -46,6 +53,13 @@ def split_spellings(text: str, headword: str) -> list[str]:
     """The Kanji spellings in a text. A comment does not end like the headword.
 
     A space can separate two spellings or the parts of one, so both are returned.
+
+    Args:
+        text: The content of brackets, or a form from kaikki.org.
+        headword: The headword in Kana.
+
+    Returns:
+        The spellings.
     """
     texts = dict.fromkeys((OPTIONAL.sub(r"\1", text), OPTIONAL.sub("", text)))
     parts = [part for text in texts for part in SEPARATORS.split(text)]
@@ -60,7 +74,15 @@ def _spellings(line: str, headword: str) -> list[str]:
 
 
 def sections(text: str, headword: str) -> list[Section]:
-    """The sections of a page that name spellings."""
+    """The sections of a page that name spellings.
+
+    Args:
+        text: The wikitext of the page.
+        headword: The headword in Kana.
+
+    Returns:
+        The sections in the order of the page.
+    """
     result: list[Section] = []
     is_japanese = False
     for line in text.splitlines():
@@ -77,7 +99,14 @@ def sections(text: str, headword: str) -> list[Section]:
 
 
 def read(dump: Path) -> Iterator[tuple[str, list[Section]]]:
-    """The headwords in Kana with the sections that name spellings."""
+    """The headwords in Kana with the sections that name spellings.
+
+    Args:
+        dump: The compressed dump of the Wiktionary.
+
+    Yields:
+        A headword with its sections.
+    """
     title = ""
     with bz2.open(dump) as file:
         for _, element in iterparse(file):

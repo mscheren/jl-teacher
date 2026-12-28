@@ -30,7 +30,14 @@ class ActiveSessions:
             g.active_session = session_id
 
     def end_with(self, response: Response) -> Response:
-        """Call with the response. If it is streamed, the request ends with its last part."""
+        """Mark the request as ended. A streamed response ends it with its last part.
+
+        Args:
+            response: The response of the request.
+
+        Returns:
+            The same response.
+        """
         if "active_session" in g:
             end = partial(self._add, g.active_session, -1)
             if response.is_streamed:

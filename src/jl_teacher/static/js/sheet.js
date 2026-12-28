@@ -16,7 +16,10 @@ export function openSheet(label, children) {
   if (!dialog.open) dialog.showModal();
 }
 
-/** Close the sheet. Returns whether it was open. */
+/**
+ * Close the sheet.
+ * @returns {boolean} Whether it was open.
+ */
 export function closeSheet() {
   const dialog = sheet();
   if (!dialog.open) return false;
@@ -24,6 +27,7 @@ export function closeSheet() {
   return true;
 }
 
+/** Wire up the sheet. */
 export function initSheet() {
   $("sheet-close").addEventListener("click", closeSheet);
   // The panel fills the dialog, so only a tap on the backdrop has the dialog itself as target

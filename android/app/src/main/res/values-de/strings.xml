@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">Keine Kamera-App gefunden.</string>
+    <string name="no_browser">Kein Browser gefunden.</string>
+    <string name="export_saved">Sitzungen exportiert.</string>
+    <string name="export_failed">Die Sitzungen konnten nicht exportiert werden.</string>
+    <string name="focus_channel">Lernfokus</string>
+    <string name="focus_hidden">Neuer Lernfokus</string>
+    <string name="work_channel">Vorbereitung des Lernfokus</string>
+    <string name="start_failed">Die App konnte nicht gestartet werden.\n\n%1$s</string>
+</resources>

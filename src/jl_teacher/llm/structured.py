@@ -19,7 +19,16 @@ def _with_schema(messages: Messages, schema: dict[str, Any]) -> Messages:
 
 
 def format_parameters(messages: Messages, schema: type[BaseModel], answer_format: AnswerFormat) -> dict[str, Any]:
-    """The parameters `messages` and `response_format` of a request for a structured answer."""
+    """The parameters `messages` and `response_format` of a request for a structured answer.
+
+    Args:
+        messages: The conversation including the system message.
+        schema: The structure of the answer.
+        answer_format: How the model is asked for the structure.
+
+    Returns:
+        The parameters. Without `json_schema` the messages contain the schema.
+    """
     json_schema = schema.model_json_schema()
     if answer_format == "json_schema":
         definition = {"name": schema.__name__, "strict": True, "schema": json_schema}
@@ -31,14 +40,31 @@ def format_parameters(messages: Messages, schema: type[BaseModel], answer_format
 
 
 def extract_json(answer: str, answer_format: AnswerFormat) -> str:
-    """The JSON object in an answer. Without a schema, models often put a code block or a sentence around it."""
+    """The JSON object in an answer. Without a schema, models often put a code block or a sentence around it.
+
+    Args:
+        answer: The text of the model.
+        answer_format: The format of the request.
+
+    Returns:
+        The part that should be JSON. It is not checked.
+    """
     if answer_format == "json_schema":
         return answer
     return answer[max(answer.find("{"), 0) : answer.rfind("}") + 1]
 
 
 def second_attempt(messages: Messages, answer: str, error: ValidationError) -> Messages:
-    """The messages for another answer after an invalid one."""
+    """The messages for another answer after an invalid one.
+
+    Args:
+        messages: The messages of the first request.
+        answer: The invalid answer.
+        error: What is wrong with it.
+
+    Returns:
+        The messages followed by the answer and its problems.
+    """
     problems = "\n".join(
         f"- {'.'.join(map(str, problem['loc'])) or 'answer'}: {problem['msg']}"
         for problem in error.errors(include_url=False, include_input=False)

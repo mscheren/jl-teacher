@@ -1,13 +1,21 @@
-// Image input helpers shared by the render upload and the chat: drag and drop, paste, file picker.
+// Input of images: drag and drop, paste, file picker.
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
-/** Keep only supported image files. */
+/**
+ * Keep only supported image files.
+ * @param {Iterable<File>|null} fileList - The files.
+ * @returns {File[]} The images.
+ */
 export function imageFiles(fileList) {
   return Array.from(fileList || []).filter((file) => IMAGE_TYPES.includes(file.type));
 }
 
-/** Image files from a paste event (screenshots, copied images). */
+/**
+ * The images of a paste event.
+ * @param {ClipboardEvent} event - The event.
+ * @returns {File[]} The images, for example screenshots.
+ */
 export function pastedImages(event) {
   return imageFiles(Array.from(event.clipboardData?.items || [])
     .filter((item) => item.kind === "file")
@@ -17,7 +25,7 @@ export function pastedImages(event) {
 
 /**
  * Make an element accept dropped images.
- * @param {HTMLElement} element
+ * @param {HTMLElement} element - The element.
  * @param {(files: File[]) => void} onFiles - Called with the supported images (may be empty).
  */
 export function setupDropTarget(element, onFiles) {
@@ -43,8 +51,8 @@ export function setupDropTarget(element, onFiles) {
 
 /**
  * Open a hidden file input and call onFiles with the selected images.
- * @param {HTMLInputElement} input
- * @param {(files: File[]) => void} onFiles
+ * @param {HTMLInputElement} input - The input.
+ * @param {(files: File[]) => void} onFiles - Takes the supported images, which can be none.
  */
 export function pickFiles(input, onFiles) {
   input.value = "";

@@ -41,7 +41,10 @@ function clientOf(content) {
   return { id, secret };
 }
 
-/** The fields. The JSON file fills the other two. */
+/**
+ * The fields. The JSON file fills in id and secret.
+ * @returns {HTMLElement[]} The fields.
+ */
 export function driveFields() {
   const id = textInput("storage.client_id", "", "....apps.googleusercontent.com");
   const secret = textInput("storage.client_secret", "", "", { type: "password", autocomplete: "new-password" });

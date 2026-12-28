@@ -8,17 +8,18 @@ import { sourceButtons, takePhoto } from "./image-source.js";
 import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
+import { tracked } from "./running.js";
 import { drawTextForm } from "./text-form.js";
 import { t } from "./texts.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 /**
  * Draw the input bar as the only content of a container.
- * @param {HTMLElement} container
+ * @param {HTMLElement} container - Its content is replaced.
  * @param {HTMLElement} area - Takes dropped images, and pasted ones while it is visible.
  * @param {(added: Object) => void} [onAdded] - Takes the session of every stored impression.
- * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition when the page is left,
- *   a written text stays.
+ * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition when the page is left, a written
+ *   text stays.
  */
 export function createCaptureBar(container, area, onAdded = () => {}) {
   const status = el("p", { className: "hint", attrs: { role: "status" } });
@@ -54,7 +55,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   /** Store impressions after the ones that are being stored. Resolves with whether all were stored. */
   function store(requests) {
     storing += 1;
-    const result = last.then(() => send(requests));
+    const result = tracked(last.then(() => send(requests)));
     last = result.then(() => { storing -= 1; });
     return result;
   }

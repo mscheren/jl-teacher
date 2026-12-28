@@ -17,7 +17,14 @@ _SECRETS = TypeAdapter(dict[str, str], config=ConfigDict(hide_input_in_errors=Tr
 
 
 def llm_key_name(base_url: str) -> str:
-    """Name of the API key for an endpoint. It contains the host, so a key is never sent to another server."""
+    """Name of the API key for an endpoint. It contains the host, so a key is never sent to another server.
+
+    Args:
+        base_url: The address of the API.
+
+    Returns:
+        The name for the secret store.
+    """
     return f"llm_api_key@{host(base_url)}"
 
 
@@ -25,13 +32,38 @@ class SecretStore(Protocol):
     """Secrets by name. Every method raises StoreError if the store is not usable."""
 
     def get(self, name: str) -> str | None:
-        """The secret, None if it is not set."""
+        """Read a secret.
+
+        Args:
+            name: The name of the secret.
+
+        Returns:
+            The value, None if it is not set.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
 
     def set(self, name: str, value: str) -> None:
-        """Store the secret, replacing the previous one."""
+        """Store the secret, replacing the previous one.
+
+        Args:
+            name: The name of the secret.
+            value: The value.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
 
     def delete(self, name: str) -> None:
-        """Remove the secret, if it is set."""
+        """Remove the secret, if it is set.
+
+        Args:
+            name: The name of the secret.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
 
     def discard(self) -> None:
         """Start with an empty store if the present one is not usable."""
@@ -57,16 +89,41 @@ class FileSecretStore:
         write_private(self._path, _SECRETS.dump_json(secrets, indent=2))
 
     def get(self, name: str) -> str | None:
-        """See SecretStore."""
+        """Read a secret, see `SecretStore.get`.
+
+        Args:
+            name: The name of the secret.
+
+        Returns:
+            The value, None if it is not set.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
         return self._load().get(name)
 
     def set(self, name: str, value: str) -> None:
-        """See SecretStore."""
+        """Store a secret, see `SecretStore.set`.
+
+        Args:
+            name: The name of the secret.
+            value: The value.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
         with self._lock:
             self._save({**self._load(), name: value})
 
     def delete(self, name: str) -> None:
-        """See SecretStore."""
+        """Remove a secret, see `SecretStore.delete`.
+
+        Args:
+            name: The name of the secret.
+
+        Raises:
+            StoreError: If the store is not usable.
+        """
         with self._lock:
             secrets = self._load()
             if secrets.pop(name, None) is not None:

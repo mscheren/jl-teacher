@@ -33,10 +33,36 @@ class LLMClient(Protocol):
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
-        """Return a structured answer validated against `schema`."""
+        """Request a structured answer.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            schema: The structure of the answer.
+            effort: The reasoning effort, None to leave it out.
+            temperature: 0 for the most probable answer.
+
+        Returns:
+            The validated answer.
+
+        Raises:
+            LLMError: If the request fails or the answer is not usable.
+        """
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """Yield the answer text in pieces."""
+        """Request a text.
+
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            effort: The reasoning effort, None to leave it out.
+
+        Yields:
+            The answer in pieces.
+
+        Raises:
+            LLMError: If the request fails, also in the middle of the answer.
+        """
 
 
 class _Content(BaseModel):
@@ -66,7 +92,14 @@ def _effort(effort: str | None, capabilities: Capabilities) -> dict[str, str]:
 
 
 def llm_endpoint(settings: Settings) -> Endpoint:
-    """The endpoint for the language model."""
+    """The endpoint for the language model.
+
+    Args:
+        settings: The settings of the app.
+
+    Returns:
+        The endpoint of the chosen provider with its key and time limit.
+    """
     provider = PROVIDERS[settings.llm_provider]
     label = host(settings.llm_base_url) if settings.llm_provider == "other" else str(provider.label)
     headers = provider.headers(settings.llm_api_key)
@@ -124,9 +157,23 @@ class OpenAICompatibleClient:
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
-        """Structured answer. Raises LLMError on API failures or an unusable answer."""
+        """Request a structured answer, see `LLMClient.parse`.
 
-        def payload(capabilities: Capabilities) -> dict[str, Any]:
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            schema: The structure of the answer.
+            effort: The reasoning effort, None to leave it out.
+            temperature: Left out for models that reject it.
+
+        Returns:
+            The validated answer.
+
+        Raises:
+            LLMError: If the request fails or the answer is not usable.
+        """
+
+        def _payload(capabilities: Capabilities) -> dict[str, Any]:
             parameters = format_parameters(messages, schema, capabilities.answer_format)
             if capabilities.temperature:
                 parameters["temperature"] = temperature
@@ -135,7 +182,7 @@ class OpenAICompatibleClient:
         deadline = self._transport.deadline()
         is_repeated = False
         while True:
-            response, capabilities = self._request(model, payload, deadline)
+            response, capabilities = self._request(model, _payload, deadline)
             answer = self._answer(response, model)
             try:
                 return schema.model_validate_json(extract_json(answer, capabilities.answer_format))
@@ -156,12 +203,24 @@ class OpenAICompatibleClient:
         return choice.message.content or ""
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """Streamed answer text. Raises LLMError on API failures (also mid-stream)."""
+        """Request a text, see `LLMClient.stream`.
 
-        def payload(capabilities: Capabilities) -> dict[str, Any]:
+        Args:
+            model: The id of the model.
+            messages: The conversation including the system message.
+            effort: The reasoning effort, None to leave it out.
+
+        Yields:
+            The answer in pieces.
+
+        Raises:
+            LLMError: If the request fails, also in the middle of the answer.
+        """
+
+        def _payload(capabilities: Capabilities) -> dict[str, Any]:
             return {"messages": messages, "stream": True} | _effort(effort, capabilities)
 
-        response, _ = self._request(model, payload, self._transport.deadline(), stream=True)
+        response, _ = self._request(model, _payload, self._transport.deadline(), stream=True)
         try:
             for event in httpx2.EventSource(response):
                 if event.data == STREAM_END:

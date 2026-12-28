@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from jl_teacher.catalogue import Text
+from jl_teacher.catalogue import Catalogue, Text, catalogue
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.focus import LearningFocus
@@ -71,17 +71,19 @@ def _model_report(assistant: Assistant, request: FocusRequest, limit: int) -> tu
     )
 
 
-def _local_title(sessions: int, impressions: int, days: int) -> str:
+def _local_title(texts: Catalogue, sessions: int, impressions: int, days: int) -> str:
     """For example "3 sessions in the last 7 days, 1 impression"."""
-    period = "day" if days == 1 else f"{days} days"
-    parts = [
-        f"{sessions} session{'' if sessions == 1 else 's'} in the last {period}" if sessions else "",
-        f"{impressions} impression{'' if impressions == 1 else 's'}" if impressions else "",
-    ]
-    return ", ".join(filter(None, parts))
+    parts: list[Text] = []
+    if sessions:
+        parts.append(Text("focus.period", count=days, sessions=texts.render(Text("storage.sessions", count=sessions))))
+    if impressions:
+        parts.append(Text("focus.impressions", count=impressions))
+    return ", ".join(map(texts.render, parts))
 
 
-def _local_report(facts: Sequence[SessionFacts], options: FocusSettings) -> tuple[str, str, list[FocusPoint]]:
+def _local_report(
+    texts: Catalogue, facts: Sequence[SessionFacts], options: FocusSettings
+) -> tuple[str, str, list[FocusPoint]]:
     """Title, notification and points without the model: frequent mistakes, impressions and the latest sessions."""
     sources: dict[tuple[str, str], list[int]] = {}
     examples: dict[tuple[str, str], Mistake] = {}
@@ -100,8 +102,8 @@ def _local_report(facts: Sequence[SessionFacts], options: FocusSettings) -> tupl
         points.append(word_point(session["session"], session["word"]) if session["word"] else named_point(session))
     topics = ", ".join(point["topic"] for point in points)
     return (
-        _local_title(len(facts) - len(impressions), len(impressions), options.days),
-        cut(f"Review: {topics}", MAX_NOTIFICATION_LENGTH),
+        _local_title(texts, len(facts) - len(impressions), len(impressions), options.days),
+        cut(texts.render(Text("focus.review", topics=topics)), MAX_NOTIFICATION_LENGTH),
         points,
     )
 
@@ -112,13 +114,17 @@ def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport 
     The caller holds CREATION_LOCK and commits.
     If the request fails, the app makes a simpler report itself. A later call for the same sessions replaces it.
 
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+
     Returns:
-        The report. The last one if the model has already seen the same content and no impression waits. None
-        without content.
+        The report. The last one if the model has already seen the same content and no impression waits. None without
+        content.
     """
-    options = assistant.settings.focus
+    options, texts = assistant.settings.focus, catalogue(assistant.settings.language)
     since = (datetime.now(UTC) - timedelta(days=options.days)).strftime("%Y-%m-%d %H:%M:%S")
-    request = focus_request(conn, options, since)
+    request = focus_request(conn, assistant, since)
     facts = request.facts
     if not facts:
         return None
@@ -140,8 +146,8 @@ def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport 
         title, notification, points = _model_report(assistant, request, options.points)
     except LLMError as exc:
         logger.warning("Learning focus without the model: %s", exc)
-        title, notification, points = _local_report(facts, options)
-        report["source"], report["result"]["problem"] = "local", str(exc)
+        title, notification, points = _local_report(texts, facts, options)
+        report["source"], report["result"]["problem"] = "local", texts.render(exc.text)
     report["title"], report["notification"], report["result"]["points"] = title, notification, points
     return get_report(
         conn, save_report(conn, report, last["id"] if last and is_same and last["source"] == "local" else None)

@@ -21,7 +21,12 @@ ALREADY_CORRECTED = Text("correction.exists")
 def post_text(session_id: int) -> Response | tuple[Response, int]:
     """Correct a text and store it as the only text of the session. Body: `{"text": str}`.
 
-    Nothing is stored if the text is not Japanese (422) or the correction fails (502).
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. Nothing is stored if the session has a text already (409), if the text is
+        not Japanese (422) or if the correction fails (502).
     """
     require_session(session_id, Kind.CORRECTION)
     text = read_text(MAX_TEXT_LENGTH)

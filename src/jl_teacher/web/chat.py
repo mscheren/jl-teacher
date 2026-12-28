@@ -78,7 +78,14 @@ def _stored_message(session_id: int, message_id: int) -> MessagePayload:
 
 @bp.post("/messages")
 def post_message(session_id: int) -> Response | tuple[Response, int]:
-    """Send a chat message. Form fields: `content` (text) and, in Kanji sessions, `images` (up to MAX_ATTACHMENTS)."""
+    """Send a chat message. Form fields: `content` (text) and, in Kanji sessions, `images` (up to MAX_ATTACHMENTS).
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The answer as a stream of events, or an error as JSON.
+    """
     content = request.form.get("content", "").strip()
     files = request.files.getlist("images")
     kind = _check_kind(session_id, bool(files))
@@ -102,7 +109,15 @@ def post_message(session_id: int) -> Response | tuple[Response, int]:
 
 @bp.post("/messages/<int:message_id>/answer")
 def repeat_question(session_id: int, message_id: int) -> Response | tuple[Response, int]:
-    """Request the answer to a stored question again. Only for the last message of the chat."""
+    """Request the answer to a stored question again. Only for the last message of the chat.
+
+    Args:
+        session_id: The id of the session.
+        message_id: The id of the message.
+
+    Returns:
+        The answer as a stream of events, or status 409 if the chat has changed.
+    """
     kind = _check_kind(session_id, with_images=False)
     last = message_repo.list_messages(db(), session_id, limit=1)
     if [(message["id"], message["role"]) for message in last] != [(message_id, "user")]:

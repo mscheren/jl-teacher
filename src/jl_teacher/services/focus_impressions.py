@@ -8,7 +8,6 @@ from jl_teacher.kana import contains_foreign_letters, contains_japanese, contain
 from jl_teacher.llm.schemas.focus import ImpressionPoint
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import ImpressionFacts, SessionFacts
-from jl_teacher.services.titles import shown_name
 
 LATIN_WORDS = re.compile(r"[A-Za-zÀ-ɏ]+")
 PUNCTUATION = re.compile(r"[\s、。，．・！？!?,.「」『』（）()]+")
@@ -20,15 +19,30 @@ Impressions = Mapping[int, SessionFacts]  # by session
 
 
 def impressions_of(facts: Sequence[SessionFacts]) -> Impressions:
-    """The sessions that are impressions."""
+    """The sessions that are impressions.
+
+    Args:
+        facts: What the learner did, by session.
+
+    Returns:
+        The impressions by session.
+    """
     return {session["session"]: session for session in facts if session["impression"]}
 
 
 def stored_point(facts: SessionFacts, impression: ImpressionFacts) -> FocusPoint:
-    """A point with the stored content of an impression."""
+    """A point with the stored content of an impression.
+
+    Args:
+        facts: The session of the impression.
+        impression: Its content.
+
+    Returns:
+        The point, whose reason can be empty.
+    """
     text = impression["text"] if impression["text"] != facts["name"] else ""
     return {
-        "topic": shown_name(facts["function"], facts["name"]),
+        "topic": facts["name"],
         "reason": impression["content"] or text,
         "example": "",
         "exercise": "",
@@ -37,7 +51,16 @@ def stored_point(facts: SessionFacts, impression: ImpressionFacts) -> FocusPoint
 
 
 def is_quoted(text: str, topic: str, impression: ImpressionFacts) -> bool:
-    """True if a text contains a phrase of an impression, or if its topic is a part of the impression."""
+    """Whether a text quotes an impression.
+
+    Args:
+        text: The text to check.
+        topic: The topic of the text.
+        impression: The impression.
+
+    Returns:
+        True if the text contains a phrase of it, or if the topic is a part of it.
+    """
     source = unicodedata.normalize("NFKC", impression["text"])
     text, topic = (unicodedata.normalize("NFKC", value) for value in (text, topic))
     phrases = (phrase for phrase in PUNCTUATION.split(source) if contains_japanese(phrase))
@@ -65,6 +88,13 @@ def impression_points(answer: Sequence[ImpressionPoint], impressions: Impression
     """The points of the model. Everything that is not in Japanese is replaced by the stored content or left out.
 
     A point that explains nothing is dropped, so that the impression is offered again.
+
+    Args:
+        answer: The points of the model.
+        impressions: The impressions by session.
+
+    Returns:
+        The points in the same order.
     """
     points: list[FocusPoint] = []
     for point in answer:

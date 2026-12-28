@@ -62,19 +62,34 @@ def _payload(report: FocusReport | None) -> FocusPayload:
 
 @bp.get("")
 def get_latest() -> Response:
-    """The latest report with the history as FocusPayload."""
+    """The latest report with the history.
+
+    Returns:
+        A FocusPayload.
+    """
     return jsonify(_payload(focus_repo.latest_report(db())))
 
 
 @bp.get("/latest")
 def get_latest_entry() -> Response:
-    """`{"report": ReportEntry | null}` with the latest report, for the hint in the app."""
+    """The latest report for the hint in the app.
+
+    Returns:
+        `{"report": ReportEntry | null}`.
+    """
     return jsonify({"report": focus_repo.latest_entry(db())})
 
 
 @bp.get("/<int:report_id>")
 def get_report(report_id: int) -> Response:
-    """One report with the history as FocusPayload."""
+    """One report with the history.
+
+    Args:
+        report_id: The id of the report.
+
+    Returns:
+        A FocusPayload, or status 404.
+    """
     report = focus_repo.get_report(db(), report_id)
     if report is None:
         reject(404, Text("focus.not_found"))
@@ -83,7 +98,11 @@ def get_report(report_id: int) -> Response:
 
 @bp.post("")
 def post_report() -> Response | tuple[Response, int]:
-    """Create a report about the recent sessions. Returns the latest one as CreatedPayload."""
+    """Create a report about the recent sessions.
+
+    Returns:
+        The latest report as CreatedPayload. If the request was cancelled, status 409 and nothing is stored.
+    """
     conn = db()
     last = focus_repo.latest_report(conn)
     synchronizer().run_and_wait()

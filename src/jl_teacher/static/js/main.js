@@ -195,7 +195,7 @@ async function openRoute() {
   drawSidebar();
 }
 
-/** Load the list of the open function again, if one was opened during the import. */
+/** Load the list of the open function again, if one is open. */
 async function reloadList() {
   const { feature } = state;
   if (feature === null) return;

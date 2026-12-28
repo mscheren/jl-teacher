@@ -6,23 +6,62 @@ import { showError } from "./dom.js";
 import { t } from "./texts.js";
 
 let finished = 0;
+let others = 0;  // see tracked()
 const requestsOfViews = [];  // the running requests by session id, one map per view
 
-/** An id for `options` in api.js. crypto.randomUUID() is missing on other devices, because it needs HTTPS. */
+/**
+ * An id for `options` in api.js. crypto.randomUUID() is missing on other devices, because it needs HTTPS.
+ * @returns {string} The id.
+ */
 export function newId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) => part.toString(16)).join("-");
 }
 
-/** True while a request of a session runs in any view. */
+/**
+ * Whether a request of a session runs in any view.
+ * @param {number|string} sessionId - The id as in `createRequests`.
+ * @returns {boolean} True while it runs.
+ */
 export const isRunning = (sessionId) => requestsOfViews.some((running) => running.has(sessionId));
 
-/** The number of finished requests. If it changes while a session is loaded, the loaded data can be outdated. */
+/**
+ * Keep track of work that is no request of a session, for example an import.
+ * @template T
+ * @param {Promise<T>} work - The work.
+ * @returns {Promise<T>} The same result.
+ */
+export async function tracked(work) {
+  others += 1;
+  try {
+    return await work;
+  } finally {
+    others -= 1;
+  }
+}
+
+/**
+ * Whether a request of any view or other tracked work runs.
+ * @returns {boolean} True while it runs.
+ */
+export const isAnyRunning = () => others > 0 || requestsOfViews.some((running) => running.size > 0);
+
+/** Cancel the requests of all sessions, also on the server, before the page is left. */
+export async function cancelAll() {
+  const requests = requestsOfViews.flatMap((running) => Array.from(running.values()));
+  await Promise.allSettled(requests.map(({ id }) => cancelRequest(id)));
+}
+
+/**
+ * The number of finished requests.
+ * @returns {number} If it changes while a session is loaded, the loaded data can be outdated.
+ */
 export const finishedRequests = () => finished;
 
 /**
  * The requests of a view, at most one per session.
  * @param {{currentId: () => *}} app - See main.js. A page without sessions uses its name as the id.
  * @param {() => void} redraw - Draw the state of the open session. Shows a failure and returns its input to the user.
+ * @returns {Object} Functions to start, cancel and query them.
  */
 export function createRequests(app, redraw) {
   const running = new Map();  // session id -> {input, id, controller}

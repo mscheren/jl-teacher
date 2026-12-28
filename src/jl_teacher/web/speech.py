@@ -29,13 +29,28 @@ def _speech(text: str, voice: str) -> Response | tuple[Response, int]:
 
 @bp.get("/voices/<voice>/sample")
 def get_sample(voice: str) -> Response | tuple[Response, int]:
-    """A sentence spoken by the voice."""
+    """A sentence spoken by the voice.
+
+    Args:
+        voice: The id of the voice.
+
+    Returns:
+        The audio, or an error as JSON.
+    """
     return _speech(SAMPLE_TEXT, voice)
 
 
 @bp.get("/sessions/<int:session_id>/messages/<int:message_id>/speech")
 def get_speech(session_id: int, message_id: int) -> Response | tuple[Response, int]:
-    """A message of a conversation as audio. Query parameter: `voice`."""
+    """A message of a conversation as audio. Query parameter: `voice`.
+
+    Args:
+        session_id: The id of the session.
+        message_id: The id of the message.
+
+    Returns:
+        The audio, or an error as JSON.
+    """
     require_session(session_id, Kind.CONVERSATION)
     message = message_repo.get_message(db(), session_id, message_id)
     if message is None:
@@ -45,7 +60,12 @@ def get_speech(session_id: int, message_id: int) -> Response | tuple[Response, i
 
 @bp.post("/transcriptions")
 def post_transcription() -> Response | tuple[Response, int]:
-    """Recognize speech. Form field: `audio` (recording). Returns `{"text": str}`, 422 if nothing was said."""
+    """Recognize speech. Form field: `audio` (recording).
+
+    Returns:
+        `{"text": str}`. Errors: status 400 for an invalid recording, 409 if speech to text is off, 422 if nothing was
+        said and 502 if the service fails.
+    """
     service = transcriber()
     if service is None:
         return json_error(409, SWITCHED_OFF)

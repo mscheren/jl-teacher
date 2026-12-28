@@ -19,18 +19,32 @@ from jl_teacher.llm.schemas.focus import WordToReview
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
 from jl_teacher.services.focus_impressions import impressions_of, is_quoted, stored_point
-from jl_teacher.services.titles import shown_name
 
 Words = Mapping[int, WordFacts]  # by session
 
 
 def words_of(facts: Sequence[SessionFacts]) -> Words:
-    """The words of the dictionary sessions."""
+    """The sessions of the dictionary.
+
+    Args:
+        facts: What the learner did, by session.
+
+    Returns:
+        The words by session.
+    """
     return {session["session"]: session["word"] for session in facts if session["word"]}
 
 
 def word_point(session: int, word: WordFacts) -> FocusPoint:
-    """A point with the stored entry of a word."""
+    """A point with the stored entry of a word.
+
+    Args:
+        session: The id of the session.
+        word: The stored entry.
+
+    Returns:
+        The point without an exercise.
+    """
     return {
         "topic": word["term"],
         "reason": word["definitions"],
@@ -41,7 +55,15 @@ def word_point(session: int, word: WordFacts) -> FocusPoint:
 
 
 def mistake_point(mistake: Mistake, sessions: Sequence[int]) -> FocusPoint:
-    """A point with a stored correction."""
+    """A point with a stored correction.
+
+    Args:
+        mistake: The stored correction.
+        sessions: The sessions that contain it.
+
+    Returns:
+        The point without an example and an exercise.
+    """
     return {
         "topic": f"{mistake['original'] or '-'} → {mistake['corrected'] or '-'}",
         "reason": mistake["explanation"],
@@ -52,9 +74,15 @@ def mistake_point(mistake: Mistake, sessions: Sequence[int]) -> FocusPoint:
 
 
 def named_point(facts: SessionFacts) -> FocusPoint:
-    """A point that only names a session."""
-    topic = shown_name(facts["function"], facts["name"])
-    return {"topic": topic, "reason": "", "example": "", "exercise": "", "sessions": [facts["session"]]}
+    """A point that only names a session.
+
+    Args:
+        facts: The session.
+
+    Returns:
+        The point, which only has a topic.
+    """
+    return {"topic": facts["name"], "reason": "", "example": "", "exercise": "", "sessions": [facts["session"]]}
 
 
 def _names(text: str, word: WordFacts) -> bool:
@@ -114,6 +142,14 @@ def checked_points(
     """The points of the model, then the chosen words.
 
     A point that could explain a word or an impression in another language is replaced by the stored content.
+
+    Args:
+        points: The points of the model.
+        chosen: The words that the model chose.
+        facts: What the learner did, by session.
+
+    Returns:
+        The points for the report.
     """
     words, impressions = words_of(facts), impressions_of(facts)
     checked: list[FocusPoint] = []
@@ -144,7 +180,16 @@ def checked_points(
 
 
 def is_safe_summary(text: str, points: Sequence[FocusPoint], facts: Sequence[SessionFacts]) -> bool:
-    """True if a title or notification for these points cannot translate a word or an impression."""
+    """Whether a title or notification cannot translate a word or an impression.
+
+    Args:
+        text: The title or notification.
+        points: The points that it summarizes.
+        facts: What the learner did, by session.
+
+    Returns:
+        False if it has to be replaced.
+    """
     words, impressions = words_of(facts), impressions_of(facts)
     is_shown = any(session in words or session in impressions for point in points for session in point["sessions"])
     quoted = (session["impression"] for session in impressions.values() if session["impression"])

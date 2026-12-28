@@ -13,19 +13,41 @@ TAG = re.compile(r"v(0|[1-9]\d?)\.(0|[1-9]\d?)\.(0|[1-9]\d?)")  # two digits per
 
 
 def parse(tag: str) -> tuple[int, ...] | None:
-    """The version of a tag like v1.2.3, None for other tags."""
+    """Read a version from a tag.
+
+    Args:
+        tag: The name of the tag.
+
+    Returns:
+        The version of a tag like v1.2.3, None for other tags.
+    """
     match = TAG.fullmatch(tag)
     return tuple(int(part) for part in match.groups()) if match else None
 
 
 def version_code(version: tuple[int, ...]) -> int:
-    """The version code for Android, calculated as in android/app/build.gradle.kts."""
+    """The version code for Android, calculated as in android/app/build.gradle.kts.
+
+    Args:
+        version: Major, minor and patch.
+
+    Returns:
+        The number, which grows with every version.
+    """
     major, minor, patch = version
     return major * 10000 + minor * 100 + patch
 
 
 def check(tag: str, project_version: str, all_tags: Iterable[str]) -> tuple[int, ...]:
     """The version of the tag.
+
+    Args:
+        tag: The name of the tag.
+        project_version: The version in `pyproject.toml`.
+        all_tags: The tags of the repository.
+
+    Returns:
+        Major, minor and patch.
 
     Raises:
         ValueError: If the tag is not valid, does not match pyproject.toml or is not the highest version.

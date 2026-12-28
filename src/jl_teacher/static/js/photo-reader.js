@@ -10,15 +10,30 @@ const ONLY_THIS_PHOTO = [404, 422];  // deleted, or not readable. Other failures
 
 const notify = () => { for (const listener of listeners) listener(); };
 
-/** Call `listener` after every change of the state of a photo. */
+/**
+ * Call `listener` after every change of the state of a photo.
+ * @param {() => void} listener - Takes no values.
+ */
 export const onPhotoChange = (listener) => { listeners.push(listener); };
 
+/**
+ * Whether a photo is read or waits for it.
+ * @param {number} id - The session.
+ * @returns {boolean} False also after a failure.
+ */
 export const isReading = (id) => id === current || waiting.includes(id);
 
-/** Why the last attempt to read a photo failed, undefined if it did not. */
+/**
+ * Why the last attempt to read a photo failed.
+ * @param {number} id - The session.
+ * @returns {string|undefined} The message, undefined if it did not fail.
+ */
 export const readingError = (id) => errors.get(id);
 
-/** Read photos after the ones that already wait. A failure of the provider ends all. */
+/**
+ * Read photos after the ones that already wait. A failure of the provider ends all.
+ * @param {number[]} ids - The sessions.
+ */
 export async function readPhotos(ids) {
   const added = ids.filter((id) => !isReading(id));
   if (added.length === 0) return;
@@ -42,7 +57,10 @@ export async function readPhotos(ids) {
   notify();
 }
 
-/** A photo was deleted and does not need to be read. */
+/**
+ * A photo was deleted and does not need to be read.
+ * @param {number} id - The session.
+ */
 export function dropPhoto(id) {
   waiting = waiting.filter((other) => other !== id);
 }

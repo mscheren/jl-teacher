@@ -23,9 +23,10 @@ async function openMicrophone() {
 }
 
 /**
- * Start a recording. Throws an Error with a user-readable message if there is no access to the microphone.
+ * Start a recording.
  * @returns {Promise<{stop: () => void, finished: Promise<Blob>}>} `finished` resolves after stop(), after MAX_SECONDS
  *   or when the microphone is disconnected.
+ * @throws {Error} With a message for the user, if there is no access to the microphone.
  */
 export async function startRecording() {
   const stream = await openMicrophone();

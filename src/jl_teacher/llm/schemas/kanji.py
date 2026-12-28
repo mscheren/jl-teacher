@@ -47,7 +47,7 @@ class KanjiRecognition(StrictSchema):
         description="True only if the image shows Japanese writing that contains at least one Kanji character."
     )
     title: str = Field(
-        description="Short English title (max. 6 words) naming the specific content of the image, never a generic "
+        description="Short title (max. 6 words) naming the specific content of the image, never a generic "
         "phrase such as 'Image with Japanese text'."
     )
     lines: list[Line] = Field(description="All Japanese text lines in reading order. Empty if no Kanji.")
@@ -61,4 +61,4 @@ class SessionTitle(StrictSchema):
 
     purpose = "A short name for a Kanji session."
 
-    title: str = Field(description="Short English title, max. 6 words, no quotes.")
+    title: str = Field(description="Short title, max. 6 words, no quotes.")

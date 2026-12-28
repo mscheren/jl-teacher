@@ -10,9 +10,12 @@ const STATES = {
 };
 
 /**
- * @param {string} name
- * @param {string} label
- * @param {{key_source: string|null, key_page: string, is_key_required?: boolean}} state
+ * The field for a key, which shows whether one is stored.
+ * @param {string} name - The name of the field.
+ * @param {string} label - The label.
+ * @param {{key_source: string|null, key_page: string, is_key_required?: boolean}} state - Where the present key comes
+ *   from and where to get one.
+ * @returns {HTMLElement} The field.
  */
 export function keyField(name, label, { key_source: source, key_page: page, is_key_required: isRequired = true }) {
   const attrs = { type: "password", autocomplete: "new-password" };

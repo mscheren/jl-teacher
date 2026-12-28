@@ -13,6 +13,13 @@ def upload_images(
 ) -> None:
     """Store the images that are missing in the storage and exist here.
 
+    Args:
+        conn: The database connection.
+        files: The files in the storage.
+        uid: The uid of the session.
+        session: The content that needs the images.
+        is_required: Whether a missing image is an error.
+
     Raises:
         Incomplete: If `is_required` and an image does not exist here, because the session was changed in the meantime.
     """
@@ -26,6 +33,12 @@ def upload_images(
 
 def merge(conn: sqlite3.Connection, files: SyncFiles, uid: str, documents: dict[str, StoredDocument]) -> str | None:
     """Join the two newest versions. The older one of them is stored as a session of its own.
+
+    Args:
+        conn: The database connection.
+        files: The files in the storage.
+        uid: The uid of the session.
+        documents: At least two versions by id. The joined version replaces the two.
 
     Returns:
         The uid of the new session, None if there is none.

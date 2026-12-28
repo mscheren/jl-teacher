@@ -180,11 +180,11 @@ def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> 
     answer = assistant.ask(SUMMARY, request, **values)
     answers: list[ConversationSummary] = []
 
-    def review(candidate: ConversationSummary) -> Review[SummaryResult]:
+    def _collect(candidate: ConversationSummary) -> Review[SummaryResult]:
         answers.append(candidate)
         return _review(transcript, assistant.languages.explanation, candidate)
 
-    result = assistant.checked(SUMMARY, request, answer, review, **values)
+    result = assistant.checked(SUMMARY, request, answer, _collect, **values)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))
     if not any(map(_has_errors, answers)):  # also not in an answer or a correction that is not used

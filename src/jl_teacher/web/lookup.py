@@ -22,7 +22,12 @@ ALREADY_SEARCHED = Text("dictionary.exists")
 def post_query(session_id: int) -> Response | tuple[Response, int]:
     """Find the words for a description and store them as the only search of the session. Body: `{"text": str}`.
 
-    Nothing is stored if no word fits (422) or the search fails (502).
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. Nothing is stored if the session has a search already (409), if no word
+        fits (422) or if the search fails (502).
     """
     require_session(session_id, Kind.DICTIONARY)
     query = read_text(MAX_QUERY_LENGTH)

@@ -159,3 +159,26 @@ def catalogue(language: str = DEFAULT_LANGUAGE) -> Catalogue:
     """
     fallback = read_entries(LOCALES_DIR / f"{DEFAULT_LANGUAGE}.json")
     return Catalogue(language, read_entries(LOCALES_DIR / f"{language}.json"), fallback)
+
+
+@cache
+def languages() -> dict[str, str]:
+    """The languages of the interface.
+
+    Returns:
+        By their code how each language calls itself.
+    """
+    codes = sorted(path.stem for path in LOCALES_DIR.glob("*.json"))
+    return {code: catalogue(code).render(Text("language.name")) for code in codes}
+
+
+def supported_language(code: str) -> str:
+    """The language of the interface that fits a device.
+
+    Args:
+        code: The language of the device, for example `de`.
+
+    Returns:
+        The same language, or the default one if there is no file for it.
+    """
+    return code if code in languages() else DEFAULT_LANGUAGE

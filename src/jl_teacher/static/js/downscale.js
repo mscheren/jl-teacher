@@ -18,7 +18,7 @@ function drawScaled(bitmap, scale) {
 
 /**
  * Scale an image down to MAX_PIXELS as JPEG, upright according to its EXIF orientation.
- * @param {File} file
+ * @param {File} file - The image.
  * @returns {Promise<File>} The original file if it is small enough or cannot be decoded (the server then checks it).
  */
 export async function downscale(file) {

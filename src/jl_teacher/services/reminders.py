@@ -41,7 +41,16 @@ def run_due(
     """Handle the events of today since the last run once, several alerts as one. Commits.
 
     If the process ends during the request, a later call repeats it. Nothing happens while another process does it.
-    `prepare` is called before a summary is created.
+
+    Args:
+        conn: The database connection.
+        assistant: Sends the requests to the model.
+        schedule: The times of the events.
+        now: The current time with a time zone.
+        prepare: Called before a summary is created.
+
+    Returns:
+        What was done.
     """
     after = state.checked_until(conn, now)
     kinds = {event.kind for event in schedule.due(after, now)}
@@ -65,7 +74,16 @@ def run_due(
 
 
 def planned_events(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> list[Event]:
-    """The next events up to the first alert, which can be handled without a network. Missed ones are in the past."""
+    """The next events up to the first alert, which can be handled without a network. Commits.
+
+    Args:
+        conn: The database connection.
+        schedule: The times of the events.
+        now: The current time with a time zone.
+
+    Returns:
+        The events in the order of their time. Missed ones are in the past.
+    """
     events = schedule.due(state.checked_until(conn, now), now)
     conn.commit()
     for event in schedule.upcoming(now):

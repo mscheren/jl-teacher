@@ -67,7 +67,15 @@ class GoogleDriveStorage:
         self.list()
 
     def list(self) -> set[str]:
-        """See CloudStorage."""
+        """List the files, see `CloudStorage.list`.
+
+        Returns:
+            The names.
+
+        Raises:
+            LoginError: If the user has to sign in again.
+            StorageError: If the request fails.
+        """
         self._files = self._load()
         return set(self._files)
 
@@ -102,7 +110,19 @@ class GoogleDriveStorage:
             raise StorageError(UNEXPECTED) from exc
 
     def read(self, name: str, max_bytes: int) -> bytes | None:
-        """See CloudStorage."""
+        """Read a file, see `CloudStorage.read`.
+
+        Args:
+            name: The name of the file.
+            max_bytes: The largest accepted size.
+
+        Returns:
+            The content, None if the file is missing or too large.
+
+        Raises:
+            LoginError: If the user has to sign in again.
+            StorageError: If the request fails.
+        """
         for file in self._known().get(name, []):
             if file.size > max_bytes:
                 continue
@@ -113,7 +133,16 @@ class GoogleDriveStorage:
         return None
 
     def write(self, name: str, data: bytes) -> None:
-        """See CloudStorage."""
+        """Create a file, see `CloudStorage.write`.
+
+        Args:
+            name: The name of the file.
+            data: The content.
+
+        Raises:
+            LoginError: If the user has to sign in again.
+            StorageError: If the request fails.
+        """
         files = self._known()
         if name in files:
             return
@@ -180,6 +209,14 @@ class GoogleDriveStorage:
         return int(last) + 1 if last.isdecimal() else 0
 
     def delete(self, name: str) -> None:
-        """See CloudStorage."""
+        """Delete a file, see `CloudStorage.delete`.
+
+        Args:
+            name: The name of the file.
+
+        Raises:
+            LoginError: If the user has to sign in again.
+            StorageError: If the request fails.
+        """
         for file in self._known().pop(name, []):
             self._api.request("DELETE", f"{FILES_URL}/{file.id}", expected=(404,))

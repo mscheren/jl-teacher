@@ -25,7 +25,11 @@ MAX_TURN_LENGTH = 1000
 def post_turn(session_id: int) -> Response | tuple[Response, int]:
     """Say something and get the partner's answer. Body: `{"text": str}`.
 
-    Nothing is stored if the conversation is closed (409) or the model fails (502).
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. Nothing is stored if the conversation is closed (409) or the model fails (502).
     """
     require_session(session_id, Kind.CONVERSATION)
     raw = json_body().get("text")
@@ -48,8 +52,12 @@ def post_turn(session_id: int) -> Response | tuple[Response, int]:
 def post_summary(session_id: int) -> Response | tuple[Response, int]:
     """Close the conversation with a learning summary. An existing one is returned without a request to the model.
 
-    Nothing is stored if no message was understood (422), the conversation was changed meanwhile (409) or the model
-    fails (502).
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload. Nothing is stored if no message was understood (422), the conversation was
+        changed meanwhile (409) or the model fails (502).
     """
     require_session(session_id, Kind.CONVERSATION)
     try:
@@ -65,7 +73,14 @@ def post_summary(session_id: int) -> Response | tuple[Response, int]:
 
 @bp.delete("/summary")
 def delete_summary(session_id: int) -> Response | tuple[Response, int]:
-    """Delete the summary, so that the conversation can be continued."""
+    """Delete the summary, so that the conversation can be continued.
+
+    Args:
+        session_id: The id of the session.
+
+    Returns:
+        The session as SessionPayload.
+    """
     require_session(session_id, Kind.CONVERSATION)
     resume(db(), session_id)
     return commit_result(session_id)

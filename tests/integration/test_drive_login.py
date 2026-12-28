@@ -119,7 +119,7 @@ def test_disconnect_removes_the_secrets(a, path):
 
 def test_other_settings_keep_the_login(a):
     a.connect_drive()
-    body = {"provider": "openai", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+    body = {"language": None, "provider": "openai", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
     a.client.put("/api/settings", json=body)
     assert a.secrets()[0] == CLIENT_SECRET
 

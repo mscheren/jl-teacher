@@ -65,7 +65,6 @@ function detailFields(focus, reminders, hasAlerts, isOpen) {
       field(t("focus.max_sessions_label"), numberInput("focus.max_sessions", focus.max_sessions, 50)),
       field(t("focus.points_label"), numberInput("focus.points", focus.points, 10)),
       checkboxGroup(t("focus.functions"), "focus.kinds", KINDS, focus.kinds),
-      field(t("focus.language_label"), textInput("focus.language", focus.language)),
       field(t("focus.goal_label"), goal, t("focus.goal_hint")),
       checkbox("reminders.skip_unchanged", t("reminder.skip"), reminders.skip_unchanged),
       hasAlerts ? checkbox("reminders.show_text", t("reminder.show_text"), reminders.show_text) : null,
@@ -79,6 +78,7 @@ function detailFields(focus, reminders, hasAlerts, isOpen) {
  * The section for the learning focus.
  * @param {Object} state - See SettingsState in services/settings_state.py.
  * @param {boolean} isOpen - Show the details.
+ * @returns {HTMLElement} The section.
  */
 export function focusFields({ focus, reminders, has_alerts: hasAlerts }, isOpen) {
   const toggle = checkbox("reminders.is_on", t("reminder.is_on"), reminders.is_on);
@@ -95,7 +95,12 @@ export function focusFields({ focus, reminders, has_alerts: hasAlerts }, isOpen)
   ]);
 }
 
-/** The values of the section as in the API. The ones that this device does not show are kept. */
+/**
+ * The values of the section as in the API. The ones that this device does not show are kept.
+ * @param {Object} form - The form element.
+ * @param {Object} state - The present SettingsState.
+ * @returns {Object} The sections `focus` and `reminders` of SettingsUpdate.
+ */
 export function readFocus(form, { reminders, has_alerts: hasAlerts }) {
   const input = (name) => form.elements.namedItem(name);
   const text = (name) => input(name).value.trim();
@@ -105,7 +110,7 @@ export function readFocus(form, { reminders, has_alerts: hasAlerts }) {
   return {
     focus: {
       days: text("focus.days"), max_sessions: text("focus.max_sessions"), points: text("focus.points"),
-      kinds: checked("focus.kinds"), language: text("focus.language"), goal: text("focus.goal"),
+      kinds: checked("focus.kinds"), goal: text("focus.goal"),
     },
     reminders: {
       ...reminders,

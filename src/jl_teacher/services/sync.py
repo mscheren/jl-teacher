@@ -48,6 +48,9 @@ def sync(
         deletions: What to do if many sessions would be deleted.
         is_busy: True for the local id of a session that must not change at the moment.
 
+    Returns:
+        What was changed, and what the user has to know.
+
     Raises:
         StorageError: If the storage cannot be used.
     """
