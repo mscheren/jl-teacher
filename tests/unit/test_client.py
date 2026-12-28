@@ -9,12 +9,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpx2
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.config import Settings
 from jl_teacher.llm import transport as transport_module
 from jl_teacher.llm.client import CUT_OFF, REFUSED, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
-from jl_teacher.llm.transport import MAX_RETRIES, NO_API_KEY, STREAM_PAUSE_SECONDS, Endpoint, blocked, no_answer
+from jl_teacher.llm.transport import MAX_RETRIES, STREAM_PAUSE_SECONDS, Endpoint, blocked
+from tests.errors import raises
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
 SSE = {"content-type": "text/event-stream"}
@@ -135,30 +137,35 @@ def test_effort_is_omitted_when_not_set(llm, api):
 )
 def test_parse_without_usable_answer(llm, api, answer):
     api.responses = [answer]
-    with pytest.raises(LLMError, match="no usable answer"):
+    with raises(LLMError, "model.not_usable"):
         llm.parse("model", MESSAGES, SessionTitle, None)
 
 
 @pytest.mark.parametrize(
-    ("response", "message", "requests"),
+    ("response", "text", "requests"),
     [
-        (_status(429), "quota", MAX_RETRIES + 1),
-        (_refused_with("insufficient_quota", 429), "no credit left", 1),
-        (_refused_with("content_filter", 400), "content filter of Example", 1),
-        (_refused_with("content_policy_violation", 400), "content filter of Example", 1),
-        (_status(503), "unavailable", MAX_RETRIES + 1),
-        (_connection_error, "request to the Example API failed", MAX_RETRIES + 1),
-        (_status(400), "request to the Example API failed", 1),
-        (_refused(400, "Please pass a valid API key"), "API key is not valid", 1),
-        (_status(401), "API key is not valid", 1),
-        (_status(403), "API key has no access", 1),
-        (_refused(404, "models/x is not found for API version v1main"), 'model "model" is not available', 1),
+        (_status(429), Text("model.no_quota", provider="Example"), MAX_RETRIES + 1),
+        (_refused_with("insufficient_quota", 429), Text("model.no_credit", provider="Example"), 1),
+        (_refused_with("content_filter", 400), blocked("Example"), 1),
+        (_refused_with("content_policy_violation", 400), blocked("Example"), 1),
+        (_status(503), Text("model.unavailable", provider="Example"), MAX_RETRIES + 1),
+        (_connection_error, Text("model.failed", provider="Example"), MAX_RETRIES + 1),
+        (_status(400), Text("model.failed", provider="Example"), 1),
+        (_refused(400, "Please pass a valid API key"), Text("model.invalid_key", provider="Example"), 1),
+        (_status(401), Text("model.invalid_key", provider="Example"), 1),
+        (_status(403), Text("model.no_access", provider="Example"), 1),
+        (
+            _refused(404, "models/x is not found for API version v1main"),
+            Text("model.unknown", provider="Example", model="model"),
+            1,
+        ),
     ],
 )
-def test_errors_are_mapped_and_retried_if_temporary(llm, api, delays, response, message, requests):
+def test_errors_are_mapped_and_retried_if_temporary(llm, api, delays, response, text, requests):
     api.responses = [response]
-    with pytest.raises(LLMError, match=message):
+    with pytest.raises(LLMError) as error:
         llm.parse("model", MESSAGES, SessionTitle, None)
+    assert error.value.text == text
     assert len(api.requests) == requests
     assert len(delays) == requests - 1
 
@@ -181,22 +188,22 @@ def _choice(kind: str, content: str, finish_reason: str, refusal: str | None = N
     return {"choices": [{kind: {"content": content, "refusal": refusal}, "finish_reason": finish_reason}]}
 
 
-@pytest.mark.parametrize(("values", "message"), UNFINISHED)
-def test_unfinished_answer(llm, api, values, message):
+@pytest.mark.parametrize(("values", "text"), UNFINISHED)
+def test_unfinished_answer(llm, api, values, text):
     api.responses = [lambda: httpx2.Response(200, json=_choice("message", '{"title": "T"}', **values))]
     with pytest.raises(LLMError) as error:
         llm.parse("model", MESSAGES, SessionTitle, None)
-    assert str(error.value) == message
+    assert error.value.text == text
     assert len(api.requests) == 1
 
 
-@pytest.mark.parametrize(("values", "message"), UNFINISHED)
-def test_unfinished_stream(llm, api, values, message):
+@pytest.mark.parametrize(("values", "text"), UNFINISHED)
+def test_unfinished_stream(llm, api, values, text):
     api.responses = [_events(_piece("Hel"), _choice("delta", "lo", **values), "[DONE]")]
     pieces = []
     with pytest.raises(LLMError) as error:
         pieces.extend(llm.stream("model", MESSAGES, None))
-    assert str(error.value) == message
+    assert error.value.text == text
 
 
 def test_finished_stream(llm, api):
@@ -206,7 +213,7 @@ def test_finished_stream(llm, api):
 
 def test_nothing_is_sent_without_a_key(api):
     client = OpenAICompatibleClient(Endpoint("Example", "https://a.b/", None), httpx2.MockTransport(api.handle))
-    with pytest.raises(LLMError, match=NO_API_KEY):
+    with raises(LLMError, "model.no_key"):
         client.parse("model", MESSAGES, SessionTitle, None)
     assert not api.requests
 
@@ -234,7 +241,7 @@ def test_retry_after_header(llm, api, delays, header, expected):
 @pytest.mark.parametrize("waits", [["60"], ["40", "20"]], ids=["one wait", "all waits together"])
 def test_wait_beyond_the_time_limit_fails_at_once(llm, api, delays, waits):
     api.responses = [_status(429, {"retry-after": seconds}) for seconds in waits]
-    with pytest.raises(LLMError, match="quota"):
+    with raises(LLMError, "model.no_quota"):
         llm.parse("model", MESSAGES, SessionTitle, None)
     assert delays == [float(seconds) for seconds in waits[:-1]]
 
@@ -255,7 +262,7 @@ def test_error_response_that_breaks_off(llm, api):
         raise httpx2.ReadError("connection lost")
 
     api.responses = [lambda: httpx2.Response(400, content=broken())]
-    with pytest.raises(LLMError, match="request to the Example API failed"):
+    with raises(LLMError, "model.failed"):
         list(llm.stream("model", MESSAGES, None))
 
 
@@ -282,7 +289,7 @@ def test_stream_retries_before_the_first_piece(llm, api):
 
 def test_stream_maps_api_errors(llm, api):
     api.responses = [_status(503)]
-    with pytest.raises(LLMError, match="unavailable"):
+    with raises(LLMError, "model.unavailable"):
         list(llm.stream("model", MESSAGES, None))
 
 
@@ -291,7 +298,7 @@ def test_stream_error_after_first_piece(llm, api, broken):
     api.responses = [_events(_piece("Hel"), broken)]
     pieces = llm.stream("model", MESSAGES, None)
     assert next(pieces) == "Hel"
-    with pytest.raises(LLMError, match="request to the Example API failed"):
+    with raises(LLMError, "model.failed"):
         next(pieces)
     assert len(api.requests) == 1
 
@@ -339,7 +346,7 @@ def silent_server(monkeypatch):
 def test_no_answer_within_the_time_limit(silent_server):
     client, requests = silent_server()
     start = time.monotonic()
-    with pytest.raises(LLMError, match=no_answer("Example")):
+    with raises(LLMError, "model.no_answer", provider="Example"):
         client.parse("model", MESSAGES, SessionTitle, None)
     assert 1 <= time.monotonic() - start < 5
     assert len(requests) == 1
@@ -351,7 +358,7 @@ def test_stream_that_stops(silent_server):
     pieces = client.stream("model", MESSAGES, None)
     assert next(pieces) == "Hel"
     start = time.monotonic()
-    with pytest.raises(LLMError, match=no_answer("Example")):
+    with raises(LLMError, "model.no_answer", provider="Example"):
         next(pieces)
     assert 1.5 <= time.monotonic() - start < 3  # longer than the time limit
     assert len(requests) == 1

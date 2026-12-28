@@ -2,6 +2,7 @@
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
@@ -9,7 +10,8 @@ from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.repository import sessions
 from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.lookup import UNUSABLE, Dictionaries, NotFoundError, look_up, set_session_lookup
+from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up, set_session_lookup
+from tests.errors import raises
 from tests.fakes import LOOKUP_RESULT, FakeDictionary, FakeLLMClient, lookup, lookup_word
 
 ENGLISH = "A bar that serves food."
@@ -95,7 +97,7 @@ def test_unusable_word_is_requested_again(search, values):
 
 @pytest.mark.parametrize("values", UNUSABLE_WORDS)
 def test_two_unusable_answers_are_an_error(search, values):
-    with pytest.raises(LLMError, match=UNUSABLE):
+    with raises(LLMError, "dictionary.not_usable"):
         search(*[lookup(lookup_word(**values))] * 2)
 
 
@@ -114,14 +116,14 @@ def test_further_word_is_used_if_the_second_answer_is_not_better(search):
 def test_failure_of_the_second_request(settings, words):
     def answers(first):
         yield first
-        raise LLMError("busy")
+        raise LLMError(Text("model.unavailable", provider="Example"))
 
     def run(first):
         llm = FakeLLMClient({Lookup: answers(first).__next__})
         return look_up(Assistant(llm, settings), Dictionaries(words, DefinitionDictionary()), "a bar")["entries"]
 
     assert len(run(lookup(lookup_word(term="bar"), lookup_word()))) == 1
-    with pytest.raises(LLMError, match="busy"):
+    with raises(LLMError, "model.unavailable"):
         run(lookup(lookup_word(term="bar")))
 
 

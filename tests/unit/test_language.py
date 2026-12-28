@@ -12,6 +12,7 @@ from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import correct_text
 from jl_teacher.services.questions import QUESTIONS
+from tests.errors import raises
 from tests.fakes import LEARNER_TEXT, FakeLLMClient, correction
 
 ENGLISH_ANSWER = "Because it is a destination."
@@ -49,7 +50,7 @@ def test_answers_about_a_correction_follow_the_policy():
 
 
 def test_words_are_explained_in_japanese_whatever_the_policy_is():
-    with pytest.raises(LLMError, match="Japanese"):
+    with raises(LLMError, "model.not_japanese"):
         _deliver(Kind.DICTIONARY)
 
 

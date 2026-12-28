@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory, mkdtemp
 from flask import Blueprint, Response, jsonify, request, send_file
 
 from jl_teacher.repository.transfer import TransferError, export_sessions, import_sessions
-from jl_teacher.web.common import json_error, settings
+from jl_teacher.web.common import settings
+from jl_teacher.web.responses import json_error
 
 bp = Blueprint("transfer", __name__, url_prefix="/api")
 
@@ -46,4 +47,4 @@ def import_file() -> Response | tuple[Response, int]:
         try:
             return jsonify(import_sessions(settings().db_path, path))
         except TransferError as exc:
-            return json_error(400, str(exc))
+            return json_error(400, exc.text)

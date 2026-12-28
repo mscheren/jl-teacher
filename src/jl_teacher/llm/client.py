@@ -7,6 +7,7 @@ from typing import Any, Protocol, TypeVar
 import httpx2
 from pydantic import BaseModel, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.config import Settings
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
@@ -21,9 +22,9 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 STREAM_END = "[DONE]"
-REFUSED = "The model refused to answer. Please change the input."
-NOT_USABLE = "The model returned no usable answer."
-CUT_OFF = "The answer is too long for the model and was cut off. Please try again or shorten the input."
+REFUSED = Text("model.refused")
+NOT_USABLE = Text("model.not_usable")
+CUT_OFF = Text("model.cut_off")
 
 
 class LLMClient(Protocol):
@@ -110,15 +111,15 @@ class OpenAICompatibleClient:
     def _check(self, choice: _Choice, model: str) -> None:
         """Raise LLMError if the model did not finish its answer."""
         if choice.finish_reason == "content_filter":
-            message = blocked(self._label)
+            text = blocked(self._label)
         elif choice.message.refusal or choice.delta.refusal:
-            message = REFUSED
+            text = REFUSED
         elif choice.finish_reason == "length":
-            message = CUT_OFF
+            text = CUT_OFF
         else:
             return
         logger.error("%s did not finish the answer (model %s, reason %s)", self._label, model, choice.finish_reason)
-        raise LLMError(message)
+        raise LLMError(text)
 
     def parse(
         self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0

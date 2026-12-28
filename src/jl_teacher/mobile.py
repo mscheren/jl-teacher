@@ -113,7 +113,7 @@ def start(data_dir: str, ca_bundle: str, shell: Shell) -> dict[str, int | str]:
         shell: The functions of Android.
 
     Returns:
-        `port` and `token`; the token is required as cookie `common.ACCESS_COOKIE` on every request.
+        `port` and `token`; the token is required as cookie `responses.ACCESS_COOKIE` on every request.
 
     Raises:
         ConfigError: If the CA bundle is missing.

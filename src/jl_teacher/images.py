@@ -4,6 +4,8 @@ import base64
 import hashlib
 from dataclasses import dataclass
 
+from jl_teacher.catalogue import InvalidValueError, Text
+
 # Formats Gemini accepts as image input and browsers can display
 SIGNATURES: tuple[tuple[bytes, str], ...] = (
     (b"\x89PNG\r\n\x1a\n", "image/png"),
@@ -11,8 +13,8 @@ SIGNATURES: tuple[tuple[bytes, str], ...] = (
 )
 
 
-class ImageError(ValueError):
-    """Raised when an upload is not a supported image or too large. The message is safe to show to users."""
+class ImageError(InvalidValueError):
+    """Raised when an upload is not a supported image or too large."""
 
 
 @dataclass(frozen=True)
@@ -53,10 +55,10 @@ def validate_image(data: bytes, max_bytes: int) -> ImageData:
         ImageError: If the file is empty, too large or not PNG, JPEG or WebP.
     """
     if not data:
-        raise ImageError("The file is empty.")
+        raise ImageError(Text("image.empty"))
     if len(data) > max_bytes:
-        raise ImageError(f"The image is larger than {max_bytes // (1024 * 1024)} MB.")
+        raise ImageError(Text("image.too_large", limit=max_bytes // (1024 * 1024)))
     mime = detect_mime(data)
     if mime is None:
-        raise ImageError("Unsupported file type. Please upload a PNG, JPEG or WebP image.")
+        raise ImageError(Text("image.unsupported"))
     return ImageData(data=data, mime=mime)

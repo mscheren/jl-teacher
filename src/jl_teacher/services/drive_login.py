@@ -7,6 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from jl_teacher.catalogue import Text, UserText
 from jl_teacher.storage import http
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.connection import DriveConnection
@@ -16,7 +17,7 @@ from jl_teacher.storage.oauth import AccessTokens, Attempt, client_secret_name, 
 logger = logging.getLogger(__name__)
 
 LOGIN_SECONDS = 600.0
-CANCELLED = "The login at Google was cancelled."
+CANCELLED = Text("drive.login_cancelled")
 
 
 class UnknownLogin(Exception):
@@ -41,7 +42,7 @@ class DriveLogins:
         self._attempt: tuple[Attempt, str, float] | None = None  # with the page and the end of its validity
         self._is_finishing = False
         self._done: DriveLogin | None = None
-        self._error: str | None = None
+        self._error: UserText | None = None
 
     def begin(self, client_id: str, client_secret: str, redirect_uri: str, page: str) -> str:
         """Start a login, instead of an earlier one. Returns the address for the browser.
@@ -84,12 +85,13 @@ class DriveLogins:
             if time.monotonic() > deadline:
                 raise UnknownLogin
             self._is_finishing = True
-        done, error = None, None
+        done: DriveLogin | None = None
+        error: UserText | None = None
         try:
             done = self._log_in(attempt, code) if code else None
             error = None if done else CANCELLED
         except StorageError as exc:
-            error = str(exc)
+            error = exc.text
         with self._lock:
             self._is_finishing = False
             if self._attempt is None:  # otherwise a new login was started
@@ -128,12 +130,12 @@ class DriveLogins:
             return self._done
 
     @property
-    def error(self) -> str | None:
+    def error(self) -> UserText | None:
         """Why the last login failed, for users."""
         with self._lock:
             return self._error
 
-    def forget(self, error: str | None = None) -> None:
+    def forget(self, error: UserText | None = None) -> None:
         """Drop the login, for example because it is connected. `error` is shown to the user."""
         with self._lock:
             self._attempt = self._done = None

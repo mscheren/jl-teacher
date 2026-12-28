@@ -9,14 +9,17 @@ import httpx2
 import pytest
 
 from jl_teacher import create_app
+from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_EFFORTS, DEFAULT_MODEL
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.services.settings import MAX_KEY_LENGTH
 from jl_teacher.settings_store import FocusSettings, SettingsStore
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
+from jl_teacher.web.settings import ONLY_LOCAL
 from jl_teacher.web.speech import SWITCHED_OFF
 from tests.fakes import WEBM, with_models
 
@@ -126,14 +129,15 @@ def test_invalid_body(client, body):
 
 
 def test_failed_write_restores_the_key(client, used, folder, monkeypatch):
+    error = Text("file.not_written", path="settings.json", reason="Disk full")
     _put(client, api_key="old-key")
 
     def fail(*_args):
-        raise StoreError("Disk full")
+        raise StoreError(error)
 
     monkeypatch.setattr(SettingsStore, "save", fail)
     response = _put(client, api_key=KEY)
-    assert (response.status_code, response.get_json()) == (500, {"error": "Disk full"})
+    assert (response.status_code, response.get_json()) == (500, {"error": str(error)})
     assert used().llm_api_key == "old-key"
     assert list(_secrets(folder).values()) == ["old-key"]
 
@@ -188,7 +192,7 @@ def test_voice_input_can_be_switched_off(client):
     assert _put(client, speech={"service": "off"}).get_json()["speech"]["is_on"] is False
     assert (is_on(), is_on("192.168.1.7")) == (False, False)
     response = client.post("/api/transcriptions", data={"audio": (io.BytesIO(WEBM), "a.webm")})
-    assert (response.status_code, response.get_json()) == (409, {"error": SWITCHED_OFF})
+    assert (response.status_code, response.get_json()) == (409, {"error": str(SWITCHED_OFF)})
     _put(client)
     assert is_on()
 
@@ -286,7 +290,7 @@ def listed(monkeypatch):
     def list_models(endpoint):
         endpoints.append(endpoint)
         if endpoint.headers is None:
-            raise LLMError("No key")
+            raise LLMError(NO_API_KEY)
         return ["a", "b"]
 
     monkeypatch.setattr("jl_teacher.web.settings.list_models", list_models)
@@ -312,7 +316,10 @@ def test_models_with_the_present_key(client, listed):
 
 
 def test_models_without_a_key_or_address(client, listed):
-    assert (_models(client, "openai").status_code, _models(client, "openai").get_json()) == (502, {"error": "No key"})
+    assert (_models(client, "openai").status_code, _models(client, "openai").get_json()) == (
+        502,
+        {"error": str(NO_API_KEY)},
+    )
     assert list(_models(client, "azure").get_json()["fields"]) == ["llm.base_url"]
 
 
@@ -348,7 +355,7 @@ def test_discard_keeps_usable_settings(client, folder):
 def test_other_devices_have_no_access(client, method, path, address):
     response = client.open(f"/api/settings{path}", method=method, environ_base={"REMOTE_ADDR": address})
     assert response.status_code == 403
-    assert "only available on the computer" in response.get_json()["error"]
+    assert response.get_json()["error"] == str(ONLY_LOCAL)
 
 
 @pytest.mark.parametrize("address", ["127.0.0.1", "127.0.0.2", "::1", "::ffff:127.0.0.1"])
@@ -410,6 +417,6 @@ def test_cancelled_connection_test_sends_nothing_more(client, app, llm, transcri
     monkeypatch.setattr("jl_teacher.web.settings.create_transcriber", lambda _settings: transcriber)
     body = {"provider": "gemini", **SECTIONS}
     checks = client.post("/api/settings/test", json=body, headers={REQUEST_ID_HEADER: "request-1"}).get_json()["checks"]
-    assert [check["function"] for check in checks if check["message"] == CANCELLED] == ["chat", "speech"]
+    assert [check["function"] for check in checks if check["message"] == str(CANCELLED)] == ["chat", "speech"]
     assert not llm.calls
     assert not transcriber.calls

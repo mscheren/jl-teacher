@@ -399,7 +399,8 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
    `createTextView()` from `static/js/text-view.js` creates the view for one text per session with questions.
 7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
-   The texts belong into `locales/en.json` and are used with `t("area.name")`.
+   The texts belong into `locales/en.json` and are used with `t("area.name")`. Errors for users carry
+   `Text("area.name", value=...)`, and `web/responses.py` translates them.
 
 ### Changing the Database
 

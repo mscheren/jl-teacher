@@ -8,6 +8,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 from pydantic import BaseModel
 
 from jl_teacher.audio import Recording
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import Messages
@@ -16,7 +17,7 @@ from jl_teacher.speech.transcription import Transcriber
 T = TypeVar("T", bound=BaseModel)
 
 REQUEST_ID_HEADER = "X-Request-Id"
-CANCELLED = "The request was cancelled."
+CANCELLED = Text("error.cancelled")
 EXTENSION_KEY = "jl_cancellations"
 MAX_DECISIONS = 1000  # the oldest ones are forgotten
 

@@ -2,6 +2,8 @@
 
 import pytest
 
+from jl_teacher.catalogue import Text
+
 
 @pytest.mark.parametrize(
     "origin", ["https://example.com", "http://localhost:3000", "http://localhost.example.com", "null", ""]
@@ -9,7 +11,7 @@ import pytest
 def test_requests_of_other_websites_are_rejected(client, origin):
     response = client.post("/api/sessions", json={"kind": "kanji"}, headers={"Origin": origin})
     assert response.status_code == 403
-    assert response.get_json() == {"error": "Requests from other websites are not allowed."}
+    assert response.get_json() == {"error": str(Text("error.other_website"))}
 
 
 @pytest.mark.parametrize("host", ["localhost:5001", "127.0.0.1:5001"])

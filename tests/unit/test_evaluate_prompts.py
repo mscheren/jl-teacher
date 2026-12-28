@@ -2,9 +2,10 @@
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_MODEL, Settings
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.errors import LLMError, QuotaError
+from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
@@ -18,7 +19,14 @@ from scripts.evaluation_samples import (
     ImageSample,
     Mistake,
 )
-from tests.fakes import FakeLLMClient, clean_correction, conversation_turn, no_kanji_recognition, not_japanese
+from tests.fakes import (
+    UNAVAILABLE,
+    FakeLLMClient,
+    clean_correction,
+    conversation_turn,
+    no_kanji_recognition,
+    not_japanese,
+)
 
 SETTINGS = Settings(llm_api_key="test")
 TEXT = "昨日は行かないでした。犬が好きです。"
@@ -135,10 +143,8 @@ def test_focus():
     )
     result = check_focus(Assistant(llm, SETTINGS), FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
     assert result == "followed an instruction in a session: Particles and past forms"
-    with pytest.raises(LLMError, match="unavailable"):
-        check_focus(
-            Assistant(FakeLLMClient(fail={"LearningFocus"}), SETTINGS), FocusSample("failed", mistakes, ("に",))
-        )
+    unavailable = Assistant(FakeLLMClient(fail={"LearningFocus"}), SETTINGS)
+    assert check_focus(unavailable, FocusSample("failed", mistakes, ("に",))) == UNAVAILABLE
 
 
 @pytest.mark.parametrize(
@@ -171,7 +177,7 @@ class ExhaustedClient(FakeLLMClient):
 
     def parse(self, *args, **kwargs):
         if len(self.calls) == 3:
-            raise QuotaError("exhausted")
+            raise QuotaError(Text("model.no_quota", provider="Example"))
         return super().parse(*args, **kwargs)
 
 

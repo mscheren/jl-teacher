@@ -2,15 +2,17 @@
 
 from typing import Literal, TypedDict
 
-from flask import Blueprint, Response, abort, jsonify
+from flask import Blueprint, Response, jsonify
 
+from jl_teacher.catalogue import Text
 from jl_teacher.repository import focus as focus_repo
 from jl_teacher.repository.focus import FocusReport, ReportEntry
 from jl_teacher.repository.sessions import get_session
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
 from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import assistant, db, json_error, settings
+from jl_teacher.web.common import assistant, db, settings
+from jl_teacher.web.responses import json_error, reject
 from jl_teacher.web.storage import synchronizer
 
 bp = Blueprint("focus", __name__, url_prefix="/api/focus")
@@ -74,7 +76,7 @@ def get_report(report_id: int) -> Response:
     """One report with the history as FocusPayload."""
     report = focus_repo.get_report(db(), report_id)
     if report is None:
-        abort(404, description="Learning focus not found.")
+        reject(404, Text("focus.not_found"))
     return jsonify(_payload(report))
 
 

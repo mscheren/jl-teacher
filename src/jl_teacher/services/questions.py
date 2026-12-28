@@ -6,13 +6,14 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from jl_teacher.catalogue import Text
 from jl_teacher.kana import is_only_japanese
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import LanguagePolicy
 from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository.sessions import Kind
 
-NOT_JAPANESE = "The model did not answer in Japanese. Please try again."
+NOT_JAPANESE = Text("model.not_japanese")
 LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is accepted
 
 type Request = Callable[[], Iterator[str]]
@@ -26,14 +27,14 @@ class Question:
         prompt: Name of the template for the system message.
         context: Reads the values for the prompt. None: the session has no content to ask about yet.
         deliver: Sends the request and passes on the answer, after a check if there is one.
-        missing: Shown to the user if there is no content yet.
+        missing: Shown to the user if there is no content yet. None: there always is one.
         with_images: Whether questions can contain images.
     """
 
     prompt: str
     context: Callable[[sqlite3.Connection, int], dict[str, Any] | None]
     deliver: Callable[[Request, LanguagePolicy], Iterator[str]]
-    missing: str = ""
+    missing: Text | None = None
     with_images: bool = False
 
 
@@ -147,13 +148,13 @@ QUESTIONS: Mapping[Kind, Question] = {
         prompt="correction/question",
         context=_correction_context,
         deliver=lambda request, languages: check_start(request, languages.explanation.accepts),
-        missing="There is no corrected text yet.",
+        missing=Text("correction.missing"),
     ),
     Kind.DICTIONARY: Question(
         prompt="lookup/question",
         context=_lookup_context,
         # The whole answer, because a translation of the word must never be shown
         deliver=lambda request, _languages: check_all(request, is_only_japanese),
-        missing="There is no word yet.",
+        missing=Text("dictionary.missing"),
     ),
 }

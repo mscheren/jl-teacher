@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx2
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.capabilities import Capabilities
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, QuotaError
 
@@ -25,7 +26,7 @@ INVALID_REQUEST = (400, 422)
 FIRST_RETRY_SECONDS = 0.5
 MAX_RETRY_SECONDS = 8.0
 LOGGED_BODY_CHARS = 500
-NO_API_KEY = "No API key is set. Please open the settings."
+NO_API_KEY = Text("model.no_key")
 NO_CREDIT = "insufficient_quota"  # error code of 429 if waiting does not help
 CONTENT_FILTER = ("content_filter", "content_policy_violation")  # error codes of 400
 
@@ -41,50 +42,50 @@ class Endpoint:
     capabilities: Capabilities = Capabilities()  # start values for all models
 
 
-def no_answer(label: str) -> str:
-    """Message for users about an exceeded time limit."""
-    return f"{label} did not answer in time. Please try again later."
+def no_answer(label: str) -> Text:
+    """The text about an exceeded time limit."""
+    return Text("model.no_answer", provider=label)
 
 
-def blocked(label: str) -> str:
-    """Message for users about a request or an answer that a content filter stopped."""
-    return f"The content filter of {label} blocked the request. Please change the input."
+def blocked(label: str) -> Text:
+    """The text about a request or an answer that a content filter stopped."""
+    return Text("model.blocked", provider=label)
 
 
 def status_error(label: str, status: int | None, model: str = "", body: str = "") -> LLMError:
-    """The error for a failed request, with a message for users.
+    """The error for a failed request.
 
     Args:
         label: Name of the provider.
         status: HTTP status, None if there was no HTTP error status.
         model: The requested model, empty if the request is not for a model.
-        body: The response. It is only evaluated, never part of the message.
+        body: The response. It is only evaluated, never part of the text.
     """
     if status == 429:
         if NO_CREDIT in body:
-            return QuotaError(f"The {label} account has no credit left. Please check its billing.")
-        return QuotaError(f"The {label} API quota is exhausted. Please try again later.")
+            return QuotaError(Text("model.no_credit", provider=label))
+        return QuotaError(Text("model.no_quota", provider=label))
     if status == 401 or (status == 400 and "api key" in body.lower()):  # Gemini answers an invalid key with 400
-        message = f"The {label} API key is not valid. Please check it in the settings."
+        text = Text("model.invalid_key", provider=label)
     elif status == 400 and any(code in body for code in CONTENT_FILTER):
-        message = blocked(label)
+        text = blocked(label)
     elif status == 403:
-        message = f"The {label} API key has no access. Please check the key and its permissions."
+        text = Text("model.no_access", provider=label)
     elif status == 404 and not model:
-        message = f"The {label} API does not offer this function. Please check the address in the settings."
+        text = Text("model.no_function", provider=label)
     elif status == 404:
-        message = f'The {label} model "{model}" is not available. Please check the model in the settings.'
+        text = Text("model.unknown", provider=label, model=model)
     elif status is not None and status >= 500:
-        message = f"The {label} API is currently unavailable. Please try again later."
+        text = Text("model.unavailable", provider=label)
     else:
-        message = f"The request to the {label} API failed."
+        text = Text("model.failed", provider=label)
         if status in INVALID_REQUEST:
-            return InvalidRequestError(message, body)
-    return LLMError(message)
+            return InvalidRequestError(text, body)
+    return LLMError(text)
 
 
 def connection_error(label: str, exc: Exception) -> LLMError:
-    """The error for a request that failed without an HTTP status, with a message for users."""
+    """The error for a request that failed without an HTTP status."""
     return LLMError(no_answer(label)) if isinstance(exc, httpx2.TimeoutException) else status_error(label, None)
 
 

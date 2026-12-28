@@ -242,7 +242,7 @@ def test_unusable_answer_gives_a_summary(conn, create, field):
         setattr(point, field, " ")
     llm = FakeLLMClient({LearningFocus: lambda: answer})
     report = create(llm)
-    assert (report["source"], report["result"]["problem"]) == ("local", UNUSABLE)
+    assert (report["source"], report["result"]["problem"]) == ("local", str(UNUSABLE))
     assert len(llm.calls) == 1
 
 

@@ -12,6 +12,7 @@ from jl_teacher.settings_store import (
     StoredSettings,
 )
 from jl_teacher.storage.connection import FolderConnection
+from tests.errors import raises
 
 LLM = LLMSettings(chat=FunctionSettings(model="m", effort="high"), correction=FunctionSettings(effort=""))
 STORED = StoredSettings(provider="openai", providers={"gemini": LLM, "openai": LLMSettings(model="n")})
@@ -54,9 +55,9 @@ def test_damaged_file_is_not_overwritten(store, content):
     content = content if isinstance(content, bytes) else content.encode()
     store.path.parent.mkdir()
     store.path.write_bytes(content)
-    with pytest.raises(StoreError, match="damaged"):
+    with raises(StoreError, "file.settings_damaged"):
         store.load()
-    with pytest.raises(StoreError, match="damaged"):
+    with raises(StoreError, "file.settings_damaged"):
         store.save(STORED)
     assert store.path.read_bytes() == content
 
@@ -65,9 +66,9 @@ def test_file_of_a_newer_version_is_not_overwritten(store):
     content = f'{{"version": {FORMAT_VERSION + 1}, "unknown": 1}}'
     store.path.parent.mkdir()
     store.path.write_text(content, encoding="utf-8")
-    with pytest.raises(StoreError, match="newer version"):
+    with raises(StoreError, "file.settings_newer"):
         store.load()
-    with pytest.raises(StoreError, match="newer version"):
+    with raises(StoreError, "file.settings_newer"):
         store.save(STORED)
     assert store.path.read_text(encoding="utf-8") == content
 
@@ -98,5 +99,5 @@ def test_storage(store):
 
 def test_unreadable_file(store):
     store.path.mkdir(parents=True)  # a folder instead of the file
-    with pytest.raises(StoreError, match="cannot be read"):
+    with raises(StoreError, "file.not_read"):
         store.load()

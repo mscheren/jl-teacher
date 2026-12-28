@@ -6,11 +6,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.config import Settings, default_models
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.services.connection_test import IMAGE_TEXT, ConnectionTest
-from tests.fakes import UNAVAILABLE, FakeTranscriber, with_models
+from tests.fakes import UNAVAILABLE_TEXT, FakeTranscriber, with_models
 
 KEY = "secret-key"
 FUNCTIONS = ("chat", "correction", "conversation", "focus", "recognition")
@@ -84,12 +85,12 @@ def run(base_url, memory):
         settings = with_models(settings, **functions)
         client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
         checks = ConnectionTest(client, transcriber, memory, settings).run()
-        return {check["function"]: (check["status"], check["message"]) for check in checks}
+        return {check["function"]: (check["status"], check["messages"]) for check in checks}
 
     return test
 
 
-OK = ("ok", "")
+OK = ("ok", ())
 
 
 def test_everything_works(run, provider, memory, base_url):
@@ -108,13 +109,13 @@ def test_nothing_else_is_tested_if_the_first_check_fails(run, provider):
     checks = run(chat={"effort": None})
     assert list(checks) == ["chat"]
     assert checks["chat"][0] == "error"
-    assert KEY not in checks["chat"][1]
+    assert KEY not in str(checks["chat"][1][0])
     assert len(provider.requests) == 1
 
 
 def test_empty_answer(run, provider):
     provider.answer = lambda body: ""
-    assert run() == {"chat": ("error", "The model returned an empty answer.")}
+    assert run() == {"chat": ("error", (Text("model.empty"),))}
 
 
 @pytest.mark.parametrize("message", ["reasoning_effort is not supported", "Bad request"])
@@ -122,7 +123,7 @@ def test_rejected_effort_is_a_warning(run, provider, memory, base_url, message):
     provider.reject = lambda body: message if "reasoning_effort" in body else None
     checks = run()
     assert {status for status, _ in checks.values()} == {"warning"}
-    assert checks["chat"][1] == 'The model rejects the reasoning effort "low". It is left out.'
+    assert checks["chat"][1] == (Text("test.rejected_effort", effort="low"),)
     assert memory.get(base_url, "m").rejected_efforts == {"low", "medium"}
 
 
@@ -141,8 +142,8 @@ def _formats(*rejected):
 )
 def test_weaker_formats_are_a_warning(run, provider, memory, base_url, rejected, answer_format):
     provider.reject = _formats(*rejected)
-    status, message = run()["correction"]
-    assert (status, "does not guarantee the format" in message) == ("warning", True)
+    status, messages = run()["correction"]
+    assert (status, messages[-1]) == ("warning", Text("test.no_format"))
     assert memory.get(base_url, "m").answer_format == answer_format
 
 
@@ -172,15 +173,15 @@ def test_missing_image_input_is_a_warning(run, provider):
 
 def test_ignored_image_is_noticed(run, provider):
     provider.answer = lambda body: "OK" if body.get("stream") else '{"answer": "I see no image"}'
-    assert run()["recognition"] == ("warning", "The model did not read the Kanji in the test image.")
+    assert run()["recognition"] == ("warning", (Text("test.not_read"),))
 
 
 @pytest.mark.parametrize(
     ("transcriber", "expected"),
     [
         (FakeTranscriber(), OK),
-        (FakeTranscriber(text=""), ("warning", "The service did not understand the test recording.")),
-        (FakeTranscriber(fail=True), ("warning", UNAVAILABLE)),
+        (FakeTranscriber(text=""), ("warning", (Text("test.not_heard"),))),
+        (FakeTranscriber(fail=True), ("warning", (UNAVAILABLE_TEXT,))),
     ],
 )
 def test_speech_is_tested_even_if_the_model_fails(run, provider, transcriber, expected):

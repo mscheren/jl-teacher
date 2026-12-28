@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.services.lookup import NOT_FOUND
 from jl_teacher.web.lookup import MAX_QUERY_LENGTH
@@ -88,7 +89,7 @@ def test_answer_in_another_language_is_an_error(client, session_id):
 
 def test_question_needs_a_word_and_takes_no_images(client, session_id):
     response, _ = _ask(client, session_id)
-    assert (response.status_code, response.get_json()["error"]) == (400, "There is no word yet.")
+    assert (response.status_code, response.get_json()["error"]) == (400, str(Text("dictionary.missing")))
     _search(client, session_id)
     response, _ = _ask(client, session_id, [PNG])
-    assert (response.status_code, response.get_json()["error"]) == (400, "Images cannot be attached here.")
+    assert (response.status_code, response.get_json()["error"]) == (400, str(Text("chat.no_images")))

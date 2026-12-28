@@ -4,9 +4,10 @@ from collections.abc import Callable
 from functools import partial
 from typing import Annotated, Any, cast, get_args
 
-from flask import Blueprint, Flask, Response, abort, current_app, g, jsonify, request
+from flask import Blueprint, Flask, Response, current_app, g, jsonify, request
 from pydantic import BaseModel, ConfigDict, StringConstraints, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.runtime import RuntimeHolder
 from jl_teacher.services.drive_login import DriveLogins
@@ -18,22 +19,15 @@ from jl_teacher.storage.connection import Connection, FolderConnection, StorageT
 from jl_teacher.storage.factory import open_storage
 from jl_teacher.storage.webdav import password_name
 from jl_teacher.web.active_sessions import ActiveSessions
-from jl_teacher.web.common import (
-    db,
-    is_local_request,
-    json_body,
-    json_error,
-    runtime_holder,
-    settings,
-    settings_service,
-)
+from jl_teacher.web.common import db, runtime_holder, settings, settings_service
+from jl_teacher.web.responses import is_local_request, json_body, json_error, reject, translated, validation_text
 
 bp = Blueprint("storage", __name__, url_prefix="/api/storage")
 
 EXTENSION_KEY = "jl_synchronizer"
 LOGINS_KEY = "jl_drive_logins"
-INCOMPLETE = "Please complete the fields of the storage."
-ONLY_LOCAL = "The cloud storage is only available on the computer that runs the app, at the address 127.0.0.1."
+INCOMPLETE = Text("storage.incomplete")
+ONLY_LOCAL = Text("storage.only_local")
 
 
 class _WebDavLogin(BaseModel):
@@ -57,20 +51,20 @@ def drive_logins() -> DriveLogins:
 def check_local() -> None:
     """Reject requests from other devices."""
     if not is_local_request():
-        abort(403, description=ONLY_LOCAL)
+        reject(403, ONLY_LOCAL)
 
 
 def _invalid(exc: ValidationError) -> tuple[Response, int]:
-    """The message of an own check, or a general one."""
-    messages = [str(item["ctx"]["error"]) for item in exc.errors(include_input=False) if item["type"] == "value_error"]
-    return json_error(400, messages[0] if messages else INCOMPLETE)
+    """The text of an own check, or a general one."""
+    own = [error for error in exc.errors(include_input=False) if error["type"] == "value_error"]
+    return json_error(400, validation_text(own[0], INCOMPLETE) if own else INCOMPLETE)
 
 
 def prepare(blueprint: Blueprint) -> None:
     """Add the check and the error messages that all functions for storages need."""
     blueprint.before_request(check_local)
-    blueprint.register_error_handler(StorageError, lambda exc: json_error(502, str(exc)))
-    blueprint.register_error_handler(StoreError, lambda exc: json_error(500, str(exc)))
+    blueprint.register_error_handler(StorageError, lambda exc: json_error(502, exc.text))
+    blueprint.register_error_handler(StoreError, lambda exc: json_error(500, exc.text))
     blueprint.register_error_handler(ValidationError, _invalid)
 
 
@@ -102,9 +96,9 @@ def init_app(
 def check_type(name: object) -> None:
     """Reject the type of a storage that this device does not support."""
     if name not in get_args(StorageType):
-        abort(400, description=INCOMPLETE)
+        reject(400, INCOMPLETE)
     if name not in settings().storage_types:
-        abort(400, description="This storage is not available on this device.")
+        reject(400, Text("storage.not_available"))
 
 
 def _requested() -> tuple[Connection, dict[str, str]]:
@@ -126,7 +120,7 @@ def _requested() -> tuple[Connection, dict[str, str]]:
         return connection, {password_name(connection): password}
     login = drive_logins().done
     if login is None:
-        abort(400, description="Please sign in at Google first.")
+        reject(400, Text("drive.no_login"))
     return login.connection, login.secrets
 
 
@@ -144,16 +138,18 @@ def get_state() -> Response:
     """
     since = request.args.get("since", type=int)
     current = runtime_holder(current_app).current().settings
-    logins = drive_logins()
+    logins, status = drive_logins(), synchronizer().status()
+    login_error, error = logins.error, status["error"]
     state: dict[str, Any] = {
         "types": current.storage_types,
         "connection": current.storage.model_dump() if current.storage else None,
         "login": {
             "account": logins.done.connection.email if logins.done else None,
-            "error": logins.error,
+            "error": translated(login_error) if login_error else None,
             "is_waiting": logins.is_external and logins.is_waiting,
         },
-        **synchronizer().status(),
+        **status,
+        "error": translated(error) if error else None,
         # after the revision in the status, so that no change is missed
         "changed": [] if since is None else synchronizer().changed_since(since),
     }
@@ -200,6 +196,6 @@ def start_sync() -> tuple[str, int]:
     try:
         deletions = Deletions[str(json_body().get("deletions", "ask")).upper()]
     except KeyError:
-        abort(400, description="Unknown value for the deletions.")
+        reject(400, Text("storage.unknown_deletions"))
     synchronizer().request(deletions=deletions)
     return "", 202

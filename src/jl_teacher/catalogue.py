@@ -4,6 +4,7 @@ import json
 import logging
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,51 @@ PLACEHOLDER = re.compile(r"\{(\w+)\}", re.ASCII)  # like \w in JavaScript
 
 # A text, or its plural forms `one` and `other`. Two "|" enclose the part that becomes a link.
 type Entry = str | Mapping[str, str]
+
+
+@dataclass(frozen=True, init=False)
+class Text:
+    """A text of the interface that is translated when it is shown. As a string it is in the default language.
+
+    Attributes:
+        key: The key in the files.
+        values: The values for the placeholders.
+    """
+
+    key: str
+    values: Mapping[str, object]
+
+    def __init__(self, key: str, /, **values: object):
+        object.__setattr__(self, "key", key)
+        object.__setattr__(self, "values", values)
+
+    def __str__(self) -> str:
+        return catalogue().render(self)
+
+
+class Japanese(str):
+    """A text for the learner that is Japanese in every language of the interface."""
+
+    __slots__ = ()
+
+
+type UserText = Text | Japanese
+
+
+class UserError(Exception):
+    """An error with a text for users. As a string, for example in the log, it is in the default language."""
+
+    def __init__(self, text: UserText):
+        """`text` must not contain secrets."""
+        super().__init__(text)
+        self.text = text
+
+    def __str__(self) -> str:
+        return str(self.text)
+
+
+class InvalidValueError(UserError, ValueError):
+    """A value that a user entered is not valid. Pydantic reports it like every ValueError of a validator."""
 
 
 class Catalogue:
@@ -53,6 +99,17 @@ class Catalogue:
         if not isinstance(entry, str):
             entry = entry["one" if values["count"] == 1 else "other"]
         return PLACEHOLDER.sub(lambda match: str(values[match[1]]), entry)
+
+    def render(self, text: UserText) -> str:
+        """The words to show for a text.
+
+        Args:
+            text: A text of the interface, or one that is always Japanese.
+
+        Returns:
+            The text in this language, see `text()`. A Japanese one is not changed.
+        """
+        return self.text(text.key, **text.values) if isinstance(text, Text) else str(text)
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

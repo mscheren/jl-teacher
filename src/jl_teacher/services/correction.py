@@ -3,6 +3,7 @@
 import sqlite3
 from functools import partial
 
+from jl_teacher.catalogue import Japanese, Text, UserError
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
@@ -16,12 +17,12 @@ from jl_teacher.services.titles import apply_title, shorten
 
 CORRECT = Task(prompt="correction/correct", function="correction", schema=Correction, retry="correction/retry")
 NO_ERRORS = "間違いは見つかりませんでした。"
-NOT_JAPANESE = "日本語の文章として認識できませんでした。もう一度入力してください。"
-UNUSABLE = "The model returned no usable correction. Please try again."
+NOT_JAPANESE = Japanese("日本語の文章として認識できませんでした。もう一度入力してください。")
+UNUSABLE = Text("correction.not_usable")
 
 
-class NotJapaneseError(ValueError):
-    """The text cannot be interpreted as Japanese. The message is safe to show to users."""
+class NotJapaneseError(UserError):
+    """The text cannot be interpreted as Japanese."""
 
 
 def _language_problem(edits: list[EditSegment], summary: str, language: OutputLanguage) -> str | None:

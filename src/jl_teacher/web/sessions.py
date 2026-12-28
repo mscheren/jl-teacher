@@ -4,14 +4,16 @@ from typing import Any
 
 from flask import Blueprint, Response, jsonify, request
 
+from jl_teacher.catalogue import Text
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
-from jl_teacher.web.common import db, json_body, json_error, require_session
+from jl_teacher.web.common import db
 from jl_teacher.web.payloads import session_payload
+from jl_teacher.web.responses import json_body, json_error, require_session
 
 bp = Blueprint("sessions", __name__, url_prefix="/api/sessions")
 
-UNKNOWN_KIND = f"The kind must be one of: {', '.join(FUNCTIONS)}."
+UNKNOWN_KIND = Text("session.unknown_kind", kinds=", ".join(FUNCTIONS))
 
 
 def _kind(value: Any) -> Kind | None:
@@ -51,10 +53,10 @@ def rename_session(session_id: int) -> Response | tuple[Response, int]:
     require_session(session_id)
     name = json_body().get("name")
     if not isinstance(name, str) or not " ".join(name.split()):
-        return json_error(400, "The name must not be empty.")
+        return json_error(400, Text("session.no_name"))
     name = " ".join(name.split())
     if len(name) > session_repo.MAX_NAME_LENGTH:
-        return json_error(400, f"The name must not be longer than {session_repo.MAX_NAME_LENGTH} characters.")
+        return json_error(400, Text("session.long_name", limit=session_repo.MAX_NAME_LENGTH))
     conn = db()
     session_repo.rename_session(conn, session_id, name)
     conn.commit()

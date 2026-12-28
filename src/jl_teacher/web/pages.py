@@ -6,7 +6,7 @@ from jl_teacher.llm.client import llm_endpoint
 from jl_teacher.repository.sessions import MAX_NAME_LENGTH
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from jl_teacher.speech.synthesis import VOICES
-from jl_teacher.web import chat, common, conversation, correction, impressions, lookup
+from jl_teacher.web import chat, common, conversation, correction, impressions, lookup, responses
 
 bp = Blueprint("pages", __name__)
 
@@ -27,7 +27,7 @@ def index() -> str:
     settings = common.settings()
     return render_template(
         "index.html",
-        needs_setup=llm_endpoint(settings).headers is None and common.is_local_request(),
+        needs_setup=llm_endpoint(settings).headers is None and responses.is_local_request(),
         has_voice_input=common.transcriber() is not None,
         voices=VOICES,
         limits=limits,

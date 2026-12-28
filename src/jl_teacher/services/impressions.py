@@ -6,6 +6,7 @@ The caller commits. `current` is the impression from the same transaction, so th
 import sqlite3
 from typing import Literal, TypedDict
 
+from jl_teacher.catalogue import Text, UserError
 from jl_teacher.images import ImageData
 from jl_teacher.repository import impressions, renders, sessions
 from jl_teacher.repository.focus import offers
@@ -13,8 +14,8 @@ from jl_teacher.repository.impressions import Impression, Source
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.titles import apply_title, clean_title, shorten
 
-NOT_READ = "The photo was not read yet, so only the note can be changed."
-EMPTY = "The text is empty."
+NOT_READ = Text("impression.not_read")
+EMPTY = Text("error.empty_text")
 MAX_OFFERS = 3  # reports that used none of their impressions until an impression is not offered anymore
 MAX_TEXT_LENGTH = 2000
 
@@ -27,8 +28,8 @@ class FocusState(TypedDict):
     offers: int
 
 
-class ChangeError(ValueError):
-    """The impression cannot be changed like this. The message is safe to show to users."""
+class ChangeError(UserError):
+    """The impression cannot be changed like this."""
 
 
 def add_text(conn: sqlite3.Connection, text: str, source: Source, note: str) -> int:

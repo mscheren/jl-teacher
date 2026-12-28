@@ -9,6 +9,8 @@ import aiohttp
 from edge_tts import Communicate
 from edge_tts.exceptions import EdgeTTSException
 
+from jl_teacher.catalogue import Text, UserError
+
 logger = logging.getLogger(__name__)
 
 AUDIO_MIME = "audio/mpeg"
@@ -28,8 +30,8 @@ class Voice:
 VOICES = (Voice("ja-JP-NanamiNeural", "Nanami", "female"), Voice("ja-JP-KeitaNeural", "Keita", "male"))
 
 
-class SpeechError(RuntimeError):
-    """The speech service failed. The message is safe to show to users."""
+class SpeechError(UserError):
+    """The speech service failed."""
 
 
 class SpeechSynthesizer(Protocol):
@@ -53,4 +55,4 @@ class EdgeSynthesizer:
             return asyncio.run(asyncio.wait_for(_collect(text, voice), TIMEOUT_SECONDS))
         except (EdgeTTSException, aiohttp.ClientError, OSError) as exc:  # OSError includes TimeoutError
             logger.error("Edge TTS failed (voice %s): %s: %s", voice, type(exc).__name__, exc)
-            raise SpeechError("The speech service is currently unavailable. Please try again later.") from exc
+            raise SpeechError(Text("voice.unavailable")) from exc

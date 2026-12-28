@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from jl_teacher.audio import Recording
+from jl_teacher.catalogue import Text, UserText
 from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.images import validate_image
 from jl_teacher.kana import contains_japanese
@@ -34,7 +35,7 @@ class Check(TypedDict):
 
     function: Tested
     status: Status
-    message: str  # for users, empty if there is nothing to say
+    messages: tuple[UserText, ...]
 
 
 class ConnectionTest:
@@ -80,10 +81,10 @@ class ConnectionTest:
         try:
             text = transcriber.transcribe(recording)
         except LLMError as exc:
-            return {"function": "speech", "status": "warning", "message": str(exc)}
+            return {"function": "speech", "status": "warning", "messages": (exc.text,)}
         is_heard = contains_japanese(text)
-        message = "" if is_heard else "The service did not understand the test recording."
-        return {"function": "speech", "status": "ok" if is_heard else "warning", "message": message}
+        messages = () if is_heard else (Text("test.not_heard"),)
+        return {"function": "speech", "status": "ok" if is_heard else "warning", "messages": messages}
 
     def _capabilities(self, model: str) -> Capabilities:
         known = self._memory.get(self._settings.llm_base_url, model)
@@ -96,21 +97,21 @@ class ConnectionTest:
             send(model, effort)
         except LLMError as exc:
             logger.warning("Connection test of %s with model %s failed: %s", function, model, exc)
-            return {"function": function, "status": failure, "message": str(exc)}
-        messages = []
+            return {"function": function, "status": failure, "messages": (exc.text,)}
+        messages: list[UserText] = []
         capabilities = self._capabilities(model)
         if effort in capabilities.rejected_efforts:
-            messages.append(f'The model rejects the reasoning effort "{effort}". It is left out.')
+            messages.append(Text("test.rejected_effort", effort=effort))
         if function != "chat" and capabilities.answer_format != "json_schema":
-            messages.append("The model does not guarantee the format of its answers. Errors are more likely.")
-        return {"function": function, "status": "warning" if messages else "ok", "message": " ".join(messages)}
+            messages.append(Text("test.no_format"))
+        return {"function": function, "status": "warning" if messages else "ok", "messages": tuple(messages)}
 
     def _text(self, model: str, effort: str | None) -> None:
         messages = [user(render_prompt("connection_test/text"))]
 
         def send() -> None:
             if not "".join(self._llm.stream(model, messages, effort)).strip():
-                raise LLMError("The model returned an empty answer.")
+                raise LLMError(Text("model.empty"))
 
         self._adapted(model, effort, send, is_structured=False)
 
@@ -125,7 +126,7 @@ class ConnectionTest:
         image = validate_image((SAMPLES / "kanji.png").read_bytes(), 100_000)
         messages = [system(render_prompt("connection_test/image")), user([image])]
         if IMAGE_TEXT not in self._llm.parse(model, messages, TestAnswer, effort).answer:
-            raise LLMError("The model did not read the Kanji in the test image.")
+            raise LLMError(Text("test.not_read"))
 
     def _adapted(self, model: str, effort: str | None, send: Callable[[], object], is_structured: bool) -> None:
         """Send a request, again with fewer parameters as long as it fails because of its content. Raises LLMError."""

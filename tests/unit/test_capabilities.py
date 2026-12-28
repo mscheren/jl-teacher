@@ -8,11 +8,12 @@ import pytest
 
 from jl_teacher.llm import capabilities as capabilities_module
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
-from jl_teacher.llm.client import NOT_USABLE, OpenAICompatibleClient
+from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.llm.transport import Endpoint
+from tests.errors import raises
 
 ENDPOINT = Endpoint("Example", "https://example.com/v1/", {})
 MESSAGES = [{"role": "system", "content": "Name it."}, {"role": "user", "content": "Hi"}]
@@ -109,7 +110,7 @@ def test_all_parameters_are_adapted_in_one_request():
 
 def test_no_endless_repetition():
     model = Model((lambda _body: True, _openai("temperature reasoning_effort response_format")))
-    with pytest.raises(LLMError, match="request to the Example API failed"):
+    with raises(LLMError, "model.failed"):
         model.client().parse("m", MESSAGES, SessionTitle, "low")
     assert len(model.requests) == 5
 
@@ -195,7 +196,7 @@ def test_invalid_answer_in_a_weaker_format_is_requested_once_more(first):
 
 def test_second_invalid_answer_is_an_error():
     model = Model(NO_SCHEMA, answers=["Sorry"])
-    with pytest.raises(LLMError, match=NOT_USABLE):
+    with raises(LLMError, "model.not_usable"):
         model.client().parse("m", MESSAGES, SessionTitle, None)
     assert len(model.requests) == 3
 

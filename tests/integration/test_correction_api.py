@@ -5,10 +5,11 @@ import json
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.services.correction import NOT_JAPANESE
 from jl_teacher.web.correction import MAX_TEXT_LENGTH
-from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, PNG, not_japanese
+from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, PNG, UNAVAILABLE, not_japanese
 
 
 @pytest.fixture
@@ -66,7 +67,7 @@ def test_failed_correction_stores_nothing(client, session_id, llm):
     llm.fail.add("Correction")
     response = _correct(client, session_id)
     assert response.status_code == 502
-    assert "unavailable" in response.get_json()["error"]
+    assert response.get_json()["error"] == UNAVAILABLE
     assert client.get(f"/api/sessions/{session_id}").get_json()["correction"] is None
 
 
@@ -94,7 +95,7 @@ def test_answer_in_another_language_is_an_error(client, session_id):
 
 def test_question_needs_a_corrected_text_and_takes_no_images(client, session_id):
     response, _ = _ask(client, session_id)
-    assert (response.status_code, response.get_json()["error"]) == (400, "There is no corrected text yet.")
+    assert (response.status_code, response.get_json()["error"]) == (400, str(Text("correction.missing")))
     _correct(client, session_id)
     response, _ = _ask(client, session_id, images=[PNG])
-    assert (response.status_code, response.get_json()["error"]) == (400, "Images cannot be attached here.")
+    assert (response.status_code, response.get_json()["error"]) == (400, str(Text("chat.no_images")))

@@ -60,7 +60,7 @@ def test_cancelled_result_is_not_stored(client, llm, cancel, kind, schema, send)
     respond = llm.responses[schema]
     llm.responses[schema] = lambda: (cancel(), respond())[1]
     response = send(client, session, headers=HEADERS)
-    assert (response.status_code, response.get_json()) == (409, {"error": CANCELLED})
+    assert (response.status_code, response.get_json()) == (409, {"error": str(CANCELLED)})
     assert client.get(session).get_json() == before
 
     llm.responses[schema] = respond
@@ -120,7 +120,7 @@ def test_cancelled_answer_stops_and_is_not_stored(client, llm, cancel, monkeypat
     monkeypatch.setattr(llm, "stream", stream)
     events = _ask(client, session, headers=HEADERS)
     assert [event["type"] for event in events] == ["user", "delta", "error"]
-    assert events[-1]["message"] == CANCELLED
+    assert events[-1]["message"] == str(CANCELLED)
     assert received == ["One ", "two "]
     assert [message["role"] for message in client.get(session).get_json()["messages"]] == ["user"]
 
@@ -133,7 +133,7 @@ def test_answer_cancelled_at_its_end(client, llm, cancel, monkeypatch):
         cancel()
 
     monkeypatch.setattr(llm, "stream", stream)
-    assert _ask(client, session, headers=HEADERS)[-1] == {"type": "error", "message": CANCELLED}
+    assert _ask(client, session, headers=HEADERS)[-1] == {"type": "error", "message": str(CANCELLED)}
     assert len(client.get(session).get_json()["messages"]) == 1
 
 

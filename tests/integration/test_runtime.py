@@ -96,11 +96,11 @@ def client(settings):
 )
 def test_functions_without_a_key(client, kind, path, body):
     response = client.post(f"/api/sessions/{_session(client, kind)}/{path}", **body())
-    assert (response.status_code, response.get_json()) == (502, {"error": NO_API_KEY})
+    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY)})
 
 
 def test_chat_and_speech_input_without_a_key(client):
     answer = client.post(f"/api/sessions/{_session(client, 'kanji')}/messages", data={"content": "Hi"})
-    assert NO_API_KEY in answer.get_data(as_text=True)
+    assert str(NO_API_KEY) in answer.get_data(as_text=True)
     response = client.post("/api/transcriptions", data={"audio": (io.BytesIO(WEBM), "a.webm")})
-    assert (response.status_code, response.get_json()) == (502, {"error": NO_API_KEY})
+    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY)})

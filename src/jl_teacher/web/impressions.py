@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from flask import Blueprint, Response, abort, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
+from jl_teacher.catalogue import Text
 from jl_teacher.db import transaction
 from jl_teacher.images import ImageError
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
@@ -12,23 +13,26 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH, ChangeError, add_photo, add_text, change, practise_again
 from jl_teacher.services.photo_reading import READING_LOCK, read_photo
 from jl_teacher.text import clean_text
-from jl_teacher.web.common import assistant, db, json_body, json_error, require_session
+from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import commit_result, session_payload
 from jl_teacher.web.render import read_upload
+from jl_teacher.web.responses import json_body, json_error, reject, require_session
 
 bp = Blueprint("impressions", __name__, url_prefix="/api")
 
 MAX_NOTE_LENGTH = 500
+LONG_NOTE = Text("impression.long_note", limit=MAX_NOTE_LENGTH)
+LONG_TEXT = Text("error.long_text", limit=MAX_TEXT_LENGTH)
 TEXT_SOURCES: dict[str, Source] = {"text": "text", "voice": "voice"}
 
 
-def _read(raw: Any, name: str, max_length: int) -> str:
+def _read(raw: Any, max_length: int, too_long: Text) -> str:
     """A text of the request, which can be empty. Responds with an error if it is too long."""
     if not isinstance(raw, str):
-        abort(400, description=f"The {name} must be a text.")
+        reject(400, Text("impression.not_a_text"))
     text = clean_text(raw)
     if len(text) > max_length:
-        abort(400, description=f"The {name} must not be longer than {max_length} characters.")
+        reject(400, too_long)
     return text
 
 
@@ -57,22 +61,22 @@ def post_impression() -> tuple[Response, int]:
 
     Form fields: either `image` or `text` with `source` ("text" or "voice"), and optionally `note`.
     """
-    note = _read(request.form.get("note", ""), "note", MAX_NOTE_LENGTH)
-    text = _read(request.form.get("text", ""), "text", MAX_TEXT_LENGTH)
+    note = _read(request.form.get("note", ""), MAX_NOTE_LENGTH, LONG_NOTE)
+    text = _read(request.form.get("text", ""), MAX_TEXT_LENGTH, LONG_TEXT)
     file = request.files.get("image")
     if (file is None) == (not text):
-        return json_error(400, "Please add either an image or a text.")
+        return json_error(400, Text("impression.image_or_text"))
     conn = db()
     if file is not None:
         try:
             image = read_upload(file)
         except ImageError as exc:
-            return json_error(400, str(exc))
+            return json_error(400, exc.text)
         session_id = add_photo(conn, image, note)
     else:
         source = TEXT_SOURCES.get(request.form.get("source", "text"))
         if source is None:
-            return json_error(400, f"The source must be one of: {', '.join(TEXT_SOURCES)}.")
+            return json_error(400, Text("impression.unknown_source", sources=", ".join(TEXT_SOURCES)))
         session_id = add_text(conn, text, source, note)
     conn.commit()
     return jsonify(session_payload(session_id)), 201
@@ -82,13 +86,13 @@ def post_impression() -> tuple[Response, int]:
 def patch_impression(session_id: int) -> Response | tuple[Response, int]:
     """Change an impression. Body: `{"text": str, "note": str}`, a missing field stays as it is."""
     body = json_body()
-    text = _read(body["text"], "text", MAX_TEXT_LENGTH) if "text" in body else None
-    note = _read(body["note"], "note", MAX_NOTE_LENGTH) if "note" in body else None
+    text = _read(body["text"], MAX_TEXT_LENGTH, LONG_TEXT) if "text" in body else None
+    note = _read(body["note"], MAX_NOTE_LENGTH, LONG_NOTE) if "note" in body else None
     try:
         with transaction(db()):
             change(db(), session_id, _require_impression(session_id), text, note)
     except ChangeError as exc:
-        return json_error(400, str(exc))
+        return json_error(400, exc.text)
     return jsonify(session_payload(session_id))
 
 
@@ -111,5 +115,5 @@ def post_reading(session_id: int) -> Response | tuple[Response, int]:
         try:
             read_photo(db(), assistant(), session_id)
         except LLMError as exc:
-            return json_error(422 if isinstance(exc, (InvalidRequestError, UnusableAnswerError)) else 502, str(exc))
+            return json_error(422 if isinstance(exc, (InvalidRequestError, UnusableAnswerError)) else 502, exc.text)
         return commit_result(session_id)

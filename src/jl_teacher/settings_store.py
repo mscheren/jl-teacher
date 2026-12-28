@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
-from pydantic_core import PydanticCustomError
 
+from jl_teacher.catalogue import InvalidValueError, Text
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.llm.providers import ProviderId
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
@@ -26,31 +26,24 @@ MODEL_FUNCTIONS: tuple[ModelFunction, ...] = get_args(ModelFunction)
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
-def _check_url(value: str) -> str:
-    try:
-        return normalized_base_url(value)
-    except ValueError as exc:
-        raise PydanticCustomError("base_url", "{reason}", {"reason": str(exc)}) from exc
-
-
-BaseUrl = Annotated[str, StringConstraints(max_length=500), AfterValidator(_check_url)]
+BaseUrl = Annotated[str, StringConstraints(max_length=500), AfterValidator(normalized_base_url)]
 
 
 def _check_time(value: str) -> str:
     if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
-        raise PydanticCustomError("time", "Please enter a time.")
+        raise InvalidValueError(Text("settings.no_time"))
     return value
 
 
 def _check_choice[T](values: tuple[T, ...]) -> tuple[T, ...]:
     if not values:
-        raise PydanticCustomError("choice", "Please select at least one.")
+        raise InvalidValueError(Text("settings.no_choice"))
     return tuple(dict.fromkeys(values))
 
 
 def _check_function(value: Kind) -> Kind:
     if value not in FUNCTIONS:
-        raise PydanticCustomError("function", "Please select a function.")
+        raise InvalidValueError(Text("settings.no_function"))
     return value
 
 
@@ -173,11 +166,11 @@ class SettingsStore:
             values = _CONTENT.validate_json(content)
             version = _Header.model_validate(values).version
             if version > FORMAT_VERSION:
-                raise StoreError(f"The settings in {self.path} are from a newer version of the app.")
+                raise StoreError(Text("file.settings_newer", path=self.path))
             return StoredSettings.model_validate(_upgraded(values, version))
         except ValidationError as exc:
             logger.error("Invalid settings in %s: %s", self.path, exc)
-            raise StoreError(f"The settings in {self.path} are damaged.") from exc
+            raise StoreError(Text("file.settings_damaged", path=self.path)) from exc
 
     def save(self, settings: StoredSettings) -> None:
         """Replace the stored settings.

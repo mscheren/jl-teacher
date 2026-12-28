@@ -1,8 +1,10 @@
 """Errors shared by everything that calls a model."""
 
+from jl_teacher.catalogue import UserError, UserText
 
-class LLMError(RuntimeError):
-    """The model returned no usable answer or the API failed. The message is safe to show to users."""
+
+class LLMError(UserError):
+    """The model returned no usable answer or the API failed."""
 
 
 class QuotaError(LLMError):
@@ -16,6 +18,6 @@ class UnusableAnswerError(LLMError):
 class InvalidRequestError(LLMError):
     """The API rejected the content of the request. `body` is its response."""
 
-    def __init__(self, message: str, body: str):
-        super().__init__(message)
+    def __init__(self, text: UserText, body: str):
+        super().__init__(text)
         self.body = body

@@ -9,6 +9,7 @@ import httpx2
 from pydantic import BaseModel, ValidationError
 
 from jl_teacher.audio import Recording
+from jl_teacher.catalogue import Text
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.errors import LLMError
@@ -19,7 +20,7 @@ from jl_teacher.urls import TRANSCRIPTIONS_PATH
 logger = logging.getLogger(__name__)
 
 INTERACTIONS_PATH = "interactions"
-NOT_RECOGNIZED = "The speech could not be recognized. Please try again."
+NOT_RECOGNIZED = Text("recording.not_recognized")
 # The services recognize the format by the name of the file
 EXTENSIONS = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "mp4", "audio/mpeg": "mp3", "audio/wav": "wav"}
 _JAPANESE = r"[\u3001-\u30ff\u3400-\u9fff\uff01-\uff5e]"  # punctuation, Kana, Kanji, full-width forms

@@ -6,6 +6,7 @@ from typing import Any
 import httpx2
 from pydantic import BaseModel, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.http import send_repeatedly
 from jl_teacher.storage.oauth import LOGIN_AGAIN, NOT_REACHABLE, AccessTokens
@@ -15,10 +16,10 @@ logger = logging.getLogger(__name__)
 API_URL = "https://www.googleapis.com/drive/v3"
 RATE_LIMITS = {"rateLimitExceeded", "userRateLimitExceeded"}
 MESSAGES = {
-    "accessNotConfigured": "The Google Drive API is not activated in the Google Cloud project of the client.",
-    "SERVICE_DISABLED": "The Google Drive API is not activated in the Google Cloud project of the client.",
-    "storageQuotaExceeded": "The storage of Google Drive is full.",
-    "domainPolicy": "The administrator of the Google account does not allow apps for Google Drive.",
+    "accessNotConfigured": Text("drive.not_activated"),
+    "SERVICE_DISABLED": Text("drive.not_activated"),
+    "storageQuotaExceeded": Text("drive.full"),
+    "domainPolicy": Text("drive.policy"),
 }
 NO_PERMISSION = {"insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"}
 
@@ -104,10 +105,10 @@ class DriveApi:
         logger.warning("Google Drive answered with %d: %s", response.status_code, ", ".join(sorted(reasons)))
         if reasons & NO_PERMISSION:
             return LoginError(LOGIN_AGAIN)
-        for reason, message in MESSAGES.items():
+        for reason, text in MESSAGES.items():
             if reason in reasons:
-                return StorageError(message)
-        return StorageError(f"Google Drive returned an error ({response.status_code}).")
+                return StorageError(text)
+        return StorageError(Text("drive.error", status=response.status_code))
 
     def account(self) -> tuple[str, str]:
         """Id and email address of the account. Raises like `request`."""
@@ -115,5 +116,5 @@ class DriveApi:
         try:
             user = _About.model_validate_json(response.content).user
         except ValidationError as exc:
-            raise StorageError("Google Drive returned an unexpected answer.") from exc
+            raise StorageError(Text("drive.unexpected")) from exc
         return user.permissionId, user.emailAddress

@@ -2,9 +2,11 @@
 
 from typing import Protocol
 
+from jl_teacher.catalogue import UserError
 
-class StorageError(Exception):
-    """The storage cannot be used at the moment. The message is meant for users."""
+
+class StorageError(UserError):
+    """The storage cannot be used at the moment."""
 
 
 class LoginError(StorageError):

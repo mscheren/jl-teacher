@@ -2,16 +2,18 @@
 
 import logging
 
-from flask import Blueprint, Response, abort, request
+from flask import Blueprint, Response, request
 from werkzeug.datastructures import FileStorage
 
+from jl_teacher.catalogue import Text
 from jl_teacher.images import ImageData, ImageError, validate_image
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import set_session_render
-from jl_teacher.web.common import assistant, db, dictionary, json_error, require_session, revalidated, settings
+from jl_teacher.web.common import assistant, db, dictionary, settings
 from jl_teacher.web.payloads import commit_result
+from jl_teacher.web.responses import json_error, reject, require_session, revalidated
 
 logger = logging.getLogger(__name__)
 
@@ -38,16 +40,16 @@ def upload_render(session_id: int) -> Response | tuple[Response, int]:
     require_session(session_id, Kind.KANJI)
     file = request.files.get("image")
     if file is None:
-        return json_error(400, "No image was uploaded.")
+        return json_error(400, Text("image.missing"))
     try:
         image = read_upload(file)
     except ImageError as exc:
-        return json_error(400, str(exc))
+        return json_error(400, exc.text)
     conn = db()
     try:
         set_session_render(conn, assistant(), dictionary(), session_id, image)
     except LLMError as exc:
-        return json_error(502, str(exc))
+        return json_error(502, exc.text)
     return commit_result(session_id)
 
 
@@ -56,5 +58,5 @@ def get_image(session_id: int, image_id: int) -> Response:
     """Serve an image of the session with the MIME type detected at upload."""
     image = renders.get_image(db(), session_id, image_id)
     if image is None:
-        abort(404, description="Image not found.")
+        reject(404, Text("image.not_found"))
     return revalidated(image.sha256, image.mime, lambda: image.data)

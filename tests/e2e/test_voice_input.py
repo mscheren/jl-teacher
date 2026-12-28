@@ -124,7 +124,7 @@ def test_automatically_sent_text_returns_if_the_answer_fails(start: Page, llm):
 def test_silence_and_failed_recognition(start: Page, transcriber):
     transcriber.text = ""
     _record(start)
-    expect(start.locator("#toast")).to_have_text(NO_SPEECH)
+    expect(start.locator("#toast")).to_have_text(str(NO_SPEECH))
     expect(start.locator(STATUS)).to_have_text("Click to speak")
     transcriber.fail = True
     _record(start)
@@ -286,7 +286,7 @@ def test_failed_dictation_keeps_the_text(correction_start: Page, transcriber):
     text.fill("昨日。")
     transcriber.text = ""
     _dictate(correction_start)
-    expect(correction_start.locator("#toast")).to_have_text(NO_SPEECH)
+    expect(correction_start.locator("#toast")).to_have_text(str(NO_SPEECH))
     expect(text).to_have_value("昨日。")
     correction_start.locator(CORRECTION).get_by_role("button", name="Speak").click()
     correction_start.get_by_role("button", name="Cancel").click()

@@ -4,6 +4,7 @@ import pytest
 
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.folder import FolderStorage
+from tests.errors import raises
 from tests.fakes import MemoryStorage
 
 NAME = f"session.kanji-20260101-100000-1.{'0' * 32}.json"
@@ -51,13 +52,13 @@ def test_id_belongs_to_the_place(tmp_path):
 def test_folder_check(tmp_path, monkeypatch):
     FolderStorage(tmp_path).check()
     assert list(tmp_path.iterdir()) == []
-    with pytest.raises(StorageError, match="does not exist"):
+    with raises(StorageError, "folder.missing"):
         FolderStorage(tmp_path / "missing").check()
     monkeypatch.chdir(tmp_path.parent)
-    with pytest.raises(StorageError, match="complete path"):
+    with raises(StorageError, "folder.not_absolute"):
         FolderStorage(tmp_path.relative_to(tmp_path.parent)).check()
     tmp_path.chmod(0o500)
-    with pytest.raises(StorageError, match="cannot write"):
+    with raises(StorageError, "folder.not_writable"):
         FolderStorage(tmp_path).check()
     tmp_path.chmod(0o700)
 
@@ -70,7 +71,7 @@ def test_folder_that_disappears_is_an_error(tmp_path):
         lambda: storage.write(NAME, b""),
         lambda: storage.delete(NAME),
     ):
-        with pytest.raises(StorageError, match="does not exist"):
+        with raises(StorageError, "folder.missing"):
             action()
     assert not (tmp_path / "drive").exists()
 
@@ -79,8 +80,8 @@ def test_folder_errors(tmp_path):
     storage = FolderStorage(tmp_path)
     (tmp_path / NAME / "x").mkdir(parents=True)
     assert storage.read(NAME, 100) is None
-    with pytest.raises(StorageError, match="cannot be written"):
+    with raises(StorageError, "file.not_written"):
         storage.write(NAME, b"")
-    with pytest.raises(StorageError, match="cannot be deleted"):
+    with raises(StorageError, "folder.not_deleted"):
         storage.delete(NAME)
     assert [path.name for path in tmp_path.iterdir()] == [NAME]  # no temporary file is left

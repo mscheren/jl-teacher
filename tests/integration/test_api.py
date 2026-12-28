@@ -6,11 +6,14 @@ import json
 import pytest
 
 from jl_teacher import MAX_ATTACHMENTS
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
 from jl_teacher.repository import messages, sessions
 from jl_teacher.repository.sessions import DEFAULT_NAMES, FUNCTIONS, MAX_NAME_LENGTH, Kind
 from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
-from tests.fakes import JPEG, PNG, no_kanji_recognition
+from jl_teacher.web.responses import SESSION_NOT_FOUND
+from jl_teacher.web.sessions import UNKNOWN_KIND
+from tests.fakes import JPEG, PNG, UNAVAILABLE, no_kanji_recognition
 
 
 def _create(client, kind="kanji") -> int:
@@ -57,7 +60,7 @@ def test_session_crud(client):
 
     assert client.delete(f"/api/sessions/{session_id}").status_code == 204
     assert client.get(f"/api/sessions/{session_id}").status_code == 404
-    assert client.get(f"/api/sessions/{session_id}").get_json() == {"error": "Session not found."}
+    assert client.get(f"/api/sessions/{session_id}").get_json() == {"error": str(SESSION_NOT_FOUND)}
 
 
 def test_sessions_are_separated_by_kind(client):
@@ -72,7 +75,7 @@ def test_sessions_are_separated_by_kind(client):
 def test_create_without_valid_kind(client, body):
     response = client.post("/api/sessions", json=body)
     assert response.status_code == 400
-    assert response.get_json() == {"error": "The kind must be one of: kanji, correction, conversation, dictionary."}
+    assert response.get_json() == {"error": str(UNKNOWN_KIND)}
 
 
 @pytest.mark.parametrize("query", ["", "?kind=", "?kind=other"])
@@ -141,17 +144,17 @@ def test_replacing_render_keeps_one_render_and_user_name(client):
 
 def test_render_upload_errors(client, llm):
     session_id = _create(client)
-    assert client.post(f"/api/sessions/{session_id}/render").get_json() == {"error": "No image was uploaded."}
+    assert client.post(f"/api/sessions/{session_id}/render").get_json() == {"error": str(Text("image.missing"))}
     response = _upload(client, session_id, b"GIF89a not supported")
     assert response.status_code == 400
-    assert "Unsupported" in response.get_json()["error"]
+    assert response.get_json()["error"] == str(Text("image.unsupported"))
     assert _upload(client, session_id, PNG + b"0" * 2 * 1024 * 1024).status_code in (400, 413)
     assert _upload(client, 999).status_code == 404
 
     llm.fail.add("KanjiRecognition")
     response = _upload(client, session_id)
     assert response.status_code == 502
-    assert "unavailable" in response.get_json()["error"]
+    assert response.get_json()["error"] == UNAVAILABLE
     assert client.get(f"/api/sessions/{session_id}").get_json()["render"] is None
 
 
@@ -280,7 +283,7 @@ def test_unexpected_error_returns_json(app, client, monkeypatch):
     monkeypatch.setattr("jl_teacher.web.sessions.session_repo.list_sessions", broken)
     response = client.get("/api/sessions?kind=kanji")
     assert response.status_code == 500
-    assert response.get_json() == {"error": "An unexpected error occurred."}
+    assert response.get_json() == {"error": str(Text("error.unexpected"))}
 
 
 def test_settings_link_leads_to_the_settings_page(client):

@@ -4,12 +4,14 @@ import io
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
+from jl_teacher.web.responses import SESSION_NOT_FOUND
 from jl_teacher.web.speech import NO_SPEECH, SAMPLE_TEXT
-from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT, WEBM, conversation_turn, silence
+from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT, UNAVAILABLE, WEBM, conversation_turn, silence
 
 NANAMI, KEITA = (voice.id for voice in VOICES)
 
@@ -59,7 +61,7 @@ def test_failed_turn_stores_nothing(client, session_id, llm):
     llm.fail.add("ConversationTurn")
     response = _say(client, session_id)
     assert response.status_code == 502
-    assert "unavailable" in response.get_json()["error"]
+    assert response.get_json()["error"] == UNAVAILABLE
     assert client.get(f"/api/sessions/{session_id}").get_json()["messages"] == []
 
 
@@ -85,7 +87,7 @@ def test_answer_for_a_deleted_conversation_is_dropped(app, client, session_id, l
 
     llm.responses[ConversationTurn] = respond
     response = _say(client, session_id)
-    assert (response.status_code, response.get_json()) == (404, {"error": "Session not found."})
+    assert (response.status_code, response.get_json()) == (404, {"error": str(SESSION_NOT_FOUND)})
     assert client.get(f"/api/sessions/{new_ids[0]}").get_json()["messages"] == []
 
 
@@ -118,7 +120,7 @@ def test_speech_errors(client, session_id, synthesizer):
     synthesizer.fail = True
     response = _speech(client, session_id, message_id)
     assert response.status_code == 502
-    assert "speech service" in response.get_json()["error"]
+    assert response.get_json()["error"] == str(Text("voice.unavailable"))
     assert "ETag" not in response.headers
 
 
@@ -148,13 +150,13 @@ def test_recording_is_transcribed(client, transcriber):
 def test_silence_is_an_error(client, transcriber):
     transcriber.text = ""
     response = _transcribe(client)
-    assert (response.status_code, response.get_json()) == (422, {"error": NO_SPEECH})
+    assert (response.status_code, response.get_json()) == (422, {"error": str(NO_SPEECH)})
 
 
 def test_invalid_recordings(client, settings, transcriber):
     assert client.post("/api/transcriptions").status_code == 400
     assert _transcribe(client, b"").status_code == 400
-    assert _transcribe(client, b"RIFF").get_json() == {"error": "The format of the recording is not supported."}
+    assert _transcribe(client, b"RIFF").get_json() == {"error": str(Text("recording.unsupported"))}
     response = _transcribe(client, WEBM + bytes(settings.max_recording_bytes))
     assert "larger than" in response.get_json()["error"]
     assert transcriber.calls == []
@@ -164,4 +166,4 @@ def test_failed_transcription(client, transcriber):
     transcriber.fail = True
     response = _transcribe(client)
     assert response.status_code == 502
-    assert "unavailable" in response.get_json()["error"]
+    assert response.get_json()["error"] == UNAVAILABLE

@@ -4,9 +4,11 @@ import os
 import tempfile
 from pathlib import Path
 
+from jl_teacher.catalogue import Text, UserError
 
-class StoreError(Exception):
-    """A stored file cannot be read or written. The message is meant for users and contains no stored values."""
+
+class StoreError(UserError):
+    """A stored file cannot be read or written. The text contains no stored values."""
 
 
 def read_private(path: Path) -> bytes | None:
@@ -20,7 +22,7 @@ def read_private(path: Path) -> bytes | None:
     except FileNotFoundError:
         return None
     except OSError as exc:
-        raise StoreError(f"The file {path} cannot be read: {exc.strerror}") from exc
+        raise StoreError(Text("file.not_read", path=path, reason=exc.strerror)) from exc
 
 
 def set_aside(path: Path) -> None:
@@ -32,7 +34,7 @@ def set_aside(path: Path) -> None:
     try:
         path.replace(path.with_name(f"{path.name}.bak"))
     except OSError as exc:
-        raise StoreError(f"The file {path} cannot be renamed: {exc.strerror}") from exc
+        raise StoreError(Text("file.not_renamed", path=path, reason=exc.strerror)) from exc
 
 
 def write_private(path: Path, content: bytes) -> None:
@@ -57,4 +59,4 @@ def write_private(path: Path, content: bytes) -> None:
     except OSError as exc:
         if temporary:
             temporary.unlink(missing_ok=True)
-        raise StoreError(f"The file {path} cannot be written: {exc.strerror}") from exc
+        raise StoreError(Text("file.not_written", path=path, reason=exc.strerror)) from exc

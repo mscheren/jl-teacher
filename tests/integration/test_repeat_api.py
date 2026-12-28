@@ -10,7 +10,7 @@ from jl_teacher.web.chat import CHAT_CHANGED
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, PNG
 
 QUESTION = "What does 駅 mean?"
-CHANGED = {"type": "error", "message": CHAT_CHANGED}
+CHANGED = {"type": "error", "message": str(CHAT_CHANGED)}
 
 
 @pytest.fixture
@@ -94,7 +94,7 @@ def test_only_the_last_message_without_an_answer(client, llm, session):
     before, calls = _history(client, session), len(llm.calls)
     for message_id in (1, 2, 3, 4):
         response = _repeat(client, session, message_id)
-        assert (response.status_code, response.get_json()) == (409, {"error": CHAT_CHANGED})
+        assert (response.status_code, response.get_json()) == (409, {"error": str(CHAT_CHANGED)})
     assert _repeat(client, _create(client, "kanji")).status_code == 409
     assert (_history(client, session), len(llm.calls)) == (before, calls)
 

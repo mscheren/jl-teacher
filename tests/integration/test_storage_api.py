@@ -8,12 +8,14 @@ from dataclasses import replace
 import pytest
 
 from jl_teacher import create_app, db
+from jl_teacher.catalogue import Text
 from jl_teacher.db import exclusive
 from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import synchronizer as module
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.folder import FolderStorage
-from jl_teacher.web.storage import synchronizer
+from jl_teacher.storage.webdav import NOT_REACHABLE, WRONG_LOGIN
+from jl_teacher.web.storage import INCOMPLETE, synchronizer
 from tests.device import Device
 from tests.fake_webdav import PASSWORD, URL, USER
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, FakeLLMClient
@@ -96,21 +98,21 @@ def test_connection_is_kept_after_a_restart_and_a_change_of_the_settings(a, fold
 
 
 @pytest.mark.parametrize(
-    ("body", "status", "message"),
+    ("body", "status", "text"),
     [
-        (None, 400, "complete the fields"),
-        ({"type": "folder"}, 400, "complete the fields"),
-        ({"type": "folder", "path": " "}, 400, "complete the fields"),
-        ({"type": "unknown", "path": "/x"}, 400, "complete the fields"),
-        ({"type": "folder", "path": "relative"}, 502, "complete path"),
-        ({"type": "folder", "path": "/does/not/exist"}, 502, "does not exist"),
+        (None, 400, INCOMPLETE),
+        ({"type": "folder"}, 400, INCOMPLETE),
+        ({"type": "folder", "path": " "}, 400, INCOMPLETE),
+        ({"type": "unknown", "path": "/x"}, 400, INCOMPLETE),
+        ({"type": "folder", "path": "relative"}, 502, Text("folder.not_absolute")),
+        ({"type": "folder", "path": "/does/not/exist"}, 502, Text("folder.missing", path="/does/not/exist")),
     ],
 )
-def test_invalid_connection_is_not_stored(a, body, status, message):
+def test_invalid_connection_is_not_stored(a, body, status, text):
     for method, path in (("POST", "/preview"), ("PUT", "")):
         response = a.client.open(f"/api/storage{path}", method=method, json=body)
         assert response.status_code == status
-        assert message in response.get_json()["error"]
+        assert response.get_json()["error"] == str(text)
     assert a.state()["connection"] is None
     assert not a.settings.db_path.with_name("app.db.before-sync.bak").exists()
 
@@ -154,20 +156,20 @@ def test_failed_deletion_keeps_the_connection(a, folder, monkeypatch):
     a.connect(folder)
 
     def fail(*_):
-        raise StorageError("The storage is full of errors.")
+        raise StorageError(NOT_REACHABLE)
 
     monkeypatch.setattr(FolderStorage, "delete", fail)
     response = a.client.delete("/api/storage/files")
-    assert (response.status_code, response.get_json()["error"]) == (502, "The storage is full of errors.")
+    assert (response.status_code, response.get_json()["error"]) == (502, str(NOT_REACHABLE))
     assert a.state()["connection"]
 
 
 def test_errors_are_shown_until_it_works_again(a, folder, monkeypatch, caplog):
     a.connect(folder)
     with monkeypatch.context() as patch:
-        for error, message, needs_login in (
-            (StorageError("No network."), "No network.", False),
-            (LoginError("Please connect again."), "Please connect again.", True),
+        for error, text, needs_login in (
+            (StorageError(NOT_REACHABLE), NOT_REACHABLE, False),
+            (LoginError(WRONG_LOGIN), WRONG_LOGIN, True),
             (RuntimeError("secret detail"), module.UNEXPECTED, False),
         ):
 
@@ -176,7 +178,7 @@ def test_errors_are_shown_until_it_works_again(a, folder, monkeypatch, caplog):
 
             patch.setattr(FolderStorage, "list", fail)
             state = a.sync()
-            assert (state["error"], state["needs_login"]) == (message, needs_login)
+            assert (state["error"], state["needs_login"]) == (str(text), needs_login)
     assert "secret detail" in caplog.text
     assert a.sync()["error"] is None
 
@@ -308,17 +310,17 @@ def test_webdav(a, b, webdav_server):
 
 
 @pytest.mark.parametrize(
-    ("change", "status", "message"),
+    ("change", "status", "text"),
     [
-        ({"password": ""}, 400, "complete the fields"),
-        ({"user": " "}, 400, "complete the fields"),
-        ({"other": 1}, 400, "complete the fields"),
-        ({"url": "http://cloud.example.com/"}, 400, "local network"),
-        ({"password": "wrong"}, 502, "server rejects the login"),
+        ({"password": ""}, 400, INCOMPLETE),
+        ({"user": " "}, 400, INCOMPLETE),
+        ({"other": 1}, 400, INCOMPLETE),
+        ({"url": "http://cloud.example.com/"}, 400, Text("address.password_not_encrypted")),
+        ({"password": "wrong"}, 502, WRONG_LOGIN),
     ],
 )
-def test_invalid_webdav_login(a, webdav_server, change, status, message):
+def test_invalid_webdav_login(a, webdav_server, change, status, text):
     login = {"type": "webdav", "url": URL, "user": USER, "password": PASSWORD}
     response = a.client.put("/api/storage", json={**login, **change})
-    assert (response.status_code, message in response.get_json()["error"]) == (status, True)
+    assert (response.status_code, response.get_json()["error"]) == (status, str(text))
     assert a.state()["connection"] is None

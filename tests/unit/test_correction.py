@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.correction import Correction, Edit
@@ -14,6 +15,7 @@ from jl_teacher.services.correction import (
     correct_text,
     set_session_correction,
 )
+from tests.errors import raises
 from tests.fakes import LEARNER_TEXT, FakeLLMClient, clean_correction, correction, not_japanese
 
 
@@ -112,7 +114,7 @@ def test_unusable_answer_is_requested_again_with_the_reason(settings, answer):
 
 @pytest.mark.parametrize("answer", UNUSABLE)
 def test_two_unusable_answers_are_an_error(settings, answer):
-    with pytest.raises(LLMError, match="no usable correction"):
+    with raises(LLMError, "correction.not_usable"):
         correct_text(Assistant(_llm(answer, answer), settings), LEARNER_TEXT)
 
 
@@ -129,7 +131,7 @@ FURTHER_CHANGES = _changed(corrected_text="違います。", summary="確認で�
         (CONTRADICTORY, FURTHER_CHANGES, "一回目です。"),
         (CONTRADICTORY, UNUSABLE[0], "一回目です。"),
         (CONTRADICTORY, not_japanese(), "一回目です。"),
-        (CONTRADICTORY, LLMError("unavailable"), "一回目です。"),
+        (CONTRADICTORY, LLMError(Text("model.unavailable", provider="Example")), "一回目です。"),
         (FURTHER_CHANGES, CONTRADICTORY, "一回目です。"),
         (FURTHER_CHANGES, UNUSABLE[2], "確認できません。"),
     ],
@@ -153,8 +155,11 @@ def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
 
 
 def test_failed_second_request_is_an_error_without_a_usable_answer(settings):
-    with pytest.raises(LLMError, match="unavailable"):
-        correct_text(Assistant(_llm(UNUSABLE[0], LLMError("unavailable")), settings), LEARNER_TEXT)
+    with raises(LLMError, "model.unavailable"):
+        correct_text(
+            Assistant(_llm(UNUSABLE[0], LLMError(Text("model.unavailable", provider="Example"))), settings),
+            LEARNER_TEXT,
+        )
 
 
 def test_set_session_correction_stores_and_names(conn, settings):

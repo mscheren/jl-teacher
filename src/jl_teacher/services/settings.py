@@ -6,8 +6,8 @@ from dataclasses import replace
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict
-from pydantic_core import PydanticCustomError
 
+from jl_teacher.catalogue import InvalidValueError, Text, UserText
 from jl_teacher.config import Settings
 from jl_teacher.files import StoreError
 from jl_teacher.llm.providers import ProviderId
@@ -34,7 +34,7 @@ def _check_key(value: str) -> str:
     """The key is sent in an HTTP header, which cannot contain other characters."""
     key = value.strip()
     if len(key) > MAX_KEY_LENGTH or not all("!" <= char <= "~" for char in key):
-        raise PydanticCustomError("api_key", "This is not an API key. Please copy it again.")
+        raise InvalidValueError(Text("settings.not_a_key"))
     return key
 
 
@@ -42,9 +42,9 @@ ApiKey = Annotated[str, AfterValidator(_check_key)]
 
 
 class IncompleteSettings(ValueError):
-    """Values without a default are missing. `fields` contains messages for users by field name."""
+    """Values without a default are missing. `fields` contains texts for users by field name."""
 
-    def __init__(self, fields: dict[str, str]):
+    def __init__(self, fields: dict[str, UserText]):
         super().__init__("Values are missing.")
         self.fields = fields
 
@@ -97,11 +97,11 @@ class SettingsService:
             StoreError: If the stored values cannot be read.
         """
         settings = merge_stored(self._base, self._changed(self._store.load(), update), self._secrets)
-        fields = {}
+        fields: dict[str, UserText] = {}
         if not settings.llm_base_url:
-            fields["llm.base_url"] = "Please enter the address."
+            fields["llm.base_url"] = Text("settings.no_address")
         if needs_model and not all(options.model for options in settings.models.values()):
-            fields["llm.model"] = "Please enter a model."
+            fields["llm.model"] = Text("settings.no_model")
         if fields:
             raise IncompleteSettings(fields)
         keys = _entered_keys(update, settings)
@@ -129,7 +129,7 @@ class SettingsService:
             stored = self._store.load()
             has_key = {name: bool(self._secrets.get(name)) for name in key_names(self._base, stored)}
         except StoreError as exc:
-            return settings_state(self._base, StoredSettings(), {}, str(exc))
+            return settings_state(self._base, StoredSettings(), {}, exc.text)
         return settings_state(self._base, stored, has_key)
 
     def update(self, update: SettingsUpdate) -> None:

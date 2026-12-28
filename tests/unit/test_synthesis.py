@@ -8,6 +8,7 @@ from edge_tts.exceptions import NoAudioReceived
 
 from jl_teacher.speech import synthesis
 from jl_teacher.speech.synthesis import VOICES, EdgeSynthesizer, SpeechError
+from tests.errors import raises
 
 VOICE = VOICES[0].id
 
@@ -50,7 +51,7 @@ def test_failures_are_speech_errors(edge, error):
         yield
 
     edge(stream)
-    with pytest.raises(SpeechError, match="currently unavailable"):
+    with raises(SpeechError, "voice.unavailable"):
         EdgeSynthesizer().synthesize("はい。", VOICE)
 
 

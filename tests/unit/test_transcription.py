@@ -12,12 +12,12 @@ from jl_teacher.audio import Recording
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.speech.services import SPEECH_SERVICES
 from jl_teacher.speech.transcription import (
-    NOT_RECOGNIZED,
     GeminiTranscriber,
     OpenAITranscriber,
     create_transcriber,
     normalize,
 )
+from tests.errors import raises
 from tests.fakes import WEBM
 
 RECORDING = Recording(data=WEBM, mime="audio/webm")
@@ -67,18 +67,18 @@ def test_silence_is_an_empty_text(transcribe, response):
 
 
 @pytest.mark.parametrize(
-    ("response", "message"),
+    ("response", "key", "values"),
     [
-        (httpx2.Response(200, text="<html>"), "could not be recognized"),
-        (httpx2.Response(200, json={"status": "failed"}), "could not be recognized"),
-        (httpx2.Response(429, json={}), "quota"),
-        (httpx2.Response(400, json={}), "failed"),
-        (httpx2.Response(401, json={}), "API key is not valid"),
-        (httpx2.Response(404, json={}), 'model "gemini-model" is not available'),
+        (httpx2.Response(200, text="<html>"), "recording.not_recognized", {}),
+        (httpx2.Response(200, json={"status": "failed"}), "recording.not_recognized", {}),
+        (httpx2.Response(429, json={}), "model.no_quota", {}),
+        (httpx2.Response(400, json={}), "model.failed", {}),
+        (httpx2.Response(401, json={}), "model.invalid_key", {"provider": "gemini.example.com"}),
+        (httpx2.Response(404, json={}), "model.unknown", {"provider": "gemini.example.com", "model": "gemini-model"}),
     ],
 )
-def test_errors(transcribe, response, message):
-    with pytest.raises(LLMError, match=message):
+def test_errors(transcribe, response, key, values):
+    with raises(LLMError, key, **values):
         transcribe(response)
 
 
@@ -109,21 +109,21 @@ def test_openai_silence_is_an_empty_text(transcribe, openai):
 
 
 @pytest.mark.parametrize(
-    ("response", "message"),
+    ("response", "key", "values"),
     [
-        (httpx2.Response(200, text="<html>"), NOT_RECOGNIZED),
-        (httpx2.Response(200, json={"text": None}), NOT_RECOGNIZED),
-        (httpx2.Response(401, json={}), "The OpenAI API key is not valid"),
-        (httpx2.Response(404, json={}), 'model "openai-model" is not available'),
+        (httpx2.Response(200, text="<html>"), "recording.not_recognized", {}),
+        (httpx2.Response(200, json={"text": None}), "recording.not_recognized", {}),
+        (httpx2.Response(401, json={}), "model.invalid_key", {"provider": "OpenAI"}),
+        (httpx2.Response(404, json={}), "model.unknown", {"provider": "OpenAI", "model": "openai-model"}),
     ],
 )
-def test_openai_errors(transcribe, openai, response, message):
-    with pytest.raises(LLMError, match=message):
+def test_openai_errors(transcribe, openai, response, key, values):
+    with raises(LLMError, key, **values):
         transcribe(response, openai)
 
 
 def test_missing_openai_key_sends_nothing(transcribe, openai):
-    with pytest.raises(LLMError, match="key"):
+    with raises(LLMError, "model.no_key"):
         transcribe(httpx2.Response(200, json={"text": "x"}), replace(openai, speech_api_key=""))
 
 

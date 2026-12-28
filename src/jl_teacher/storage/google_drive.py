@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 import httpx2
 from pydantic import BaseModel, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.connection import DriveConnection
 from jl_teacher.storage.drive_api import API_URL, DriveApi
@@ -29,7 +30,7 @@ QUERY = "trashed = false and appProperties has { key='app' and value='jl-teacher
 FIELDS = "nextPageToken, files(id, name, mimeType, size)"
 MULTIPART_LIMIT = 5 * 1024 * 1024
 INCOMPLETE = 308
-UNEXPECTED = "Google Drive returned an unexpected answer."
+UNEXPECTED = Text("drive.unexpected")
 
 
 class _File(BaseModel):
@@ -170,7 +171,7 @@ class GoogleDriveStorage:
             if state.is_success:
                 return state
             position = self._received(state)
-        raise StorageError("The upload to Google Drive was interrupted several times.")
+        raise StorageError(Text("drive.interrupted"))
 
     @staticmethod
     def _received(response: httpx2.Response) -> int:

@@ -14,6 +14,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, RENDER_IMAGE_LABEL, stream_reply
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.questions import check_all, check_start
+from tests.errors import raises
 from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, LOOKUP_RESULT, PNG, FakeLLMClient
 
 
@@ -193,7 +194,7 @@ def test_correction_messages_need_a_correction(conn, settings):
 def test_question_is_answered_in_japanese_only(conn, settings, corrected_session):
     messages.add_message(conn, corrected_session, "user", "Why?")
     llm = FakeLLMClient(stream_text="Because it is a destination.")
-    with pytest.raises(LLMError, match="did not answer in Japanese"):
+    with raises(LLMError, "model.not_japanese"):
         list(stream_reply(conn, Assistant(llm, settings), corrected_session, Kind.CORRECTION))
     assert llm.kinds() == ["stream", "stream"]
 
@@ -228,7 +229,7 @@ def test_foreign_words_anywhere_in_an_answer_are_not_passed_on(answers, expected
 
 
 def test_second_answer_with_foreign_words_is_an_error():
-    with pytest.raises(LLMError, match="Japanese"):
+    with raises(LLMError, "model.not_japanese"):
         list(check_all(lambda: iter([ENGLISH_END]), is_only_japanese))
 
 

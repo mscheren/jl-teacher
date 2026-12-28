@@ -10,6 +10,7 @@ from contextlib import closing
 import pytest
 
 from jl_teacher import db
+from jl_teacher.catalogue import Text
 from jl_teacher.images import ImageData
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.documents import all_uids, find_session, read_document
@@ -68,7 +69,7 @@ class _World:
             return
         chance = self.random.random()
         if chance < 0.03:
-            raise StorageError("interrupted")
+            raise StorageError(Text("webdav.not_reachable"))
         if chance < 0.15:
             self.act(self.random.choice(self.devices))
         elif chance < 0.2:

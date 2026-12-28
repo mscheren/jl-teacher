@@ -2,13 +2,15 @@
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository import impressions, renders, sessions
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH, add_photo, add_text, change
-from jl_teacher.services.photo_reading import READING_LOCK, UNUSABLE, read_before_focus, read_photo
+from jl_teacher.services.photo_reading import READING_LOCK, read_before_focus, read_photo
+from tests.errors import raises
 from tests.fakes import PNG, FakeLLMClient, photo_reading
 
 
@@ -78,7 +80,7 @@ def test_name_of_the_user_is_kept(conn, settings, photo):
 
 def test_unusable_answer_leaves_the_photo_unread(conn, settings, photo):
     llm = FakeLLMClient({PhotoReading: lambda: photo_reading(lines=[], content="A bicycle.")})
-    with pytest.raises(LLMError, match=UNUSABLE):
+    with raises(LLMError, "impression.not_described"):
         read_photo(conn, Assistant(llm, settings), photo)
     assert impressions.is_unread(conn, photo)
 
@@ -124,7 +126,7 @@ def test_exhausted_quota_stops_the_reading(conn, settings, photo):
     add_photo(conn, ImageData(PNG, "image/png"), "")
 
     def fail():
-        raise QuotaError("quota")
+        raise QuotaError(Text("model.no_quota", provider="Example"))
 
     llm = FakeLLMClient({PhotoReading: fail})
     read_before_focus(conn, Assistant(llm, settings))

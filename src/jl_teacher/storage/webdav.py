@@ -13,6 +13,7 @@ import httpx2
 from defusedxml import DefusedXmlException
 from defusedxml.ElementTree import fromstring
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.connection import WebDavConnection
@@ -24,16 +25,16 @@ logger = logging.getLogger(__name__)
 MAX_LISTING_BYTES = 50 * 1024 * 1024
 MAX_ANSWER_BYTES = 1024 * 1024  # other answers, which are not used
 PROPERTIES = b'<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>'
-NOT_REACHABLE = "The server is not reachable, or its certificate is not valid. Please check the address."
-WRONG_LOGIN = "The server rejects the login. Connect the storage with the current user name and password."
-NO_FOLDER = "The address does not belong to a WebDAV folder."
+NOT_REACHABLE = Text("webdav.not_reachable")
+WRONG_LOGIN = Text("webdav.wrong_login")
+NO_FOLDER = Text("webdav.no_folder")
 MESSAGES = {
-    403: "The server does not allow the access to the folder.",
+    403: Text("webdav.forbidden"),
     405: NO_FOLDER,
-    409: "The folder cannot be created, because the folder above it does not exist.",
-    413: "A session is too large for the server.",
+    409: Text("webdav.no_parent"),
+    413: Text("webdav.too_large"),
     501: NO_FOLDER,
-    507: "The storage is full.",
+    507: Text("webdav.full"),
 }
 
 
@@ -84,7 +85,7 @@ class WebDavStorage:
         try:
             password = self._get_secret(password_name(self._connection))
         except StoreError as exc:
-            raise StorageError(str(exc)) from exc
+            raise StorageError(exc.text) from exc
         if not password:
             raise LoginError(WRONG_LOGIN)
         return password
@@ -130,8 +131,8 @@ class WebDavStorage:
         if status == 401:
             raise LoginError(WRONG_LOGIN)
         if response.is_redirect:
-            raise StorageError("The server forwards to another address. Please enter that address.")
-        raise StorageError(MESSAGES.get(status, f"The server returned an error ({status})."))
+            raise StorageError(Text("webdav.redirect"))
+        raise StorageError(MESSAGES.get(status, Text("webdav.error", status=status)))
 
     def check(self) -> None:
         """See CloudStorage."""

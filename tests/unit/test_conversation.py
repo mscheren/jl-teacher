@@ -6,6 +6,7 @@ from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.repository import conversations, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
+from tests.errors import raises
 from tests.fakes import PARTNER_REPLY, FakeLLMClient, conversation_turn
 
 SITUATION = {"scenario": "ラーメン屋で食事する", "learner_role": "客", "partner_role": "店員"}
@@ -96,6 +97,6 @@ def test_unusable_answer_is_requested_again(conn, settings, session_id, turn):
 
 @pytest.mark.parametrize("turn", UNUSABLE)
 def test_two_unusable_answers_store_nothing(conn, settings, session_id, turn):
-    with pytest.raises(LLMError, match="no usable answer"):
+    with raises(LLMError, "conversation.not_usable"):
         take_turn(conn, Assistant(_llm(turn, turn), settings), session_id, "注文お願いします。")
     assert _contents(conn, session_id) == []

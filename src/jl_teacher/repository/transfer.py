@@ -7,6 +7,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TypedDict
 
+from jl_teacher.catalogue import Text, UserError
 from jl_teacher.db import MigrationError, connect, init_db, latest_version, transaction
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.repository.document_format import MAX_IMAGE_BYTES, DocumentError, SessionDocument
@@ -14,15 +15,15 @@ from jl_teacher.repository.documents import all_uids, read_document, read_image,
 
 logger = logging.getLogger(__name__)
 
-NOT_AN_EXPORT = "The file is damaged or not an export of JL Teacher. Nothing was imported."
-NEWER_VERSION = "The file was created by a newer version of the app. Please update the app first."
+NOT_AN_EXPORT = Text("transfer.not_an_export")
+NEWER_VERSION = Text("transfer.newer_version")
 
 # Checked in SQL, because bytes() of a number allocates as much memory
 INVALID_IMAGES = "SELECT 1 FROM images WHERE typeof(data) <> 'blob' OR length(data) > ? LIMIT 1"
 
 
-class TransferError(ValueError):
-    """The file cannot be imported. The message is safe to show to users."""
+class TransferError(UserError):
+    """The file cannot be imported."""
 
 
 class ImportResult(TypedDict):
@@ -69,8 +70,6 @@ def _untrusted() -> Iterator[None]:
     """Report every error of the block as a TransferError. The log contains no content of the file."""
     try:
         yield
-    except TransferError:
-        raise
     except (sqlite3.Error, MigrationError, ValueError, TypeError, RecursionError) as exc:
         logger.warning("Import rejected: %s", exc if isinstance(exc, DocumentError) else type(exc).__name__)
         raise TransferError(NOT_AN_EXPORT) from exc

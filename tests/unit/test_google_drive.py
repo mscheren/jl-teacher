@@ -3,10 +3,12 @@
 import httpx2
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.storage import http
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.oauth import refresh_token_name
+from tests.errors import raises
 from tests.fake_drive import CLIENT_ID
 
 
@@ -103,7 +105,7 @@ def test_expired_access_token_is_not_used(drive, drive_storage, monkeypatch):
 def test_revoked_login(drive, drive_storage):
     drive_storage.list()
     drive.revoke()
-    with pytest.raises(LoginError, match="sign in again"):
+    with raises(LoginError, "drive.login_expired"):
         drive_storage.list()
 
 
@@ -120,16 +122,16 @@ def test_missing_or_unreadable_secrets(open_drive, drive_secrets):
         open_drive().list()
 
     def unreadable(_):
-        raise StoreError("The keys are damaged.")
+        raise StoreError(Text("file.keys_damaged", path="secrets.json"))
 
-    with pytest.raises(StorageError, match="damaged"):
+    with raises(StorageError, "file.keys_damaged"):
         open_drive(unreadable).list()
 
 
 def test_changed_client_secret(drive_storage, drive_secrets):
     for name in drive_secrets:
         drive_secrets[name] = "x"
-    with pytest.raises(LoginError, match="client secret"):
+    with raises(LoginError, "drive.client_rejected"):
         drive_storage.list()
 
 
@@ -144,7 +146,7 @@ def test_temporary_errors_are_repeated(drive, drive_storage, waits, failure):
 
 def test_repetition_ends(drive, drive_storage, waits):
     drive.failures.extend([(500, "")] * 20)
-    with pytest.raises(StorageError, match="error \\(500\\)"):
+    with raises(StorageError, "drive.error", status=500):
         drive_storage.list()
     assert len(waits) == 4
 
@@ -169,7 +171,7 @@ def test_other_errors_are_reported_at_once(drive, drive_storage, waits, failure,
 @pytest.mark.parametrize("content", [b"<html>", b"[]"])
 def test_unexpected_answer(drive, drive_storage, monkeypatch, content):
     monkeypatch.setattr(drive, "_files", lambda _: httpx2.Response(200, content=content))
-    with pytest.raises(StorageError, match="unexpected"):
+    with raises(StorageError, "drive.unexpected"):
         drive_storage.list()
 
 
@@ -187,7 +189,7 @@ def test_large_upload_continues(drive, drive_storage, waits, interruptions):
 
 def test_large_upload_that_never_ends(drive, drive_storage, waits):
     drive.interrupt_after.extend([1] * 20)
-    with pytest.raises(StorageError, match="interrupted several times"):
+    with raises(StorageError, "drive.interrupted"):
         drive_storage.write("large", LARGE)
     assert drive.names() == []
     assert waits
@@ -197,7 +199,7 @@ def test_login_is_not_sent_to_another_server(drive, drive_storage, monkeypatch):
     answer = httpx2.Response(200, headers={"Location": "https://example.com/upload"})
     drive_storage.write("a", b"1")
     monkeypatch.setattr(drive, "_upload", lambda _: answer)
-    with pytest.raises(StorageError, match="unexpected"):
+    with raises(StorageError, "drive.unexpected"):
         drive_storage.write("large", LARGE)
     assert not any("example.com" in request for request in drive.requests)
 

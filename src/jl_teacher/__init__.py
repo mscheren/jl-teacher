@@ -31,6 +31,7 @@ from jl_teacher.web import (
     lookup,
     pages,
     render,
+    responses,
     sessions,
     speech,
     transfer,
@@ -92,20 +93,20 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     )
     app.config["MAX_ATTACHMENTS"] = MAX_ATTACHMENTS
     # a website could otherwise reach the app through a host name that it points to this computer (DNS rebinding)
-    app.config["TRUSTED_HOSTS"] = list(common.LOCAL_HOSTS)
+    app.config["TRUSTED_HOSTS"] = list(responses.LOCAL_HOSTS)
     app.extensions[common.RUNTIME_KEY] = runtime = RuntimeHolder(service.effective, build_runtime)
     app.extensions[common.SETTINGS_KEY] = service
     app.extensions[common.CAPABILITIES_KEY] = memory
     app.extensions[common.SYNTHESIZER_KEY] = synthesizer or EdgeSynthesizer()
     app.extensions[cancellation.EXTENSION_KEY] = cancellation.Cancellations()
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
-    app.before_request(common.check_origin)
-    app.before_request(common.check_access_token)
-    app.context_processor(common.page_texts)
+    app.before_request(responses.check_origin)
+    app.before_request(responses.check_access_token)
+    app.context_processor(responses.page_texts)
     app.teardown_appcontext(common.close_db)
     synchronizer = storage_api.init_app(app, runtime, service, open_browser)
     app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime, synchronizer.run_and_wait) if alerts else None
-    common.register_error_handlers(app)
+    responses.register_error_handlers(app)
     for module in (
         pages,
         sessions,

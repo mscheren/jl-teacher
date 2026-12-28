@@ -125,4 +125,23 @@ def test_unusable_texts():
 def test_keys_of_texts(tmp_path):
     (tmp_path / "en.json").write_text('{"a": "A", "b": "B", "c": "C"}', encoding="utf-8")
     (tmp_path / "page.html").write_text("""{{ t("a") }} {{ label('b') }} {{ t("d", x=1) }}""", encoding="utf-8")
-    assert list(catalogue_problems(tmp_path, tmp_path)) == ["The text d does not exist", "The text c is not used"]
+    assert list(catalogue_problems(tmp_path, tmp_path, tmp_path)) == [
+        "The text d does not exist",
+        "The text c is not used",
+    ]
+
+
+def test_texts_in_the_code(tmp_path):
+    content = '{"a": "A {x}", "b": {"one": "{count} day", "other": "{count} days"}}'
+    (tmp_path / "en.json").write_text(content, encoding="utf-8")
+    code = (
+        'Text("a", x=1)\nText("a")\nText("a", x=1, y=2)\nText(\n    "b", count=1\n)\nText("b")\nText(name)\nText("c")\n'
+    )
+    (tmp_path / "module.py").write_text(code, encoding="utf-8")
+    assert list(catalogue_problems(tmp_path, tmp_path, tmp_path)) == [
+        "module.py:2 has other values than the text a",
+        "module.py:3 has other values than the text a",
+        "module.py:7 has other values than the text b",
+        "module.py:8 has no constant key",
+        "The text c does not exist",
+    ]

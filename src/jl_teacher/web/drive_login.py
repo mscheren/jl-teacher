@@ -3,24 +3,26 @@
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
 
-from flask import Blueprint, Response, abort, jsonify, redirect, render_template, request
+from flask import Blueprint, Response, jsonify, redirect, render_template, request
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from werkzeug.wrappers import Response as BaseResponse
 
+from jl_teacher.catalogue import Text
 from jl_teacher.services.drive_login import UnknownLogin
 from jl_teacher.storage.connection import ClientId, DriveConnection
 from jl_teacher.storage.oauth import client_secret_name
-from jl_teacher.web.common import json_body, settings, settings_service
+from jl_teacher.web.common import settings, settings_service
 from jl_teacher.web.request_log import hide_query
+from jl_teacher.web.responses import json_body, reject, translated
 from jl_teacher.web.storage import check_type, drive_logins, get_state, prepare, set_connection, synchronizer
 
 bp = Blueprint("drive_login", __name__, url_prefix="/api/storage")
 prepare(bp)
 
 CALLBACK = "/callback"
-INVALID_LOGIN = "This login is not valid anymore. Please start it again in the settings of the app."
-RETURN = "You are signed in. Please return to the app."
-OTHER_ACCOUNT = "This is another account than the connected one. Disconnect the storage first to change the account."
+INVALID_LOGIN = Text("drive.invalid_login")
+RETURN = Text("drive.signed_in")
+OTHER_ACCOUNT = Text("drive.other_account")
 
 hide_query(f"{bp.url_prefix}{CALLBACK}")
 
@@ -93,10 +95,10 @@ def finish_login() -> BaseResponse | tuple[str, int]:
     try:
         page = _finish(request.args.get("state", ""), request.args.get("code"))
     except UnknownLogin:
-        return render_template("login.html", message=INVALID_LOGIN), 400
+        return render_template("login.html", message=translated(INVALID_LOGIN)), 400
     if not drive_logins().is_external:
         return redirect(page)
-    return render_template("login.html", message=drive_logins().error or RETURN), 200
+    return render_template("login.html", message=translated(drive_logins().error or RETURN)), 200
 
 
 @bp.post("/login/answer")
@@ -107,5 +109,5 @@ def enter_answer() -> Response:
     try:
         _finish(values.get("state", [""])[0], values.get("code", [None])[0])
     except UnknownLogin:
-        abort(400, description=INVALID_LOGIN)
+        reject(400, INVALID_LOGIN)
     return get_state()

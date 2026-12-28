@@ -180,11 +180,11 @@ def test_file_with_an_older_structure_is_updated(own, file, tmp_path, monkeypatc
     assert import_sessions(own, file) == {"added": 5, "skipped": 0}
 
 
-def _reject(own, file, message=NOT_AN_EXPORT):
+def _reject(own, file, text=NOT_AN_EXPORT):
     before = _summary(own)
     with pytest.raises(TransferError) as error:
         import_sessions(own, file)
-    assert str(error.value) == message
+    assert error.value.text == text
     assert _summary(own) == before
 
 
@@ -217,7 +217,7 @@ def _nested(depth):
 
 
 @pytest.mark.parametrize(
-    ("change", "message"),
+    ("change", "text"),
     [
         (f"PRAGMA user_version = {db.latest_version() + 1}", NEWER_VERSION),
         ("CREATE TRIGGER t AFTER INSERT ON images BEGIN DELETE FROM sessions; END", NOT_AN_EXPORT),
@@ -265,11 +265,11 @@ def _nested(depth):
         ('UPDATE corrections SET result = replace(result, \'"summary": "\', \'"summary": "\\ud800\')', NOT_AN_EXPORT),
     ],
 )
-def test_changed_files_are_rejected(own, file, change, message):
+def test_changed_files_are_rejected(own, file, change, text):
     with closing(sqlite3.connect(file)) as conn:
         conn.execute(change)
         conn.commit()
-    _reject(own, file, message)
+    _reject(own, file, text)
 
 
 @pytest.mark.parametrize(

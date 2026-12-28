@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import Protocol, TypeVar
 
 from jl_teacher.alerts import AlertPlatform
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.storage.base import StorageError
 
@@ -52,7 +53,7 @@ class ShellSecretStore:
             return function()
         except Exception as exc:  # pylint: disable=broad-exception-caught  # Java exceptions have no common Python type
             logger.error("The Android Keystore failed: %s", exc)
-            raise StoreError("The secure storage of the phone cannot be used.") from exc
+            raise StoreError(Text("phone.no_secure_storage")) from exc
 
     def get(self, name: str) -> str | None:
         """See SecretStore."""
@@ -76,4 +77,4 @@ def open_browser(shell: Shell, url: str) -> None:
         shell.browse(url)
     except Exception as exc:  # pylint: disable=broad-exception-caught  # see ShellSecretStore
         logger.error("The browser could not be opened: %s", type(exc).__name__)  # the message can contain the address
-        raise StorageError("The browser of the phone could not be opened.") from None
+        raise StorageError(Text("phone.no_browser")) from None

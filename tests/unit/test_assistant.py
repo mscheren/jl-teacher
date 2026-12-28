@@ -1,10 +1,12 @@
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm import assistant as module
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import model_answer, system, user
 from jl_teacher.llm.schemas.base import StrictSchema
+from tests.errors import raises
 from tests.fakes import with_models
 
 
@@ -80,7 +82,7 @@ def test_request(create):
         ("0 first problem", "0 - problem", "first"),
         ("0 - problem", "0 second problem", "second"),
         ("0 - problem", "0 - problem", None),
-        ("2 first problem", LLMError("unavailable"), "first"),
+        ("2 first problem", LLMError(Text("model.unavailable", provider="Example")), "first"),
     ],
 )
 def test_second_answer(create, first, second, result):
@@ -103,8 +105,8 @@ def test_accepted_answer_is_not_requested_again(create):
 
 
 def test_failed_second_request_without_a_usable_answer(create):
-    assistant, _ = create(LLMError("unavailable"))
-    with pytest.raises(LLMError, match="unavailable"):
+    assistant, _ = create(LLMError(Text("model.unavailable", provider="Example")))
+    with raises(LLMError, "model.unavailable"):
         assistant.checked(TASK, MESSAGES, Answer(text="0 - problem"), _review)
 
 

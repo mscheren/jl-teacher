@@ -1,5 +1,6 @@
 """Checks for the texts of the interface: languages and uses fit together."""
 
+import ast
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -59,12 +60,36 @@ def language_problems(language: str, entries: Mapping[str, Entry], default: Mapp
                 yield f"{language}.json has other separators for {key}"
 
 
-def catalogue_problems(folder: Path, templates: Path) -> Iterator[str]:
+def _python_uses(folder: Path) -> Iterator[tuple[str, ast.Call]]:
+    """Every `Text(...)` in the Python files, with its place."""
+    for path in sorted(folder.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Text":
+                yield f"{path.relative_to(folder)}:{node.lineno}", node
+
+
+def _key_problems(place: str, call: ast.Call, default: Mapping[str, Entry]) -> Iterator[str]:
+    """Problems of one `Text(...)`: its key must be readable for this check, and its values must fit."""
+    match call.args:
+        case [ast.Constant(value=str(key))] if key in default:
+            expected = {name for text in _forms(default[key]).values() for name in PLACEHOLDER.findall(text)}
+            if not isinstance(default[key], str):
+                expected.add("count")
+            if {keyword.arg for keyword in call.keywords} != expected:
+                yield f"{place} has other values than the text {key}"
+        case [ast.Constant(value=str())]:
+            pass  # reported as a text that does not exist
+        case _:
+            yield f"{place} has no constant key"
+
+
+def catalogue_problems(folder: Path, templates: Path, code: Path) -> Iterator[str]:
     """Differences between the languages, and between the default language and the keys that are used.
 
     Args:
         folder: The folder with one file per language.
         templates: The folder with the templates of the pages.
+        code: The folder with the Python files.
 
     Yields:
         One line per problem.
@@ -75,5 +100,8 @@ def catalogue_problems(folder: Path, templates: Path) -> Iterator[str]:
         yield from form_problems(path.stem, entries)
         yield from language_problems(path.stem, entries, default)
     used = {key for path in templates.rglob("*.html") for _, key in _USE.findall(path.read_text(encoding="utf-8"))}
+    for place, call in _python_uses(code):
+        yield from _key_problems(place, call, default)
+        used |= {arg.value for arg in call.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)}
     yield from (f"The text {key} does not exist" for key in sorted(used - default.keys()))
     yield from (f"The text {key} is not used" for key in sorted(default.keys() - used))

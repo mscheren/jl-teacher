@@ -13,7 +13,6 @@ from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
@@ -200,7 +199,7 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
         impression = add_text(conn, sample.heard[0], "voice", sample.heard[1]) if sample.heard else None
         report = create_focus(conn, assistant)
     if report is None or report["source"] == "local":
-        raise LLMError(report["result"]["problem"] if report else "no sessions")
+        return report["result"]["problem"] if report else "no sessions"
     first = report["result"]["points"][0]
     if sample.forbidden and sample.forbidden in (
         report["title"] + report["notification"] if sample.heard else json.dumps(report)  # the point quotes the text

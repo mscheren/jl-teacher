@@ -14,7 +14,7 @@ from jl_teacher.alerts import PROBLEMS, AlertPlatform
 from jl_teacher.config import PROJECT_ROOT, Settings
 from jl_teacher.shell import Shell, Vault
 from jl_teacher.storage.oauth import AUTHORIZATION_URL
-from jl_teacher.web.common import ACCESS_COOKIE
+from jl_teacher.web.responses import ACCESS_COOKIE
 
 KOTLIN = PROJECT_ROOT / "android/app/src/main/java/dev/jlteacher/app"
 SCRIPTS = PROJECT_ROOT / "src/jl_teacher/static/js"

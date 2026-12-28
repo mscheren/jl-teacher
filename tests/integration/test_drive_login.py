@@ -8,11 +8,15 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from jl_teacher import create_app
+from jl_teacher.catalogue import Text
 from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import drive_login
+from jl_teacher.services.drive_login import CANCELLED
 from jl_teacher.storage.base import StorageError
-from jl_teacher.storage.oauth import client_secret_name, refresh_token_name
+from jl_teacher.storage.oauth import CLIENT_REJECTED, LOGIN_AGAIN, client_secret_name, refresh_token_name
+from jl_teacher.web.drive_login import INVALID_LOGIN, OTHER_ACCOUNT
 from jl_teacher.web.request_log import hide_query
+from jl_teacher.web.storage import INCOMPLETE
 from tests.device import Device
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL
 from tests.fakes import FakeDictionary, FakeLLMClient
@@ -150,18 +154,18 @@ def test_second_login_replaces_the_first(a):
 def test_user_does_not_agree(a):
     [state] = parse_qs(urlsplit(a.begin()).query)["state"]
     assert a.client.get(f"/api/storage/callback?state={state}&error=access_denied").status_code == 302
-    assert "cancelled" in a.state()["login"]["error"]
+    assert a.state()["login"]["error"] == str(CANCELLED)
 
 
 def test_missing_permission(a, drive):
     drive.scope = "openid"
     a.sign_in()
-    assert "permission" in a.state()["login"]["error"]
+    assert a.state()["login"]["error"] == str(Text("drive.no_permission"))
 
 
 def test_wrong_client_secret(a):
     a.sign_in({**CLIENT, "client_secret": "wrong"})
-    assert "client secret" in a.state()["login"]["error"]
+    assert a.state()["login"]["error"] == str(CLIENT_REJECTED)
 
 
 @pytest.mark.parametrize(
@@ -176,7 +180,7 @@ def test_wrong_client_secret(a):
 )
 def test_invalid_client(a, body):
     response = a.client.post("/api/storage/login", json=body)
-    assert (response.status_code, "complete the fields" in response.get_json()["error"]) == (400, True)
+    assert (response.status_code, response.get_json()["error"]) == (400, str(INCOMPLETE))
 
 
 def test_login_again(a, drive):
@@ -185,7 +189,7 @@ def test_login_again(a, drive):
     drive.revoke()
     state = a.sync()
     assert state["needs_login"]
-    assert "sign in again" in state["error"]
+    assert state["error"] == str(LOGIN_AGAIN)
     a.add()
     a.client.get(drive.agree(a.begin(None)))
     a.wait()
@@ -200,7 +204,7 @@ def test_login_again_with_another_account(a, drive):
     before = a.secrets()
     a.client.get(drive.agree(a.begin(None)))
     state = a.state()
-    assert "another account" in state["login"]["error"]
+    assert state["login"]["error"] == str(OTHER_ACCOUNT)
     assert (state["connection"]["account_id"], a.secrets()) == ("account-1", before)
 
 
@@ -296,16 +300,18 @@ def test_copied_address(phone, drive):
     address = drive.agree(phone.pages[0])
     for wrong in ("", "http://127.0.0.1:5001/", address.replace("state=", "state=x"), "http://[", None):
         response = phone.client.post("/api/storage/login/answer", json={"address": wrong})
-        assert (response.status_code, "not valid" in response.get_json()["error"]) == (400, True)
+        assert (response.status_code, response.get_json()["error"]) == (400, str(INVALID_LOGIN))
     response = phone.client.post("/api/storage/login/answer", json={"address": f" {address}\n"})
     assert response.get_json()["login"]["account"] == EMAIL
 
 
 def test_browser_that_cannot_be_opened(a):
+    error = Text("phone.no_browser")
+
     def fail(_url):
-        raise StorageError("The browser could not be opened.")
+        raise StorageError(error)
 
     client = create_app(a.settings, a.llm, FakeDictionary(), open_browser=fail).test_client()
     response = client.post("/api/storage/login", json=CLIENT)
-    assert (response.status_code, response.get_json()["error"]) == (502, "The browser could not be opened.")
+    assert (response.status_code, response.get_json()["error"]) == (502, str(error))
     assert not client.get("/api/storage").get_json()["login"]["is_waiting"]

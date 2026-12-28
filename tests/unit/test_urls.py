@@ -1,6 +1,8 @@
 import pytest
 
+from jl_teacher.catalogue import InvalidValueError
 from jl_teacher.urls import normalized_base_url
+from tests.errors import raises
 
 
 @pytest.mark.parametrize(
@@ -24,25 +26,25 @@ def test_valid_addresses(value, expected):
 
 
 @pytest.mark.parametrize(
-    ("value", "message"),
+    ("value", "key"),
     [
-        ("", "starts with https"),
-        ("example.com/v1", "starts with https"),
-        ("ftp://example.com", "starts with https"),
-        ("https://", "starts with https"),
-        ("https://exam ple.com", "starts with https"),
-        ("https://example.com:port", "starts with https"),
-        ("https://[::1", "starts with https"),
-        ("https://{resource}.openai.azure.com/openai/v1/", "in braces"),
-        ("https://user:password@example.com", "user name"),
-        ("https://example.com/v1?key=1", "user name"),
-        ("https://example.com/v1#a", "user name"),
-        ("http://example.com/v1", "local network"),
-        ("http://8.8.8.8/v1", "local network"),
-        ("http://0.0.0.0/v1", "local network"),
-        ("http://localhost.example.com/v1", "local network"),
+        ("", "address.invalid"),
+        ("example.com/v1", "address.invalid"),
+        ("ftp://example.com", "address.invalid"),
+        ("https://", "address.invalid"),
+        ("https://exam ple.com", "address.invalid"),
+        ("https://example.com:port", "address.invalid"),
+        ("https://[::1", "address.invalid"),
+        ("https://{resource}.openai.azure.com/openai/v1/", "address.placeholder"),
+        ("https://user:password@example.com", "address.extra_parts"),
+        ("https://example.com/v1?key=1", "address.extra_parts"),
+        ("https://example.com/v1#a", "address.extra_parts"),
+        ("http://example.com/v1", "address.key_not_encrypted"),
+        ("http://8.8.8.8/v1", "address.key_not_encrypted"),
+        ("http://0.0.0.0/v1", "address.key_not_encrypted"),
+        ("http://localhost.example.com/v1", "address.key_not_encrypted"),
     ],
 )
-def test_invalid_addresses(value, message):
-    with pytest.raises(ValueError, match=message):
+def test_invalid_addresses(value, key):
+    with raises(InvalidValueError, key):
         normalized_base_url(value)

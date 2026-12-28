@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 import httpx2
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.storage import http
 from jl_teacher.storage.base import LoginError, StorageError
@@ -25,9 +26,9 @@ AUTHORIZATION_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105  # nosec B105  # an address
 SCOPE = "https://www.googleapis.com/auth/drive.file"  # only files that the app created
 EXPIRY_MARGIN = 60  # seconds
-LOGIN_AGAIN = "The login at Google is no longer valid. Please sign in again."
-CLIENT_REJECTED = "Google does not accept the client. Please check the client id and the client secret."
-NOT_REACHABLE = "Google is not reachable. Please check the network connection."
+LOGIN_AGAIN = Text("drive.login_expired")
+CLIENT_REJECTED = Text("drive.client_rejected")
+NOT_REACHABLE = Text("drive.not_reachable")
 
 
 def client_secret_name(client_id: str) -> str:
@@ -100,13 +101,13 @@ def _request_token(client: httpx2.Client, values: dict[str, str]) -> Token:
         raise StorageError(NOT_REACHABLE) from exc
     except ValidationError as exc:
         logger.warning("Unexpected answer to a token request: %s", exc)
-        raise StorageError("The login service of Google returned an unexpected answer.") from exc
+        raise StorageError(Text("drive.login_unexpected")) from exc
     logger.warning("Token request rejected: %s %s", response.status_code, reason)
     if reason == "invalid_grant":
         raise LoginError(LOGIN_AGAIN)
     if reason in ("invalid_client", "unauthorized_client", "deleted_client"):
         raise LoginError(CLIENT_REJECTED)
-    raise StorageError(f"The login service of Google returned an error ({response.status_code}).")
+    raise StorageError(Text("drive.login_error", status=response.status_code))
 
 
 def exchange_code(attempt: Attempt, code: str) -> Token:
@@ -124,7 +125,7 @@ def exchange_code(attempt: Attempt, code: str) -> Token:
             },
         )
     if SCOPE not in token.scope.split() or not token.refresh_token:
-        raise LoginError("The app did not get the permission for its files in Google Drive. Please sign in again.")
+        raise LoginError(Text("drive.no_permission"))
     return token
 
 
@@ -150,7 +151,7 @@ class AccessTokens:
             secret = self._get_secret(client_secret_name(self._client_id))
             refresh_token = self._get_secret(refresh_token_name(self._client_id))
         except StoreError as exc:
-            raise StorageError(str(exc)) from exc
+            raise StorageError(exc.text) from exc
         if not secret or not refresh_token:
             raise LoginError(LOGIN_AGAIN)
         started = time.monotonic()

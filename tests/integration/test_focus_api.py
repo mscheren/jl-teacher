@@ -105,7 +105,7 @@ def test_cancelled_request_stores_nothing(client, app, llm, corrected, is_sent):
     if not is_sent:
         cancel("request-1")
     response = client.post("/api/focus", headers={REQUEST_ID_HEADER: "request-1"})
-    assert (response.status_code, response.get_json()) == (409, {"error": CANCELLED})
+    assert (response.status_code, response.get_json()) == (409, {"error": str(CANCELLED)})
     assert client.get("/api/focus").get_json()["reports"] == []
 
 

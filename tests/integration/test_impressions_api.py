@@ -5,6 +5,7 @@ from contextlib import closing
 
 import pytest
 
+from jl_teacher.catalogue import Text
 from jl_teacher.db import connect, transaction
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository.sessions import FUNCTIONS
@@ -55,21 +56,21 @@ def test_photo_is_stored_without_a_request_to_the_model(client, llm):
 
 
 @pytest.mark.parametrize(
-    ("fields", "message"),
+    ("fields", "text"),
     [
-        ({}, "Please add either an image or a text."),
-        ({"text": " \n", "note": "x"}, "Please add either an image or a text."),
-        ({"text": "あ" * (MAX_TEXT_LENGTH + 1)}, f"The text must not be longer than {MAX_TEXT_LENGTH} characters."),
+        ({}, Text("impression.image_or_text")),
+        ({"text": " \n", "note": "x"}, Text("impression.image_or_text")),
+        ({"text": "あ" * (MAX_TEXT_LENGTH + 1)}, api.LONG_TEXT),
         (
             {"text": "あ", "note": "x" * (api.MAX_NOTE_LENGTH + 1)},
-            f"The note must not be longer than {api.MAX_NOTE_LENGTH} characters.",
+            api.LONG_NOTE,
         ),
-        ({"text": "あ", "source": "photo"}, "The source must be one of: text, voice."),
+        ({"text": "あ", "source": "photo"}, Text("impression.unknown_source", sources="text, voice")),
     ],
 )
-def test_invalid_input_is_not_stored(client, fields, message):
+def test_invalid_input_is_not_stored(client, fields, text):
     response = _add(client, **fields)
-    assert (response.status_code, response.get_json()["error"]) == (400, message)
+    assert (response.status_code, response.get_json()["error"]) == (400, str(text))
     assert _all(client) == []
 
 
@@ -188,7 +189,7 @@ def test_failed_reading_can_be_repeated(client, llm):
 def test_unusable_reading_concerns_only_this_photo(client, llm):
     llm.responses[PhotoReading] = lambda: photo_reading(lines=[], content="")
     answer = _reading(client, _photo(client).get_json()["session"]["id"])
-    assert (answer.status_code, answer.get_json()["error"]) == (422, UNUSABLE)
+    assert (answer.status_code, answer.get_json()["error"]) == (422, str(UNUSABLE))
 
 
 def test_cancelled_reading_is_not_stored(client, llm):

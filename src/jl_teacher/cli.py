@@ -11,7 +11,8 @@ from jl_teacher.config import ConfigError
 from jl_teacher.db import MigrationError
 from jl_teacher.reminder_thread import start_reminders
 from jl_teacher.web import storage
-from jl_teacher.web.common import LOCAL_HOSTS, runtime_holder
+from jl_teacher.web.common import runtime_holder
+from jl_teacher.web.responses import LOCAL_HOSTS
 
 logger = logging.getLogger(__name__)
 

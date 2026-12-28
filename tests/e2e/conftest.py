@@ -16,7 +16,7 @@ from werkzeug.serving import make_server
 
 from jl_teacher.llm.errors import LLMError
 from tests.conftest import FIXTURES
-from tests.fakes import UNAVAILABLE, FakeLLMClient
+from tests.fakes import UNAVAILABLE_TEXT, FakeLLMClient
 
 KANJI_IMAGE = FIXTURES / "kanji.png"
 RENDERED = ".kanji-box, .no-kanji"
@@ -104,7 +104,7 @@ def hold(llm: FakeLLMClient, monkeypatch) -> Iterator[Callable[[], threading.Eve
             if release and index == 1:
                 assert release.wait(10)
                 if "stream" in llm.fail:
-                    raise LLMError(UNAVAILABLE)
+                    raise LLMError(UNAVAILABLE_TEXT)
             yield piece
 
     def run() -> threading.Event:

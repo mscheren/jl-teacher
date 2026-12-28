@@ -10,7 +10,8 @@ from jl_teacher import mobile
 from jl_teacher.config import ConfigError
 from jl_teacher.shell import open_browser
 from jl_teacher.storage.base import StorageError
-from jl_teacher.web.common import ACCESS_COOKIE
+from jl_teacher.web.responses import ACCESS_COOKIE
+from tests.errors import raises
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET
 from tests.fakes import FakeShell
 
@@ -161,6 +162,6 @@ def test_browser_error_does_not_show_the_address(caplog, shell, monkeypatch):
         raise RuntimeError(f"ActivityNotFoundException {url}")
 
     monkeypatch.setattr(shell, "browse", fail)
-    with pytest.raises(StorageError, match="could not be opened"):
+    with raises(StorageError, "phone.no_browser"):
         open_browser(shell, "https://accounts.google.com/?state=s1")
     assert "s1" not in caplog.text

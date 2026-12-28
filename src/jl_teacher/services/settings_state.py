@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any, Literal, TypedDict
 
+from jl_teacher.catalogue import UserText
 from jl_teacher.config import DEFAULT_EFFORTS, Settings
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import llm_key_name
@@ -60,7 +61,7 @@ class SpeechState(TypedDict):
 class SettingsState(TypedDict):
     """What the UI shows. The API keys themselves are never part of it."""
 
-    problem: str | None  # why the stored settings are not used
+    problem: UserText | None  # why the stored settings are not used
     provider: ProviderId  # the one in use
     providers: dict[ProviderId, ProviderState]
     speech: SpeechState
@@ -126,7 +127,7 @@ def _speech_state(
 
 
 def settings_state(
-    settings: Settings, stored: StoredSettings, has_key: Mapping[str, bool], problem: str | None = None
+    settings: Settings, stored: StoredSettings, has_key: Mapping[str, bool], problem: UserText | None = None
 ) -> SettingsState:
     """The state for the UI.
 

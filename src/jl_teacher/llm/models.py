@@ -5,6 +5,7 @@ import logging
 import httpx2
 from pydantic import BaseModel, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.transport import ApiTransport, Endpoint
 
@@ -29,5 +30,5 @@ def list_models(endpoint: Endpoint, transport: httpx2.BaseTransport | None = Non
         models = _Models.model_validate_json(response.content).data
     except ValidationError as exc:
         logger.error("%s returned no usable list of models: %s", endpoint.label, exc)
-        raise LLMError(f"The {endpoint.label} API returned no usable list of models.") from exc
+        raise LLMError(Text("model.no_list", provider=endpoint.label)) from exc
     return sorted({model.id.removeprefix(GEMINI_PREFIX) for model in models})

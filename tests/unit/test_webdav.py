@@ -6,11 +6,13 @@ import httpx2
 import pytest
 from pydantic import ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.storage import webdav
 from jl_teacher.storage.base import LoginError, StorageError
 from jl_teacher.storage.connection import WebDavConnection
 from jl_teacher.storage.factory import open_storage
+from tests.errors import raises
 from tests.fake_webdav import PARENT, PASSWORD, URL, USER
 
 
@@ -43,7 +45,7 @@ def test_two_devices_create_the_folder_at_the_same_time(webdav_server, webdav_st
 
 def test_folder_above_is_missing(webdav_server, webdav_storage):
     webdav_server.folders.clear()
-    with pytest.raises(StorageError, match="folder above it"):
+    with raises(StorageError, "webdav.no_parent"):
         webdav_storage.write("a", b"1")
 
 
@@ -76,7 +78,7 @@ FILE = b"""<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/host
 @pytest.mark.parametrize("content", [b"", b"<html>", b"<html></html>", BOMB, FILE, b"\xff\xfe"])
 def test_unexpected_listing(webdav_server, webdav_storage, monkeypatch, content):
     monkeypatch.setattr(webdav_server, "_propfind", lambda *_: httpx2.Response(207, content=content))
-    with pytest.raises(StorageError, match="does not belong to a WebDAV folder"):
+    with raises(StorageError, "webdav.no_folder"):
         webdav_storage.list()
 
 
@@ -99,13 +101,13 @@ def test_errors_of_the_server(webdav_server, webdav_storage, status, message):
 
 def test_full_storage(webdav_server, webdav_storage):
     webdav_server.failures.append(507)
-    with pytest.raises(StorageError, match="full"):
+    with raises(StorageError, "webdav.full"):
         webdav_storage.write("a", b"1")
 
 
 def test_wrong_password(webdav_server, webdav_storage):
     webdav_server.password = "changed"  # noqa: S105
-    with pytest.raises(LoginError, match="server rejects the login"):
+    with raises(LoginError, "webdav.wrong_login"):
         webdav_storage.list()
 
 
@@ -115,9 +117,9 @@ def test_missing_or_unreadable_password(webdav_server):
         open_storage(connection, lambda _: None).list()
 
     def unreadable(_):
-        raise StoreError("The keys are damaged.")
+        raise StoreError(Text("file.keys_damaged", path="secrets.json"))
 
-    with pytest.raises(StorageError, match="damaged"):
+    with raises(StorageError, "file.keys_damaged"):
         open_storage(connection, unreadable).list()
     assert webdav_server.requests == []
 
@@ -132,7 +134,7 @@ def test_temporary_errors_are_repeated(webdav_server, webdav_storage, waits, fai
 
 def test_server_is_not_reachable(webdav_server, webdav_storage, waits):
     webdav_server.failures.append(httpx2.ConnectError("no network"))
-    with pytest.raises(StorageError, match="not reachable"):
+    with raises(StorageError, "webdav.not_reachable"):
         webdav_storage.list()
     assert waits == []
 

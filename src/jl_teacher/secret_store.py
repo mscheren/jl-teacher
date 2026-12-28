@@ -6,6 +6,7 @@ from typing import Protocol
 
 from pydantic import ConfigDict, TypeAdapter, ValidationError
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
 from jl_teacher.urls import host
 
@@ -50,7 +51,7 @@ class FileSecretStore:
         try:
             return _SECRETS.validate_json(content)
         except ValidationError as exc:
-            raise StoreError(f"The keys in {self._path} are damaged.") from exc
+            raise StoreError(Text("file.keys_damaged", path=self._path)) from exc
 
     def _save(self, secrets: dict[str, str]) -> None:
         write_private(self._path, _SECRETS.dump_json(secrets, indent=2))

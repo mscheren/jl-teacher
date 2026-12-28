@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 import httpx2
 
+from jl_teacher.catalogue import Text
 from jl_teacher.storage.base import StorageError
 
 logger = logging.getLogger(__name__)
@@ -27,14 +28,14 @@ def wait(attempt: int) -> None:
 
 
 def send_repeatedly(
-    send: Callable[[], httpx2.Response], is_temporary: Callable[[httpx2.Response], bool], unreachable: str
+    send: Callable[[], httpx2.Response], is_temporary: Callable[[httpx2.Response], bool], unreachable: Text
 ) -> httpx2.Response:
     """Send a request, repeatedly if the connection breaks or the server is overloaded.
 
     Args:
         send: Sends the request once.
         is_temporary: True for an answer after which the same request can succeed later.
-        unreachable: Message for users if there is no answer.
+        unreachable: Text for users if there is no answer.
 
     Raises:
         StorageError: If there is no answer.

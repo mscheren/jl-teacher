@@ -37,7 +37,7 @@ def test_export_and_import(client):
 @pytest.mark.parametrize("data", [b"", b"no database"])
 def test_invalid_file(client, data):
     response = client.post("/api/import", data=data)
-    assert (response.status_code, response.get_json()) == (400, {"error": NOT_AN_EXPORT})
+    assert (response.status_code, response.get_json()) == (400, {"error": str(NOT_AN_EXPORT)})
 
 
 def test_import_has_its_own_size_limit(app, client, monkeypatch):

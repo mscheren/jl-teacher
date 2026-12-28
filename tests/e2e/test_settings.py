@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher import create_app
+from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_MODEL
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
@@ -157,7 +158,7 @@ def test_address_can_be_corrected(opened: Page, used):
 
 
 def test_available_models_are_suggested(opened: Page, monkeypatch):
-    results = [LLMError("The API key is not valid."), ["model-a", "model-b"]]
+    results = [LLMError(Text("model.invalid_key", provider="Example")), ["model-a", "model-b"]]
 
     def list_models(_endpoint):
         result = results.pop(0)
@@ -168,7 +169,7 @@ def test_available_models_are_suggested(opened: Page, monkeypatch):
     monkeypatch.setattr("jl_teacher.web.settings.list_models", list_models)
     button = opened.get_by_role("button", name="Load available models")
     button.click()
-    expect(opened.locator(".settings-models")).to_contain_text("The API key is not valid.")
+    expect(opened.locator(".settings-models")).to_contain_text("The Example API key is not valid.")
     button.click()
     expect(opened.locator(".settings-models")).to_contain_text("2 models.")
     expect(opened.locator("#model-list option")).to_have_count(2)

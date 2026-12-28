@@ -11,6 +11,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from jl_teacher.audio import Recording
+from jl_teacher.catalogue import Text
 from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.dictionary.words import WordEntry
@@ -30,7 +31,8 @@ T = TypeVar("T", bound=BaseModel)
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
 WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 32
-UNAVAILABLE = "The Gemini API is currently unavailable. Please try again later."
+UNAVAILABLE_TEXT = Text("model.unavailable", provider="Gemini")
+UNAVAILABLE = str(UNAVAILABLE_TEXT)
 
 
 def kanji_recognition() -> KanjiRecognition:
@@ -219,7 +221,7 @@ class FakeLLMClient:
     ) -> T:
         self.calls.append((f"parse:{schema.__name__}", messages))
         if schema.__name__ in self.fail:
-            raise LLMError(UNAVAILABLE)
+            raise LLMError(UNAVAILABLE_TEXT)
         result = self.responses[schema]()
         assert isinstance(result, schema)
         return result
@@ -227,7 +229,7 @@ class FakeLLMClient:
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         self.calls.append(("stream", messages))
         if "stream" in self.fail:
-            raise LLMError(UNAVAILABLE)
+            raise LLMError(UNAVAILABLE_TEXT)
         yield from re.findall(r"\S+\s*", self.stream_text)
 
     def kinds(self) -> list[str]:
@@ -296,7 +298,7 @@ class FakeSynthesizer:
     def synthesize(self, text: str, voice: str) -> bytes:
         self.calls.append((text, voice))
         if self.fail:
-            raise SpeechError("The speech service is currently unavailable. Please try again later.")
+            raise SpeechError(Text("voice.unavailable"))
         return silence(self.seconds)
 
 
@@ -314,7 +316,7 @@ class FakeTranscriber:
     def transcribe(self, recording: Recording) -> str:
         self.calls.append(recording)
         if self.fail:
-            raise LLMError(UNAVAILABLE)
+            raise LLMError(UNAVAILABLE_TEXT)
         return self.text
 
 

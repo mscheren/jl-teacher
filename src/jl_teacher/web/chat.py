@@ -10,8 +10,9 @@ import threading
 from collections.abc import Iterator
 from typing import cast
 
-from flask import Blueprint, Response, abort, current_app, request, stream_with_context
+from flask import Blueprint, Response, current_app, request, stream_with_context
 
+from jl_teacher.catalogue import Text, UserText
 from jl_teacher.images import ImageData, ImageError
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import messages as message_repo
@@ -22,16 +23,17 @@ from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.questions import QUESTIONS
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import SESSION_NOT_FOUND, assistant, db, json_error, require_session
+from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload
 from jl_teacher.web.render import read_upload
+from jl_teacher.web.responses import SESSION_NOT_FOUND, json_error, reject, require_session, translated
 
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("chat", __name__, url_prefix="/api/sessions/<int:session_id>")
 
 MAX_MESSAGE_LENGTH = 4000
-CHAT_CHANGED = "The chat has changed in the meantime. Please try again."
+CHAT_CHANGED = Text("chat.changed")
 EXTENSION_KEY = "jl_answered_questions"
 
 
@@ -51,16 +53,20 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
     kind = Kind(require_session(session_id)["kind"])
     question = QUESTIONS.get(kind)
     if question is None:
-        abort(404, description=SESSION_NOT_FOUND)
+        reject(404, SESSION_NOT_FOUND)
     if with_images and not question.with_images:
-        abort(400, description="Images cannot be attached here.")
-    if question.context(db(), session_id) is None:
-        abort(400, description=question.missing)
+        reject(400, Text("chat.no_images"))
+    if question.missing is not None and question.context(db(), session_id) is None:
+        reject(400, question.missing)
     return kind
 
 
 def _line(event: ChatEvent) -> str:
     return json.dumps(event, ensure_ascii=False) + "\n"
+
+
+def _error(text: UserText) -> ErrorEvent:
+    return {"type": "error", "message": translated(text)}
 
 
 def _stored_message(session_id: int, message_id: int) -> MessagePayload:
@@ -77,15 +83,15 @@ def post_message(session_id: int) -> Response | tuple[Response, int]:
     files = request.files.getlist("images")
     kind = _check_kind(session_id, bool(files))
     if not content and not files:
-        return json_error(400, "The message is empty.")
+        return json_error(400, Text("error.empty_message"))
     if len(content) > MAX_MESSAGE_LENGTH:
-        return json_error(400, f"The message must not be longer than {MAX_MESSAGE_LENGTH} characters.")
+        return json_error(400, Text("error.long_message", limit=MAX_MESSAGE_LENGTH))
     if len(files) > current_app.config["MAX_ATTACHMENTS"]:
-        return json_error(400, f"At most {current_app.config['MAX_ATTACHMENTS']} images per message.")
+        return json_error(400, Text("chat.too_many_images", limit=current_app.config["MAX_ATTACHMENTS"]))
     try:
         images: list[ImageData] = [read_upload(file) for file in files]
     except ImageError as exc:
-        return json_error(400, str(exc))
+        return json_error(400, exc.text)
     conn = db()
     image_ids = [renders.add_image(conn, session_id, image) for image in images]
     message_id = message_repo.add_message(conn, session_id, "user", content, image_ids)
@@ -120,12 +126,12 @@ def _answer(session: Session, kind: Kind, question: MessagePayload) -> Iterator[
             parts.append(piece)
             yield _line({"type": "delta", "text": piece})
     except LLMError as exc:
-        yield _line({"type": "error", "message": str(exc)})
+        yield _line(_error(exc.text))
         return
     answer = "".join(parts).strip()
     if not answer:
         logger.warning("Empty chat answer for session %d", session_id)
-        yield _line({"type": "error", "message": "The model returned an empty answer."})
+        yield _line(_error(Text("model.empty")))
         return
     yield _line(_store_answer(session_id, question, answer))
 
@@ -145,15 +151,15 @@ def _add_first_answer(session_id: int, question_id: int, answer: str) -> Message
 def _store_answer(session_id: int, question: MessagePayload, answer: str) -> DoneEvent | ErrorEvent:
     """Store the answer and infer the session name if it is still the placeholder. Returns the last stream event."""
     if not keep_result():
-        return {"type": "error", "message": CANCELLED}
+        return _error(CANCELLED)
     conn = db()
-    deleted: ErrorEvent = {"type": "error", "message": SESSION_NOT_FOUND}
+    deleted = _error(SESSION_NOT_FOUND)
     try:
         message = _add_first_answer(session_id, question["id"], answer)
     except sqlite3.IntegrityError:  # deleted while the answer was streamed
         return deleted
     if message is None:
-        return {"type": "error", "message": CHAT_CHANGED}
+        return _error(CHAT_CHANGED)
     infer_title_from_message(conn, assistant(), session_id, question["content"])
     conn.commit()
     session = session_repo.get_session(conn, session_id)

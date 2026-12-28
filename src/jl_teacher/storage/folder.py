@@ -5,6 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError, write_private
 from jl_teacher.storage.base import StorageError
 
@@ -29,18 +30,18 @@ class FolderStorage:
             StorageError: If this is not possible.
         """
         if not self._path.is_absolute():
-            raise StorageError("Please enter the complete path of the folder.")
+            raise StorageError(Text("folder.not_absolute"))
         self._path_of_folder()
         try:
             with tempfile.TemporaryFile(dir=self._path):
                 pass
         except OSError as exc:
-            raise StorageError(f"The app cannot write in the folder: {exc.strerror}") from exc
+            raise StorageError(Text("folder.not_writable", reason=exc.strerror)) from exc
 
     def _path_of_folder(self) -> Path:
         """The folder. It is not created, because a missing one can be on a drive that is not connected."""
         if not self._path.is_dir():
-            raise StorageError(f"The folder {self._path} does not exist.")
+            raise StorageError(Text("folder.missing", path=self._path))
         return self._path
 
     def list(self) -> set[str]:
@@ -48,7 +49,7 @@ class FolderStorage:
         try:
             return {entry.name for entry in os.scandir(self._path_of_folder())}
         except OSError as exc:
-            raise StorageError(f"The folder {self._path} cannot be read: {exc.strerror}") from exc
+            raise StorageError(Text("folder.not_readable", path=self._path, reason=exc.strerror)) from exc
 
     def read(self, name: str, max_bytes: int) -> bytes | None:
         """See CloudStorage."""
@@ -65,11 +66,11 @@ class FolderStorage:
         try:
             write_private(self._path_of_folder() / name, data)
         except StoreError as exc:
-            raise StorageError(str(exc)) from exc
+            raise StorageError(exc.text) from exc
 
     def delete(self, name: str) -> None:
         """See CloudStorage."""
         try:
             (self._path_of_folder() / name).unlink(missing_ok=True)
         except OSError as exc:
-            raise StorageError(f"The file {name} in {self._path} cannot be deleted: {exc.strerror}") from exc
+            raise StorageError(Text("folder.not_deleted", name=name, path=self._path, reason=exc.strerror)) from exc

@@ -15,7 +15,8 @@ from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto,
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.services.impressions import FocusState, focus_state
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import db, json_error, require_session
+from jl_teacher.web.common import db
+from jl_teacher.web.responses import json_error, require_session
 
 
 class KanjiPayload(KanjiResult):

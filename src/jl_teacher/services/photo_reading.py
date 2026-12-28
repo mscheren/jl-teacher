@@ -4,6 +4,7 @@ import logging
 import sqlite3
 import threading
 
+from jl_teacher.catalogue import Text
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
@@ -21,7 +22,7 @@ READ = Task(prompt="impression/photo", function="recognition", schema=PhotoReadi
 READING_LOCK = threading.Lock()  # held until the commit, so that no photo is read twice at the same time
 MAX_BEFORE_FOCUS = 2  # limits the time until a report is created
 PLACEHOLDER = "写真"
-UNUSABLE = "The model could not describe the photo. Please try again."
+UNUSABLE = Text("impression.not_described")
 
 
 def _is_title(text: str) -> bool:

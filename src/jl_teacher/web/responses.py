@@ -1,0 +1,194 @@
+"""Texts, errors, checks and values of the requests, shared by the blueprints."""
+
+import hashlib
+import hmac
+import ipaddress
+import logging
+import sqlite3
+from collections.abc import Callable
+from typing import Any, NoReturn
+from urllib.parse import urlsplit
+
+from flask import Flask, Response, abort, jsonify, make_response, request
+from pydantic_core import ErrorDetails
+from werkzeug.exceptions import HTTPException
+
+from jl_teacher.catalogue import Catalogue, Text, UserError, UserText, catalogue
+from jl_teacher.repository import sessions as session_repo
+from jl_teacher.repository.sessions import Kind, Session
+from jl_teacher.text import clean_text
+from jl_teacher.web.common import db, settings
+
+logger = logging.getLogger(__name__)
+
+LOCAL_HOSTS = ("localhost", "127.0.0.1")
+ACCESS_COOKIE = "jl_token"
+WITHOUT_TOKEN = ("drive_login.finish_login",)  # endpoints for the browser of the phone, which has no cookie
+SESSION_NOT_FOUND = Text("error.no_session")
+HTTP_ERRORS = {404: Text("error.no_address"), 413: Text("error.upload_too_large")}
+
+
+def _texts() -> Catalogue:
+    """The texts in the language of the interface."""
+    return catalogue()
+
+
+def translated(text: UserText) -> str:
+    """The words to show for a text.
+
+    Args:
+        text: The text, for example of an error.
+
+    Returns:
+        The text in the language of the interface.
+    """
+    return _texts().render(text)
+
+
+def page_texts() -> dict[str, Any]:
+    """The values that every template gets.
+
+    Returns:
+        `t(key, **values)` for the texts of the interface, and `language` with the code of the language.
+    """
+    texts = _texts()
+    return {"t": texts.text, "language": texts.language}
+
+
+def json_error(status: int, text: UserText) -> tuple[Response, int]:
+    """A JSON error response.
+
+    Args:
+        status: The HTTP status.
+        text: What the user reads.
+
+    Returns:
+        `{"error": str}` in the language of the interface, and the status.
+    """
+    return jsonify({"error": translated(text)}), status
+
+
+def reject(status: int, text: UserText) -> NoReturn:
+    """End the request with an error.
+
+    Args:
+        status: The HTTP status.
+        text: What the user reads.
+
+    Raises:
+        HTTPException: Always. It contains the response of `json_error()`.
+    """
+    abort(make_response(json_error(status, text)))
+
+
+def validation_text(error: ErrorDetails, default: UserText) -> UserText:
+    """The text about a value that Pydantic rejected.
+
+    Args:
+        error: One of the errors in `ValidationError.errors()`, with its context.
+        default: The text for errors without an own one.
+
+    Returns:
+        The text of an InvalidValueError, a text about the length, or `default`.
+    """
+    context = error.get("ctx", {})
+    cause = context.get("error")
+    if isinstance(cause, UserError):
+        return cause.text
+    if error["type"] == "string_too_long":
+        return Text("error.long_text", limit=context["max_length"])
+    return default
+
+
+def register_error_handlers(app: Flask) -> None:
+    """Return JSON for all HTTP errors under /api and log unexpected exceptions."""
+
+    @app.errorhandler(HTTPException)
+    def handle_http(exc: HTTPException) -> tuple[Response, int]:
+        status = exc.code or 500
+        logger.info("Request rejected: %s", exc)
+        return json_error(status, HTTP_ERRORS.get(status, Text("error.request", status=status)))
+
+    @app.errorhandler(sqlite3.IntegrityError)
+    def handle_integrity(exc: sqlite3.IntegrityError) -> tuple[Response, int]:
+        if exc.sqlite_errorname == "SQLITE_CONSTRAINT_FOREIGNKEY":  # deleted while the request was running
+            return json_error(404, SESSION_NOT_FOUND)
+        return handle_unexpected(exc)
+
+    @app.errorhandler(Exception)
+    def handle_unexpected(exc: Exception) -> tuple[Response, int]:
+        logger.exception("Unhandled error: %s", exc)
+        return json_error(500, Text("error.unexpected"))
+
+
+def check_origin() -> None:
+    """Reject requests that a page of another website sends. Browsers name that website in the `Origin` header."""
+    origin = request.headers.get("Origin")
+    if origin is not None and urlsplit(origin).netloc != request.host:
+        reject(403, Text("error.other_website"))
+
+
+def is_local_request() -> bool:
+    """True if the browser runs on the same computer and opened the app through one of LOCAL_HOSTS.
+
+    The name matters with `--host`: a website could otherwise point its own name to this computer (DNS rebinding).
+    """
+    try:
+        address = ipaddress.ip_address(request.remote_addr or "")
+    except ValueError:
+        return False
+    mapped = address.ipv4_mapped if isinstance(address, ipaddress.IPv6Address) else None
+    return (mapped or address).is_loopback and urlsplit(f"//{request.host}").hostname in LOCAL_HOSTS
+
+
+def check_access_token() -> None:
+    """Reject requests without the access token, if one is configured.
+
+    On Android every app on the phone can reach a localhost server; without the token it could use the API key.
+    """
+    expected = settings().access_token
+    if expected is None or request.endpoint in WITHOUT_TOKEN:
+        return
+    if not hmac.compare_digest(request.cookies.get(ACCESS_COOKIE, "").encode(), expected.encode()):
+        reject(403, Text("error.no_access"))
+
+
+def require_session(session_id: int, kind: Kind | None = None) -> Session:
+    """The session, or a 404 response if it does not exist or belongs to another function than `kind`."""
+    session = session_repo.get_session(db(), session_id)
+    if session is None or (kind is not None and session["kind"] != kind):
+        reject(404, SESSION_NOT_FOUND)
+    return session
+
+
+def json_body() -> dict[str, Any]:
+    """The JSON object sent with the request; empty if there is none."""
+    body: Any = request.get_json(silent=True)
+    return body if isinstance(body, dict) else {}
+
+
+def read_text(max_length: int) -> str:
+    """The value of `text` in the JSON body. Responds with an error if it is missing or too long."""
+    raw = json_body().get("text")
+    text = clean_text(raw) if isinstance(raw, str) else ""
+    if not text:
+        reject(400, Text("error.empty_text"))
+    if len(text) > max_length:
+        reject(400, Text("error.long_text", limit=max_length))
+    return text
+
+
+def revalidated(key: str, mimetype: str, load: Callable[[], bytes]) -> Response:
+    """Binary data that the browser caches, but asks for on every use, because ids start again in a new database.
+
+    Args:
+        key: Identifies the content (not the address).
+        mimetype: MIME type of the data.
+        load: Creates the data. Not called if the browser has it already.
+    """
+    etag = hashlib.sha256(key.encode()).hexdigest()
+    response = Response(status=304) if request.if_none_match.contains(etag) else Response(load(), mimetype=mimetype)
+    response.set_etag(etag)
+    response.headers["Cache-Control"] = "private, no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

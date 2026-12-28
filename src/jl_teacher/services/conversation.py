@@ -3,6 +3,7 @@
 import logging
 import sqlite3
 
+from jl_teacher.catalogue import Text
 from jl_teacher.kana import contains_japanese, is_japanese_text
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError
@@ -42,7 +43,7 @@ def _request_turn(
         if _is_usable(turn):
             return turn
         logger.warning("Conversation turn is not in Japanese or incomplete: %s", turn)
-    raise LLMError("The model returned no usable answer. Please try again.")
+    raise LLMError(Text("conversation.not_usable"))
 
 
 def take_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: int, text: str) -> None:

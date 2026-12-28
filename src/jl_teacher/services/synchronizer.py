@@ -8,6 +8,7 @@ from collections.abc import Callable
 from contextlib import closing
 from typing import TypedDict
 
+from jl_teacher.catalogue import Text, UserText
 from jl_teacher.db import back_up, connect, exclusive
 from jl_teacher.repository.documents import all_uids
 from jl_teacher.repository.sync_state import synced_at
@@ -23,15 +24,15 @@ logger = logging.getLogger(__name__)
 CHANGE_DELAY = 30.0  # seconds after the last change
 RETRY_DELAY = 300.0  # after an error, for example without a network
 WAIT_SECONDS = 60.0  # afterwards the learning focus is created without the latest sessions of other devices
-UNEXPECTED = "The synchronization failed because of an unexpected error. The log contains the details."
+UNEXPECTED = Text("storage.unexpected")
 
 
 class SyncStatus(TypedDict):
-    """The state of the synchronization for the UI."""
+    """The state of the synchronization."""
 
     is_running: bool
     synced_at: str | None  # in UTC
-    error: str | None
+    error: UserText | None
     needs_login: bool
     held: int  # see SyncResult
     waiting: int
@@ -234,7 +235,7 @@ class Synchronizer:
             return {
                 "is_running": self._started > self._finished,
                 "synced_at": last,
-                "error": str(self._error) if self._error else None,
+                "error": self._error.text if self._error else None,
                 "needs_login": isinstance(self._error, LoginError),
                 "held": self._result.held,
                 "waiting": self._result.waiting,

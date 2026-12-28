@@ -8,6 +8,7 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.focus import LearningFocus
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 MAX_NOTIFICATION_LENGTH = 200
 CREATION_LOCK = threading.Lock()  # held until the commit, so that nothing is requested twice at the same time
-UNUSABLE = "The model returned no usable learning focus."
+UNUSABLE = Text("focus.not_usable")
 
 
 def _points(answer: LearningFocus, facts: Sequence[SessionFacts]) -> list[FocusPoint]:
