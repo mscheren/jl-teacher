@@ -21,7 +21,7 @@ from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import SESSION_NOT_FOUND, db, json_error, llm, require_session, settings
+from jl_teacher.web.common import SESSION_NOT_FOUND, assistant, db, json_error, require_session
 from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload
 from jl_teacher.web.render import read_upload
 
@@ -123,7 +123,7 @@ def _answer(session: Session, kind: Kind, question: MessagePayload) -> Iterator[
     yield _line({"type": "user", "message": question, "session": session})
     parts: list[str] = []
     try:
-        for piece in stream_reply(conn, llm(), settings(), session_id, kind):
+        for piece in stream_reply(conn, assistant(), session_id, kind):
             parts.append(piece)
             yield _line({"type": "delta", "text": piece})
     except LLMError as exc:
@@ -161,7 +161,7 @@ def _store_answer(session_id: int, question: MessagePayload, answer: str) -> Don
         return deleted
     if message is None:
         return {"type": "error", "message": CHAT_CHANGED}
-    infer_title_from_message(conn, llm(), settings(), session_id, question["content"])
+    infer_title_from_message(conn, assistant(), session_id, question["content"])
     conn.commit()
     session = session_repo.get_session(conn, session_id)
     return {"type": "done", "message": message, "session": session} if session else deleted

@@ -6,13 +6,16 @@ from collections.abc import Iterable, Sequence
 from itertools import islice
 from typing import Any, NamedTuple
 
-from jl_teacher.llm.messages import Messages, system, user
+from jl_teacher.llm.assistant import Task
+from jl_teacher.llm.messages import Messages, user
+from jl_teacher.llm.schemas.learning import LearningFocus
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import waiting_impressions
 from jl_teacher.settings_store import FocusSettings
 
+REPORT = Task(prompt="focus/report", function="focus", schema=LearningFocus)
 MAX_TEXT_LENGTH = 400
 
 
@@ -31,15 +34,18 @@ MAX_IMPRESSIONS = 10
 
 
 class FocusRequest(NamedTuple):
-    """The messages for the model and the sessions that they are about.
+    """The request for the model and the sessions that it is about.
 
     Attributes:
-        basis: The part of the messages that shows whether there is something new. Impressions are not part of it,
+        messages: The messages after the prompt.
+        values: The values for the prompt.
+        basis: The part of the request that shows whether there is something new. Impressions are not part of it,
             because they leave the request after they were used.
         offered: The impressions in the messages, see `NewReport`.
     """
 
     messages: Messages
+    values: dict[str, Any]
     facts: list[SessionFacts]
     basis: str
     offered: dict[str, int]
@@ -85,17 +91,6 @@ def _fitting(facts: Iterable[SessionFacts], share: Share) -> list[str]:
     return sessions
 
 
-def _system(options: FocusSettings, has_words: bool, has_impressions: bool) -> str:
-    return render_prompt(
-        "focus/report",
-        points=options.points,
-        language=options.language,
-        goal=options.goal,
-        has_words=has_words,
-        has_impressions=has_impressions,
-    )
-
-
 def focus_request(conn: sqlite3.Connection, options: FocusSettings, since: str) -> FocusRequest:
     """The request for the sessions since a time (UTC, as in the database) and the impressions that wait.
 
@@ -110,12 +105,11 @@ def focus_request(conn: sqlite3.Connection, options: FocusSettings, since: str) 
     texts = _fitting(sessions, SESSIONS) + _fitting(words, LOOKUPS)
     offered = _fitting(impressions, IMPRESSIONS)
     impressions = impressions[: len(offered)]
+    values = {"points": options.points, "language": options.language, "goal": options.goal, "has_words": bool(words)}
     return FocusRequest(
-        messages=[
-            system(_system(options, bool(words), bool(offered))),
-            user("[" + ",\n".join(texts + offered) + "]"),
-        ],
+        messages=[user("[" + ",\n".join(texts + offered) + "]")],
+        values={**values, "has_impressions": bool(offered)},
         facts=sessions + words + impressions,
-        basis=json.dumps([_system(options, bool(words), False), texts]),
+        basis=json.dumps([render_prompt(REPORT.prompt, **values, has_impressions=False), texts]),
         offered={str(session["session"]): revisions[session["session"]] for session in impressions},
     )

@@ -18,6 +18,7 @@ from typing import Any, NamedTuple, TypeVar
 from pydantic import BaseModel
 
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.messages import Messages
@@ -68,7 +69,7 @@ class Function(NamedTuple):
     """
 
     samples: Sequence[Any]
-    check: Callable[[LLMClient, Settings, Any], str | None]
+    check: Callable[[Assistant, Any], str | None]
     max_requests: int
     setting: ModelFunction
 
@@ -118,7 +119,7 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
                 client = TimedClient(llm)
                 is_exhausted = False
                 try:
-                    reason = function.check(client, settings, sample)
+                    reason = function.check(Assistant(client, settings), sample)
                 except LLMError as exc:
                     reason, is_exhausted = str(exc), isinstance(exc, QuotaError)
                 yield Outcome(name, sample.name, client.seconds, reason)

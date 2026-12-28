@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import take_turn
-from jl_teacher.web.common import db, json_body, json_error, llm, require_session, settings
+from jl_teacher.web.common import assistant, db, json_body, json_error, require_session
 from jl_teacher.web.payloads import commit_result
 
 bp = Blueprint("conversation", __name__, url_prefix="/api/sessions/<int:session_id>")
@@ -25,7 +25,7 @@ def post_turn(session_id: int) -> Response | tuple[Response, int]:
         abort(400, description=f"The message must not be longer than {MAX_TURN_LENGTH} characters.")
     conn = db()
     try:
-        take_turn(conn, llm(), settings(), session_id, text)
+        take_turn(conn, assistant(), session_id, text)
     except LLMError as exc:
         return json_error(502, str(exc))
     return commit_result(session_id)

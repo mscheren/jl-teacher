@@ -38,7 +38,7 @@ def user(content: str | Sequence[str | ImageData]) -> dict[str, Any]:
     return {"role": "user", "content": content if isinstance(content, str) else [_part(part) for part in content]}
 
 
-def assistant(text: str) -> dict[str, Any]:
+def model_answer(text: str) -> dict[str, Any]:
     """An earlier answer of the model.
 
     Args:

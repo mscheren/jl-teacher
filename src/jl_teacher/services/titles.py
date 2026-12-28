@@ -3,16 +3,16 @@
 import logging
 import sqlite3
 
-from jl_teacher.config import Settings
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.messages import system, user
+from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.kanji import SessionTitle
-from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import sessions
 from jl_teacher.repository.renders import Word
 
 logger = logging.getLogger(__name__)
+
+TITLE = Task(prompt="kanji/title", function="chat", schema=SessionTitle, has_effort=False)
 
 QUOTES = "\"'`「」『』"
 TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
@@ -48,9 +48,7 @@ def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bo
     return title is not None and sessions.set_inferred_name(conn, session_id, title)
 
 
-def infer_title_from_message(
-    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int, message: str
-) -> bool:
+def infer_title_from_message(conn: sqlite3.Connection, assistant: Assistant, session_id: int, message: str) -> bool:
     """Infer the session name from the first chat message (only for sessions without a name yet).
 
     Failures are logged and ignored: the session keeps its placeholder name and the chat continues.
@@ -60,9 +58,8 @@ def infer_title_from_message(
     """
     if not message.strip() or not sessions.needs_name(conn, session_id):
         return False
-    messages = [system(render_prompt("kanji/title")), user(message)]
     try:
-        result = llm.parse(settings.models["chat"].model, messages, SessionTitle, None)
+        result = assistant.ask(TITLE, [user(message)])
     except LLMError:
         logger.warning("Title inference failed for session %d, keeping placeholder name", session_id)
         return False

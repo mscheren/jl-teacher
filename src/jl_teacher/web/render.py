@@ -10,7 +10,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import renders
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import set_session_render
-from jl_teacher.web.common import db, dictionary, json_error, llm, require_session, revalidated, settings
+from jl_teacher.web.common import assistant, db, dictionary, json_error, require_session, revalidated, settings
 from jl_teacher.web.payloads import commit_result
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ def upload_render(session_id: int) -> Response | tuple[Response, int]:
         return json_error(400, str(exc))
     conn = db()
     try:
-        set_session_render(conn, llm(), dictionary(), settings(), session_id, image)
+        set_session_render(conn, assistant(), dictionary(), session_id, image)
     except LLMError as exc:
         return json_error(502, str(exc))
     return commit_result(session_id)

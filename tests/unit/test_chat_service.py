@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from jl_teacher.images import validate_image
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import lookups, messages, renders, sessions
@@ -151,7 +152,7 @@ def test_stream_reply_streams_from_llm(conn, settings):
     session_id = _session_with_render(conn)
     messages.add_message(conn, session_id, "user", "Hi")
     llm = FakeLLMClient(stream_text="Hello there")
-    assert "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI)) == "Hello there"
+    assert "".join(stream_reply(conn, Assistant(llm, settings), session_id, Kind.KANJI)) == "Hello there"
     assert llm.kinds() == ["stream"]
 
 
@@ -159,14 +160,14 @@ def test_conversations_take_no_questions(conn, settings):
     session_id = sessions.create_session(conn, Kind.CONVERSATION)
     llm = FakeLLMClient()
     with pytest.raises(ValueError, match="takes no questions"):
-        list(stream_reply(conn, llm, settings, session_id, Kind.CONVERSATION))
+        list(stream_reply(conn, Assistant(llm, settings), session_id, Kind.CONVERSATION))
     assert llm.calls == []
 
 
 @pytest.fixture
 def corrected_session(conn, settings) -> int:
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    assert set_session_correction(conn, FakeLLMClient(), settings, session_id, LEARNER_TEXT)
+    assert set_session_correction(conn, Assistant(FakeLLMClient(), settings), session_id, LEARNER_TEXT)
     return session_id
 
 
@@ -192,7 +193,7 @@ def test_question_is_answered_in_japanese_only(conn, settings, corrected_session
     messages.add_message(conn, corrected_session, "user", "Why?")
     llm = FakeLLMClient(stream_text="Because it is a destination.")
     with pytest.raises(LLMError, match="did not answer in Japanese"):
-        list(stream_reply(conn, llm, settings, corrected_session, Kind.CORRECTION))
+        list(stream_reply(conn, Assistant(llm, settings), corrected_session, Kind.CORRECTION))
     assert llm.kinds() == ["stream", "stream"]
 
 

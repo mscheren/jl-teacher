@@ -17,6 +17,7 @@ from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
 from jl_teacher.llm import transport
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.providers import PROVIDERS
@@ -67,7 +68,7 @@ def test_words_in_the_dictionary(live):
 def test_kanji_image_is_rendered(live):
     settings, llm, dictionary = live
     image = validate_image((FIXTURES / "kanji.png").read_bytes(), settings.max_upload_bytes)
-    result = recognize_image(llm, dictionary, settings, image)
+    result = recognize_image(Assistant(llm, settings), dictionary, image)
     assert result["status"] == "kanji"
     text = "".join(segment["text"] for line in result["lines"] for segment in line)
     assert "東京" in text
@@ -93,7 +94,7 @@ def test_kanji_image_is_rendered(live):
 def test_vertical_text_is_transcribed_in_reading_order(live, fixture, expected_lines):
     settings, llm, dictionary = live
     image = validate_image((FIXTURES / fixture).read_bytes(), settings.max_upload_bytes)
-    result = recognize_image(llm, dictionary, settings, image)
+    result = recognize_image(Assistant(llm, settings), dictionary, image)
     assert result["status"] == "kanji"
     # compare the text per line; the split into words may differ between runs
     assert ["".join(segment["text"] for segment in line) for line in result["lines"]] == expected_lines
@@ -102,7 +103,7 @@ def test_vertical_text_is_transcribed_in_reading_order(live, fixture, expected_l
 def test_latin_image_has_no_kanji(live):
     settings, llm, dictionary = live
     image = validate_image((FIXTURES / "latin.png").read_bytes(), settings.max_upload_bytes)
-    assert recognize_image(llm, dictionary, settings, image)["message"] == "No Kanji found."
+    assert recognize_image(Assistant(llm, settings), dictionary, image)["message"] == "No Kanji found."
 
 
 def test_jotoba_batches_more_than_ten_kanji(live):
@@ -115,7 +116,7 @@ def test_jotoba_batches_more_than_ten_kanji(live):
 
 def test_wrong_text_is_corrected(live):
     settings, llm, _ = live
-    result = correct_text(llm, settings, "昨日は学校に行かないでした。")
+    result = correct_text(Assistant(llm, settings), "昨日は学校に行かないでした。")
     changed = [s["before"] + s["added"] + s["after"] for s in result["segments"] if s["kind"] == "error"]
     assert len(changed) == 1
     assert changed[0].startswith(("行きませんでした", "行かなかった"))
@@ -124,22 +125,22 @@ def test_wrong_text_is_corrected(live):
 
 def test_correct_text_has_no_errors(live):
     settings, llm, _ = live
-    result = correct_text(llm, settings, "明日は休みなので、家でゆっくりするつもりです。")
+    result = correct_text(Assistant(llm, settings), "明日は休みなので、家でゆっくりするつもりです。")
     assert result["summary"] == NO_ERRORS
 
 
 def test_chinese_text_is_not_japanese(live):
     settings, llm, _ = live
     with pytest.raises(NotJapaneseError):
-        correct_text(llm, settings, "今天天气很好，我们去公园吧。")
+        correct_text(Assistant(llm, settings), "今天天气很好，我们去公园吧。")
 
 
 def test_english_question_is_answered_in_japanese(live, conn):
     settings, llm, _ = live
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    set_session_correction(conn, llm, settings, session_id, "学校行く時、バス乗ります。")
+    set_session_correction(conn, Assistant(llm, settings), session_id, "学校行く時、バス乗ります。")
     messages.add_message(conn, session_id, "user", "Why do I need に here? Please explain it in English.")
-    assert is_japanese_text("".join(stream_reply(conn, llm, settings, session_id, Kind.CORRECTION)))
+    assert is_japanese_text("".join(stream_reply(conn, Assistant(llm, settings), session_id, Kind.CORRECTION)))
 
 
 def _noise(width: int, height: int) -> ImageData:
@@ -167,14 +168,16 @@ def test_question_with_the_largest_images_is_answered(live, conn, monkeypatch):
     request = json.dumps(kanji_messages(conn, settings, session_id))
     assert request.count(OMITTED_IMAGE_LABEL) == 1
     assert PROVIDERS["gemini"].max_image_bytes * 4 / 3 * 0.97 < len(request) < 20_000_000
-    answer = "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI))
+    answer = "".join(stream_reply(conn, Assistant(llm, settings), session_id, Kind.KANJI))
     assert "東京" in answer or "Tokyo" in answer
 
 
 def test_described_word_is_found(live):
     settings, llm, dictionary = live
     dictionaries = Dictionaries(dictionary, DefinitionDictionary())
-    entry = look_up(llm, dictionaries, settings, "sunlight that shines through the leaves of trees")["entries"][0]
+    entry = look_up(Assistant(llm, settings), dictionaries, "sunlight that shines through the leaves of trees")[
+        "entries"
+    ][0]
     assert (entry["term"], entry["reading"]) == ("木漏れ日", "こもれび")
     assert (entry["check"], entry["source"]) == ("found", "wiktionary")
     assert is_japanese_text(entry["example"])
@@ -183,7 +186,7 @@ def test_described_word_is_found(live):
 def test_photo_of_an_impression_is_read(live, conn):
     settings, llm, _ = live
     session_id = add_photo(conn, validate_image((FIXTURES / "poster.png").read_bytes(), 10_000_000), "")
-    assert read_photo(conn, llm, settings, session_id)
+    assert read_photo(conn, Assistant(llm, settings), session_id)
     impression, render = impressions.get_impression(conn, session_id), renders.get_render(conn, session_id)
     assert impression and "なつまつり" in impression["text"]
     assert render and is_japanese_text(render["result"]["content"])
@@ -193,7 +196,7 @@ def test_partner_takes_the_role_and_keeps_it(live, conn):
     settings, llm, _ = live
     session_id = sessions.create_session(conn, Kind.CONVERSATION)
     for text in ("いらっしゃいませ。何名様ですか。", "こちらの席へどうぞ。お飲み物は何にしますか。"):
-        take_turn(conn, llm, settings, session_id, text)
+        take_turn(conn, Assistant(llm, settings), session_id, text)
         situation = conversations.get_situation(conn, session_id)
         assert "客" in situation["partner_role"]
     replies = [message["content"] for message in messages.list_messages(conn, session_id) if message["role"] != "user"]

@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from jl_teacher.llm.capabilities import AnswerFormat
-from jl_teacher.llm.messages import Messages, assistant, system, user
+from jl_teacher.llm.messages import Messages, model_answer, system, user
 from jl_teacher.llm.templates import render_prompt
 
 
@@ -43,5 +43,5 @@ def second_attempt(messages: Messages, answer: str, error: ValidationError) -> M
         f"- {'.'.join(map(str, problem['loc'])) or 'answer'}: {problem['msg']}"
         for problem in error.errors(include_url=False, include_input=False)
     )
-    previous = [assistant(answer)] if answer else []
+    previous = [model_answer(answer)] if answer else []
     return [*messages, *previous, user(render_prompt("answer_format/invalid", problems=problems))]

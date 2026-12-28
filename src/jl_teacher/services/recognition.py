@@ -4,14 +4,12 @@ import logging
 import sqlite3
 from collections.abc import Callable
 
-from jl_teacher.config import Settings
 from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.images import ImageData
 from jl_teacher.kana import contains_kanji, is_hiragana_reading, is_kanji, is_katakana_reading, to_katakana
-from jl_teacher.llm.client import LLMClient
-from jl_teacher.llm.messages import system, user
+from jl_teacher.llm.assistant import Assistant, Task
+from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.kanji import KanjiRecognition
-from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.renders import KanjiDetails, RenderResult, Word
 from jl_teacher.services.kanji_info import add_dictionary_data
@@ -19,6 +17,7 @@ from jl_teacher.services.titles import apply_title, text_title
 
 logger = logging.getLogger(__name__)
 
+RECOGNIZE = Task(prompt="kanji/recognize", function="recognition", schema=KanjiRecognition)
 NO_KANJI_MESSAGE = "No Kanji found."
 
 
@@ -71,7 +70,7 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
     return {"status": "kanji", "title": text_title(lines), "lines": lines, "kanji": kanji}
 
 
-def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Settings, image: ImageData) -> RenderResult:
+def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: ImageData) -> RenderResult:
     """Recognize the text of an image (temperature 0) and return the render result.
 
     The transcription and the contextual readings come from the model; the per-Kanji hover data comes from the
@@ -80,21 +79,14 @@ def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Setti
     Raises:
         LLMError: If the request to the model fails.
     """
-    messages = [system(render_prompt("kanji/recognize")), user([image])]
-    model, effort = settings.models["recognition"]
-    recognition = llm.parse(model, messages, KanjiRecognition, effort)
+    recognition = assistant.ask(RECOGNIZE, [user([image])])
     result = add_dictionary_data(normalize(recognition), dictionary)
     logger.info("Recognized image %s: %s", image.sha256[:12], result["status"])
     return result
 
 
-def set_session_render(  # pylint: disable=too-many-arguments,too-many-positional-arguments
-    conn: sqlite3.Connection,
-    llm: LLMClient,
-    dictionary: KanjiDictionary,
-    settings: Settings,
-    session_id: int,
-    image: ImageData,
+def set_session_render(
+    conn: sqlite3.Connection, assistant: Assistant, dictionary: KanjiDictionary, session_id: int, image: ImageData
 ) -> bool:
     """Make `image` the single render of the session and infer the session name if it is still the placeholder.
 
@@ -111,7 +103,7 @@ def set_session_render(  # pylint: disable=too-many-arguments,too-many-positiona
     if current is not None and current["sha256"] == image.sha256:
         logger.info("Session %d: same image uploaded again, keeping the existing render", session_id)
         return False
-    result = recognize_image(llm, dictionary, settings, image)
+    result = recognize_image(assistant, dictionary, image)
     image_id = renders.add_image(conn, session_id, image)
     renders.set_render(conn, session_id, image_id, result)
     apply_title(conn, session_id, result["title"])

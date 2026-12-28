@@ -4,19 +4,19 @@ import logging
 import sqlite3
 import threading
 
-from jl_teacher.config import Settings
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
-from jl_teacher.llm.messages import system, user
+from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.impression import PhotoReading
-from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import impressions, renders, sessions
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from jl_teacher.services.titles import apply_title, shorten
 from jl_teacher.text import clean_text
 
 logger = logging.getLogger(__name__)
+
+READ = Task(prompt="impression/photo", function="recognition", schema=PhotoReading)
 
 READING_LOCK = threading.Lock()  # held until the commit, so that no photo is read twice at the same time
 MAX_BEFORE_FOCUS = 2  # limits the time until a report is created
@@ -28,7 +28,7 @@ def _is_title(text: str) -> bool:
     return contains_japanese(text) and not contains_foreign_words(text)
 
 
-def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int) -> bool:
+def read_photo(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> bool:
     """Read the photo of an impression and name the session after it. The caller holds READING_LOCK and commits.
 
     Returns:
@@ -43,13 +43,12 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
     image = renders.get_image(conn, session_id, render["image_id"])
     if image is None:  # deleted in the meantime
         return False
-    messages = [system(render_prompt("impression/photo")), user([image])]
-    model, effort = settings.models["recognition"]
-    answer = llm.parse(model, messages, PhotoReading, effort)
+    answer = assistant.ask(READ, [user([image])])
     lines = [clean_text(line) for line in answer.lines if contains_japanese(line) or not contains_foreign_words(line)]
     text = "\n".join(filter(None, lines))[:MAX_TEXT_LENGTH]
     content = " ".join(answer.content.split())
     if not is_only_japanese(content):
+        model = assistant.settings.models[READ.function].model
         logger.warning("The description of a photo is not in Japanese and left out (%s)", model)
         content = ""
     if not text and not content:
@@ -62,7 +61,7 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
     return True
 
 
-def read_before_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -> None:
+def read_before_focus(conn: sqlite3.Connection, assistant: Assistant) -> None:
     """Read the newest unread photos, so that a new report can use them. Commits.
 
     Failures are logged. Nothing is read while another photo is being read, because the report must not wait for it.
@@ -71,7 +70,7 @@ def read_before_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settin
         if not READING_LOCK.acquire(blocking=False):  # pylint: disable=consider-using-with  # it would wait
             return
         try:
-            read_photo(conn, llm, settings, session_id)
+            read_photo(conn, assistant, session_id)
             conn.commit()
         except LLMError as exc:
             logger.warning("The photo of session %d stays unread: %s", session_id, exc)

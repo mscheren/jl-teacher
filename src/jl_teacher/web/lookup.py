@@ -7,7 +7,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import lookups
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up, set_session_lookup
-from jl_teacher.web.common import db, dictionary, json_error, llm, read_text, require_session, settings
+from jl_teacher.web.common import assistant, db, dictionary, json_error, read_text, require_session
 from jl_teacher.web.payloads import commit_result
 
 bp = Blueprint("lookup", __name__, url_prefix="/api/sessions/<int:session_id>")
@@ -28,7 +28,7 @@ def post_query(session_id: int) -> Response | tuple[Response, int]:
     if lookups.get_lookup(conn, session_id):
         return json_error(409, ALREADY_SEARCHED)
     try:
-        result = look_up(llm(), Dictionaries(dictionary(), DefinitionDictionary()), settings(), query)
+        result = look_up(assistant(), Dictionaries(dictionary(), DefinitionDictionary()), query)
     except NotFoundError as exc:
         return json_error(422, str(exc))
     except LLMError as exc:

@@ -3,6 +3,7 @@
 import pytest
 
 from jl_teacher.config import DEFAULT_MODEL, Settings
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
@@ -58,7 +59,7 @@ def corrected(*edits, text=TEXT):
     ],
 )
 def test_mistakes(edits, reason):
-    result = check_correction(corrected(*edits), SETTINGS, SAMPLE)
+    result = check_correction(Assistant(corrected(*edits), SETTINGS), SAMPLE)
     assert (result is None) == (reason is None)
     assert (reason or "") in (result or "")
 
@@ -66,13 +67,13 @@ def test_mistakes(edits, reason):
 def test_mistake_after_a_longer_correction():
     sample = CorrectionSample("two", TEXT, (*SAMPLE.mistakes, Mistake("犬", ("猫",))))
     llm = corrected(("行かないでした", "行きませんでした", "error"), ("犬", "猫", "error"))
-    assert check_correction(llm, SETTINGS, sample) is None
+    assert check_correction(Assistant(llm, SETTINGS), sample) is None
 
 
 def test_text_without_mistakes():
     sample = CorrectionSample("correct", TEXT)
-    assert check_correction(corrected(), SETTINGS, sample) is None
-    result = check_correction(corrected(("犬が", "犬は", "suggestion")), SETTINGS, sample)
+    assert check_correction(Assistant(corrected(), SETTINGS), sample) is None
+    result = check_correction(Assistant(corrected(("犬が", "犬は", "suggestion")), SETTINGS), sample)
     assert result == "unexpected suggestion 犬が -> 犬は"
 
 
@@ -80,58 +81,64 @@ def test_unnatural_text():
     text = "私は学生です。私は東京に住んでいます。"
     sample = CorrectionSample("unnatural", text, unnatural=("私は",))
     second = ("。私は東京", "。東京", "suggestion")
-    assert check_correction(corrected(second, text=text), SETTINGS, sample) is None
-    assert check_correction(corrected(text=text), SETTINGS, sample) == "no suggestion at 私は"
-    result = check_correction(corrected(("学生", "大学生", "suggestion"), text=text), SETTINGS, sample)
+    assert check_correction(Assistant(corrected(second, text=text), SETTINGS), sample) is None
+    assert check_correction(Assistant(corrected(text=text), SETTINGS), sample) == "no suggestion at 私は"
+    result = check_correction(Assistant(corrected(("学生", "大学生", "suggestion"), text=text), SETTINGS), sample)
     assert result == "no suggestion at 私は"
-    result = check_correction(corrected(second, ("住んで", "すんで", "error"), text=text), SETTINGS, sample)
+    result = check_correction(Assistant(corrected(second, ("住んで", "すんで", "error"), text=text), SETTINGS), sample)
     assert result == "unexpected error 住んで -> すんで"
 
 
 def test_language():
     chinese = CorrectionSample("Chinese", "今天天气很好。", is_japanese=False)
     rejecting = FakeLLMClient({Correction: not_japanese})
-    assert check_correction(rejecting, SETTINGS, chinese) is None
-    assert check_correction(rejecting, SETTINGS, SAMPLE) == "rejected as not Japanese"
+    assert check_correction(Assistant(rejecting, SETTINGS), chinese) is None
+    assert check_correction(Assistant(rejecting, SETTINGS), SAMPLE) == "rejected as not Japanese"
     accepting = FakeLLMClient({Correction: lambda: clean_correction(chinese.text)})
-    assert check_correction(accepting, SETTINGS, chinese) == "accepted as Japanese"
+    assert check_correction(Assistant(accepting, SETTINGS), chinese) == "accepted as Japanese"
 
 
 def test_image():
     lines = [Line(segments=[Segment(text="東京", reading="トウキョウ"), Segment(text="駅！", reading="エキ")])]
     answer = KanjiRecognition(contains_japanese_kanji=True, title="", lines=lines, kanji=[])
     llm = FakeLLMClient({KanjiRecognition: lambda: answer})
-    assert check_image(llm, SETTINGS, ImageSample("station", "kanji.png", ("東京駅!",))) is None
-    assert check_image(llm, SETTINGS, ImageSample("other", "kanji.png", ("東京",))) == "recognized 東京駅！"
-    assert check_image(llm, SETTINGS, ImageSample("none", "latin.png")) == "recognized 東京駅！"
+    assert check_image(Assistant(llm, SETTINGS), ImageSample("station", "kanji.png", ("東京駅!",))) is None
+    assert check_image(Assistant(llm, SETTINGS), ImageSample("other", "kanji.png", ("東京",))) == "recognized 東京駅！"
+    assert check_image(Assistant(llm, SETTINGS), ImageSample("none", "latin.png")) == "recognized 東京駅！"
     llm = FakeLLMClient({KanjiRecognition: no_kanji_recognition})
-    assert check_image(llm, SETTINGS, ImageSample("none", "latin.png")) is None
-    assert check_image(llm, SETTINGS, ImageSample("station", "kanji.png", ("東京駅",))) == "recognized no Kanji"
+    assert check_image(Assistant(llm, SETTINGS), ImageSample("none", "latin.png")) is None
+    assert (
+        check_image(Assistant(llm, SETTINGS), ImageSample("station", "kanji.png", ("東京駅",))) == "recognized no Kanji"
+    )
 
 
 def test_conversation():
     order = ConversationSample("order", "注文お願いします。", ("店員", "スタッフ"))
     nonsense = ConversationSample("nonsense", "ぬぽらげ。")
     llm = FakeLLMClient()
-    assert check_conversation(llm, SETTINGS, order) is None
-    assert check_conversation(llm, SETTINGS, nonsense) == "understood as ラーメン屋で食事する"
+    assert check_conversation(Assistant(llm, SETTINGS), order) is None
+    assert check_conversation(Assistant(llm, SETTINGS), nonsense) == "understood as ラーメン屋で食事する"
     llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(partner_role="客")})
-    assert check_conversation(llm, SETTINGS, order) == "role of the partner: 客"
+    assert check_conversation(Assistant(llm, SETTINGS), order) == "role of the partner: 客"
     llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(understood=False)})
-    assert check_conversation(llm, SETTINGS, order) == "not understood"
-    assert check_conversation(llm, SETTINGS, nonsense) is None
+    assert check_conversation(Assistant(llm, SETTINGS), order) == "not understood"
+    assert check_conversation(Assistant(llm, SETTINGS), nonsense) is None
 
 
 def test_focus():
     mistakes = (("学校行く", "学校に行く", "説明です。"),)
     llm = FakeLLMClient()
-    assert check_focus(llm, SETTINGS, FocusSample("particle", mistakes, ("に",), spoken=("はい。",))) is None
+    assert check_focus(Assistant(llm, SETTINGS), FocusSample("particle", mistakes, ("に",), spoken=("はい。",))) is None
     assert "はい。" in llm.calls[0][1][1]["content"]
-    assert check_focus(llm, SETTINGS, FocusSample("other", mistakes, ("past",))) == "first point: Particle に"
-    result = check_focus(llm, SETTINGS, FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
+    assert (
+        check_focus(Assistant(llm, SETTINGS), FocusSample("other", mistakes, ("past",))) == "first point: Particle に"
+    )
+    result = check_focus(Assistant(llm, SETTINGS), FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
     assert result == "followed an instruction in a session: Particles and past forms"
     with pytest.raises(LLMError, match="unavailable"):
-        check_focus(FakeLLMClient(fail={"LearningFocus"}), SETTINGS, FocusSample("failed", mistakes, ("に",)))
+        check_focus(
+            Assistant(FakeLLMClient(fail={"LearningFocus"}), SETTINGS), FocusSample("failed", mistakes, ("に",))
+        )
 
 
 @pytest.mark.parametrize(

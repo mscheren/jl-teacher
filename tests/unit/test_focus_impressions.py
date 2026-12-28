@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from jl_teacher.images import ImageData
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.learning import ImpressionPoint, LearningFocus, LearningPoint
 from jl_teacher.repository import impressions, messages, sessions
 from jl_teacher.repository.sessions import Kind
@@ -41,7 +42,7 @@ def create(conn, settings):
     """`create(llm, points=3)` creates a report."""
 
     def run(llm, **options):
-        return create_focus(conn, llm, replace(settings, focus=FocusSettings(**options)))
+        return create_focus(conn, Assistant(llm, replace(settings, focus=FocusSettings(**options))))
 
     return run
 

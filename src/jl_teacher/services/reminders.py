@@ -5,8 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from jl_teacher.config import Settings
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import FocusReport, latest_report
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
@@ -32,10 +31,9 @@ def _alert(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> Focus
     return report if summary_time and created >= summary_time else None
 
 
-def run_due(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def run_due(
     conn: sqlite3.Connection,
-    llm: LLMClient,
-    settings: Settings,
+    assistant: Assistant,
     schedule: Schedule,
     now: datetime,
     prepare: Callable[[], object] = lambda: None,
@@ -55,9 +53,9 @@ def run_due(  # pylint: disable=too-many-arguments,too-many-positional-arguments
         summary = None
         if "summary" in kinds:
             prepare()
-            read_before_focus(conn, llm, settings)
+            read_before_focus(conn, assistant)
             with CREATION_LOCK:
-                summary = create_focus(conn, llm, settings)
+                summary = create_focus(conn, assistant)
                 conn.commit()
         return Outcome(summary, _alert(conn, schedule, now) if "alert" in kinds else None)
     finally:

@@ -87,7 +87,7 @@ class Alerts:
         current = self._runtime.current()
         with closing(connect(current.settings.db_path)) as conn:
             state.release(conn)  # the app has one process, so a claim that is left belongs to an ended one
-            report = run_due(conn, current.llm, current.settings, self._schedule(), _now(), self._prepare).alert
+            report = run_due(conn, current.assistant(), self._schedule(), _now(), self._prepare).alert
         if report:
             is_public = current.settings.reminders.show_text
             self._platform.show(report["id"], report["title"], report["notification"], is_public)

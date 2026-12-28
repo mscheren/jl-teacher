@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.repository import corrections, sessions
@@ -39,14 +40,14 @@ def _changed(**values):
 
 def test_correction_with_errors(settings):
     llm = _llm(correction())
-    result = correct_text(llm, settings, LEARNER_TEXT)
+    result = correct_text(Assistant(llm, settings), LEARNER_TEXT)
     assert _kinds(result) == ["correct", "error", "error", "correct", "suggestion", "correct"]
     assert result["summary"] == "助詞と動詞の形を直しました。"
     assert llm.calls[0][1][1] == {"role": "user", "content": LEARNER_TEXT}
 
 
 def test_text_without_errors(settings):
-    result = correct_text(_llm(clean_correction("はい、そうです。")), settings, "はい、そうです。")
+    result = correct_text(Assistant(_llm(clean_correction("はい、そうです。")), settings), "はい、そうです。")
     assert result["segments"] == [{"kind": "correct", "text": "はい、そうです。"}]
     assert result["summary"] == NO_ERRORS
 
@@ -59,13 +60,16 @@ def test_suggestions_do_not_count_as_errors(settings):
         edits=[Edit(original="持って", corrected="飼って", kind="suggestion", explanation="動物には「飼う」です。")],
         summary="「飼う」が自然です。",
     )
-    assert correct_text(_llm(answer), settings, "犬を持っています。")["summary"] == NO_ERRORS + "「飼う」が自然です。"
+    assert (
+        correct_text(Assistant(_llm(answer), settings), "犬を持っています。")["summary"]
+        == NO_ERRORS + "「飼う」が自然です。"
+    )
 
 
 def test_edits_without_change_are_ignored(settings):
     edit = Edit(original="はい", corrected="はい", kind="error", explanation="")
     answer = clean_correction("はい。").model_copy(update={"edits": [edit], "summary": "直しました。"})
-    result = correct_text(_llm(answer), settings, "はい。")
+    result = correct_text(Assistant(_llm(answer), settings), "はい。")
     assert (_kinds(result), result["summary"]) == (["correct"], NO_ERRORS)
 
 
@@ -73,13 +77,13 @@ def test_edits_without_change_are_ignored(settings):
 def test_text_without_japanese_characters_is_rejected_without_a_request(settings, text):
     llm = _llm()
     with pytest.raises(NotJapaneseError, match=NOT_JAPANESE):
-        correct_text(llm, settings, text)
+        correct_text(Assistant(llm, settings), text)
     assert llm.calls == []
 
 
 def test_text_rejected_by_the_model(settings):
     with pytest.raises(NotJapaneseError):
-        correct_text(_llm(not_japanese()), settings, "今天天气很好")
+        correct_text(Assistant(_llm(not_japanese()), settings), "今天天气很好")
 
 
 UNUSABLE = [
@@ -99,7 +103,7 @@ UNUSABLE = [
 @pytest.mark.parametrize("answer", UNUSABLE)
 def test_unusable_answer_is_requested_again_with_the_reason(settings, answer):
     llm = _llm(answer, correction())
-    assert "error" in _kinds(correct_text(llm, settings, LEARNER_TEXT))
+    assert "error" in _kinds(correct_text(Assistant(llm, settings), LEARNER_TEXT))
     retry = llm.calls[1][1]
     assert [message["role"] for message in retry] == ["system", "user", "assistant", "user"]
     assert json.loads(retry[2]["content"])["corrected_text"] == answer.corrected_text
@@ -109,7 +113,7 @@ def test_unusable_answer_is_requested_again_with_the_reason(settings, answer):
 @pytest.mark.parametrize("answer", UNUSABLE)
 def test_two_unusable_answers_are_an_error(settings, answer):
     with pytest.raises(LLMError, match="no usable correction"):
-        correct_text(_llm(answer, answer), settings, LEARNER_TEXT)
+        correct_text(Assistant(_llm(answer, answer), settings), LEARNER_TEXT)
 
 
 SUPERFLUOUS = Edit(original="昨日", corrected="昨日学校", kind="error", explanation="「学校」が必要です。")
@@ -124,6 +128,7 @@ FURTHER_CHANGES = _changed(corrected_text="違います。", summary="確認で�
         (CONTRADICTORY, CONTRADICTORY.model_copy(update={"summary": "二回目です。"}), "二回目です。"),
         (CONTRADICTORY, FURTHER_CHANGES, "一回目です。"),
         (CONTRADICTORY, UNUSABLE[0], "一回目です。"),
+        (CONTRADICTORY, not_japanese(), "一回目です。"),
         (CONTRADICTORY, LLMError("unavailable"), "一回目です。"),
         (FURTHER_CHANGES, CONTRADICTORY, "一回目です。"),
         (FURTHER_CHANGES, UNUSABLE[2], "確認できません。"),
@@ -131,7 +136,7 @@ FURTHER_CHANGES = _changed(corrected_text="違います。", summary="確認で�
 )
 def test_the_more_reliable_of_two_answers_is_used(settings, first, second, summary):
     llm = _llm(first, second)
-    result = correct_text(llm, settings, LEARNER_TEXT)
+    result = correct_text(Assistant(llm, settings), LEARNER_TEXT)
     assert result["summary"] == summary
     assert _kinds(result).count("error") == 2  # the superfluous edit is never shown
     assert len(llm.calls) == 2
@@ -141,7 +146,7 @@ def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
     edit = Edit(original="写真", corrected="写真を", kind="error", explanation="助詞が必要です。")
     answer = clean_correction("写真を撮ります。").model_copy(update={"edits": [edit], "summary": "助詞を直しました。"})
     llm = _llm(answer, answer)
-    result = correct_text(llm, settings, "写真を撮ります。")
+    result = correct_text(Assistant(llm, settings), "写真を撮ります。")
     assert result["segments"] == [{"kind": "correct", "text": "写真を撮ります。"}]
     assert result["summary"] == NO_ERRORS
     assert len(llm.calls) == 2
@@ -149,12 +154,12 @@ def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
 
 def test_failed_second_request_is_an_error_without_a_usable_answer(settings):
     with pytest.raises(LLMError, match="unavailable"):
-        correct_text(_llm(UNUSABLE[0], LLMError("unavailable")), settings, LEARNER_TEXT)
+        correct_text(Assistant(_llm(UNUSABLE[0], LLMError("unavailable")), settings), LEARNER_TEXT)
 
 
 def test_set_session_correction_stores_and_names(conn, settings):
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    assert set_session_correction(conn, _llm(correction()), settings, session_id, LEARNER_TEXT)
+    assert set_session_correction(conn, Assistant(_llm(correction()), settings), session_id, LEARNER_TEXT)
     stored = corrections.get_correction(conn, session_id)
     assert stored is not None
     assert stored["text"] == LEARNER_TEXT
@@ -164,13 +169,13 @@ def test_set_session_correction_stores_and_names(conn, settings):
 
 def test_only_the_first_text_of_a_session_is_stored(conn, settings):
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    assert set_session_correction(conn, _llm(correction()), settings, session_id, LEARNER_TEXT)
-    assert not set_session_correction(conn, _llm(clean_correction("はい")), settings, session_id, "はい")
+    assert set_session_correction(conn, Assistant(_llm(correction()), settings), session_id, LEARNER_TEXT)
+    assert not set_session_correction(conn, Assistant(_llm(clean_correction("はい")), settings), session_id, "はい")
     assert corrections.get_correction(conn, session_id)["text"] == LEARNER_TEXT
 
 
 def test_correction_is_deleted_with_its_session(conn, settings):
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    set_session_correction(conn, _llm(correction()), settings, session_id, LEARNER_TEXT)
+    set_session_correction(conn, Assistant(_llm(correction()), settings), session_id, LEARNER_TEXT)
     sessions.delete_session(conn, session_id)
     assert corrections.get_correction(conn, session_id) is None

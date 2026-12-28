@@ -5,22 +5,21 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-from jl_teacher.config import Settings
 from jl_teacher.dictionary.client import DictionaryError, WordDictionary
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_kana, is_only_japanese
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.messages import assistant, system, user
+from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.lookup import Lookup, Word
-from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import lookups, sessions
 from jl_teacher.repository.lookups import LookupEntry, LookupResult
 from jl_teacher.services.titles import apply_title, shorten
 
 logger = logging.getLogger(__name__)
 
+SEARCH = Task(prompt="lookup/search", function="chat", schema=Lookup, retry="lookup/retry")
 MAX_ENTRIES = 3
 NOT_FOUND = "言葉が見つかりませんでした。別の言い方で説明してください。"
 UNUSABLE = "The model returned no usable entry. Please try again."
@@ -96,35 +95,33 @@ def _entries(answer: Lookup, check: _Check, definitions: DefinitionDictionary) -
     return list(usable.values()), bool(entries) and entries[0] is not None
 
 
-def look_up(llm: LLMClient, dictionaries: Dictionaries, settings: Settings, query: str) -> LookupResult:
+def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> LookupResult:
     """Find the words that fit a description. If the best one is not usable, the model is asked once more.
 
     Args:
+        assistant: Sends the requests.
+        dictionaries: Confirm and explain the words.
         query: The description in any language, see `clean_text`.
+
+    Returns:
+        The usable entries, the best one first.
 
     Raises:
         NotFoundError: If the description is not understandable.
         LLMError: If the request to the model fails or both answers contain no usable word.
     """
-    model, effort = settings.models["chat"]
     check = _Check(dictionaries.words)
-    messages = [system(render_prompt("lookup/search")), user(query)]
-    answer = llm.parse(model, messages, Lookup, effort)
+
+    def review(answer: Lookup) -> Review[list[LookupEntry]]:
+        entries, is_complete = _entries(answer, check, dictionaries.definitions)
+        return Review(entries or None, None if is_complete else PROBLEM)
+
+    messages = [user(query)]
+    answer = assistant.ask(SEARCH, messages)
     if not answer.is_understood:
         raise NotFoundError(NOT_FOUND)
-    entries, is_complete = _entries(answer, check, dictionaries.definitions)
-    if not is_complete:
-        logger.warning("Search for a word requested again: the best entry is not usable")
-        messages += [assistant(answer.model_dump_json()), user(render_prompt("lookup/retry", problem=PROBLEM))]
-        try:
-            second, _ = _entries(llm.parse(model, messages, Lookup, effort), check, dictionaries.definitions)
-        except LLMError:
-            if not entries:
-                raise
-        else:
-            entries = second or entries
-    if not entries:
-        logger.error("The model returned no usable entry twice (%s)", model)
+    entries = assistant.checked(SEARCH, messages, answer, review)
+    if entries is None:
         raise LLMError(UNUSABLE)
     return {"entries": entries}
 

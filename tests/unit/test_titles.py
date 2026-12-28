@@ -1,5 +1,6 @@
 import pytest
 
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.titles import (
@@ -42,24 +43,24 @@ def test_apply_title_never_overwrites_user_name(conn):
 def test_infer_title_from_message(conn, settings):
     llm = FakeLLMClient()
     session_id = sessions.create_session(conn, Kind.KANJI)
-    assert infer_title_from_message(conn, llm, settings, session_id, "What does 駅 mean?")
+    assert infer_title_from_message(conn, Assistant(llm, settings), session_id, "What does 駅 mean?")
     assert sessions.get_session(conn, session_id)["name"] == "Kanji questions"
     # second message: name already set, no further LLM call
-    assert not infer_title_from_message(conn, llm, settings, session_id, "And 東?")
+    assert not infer_title_from_message(conn, Assistant(llm, settings), session_id, "And 東?")
     assert llm.kinds() == ["parse:SessionTitle"]
 
 
 def test_infer_title_skips_empty_message(conn, settings):
     llm = FakeLLMClient()
     session_id = sessions.create_session(conn, Kind.KANJI)
-    assert not infer_title_from_message(conn, llm, settings, session_id, "  ")
+    assert not infer_title_from_message(conn, Assistant(llm, settings), session_id, "  ")
     assert llm.calls == []
 
 
 def test_infer_title_failure_keeps_placeholder(conn, settings):
     llm = FakeLLMClient(fail={"SessionTitle"})
     session_id = sessions.create_session(conn, Kind.KANJI)
-    assert not infer_title_from_message(conn, llm, settings, session_id, "Hello")
+    assert not infer_title_from_message(conn, Assistant(llm, settings), session_id, "Hello")
     assert sessions.get_session(conn, session_id)["name"] == sessions.DEFAULT_NAMES[Kind.KANJI]
 
 

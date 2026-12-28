@@ -1,5 +1,6 @@
 import pytest
 
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.repository import conversations, messages, sessions
@@ -31,7 +32,7 @@ def _name(conn, session_id):
 
 def test_first_turn_sets_situation_and_name(conn, settings, session_id):
     llm = _llm(conversation_turn(reply=f" {PARTNER_REPLY}\n"))
-    take_turn(conn, llm, settings, session_id, "注文お願いします。")
+    take_turn(conn, Assistant(llm, settings), session_id, "注文お願いします。")
     assert _contents(conn, session_id) == [("user", "注文お願いします。"), ("assistant", PARTNER_REPLY)]
     assert conversations.get_situation(conn, session_id) == SITUATION
     assert _name(conn, session_id) == SITUATION["scenario"]
@@ -44,8 +45,8 @@ def test_later_turns_contain_situation_and_history(conn, settings, session_id):
     llm = _llm(
         conversation_turn(), conversation_turn(scenario="駅で道を聞く", learner_role="旅行者", partner_role="駅員")
     )
-    take_turn(conn, llm, settings, session_id, "注文お願いします。")
-    take_turn(conn, llm, settings, session_id, "駅はどこですか。")
+    take_turn(conn, Assistant(llm, settings), session_id, "注文お願いします。")
+    take_turn(conn, Assistant(llm, settings), session_id, "駅はどこですか。")
     system, *history = llm.calls[1][1]
     assert "Current situation: ラーメン屋で食事する. The learner plays 客, you play 店員." in system["content"]
     assert [message["content"] for message in history] == ["注文お願いします。", PARTNER_REPLY, "駅はどこですか。"]
@@ -55,14 +56,14 @@ def test_later_turns_contain_situation_and_history(conn, settings, session_id):
 
 def test_name_chosen_by_the_user_is_kept(conn, settings, session_id):
     sessions.rename_session(conn, session_id, "練習")
-    take_turn(conn, _llm(conversation_turn()), settings, session_id, "注文お願いします。")
+    take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "注文お願いします。")
     assert _name(conn, session_id) == "練習"
 
 
 @pytest.mark.parametrize("text", ["Can you speak English?", "Wo ist der Bahnhof?", "123"])
 def test_other_languages_are_not_understood_without_a_request(conn, settings, session_id, text):
     llm = _llm()
-    take_turn(conn, llm, settings, session_id, text)
+    take_turn(conn, Assistant(llm, settings), session_id, text)
     assert _contents(conn, session_id) == [("user", text), ("assistant", NOT_UNDERSTOOD)]
     assert conversations.get_situation(conn, session_id) is None
     assert _name(conn, session_id) == sessions.DEFAULT_NAMES[Kind.CONVERSATION]
@@ -71,8 +72,8 @@ def test_other_languages_are_not_understood_without_a_request(conn, settings, se
 
 def test_message_that_makes_no_sense_keeps_the_situation(conn, settings, session_id):
     empty = conversation_turn(understood=False, scenario="", learner_role="", partner_role="", reply="")
-    take_turn(conn, _llm(conversation_turn()), settings, session_id, "注文お願いします。")
-    take_turn(conn, _llm(empty), settings, session_id, "今天天气很好")
+    take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "注文お願いします。")
+    take_turn(conn, Assistant(_llm(empty), settings), session_id, "今天天气很好")
     assert _contents(conn, session_id)[-1] == ("assistant", NOT_UNDERSTOOD)
     assert conversations.get_situation(conn, session_id) == SITUATION
 
@@ -88,7 +89,7 @@ UNUSABLE = [
 @pytest.mark.parametrize("turn", UNUSABLE)
 def test_unusable_answer_is_requested_again(conn, settings, session_id, turn):
     llm = _llm(turn, conversation_turn())
-    take_turn(conn, llm, settings, session_id, "注文お願いします。")
+    take_turn(conn, Assistant(llm, settings), session_id, "注文お願いします。")
     assert _contents(conn, session_id)[-1] == ("assistant", PARTNER_REPLY)
     assert len(llm.calls) == 2
 
@@ -96,5 +97,5 @@ def test_unusable_answer_is_requested_again(conn, settings, session_id, turn):
 @pytest.mark.parametrize("turn", UNUSABLE)
 def test_two_unusable_answers_store_nothing(conn, settings, session_id, turn):
     with pytest.raises(LLMError, match="no usable answer"):
-        take_turn(conn, _llm(turn, turn), settings, session_id, "注文お願いします。")
+        take_turn(conn, Assistant(_llm(turn, turn), settings), session_id, "注文お願いします。")
     assert _contents(conn, session_id) == []

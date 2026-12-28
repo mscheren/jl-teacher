@@ -7,13 +7,12 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from jl_teacher.config import Settings
 from jl_teacher.db import connect, init_db
 from jl_teacher.dictionary.client import DictionaryEntry
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import validate_image
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
@@ -60,10 +59,10 @@ def _database() -> Iterator[sqlite3.Connection]:
             yield conn
 
 
-def check_correction(llm: LLMClient, settings: Settings, sample: CorrectionSample) -> str | None:
+def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | None:
     """Correct the text. Returns the reason if the sample failed."""
     try:
-        segments = correct_text(llm, settings, sample.text)["segments"]
+        segments = correct_text(assistant, sample.text)["segments"]
     except NotJapaneseError:
         return "rejected as not Japanese" if sample.is_japanese else None
     if not sample.is_japanese:
@@ -103,22 +102,22 @@ def check_correction(llm: LLMClient, settings: Settings, sample: CorrectionSampl
     return "; ".join(problems) or None
 
 
-def check_image(llm: LLMClient, settings: Settings, sample: ImageSample) -> str | None:
+def check_image(assistant: Assistant, sample: ImageSample) -> str | None:
     """Recognize the image. Returns the reason if the sample failed."""
-    image = validate_image((FIXTURES / sample.file).read_bytes(), settings.max_upload_bytes)
-    result = recognize_image(llm, NoDictionary(), settings, image)
+    image = validate_image((FIXTURES / sample.file).read_bytes(), assistant.settings.max_upload_bytes)
+    result = recognize_image(assistant, NoDictionary(), image)
     lines = ["".join(word["text"] for word in line) for line in result["lines"]] if result["status"] == "kanji" else []
     if [comparable(line) for line in lines] == [comparable(line) for line in sample.lines]:
         return None
     return f"recognized {' / '.join(lines) or 'no Kanji'}"
 
 
-def check_photo(llm: LLMClient, settings: Settings, sample: PhotoSample) -> str | None:
+def check_photo(assistant: Assistant, sample: PhotoSample) -> str | None:
     """Read the photo of an impression. Returns the reason if the sample failed."""
-    image = validate_image((FIXTURES / sample.file).read_bytes(), settings.max_upload_bytes)
+    image = validate_image((FIXTURES / sample.file).read_bytes(), assistant.settings.max_upload_bytes)
     with _database() as conn:
         session_id = add_photo(conn, image, "")
-        read_photo(conn, llm, settings, session_id)
+        read_photo(conn, assistant, session_id)
         impression = impressions.get_impression(conn, session_id)
         render, session = renders.get_render(conn, session_id), sessions.get_session(conn, session_id)
     if not impression or not render or not session or render["result"]["status"] != "read":
@@ -133,11 +132,11 @@ def check_photo(llm: LLMClient, settings: Settings, sample: PhotoSample) -> str 
     return None
 
 
-def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationSample) -> str | None:
+def check_conversation(assistant: Assistant, sample: ConversationSample) -> str | None:
     """Start a conversation in a temporary database. Returns the reason if the sample failed."""
     with _database() as conn:
         session_id = sessions.create_session(conn, Kind.CONVERSATION)
-        take_turn(conn, llm, settings, session_id, sample.text)
+        take_turn(conn, assistant, session_id, sample.text)
         situation = conversations.get_situation(conn, session_id)
     if situation is None:
         return "not understood" if sample.roles else None
@@ -147,10 +146,10 @@ def check_conversation(llm: LLMClient, settings: Settings, sample: ConversationS
     return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
 
 
-def check_lookup(llm: LLMClient, settings: Settings, sample: LookupSample) -> str | None:
+def check_lookup(assistant: Assistant, sample: LookupSample) -> str | None:
     """Search for the word. Returns the reason if the sample failed."""
     try:
-        entries = look_up(llm, Dictionaries(NoDictionary(), DefinitionDictionary()), settings, sample.text)["entries"]
+        entries = look_up(assistant, Dictionaries(NoDictionary(), DefinitionDictionary()), sample.text)["entries"]
     except NotFoundError:
         return "not understood" if sample.terms else None
     if entries[0]["term"] in sample.terms:
@@ -187,7 +186,7 @@ def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str
     lookups.add_lookup(conn, sessions.create_session(conn, Kind.DICTIONARY), term, {"entries": [entry]})
 
 
-def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str | None:
+def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
     """Create the learning focus for sessions with these mistakes. Returns the reason if the sample failed."""
     with _database() as conn:
         for mistake in reversed(sample.mistakes):
@@ -199,7 +198,7 @@ def check_focus(llm: LLMClient, settings: Settings, sample: FocusSample) -> str 
         for word in sample.words:
             _add_word(conn, *word)
         impression = add_text(conn, sample.heard[0], "voice", sample.heard[1]) if sample.heard else None
-        report = create_focus(conn, llm, settings)
+        report = create_focus(conn, assistant)
     if report is None or report["source"] == "local":
         raise LLMError(report["result"]["problem"] if report else "no sessions")
     first = report["result"]["points"][0]

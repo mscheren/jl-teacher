@@ -1,22 +1,19 @@
 """Text correction: request to the model, checks of the answer, and storing the result."""
 
-import logging
 import sqlite3
+from functools import partial
 
-from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.messages import assistant, system, user
+from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.correction import Correction
-from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import corrections, sessions
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.services.edits import Fit, build_segments
 from jl_teacher.services.titles import apply_title, shorten
 
-logger = logging.getLogger(__name__)
-
+CORRECT = Task(prompt="correction/correct", function="correction", schema=Correction, retry="correction/retry")
 NO_ERRORS = "間違いは見つかりませんでした。"
 NOT_JAPANESE = "日本語の文章として認識できませんでした。もう一度入力してください。"
 UNUSABLE = "The model returned no usable correction. Please try again."
@@ -34,22 +31,17 @@ def _language_problem(edits: list[EditSegment], summary: str) -> str | None:
     return None
 
 
-def _review(text: str, answer: Correction) -> tuple[CorrectionResult | None, Fit, str | None]:
-    """Check an answer against the text.
-
-    Returns:
-        The result to show (None if the answer is unusable), how reliable it is, and the problem to report to the model
-        (None if there is none).
-    """
+def _review(text: str, answer: Correction) -> Review[CorrectionResult]:
+    """Check an answer against the text."""
     changes = [edit for edit in answer.edits if edit.original != edit.corrected]
     segments, fit = build_segments(text, changes, answer.corrected_text)
     if fit == Fit.NONE:
-        return None, fit, "the edits cannot be found in the learner's text or do not contain all changes."
+        return Review(None, "the edits cannot be found in the learner's text or do not contain all changes.")
     edits = [segment for segment in segments if segment["kind"] != "correct"]
     summary = answer.summary.strip() if edits else ""
     problem = _language_problem(edits, summary)
     if problem:
-        return None, Fit.NONE, problem
+        return Review(None, problem)
     has_errors = any(edit["kind"] == "error" for edit in edits)
     result: CorrectionResult = {
         "segments": segments,
@@ -60,13 +52,14 @@ def _review(text: str, answer: Correction) -> tuple[CorrectionResult | None, Fit
         problem = (
             "applying the edits to the learner's text does not give corrected_text. An edit is superfluous or missing."
         )
-    return result, fit, problem
+    return Review(result, problem, fit)
 
 
-def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionResult:
+def correct_text(assistant: Assistant, text: str) -> CorrectionResult:
     """Correct a text. An answer that is not consistent is requested once more, then the more reliable one is used.
 
     Args:
+        assistant: Sends the requests.
         text: The learner's text, see `clean_text`.
 
     Returns:
@@ -78,32 +71,17 @@ def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionRes
     """
     if not contains_japanese(text):
         raise NotJapaneseError(NOT_JAPANESE)
-    model, effort = settings.models["correction"]
-    messages = [system(render_prompt("correction/correct")), user(text)]
-    answer = llm.parse(model, messages, Correction, effort)
+    messages = [user(text)]
+    answer = assistant.ask(CORRECT, messages)
     if not answer.is_japanese:
         raise NotJapaneseError(NOT_JAPANESE)
-    result, fit, problem = _review(text, answer)
-    if problem:
-        logger.warning("Correction requested again (%s): %s", fit.name, problem)
-        messages += [assistant(answer.model_dump_json()), user(render_prompt("correction/retry", problem=problem))]
-        try:
-            second, second_fit, _ = _review(text, llm.parse(model, messages, Correction, effort))
-        except LLMError:
-            if result is None:
-                raise
-        else:
-            logger.info("Second correction: %s", second_fit.name)
-            result = second if second_fit >= fit else result
+    result = assistant.checked(CORRECT, messages, answer, partial(_review, text))
     if result is None:
-        logger.error("The model returned no usable correction twice (%s)", model)
         raise LLMError(UNUSABLE)
     return result
 
 
-def set_session_correction(
-    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int, text: str
-) -> bool:
+def set_session_correction(conn: sqlite3.Connection, assistant: Assistant, session_id: int, text: str) -> bool:
     """Correct `text`, store it as the text of the session and name the session after it. The caller commits.
 
     Returns:
@@ -112,7 +90,7 @@ def set_session_correction(
     Raises:
         NotJapaneseError, LLMError: See `correct_text`. Nothing is stored.
     """
-    result = correct_text(llm, settings, text)
+    result = correct_text(assistant, text)
     if not corrections.add_correction(conn, session_id, text, result):
         return False
     apply_title(conn, session_id, shorten(text))

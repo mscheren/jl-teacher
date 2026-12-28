@@ -24,7 +24,7 @@ def check(runtime: RuntimeHolder, prepare: Callable[[], object] = lambda: None) 
         return
     schedule = Schedule(settings.reminders, settings.has_alerts)
     with closing(connect(settings.db_path)) as conn:
-        outcome = run_due(conn, current.llm, settings, schedule, datetime.now(UTC), prepare)
+        outcome = run_due(conn, current.assistant(), schedule, datetime.now(UTC), prepare)
     if outcome.summary:
         logger.info("Learning focus %d is up to date", outcome.summary["id"])
 

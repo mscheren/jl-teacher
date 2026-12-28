@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from jl_teacher.images import ImageData
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.learning import LearningFocus, LearningPoint, WordToReview
 from jl_teacher.repository import conversations, lookups, messages, renders, sessions
 from jl_teacher.repository.focus import get_report, latest_report
@@ -22,7 +23,7 @@ ALWAYS = "2000-01-01 00:00:00"
 
 def _correction(conn, settings) -> int:
     session_id = sessions.create_session(conn, Kind.CORRECTION)
-    set_session_correction(conn, FakeLLMClient(), settings, session_id, LEARNER_TEXT)
+    set_session_correction(conn, Assistant(FakeLLMClient(), settings), session_id, LEARNER_TEXT)
     return session_id
 
 
@@ -82,7 +83,7 @@ def _facts(conn, kinds=FUNCTIONS):
 @pytest.fixture
 def create(conn, settings):
     def run(llm=None, **options):
-        return create_focus(conn, llm or FakeLLMClient(), replace(settings, focus=FocusSettings(**options)))
+        return create_focus(conn, Assistant(llm or FakeLLMClient(), replace(settings, focus=FocusSettings(**options))))
 
     return run
 

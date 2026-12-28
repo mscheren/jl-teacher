@@ -3,6 +3,7 @@
 import pytest
 
 from jl_teacher.dictionary.definitions import DefinitionDictionary
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.repository import sessions
@@ -25,7 +26,7 @@ def search(settings, words):
 
     def run(*answers):
         llm = FakeLLMClient({Lookup: iter(answers).__next__})
-        return look_up(llm, Dictionaries(words, DefinitionDictionary()), settings, "a bar")["entries"], llm
+        return look_up(Assistant(llm, settings), Dictionaries(words, DefinitionDictionary()), "a bar")["entries"], llm
 
     return run
 
@@ -117,7 +118,7 @@ def test_failure_of_the_second_request(settings, words):
 
     def run(first):
         llm = FakeLLMClient({Lookup: answers(first).__next__})
-        return look_up(llm, Dictionaries(words, DefinitionDictionary()), settings, "a bar")["entries"]
+        return look_up(Assistant(llm, settings), Dictionaries(words, DefinitionDictionary()), "a bar")["entries"]
 
     assert len(run(lookup(lookup_word(term="bar"), lookup_word()))) == 1
     with pytest.raises(LLMError, match="busy"):

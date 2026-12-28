@@ -8,9 +8,9 @@ from typing import assert_never
 from jl_teacher.config import Settings
 from jl_teacher.images import ImageData
 from jl_teacher.kana import is_japanese_text, is_only_japanese
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.messages import Messages, assistant, history, system, user
+from jl_teacher.llm.messages import Messages, history, model_answer, system, user
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository import corrections, lookups, renders
@@ -65,7 +65,7 @@ def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int
     images = _images_to_send(conn, session_id, render["image_id"] if render else None, recent, max_bytes)
     for index, message in enumerate(recent):
         if message["role"] == "assistant":
-            result.append(assistant(message["content"]))
+            result.append(model_answer(message["content"]))
             continue
         content = _user_content(message, images)
         if index == 0 and render and render["image_id"] in images:
@@ -158,25 +158,23 @@ def without_other_languages(answer: Callable[[], Iterator[str]]) -> Iterator[str
     raise LLMError(NOT_JAPANESE)
 
 
-def stream_reply(
-    conn: sqlite3.Connection, llm: LLMClient, settings: Settings, session_id: int, kind: Kind
-) -> Iterator[str]:
+def stream_reply(conn: sqlite3.Connection, assistant: Assistant, session_id: int, kind: Kind) -> Iterator[str]:
     """Stream the assistant's answer to the latest user message.
 
     Raises:
         LLMError: If the request to the model fails.
         ValueError: If sessions of this kind take no questions.
     """
-    model, effort = settings.models["chat"]
+    settings = assistant.settings
     match kind:
         case Kind.KANJI:
-            yield from llm.stream(model, kanji_messages(conn, settings, session_id), effort)
+            yield from assistant.stream("chat", kanji_messages(conn, settings, session_id))
         case Kind.CORRECTION:
             messages = correction_messages(conn, settings, session_id)
-            yield from japanese_only(lambda: llm.stream(model, messages, effort))
+            yield from japanese_only(lambda: assistant.stream("chat", messages))
         case Kind.DICTIONARY:
             messages = lookup_messages(conn, settings, session_id)
-            yield from without_other_languages(lambda: llm.stream(model, messages, effort))
+            yield from without_other_languages(lambda: assistant.stream("chat", messages))
         case Kind.CONVERSATION | Kind.IMPRESSION:
             raise ValueError(f"Session {session_id} takes no questions")
         case _:

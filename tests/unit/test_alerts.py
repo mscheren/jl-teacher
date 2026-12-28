@@ -7,6 +7,7 @@ from datetime import datetime
 import pytest
 
 from jl_teacher import alerts, create_app, mobile
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import latest_report
 from jl_teacher.repository.sessions import Kind, create_session
@@ -42,7 +43,7 @@ def clock(monkeypatch):
 def store(settings, conn, clock):
     """`store(**reminders)` switches the reminders on. The last run was on 2026-12-20 at 12:00."""
     session_id = create_session(conn, Kind.CORRECTION)
-    set_session_correction(conn, FakeLLMClient(), settings, session_id, LEARNER_TEXT)
+    set_session_correction(conn, Assistant(FakeLLMClient(), settings), session_id, LEARNER_TEXT)
     state.restart(conn, _at("2026-12-20T12:00"))
     conn.commit()
 
@@ -112,10 +113,10 @@ def test_simultaneous_jobs_run_in_turn(run, clock, shell, llm, monkeypatch):
     entered, release = threading.Event(), threading.Event()
     parse = llm.parse
 
-    def held_parse(*args):
+    def held_parse(*args, **options):
         entered.set()
         assert release.wait(10)
-        return parse(*args)
+        return parse(*args, **options)
 
     monkeypatch.setattr(llm, "parse", held_parse)
     with ThreadPoolExecutor() as pool:
@@ -129,7 +130,7 @@ def test_simultaneous_jobs_run_in_turn(run, clock, shell, llm, monkeypatch):
 
 
 def test_next_alarms_are_set_after_an_error(run, clock, shell, llm, monkeypatch):
-    monkeypatch.setattr(llm, "parse", lambda *_args: 1 / 0)
+    monkeypatch.setattr(llm, "parse", lambda *_args, **_options: 1 / 0)
     clock("2026-12-21T08:00")
     with pytest.raises(ZeroDivisionError):
         run()

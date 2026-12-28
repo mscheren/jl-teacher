@@ -12,7 +12,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH, ChangeError, add_photo, add_text, change, practise_again
 from jl_teacher.services.photo_reading import READING_LOCK, read_photo
 from jl_teacher.text import clean_text
-from jl_teacher.web.common import db, json_body, json_error, llm, require_session, settings
+from jl_teacher.web.common import assistant, db, json_body, json_error, require_session
 from jl_teacher.web.payloads import commit_result, session_payload
 from jl_teacher.web.render import read_upload
 
@@ -109,7 +109,7 @@ def post_reading(session_id: int) -> Response | tuple[Response, int]:
     _require_impression(session_id)
     with READING_LOCK:
         try:
-            read_photo(db(), llm(), settings(), session_id)
+            read_photo(db(), assistant(), session_id)
         except LLMError as exc:
             return json_error(422 if isinstance(exc, (InvalidRequestError, UnusableAnswerError)) else 502, str(exc))
         return commit_result(session_id)

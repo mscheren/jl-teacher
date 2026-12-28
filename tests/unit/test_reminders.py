@@ -10,6 +10,7 @@ import pytest
 from jl_teacher import reminder_thread
 from jl_teacher.db import connect
 from jl_teacher.images import ImageData
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import latest_entry, latest_report, list_reports
 from jl_teacher.repository.messages import add_message
@@ -44,7 +45,7 @@ def settings(settings):
 def corrected(conn, settings):
     """A session with a corrected text."""
     session_id = create_session(conn, Kind.CORRECTION)
-    set_session_correction(conn, FakeLLMClient(), settings, session_id, LEARNER_TEXT)
+    set_session_correction(conn, Assistant(FakeLLMClient(), settings), session_id, LEARNER_TEXT)
     conn.commit()
     return session_id
 
@@ -54,7 +55,7 @@ def run(conn, llm, settings, corrected):
     """`run(time)` returns the summary of a run. The last one was on 2026-12-20 at 12:00."""
     state.restart(conn, _at("2026-12-20T12:00"))
     conn.commit()
-    return lambda time: run_due(conn, llm, settings, _schedule(has_alerts=False), _at(time)).summary
+    return lambda time: run_due(conn, Assistant(llm, settings), _schedule(has_alerts=False), _at(time)).summary
 
 
 @pytest.fixture
@@ -62,7 +63,7 @@ def alert(conn, llm, settings, run):
     """`alert(time)` returns the title of the alert of a run, None without one."""
 
     def run_alert(time, **values):
-        report = run_due(conn, llm, settings, _schedule(**values), _at(time)).alert
+        report = run_due(conn, Assistant(llm, settings), _schedule(**values), _at(time)).alert
         return report and report["title"]
 
     return run_alert
@@ -149,7 +150,7 @@ def test_failed_request_gives_a_local_summary(llm, run):
 
 
 def test_unexpected_error_is_not_repeated(monkeypatch, llm, run):
-    monkeypatch.setattr(llm, "parse", lambda *_args: 1 / 0)
+    monkeypatch.setattr(llm, "parse", lambda *_args, **_options: 1 / 0)
     with pytest.raises(ZeroDivisionError):
         run("2026-12-21T07:00")
     assert run("2026-12-21T07:01") is None

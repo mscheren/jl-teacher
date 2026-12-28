@@ -8,15 +8,14 @@ from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from jl_teacher.config import Settings
-from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.learning import LearningFocus
 from jl_teacher.repository.focus import FocusPoint, FocusReport, NewReport, get_report, latest_report, save_report
 from jl_teacher.repository.learning import Mistake, SessionFacts
 from jl_teacher.services.focus_impressions import impression_points, impressions_of, stored_point
 from jl_teacher.services.focus_points import checked_points, is_safe_summary, mistake_point, named_point, word_point
-from jl_teacher.services.focus_request import cut, focus_request
+from jl_teacher.services.focus_request import REPORT, FocusRequest, cut, focus_request
 from jl_teacher.services.titles import clean_title
 from jl_teacher.settings_store import FocusSettings
 
@@ -50,16 +49,14 @@ def _selected(points: Sequence[FocusPoint], impressions: Sequence[FocusPoint], l
     return [*others, *impressions[: limit - len(others)]]
 
 
-def _model_report(
-    llm: LLMClient, settings: Settings, messages: list[dict[str, str]], facts: Sequence[SessionFacts], limit: int
-) -> tuple[str, str, list[FocusPoint]]:
+def _model_report(assistant: Assistant, request: FocusRequest, limit: int) -> tuple[str, str, list[FocusPoint]]:
     """Title, notification and points from the model. Raises LLMError if there is no usable answer."""
-    model, effort = settings.models["focus"]
-    answer = llm.parse(model, messages, LearningFocus, effort)
+    facts = request.facts
+    answer = assistant.ask(REPORT, request.messages, **request.values)
     others, impressions = _points(answer, facts), impression_points(answer.impressions, impressions_of(facts))
     points = _selected(others, impressions, limit)
     if not points:
-        logger.error("The learning focus contains no usable points (%s)", model)
+        logger.error("The learning focus contains no usable points (%s)", assistant.settings.models["focus"].model)
         raise LLMError(UNUSABLE)
     topics = ", ".join(point["topic"] for point in points)
     title, notification = (
@@ -108,7 +105,7 @@ def _local_report(facts: Sequence[SessionFacts], options: FocusSettings) -> tupl
     )
 
 
-def create_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -> FocusReport | None:
+def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport | None:
     """Create a report about the recent sessions with one request to the model.
 
     The caller holds CREATION_LOCK and commits.
@@ -118,7 +115,7 @@ def create_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -
         The report. The last one if the model has already seen the same content and no impression waits. None
         without content.
     """
-    options = settings.focus
+    options = assistant.settings.focus
     since = (datetime.now(UTC) - timedelta(days=options.days)).strftime("%Y-%m-%d %H:%M:%S")
     request = focus_request(conn, options, since)
     facts = request.facts
@@ -139,7 +136,7 @@ def create_focus(conn: sqlite3.Connection, llm: LLMClient, settings: Settings) -
         "offered": request.offered,
     }
     try:
-        title, notification, points = _model_report(llm, settings, request.messages, facts, options.points)
+        title, notification, points = _model_report(assistant, request, options.points)
     except LLMError as exc:
         logger.warning("Learning focus without the model: %s", exc)
         title, notification, points = _local_report(facts, options)

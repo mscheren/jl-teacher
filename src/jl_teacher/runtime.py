@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from jl_teacher.config import Settings
 from jl_teacher.dictionary.client import Dictionary
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.speech.transcription import Transcriber
 
@@ -18,6 +19,14 @@ class Runtime:
     llm: LLMClient
     transcriber: Transcriber | None  # None: speech to text is switched off
     dictionary: Dictionary
+
+    def assistant(self) -> Assistant:
+        """The model with the settings of this runtime.
+
+        Returns:
+            An assistant that uses `llm` directly, for work outside of a request.
+        """
+        return Assistant(self.llm, self.settings)
 
 
 class RuntimeHolder:

@@ -16,8 +16,8 @@ from jl_teacher.alerts import Alerts
 from jl_teacher.config import Settings
 from jl_teacher.db import connect
 from jl_teacher.dictionary.client import Dictionary
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.capabilities import CapabilityMemory
-from jl_teacher.llm.client import LLMClient
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.runtime import Runtime, RuntimeHolder
@@ -79,9 +79,14 @@ def settings() -> Settings:
     return _runtime().settings
 
 
-def llm() -> LLMClient:
-    """The app's LLM client. It stops when the current request is cancelled."""
-    return CancellableLLM(_runtime().llm)
+def assistant() -> Assistant:
+    """The model with the settings of the app.
+
+    Returns:
+        An assistant that sends nothing more after the current request was cancelled.
+    """
+    runtime = _runtime()
+    return Assistant(CancellableLLM(runtime.llm), runtime.settings)
 
 
 def dictionary() -> Dictionary:

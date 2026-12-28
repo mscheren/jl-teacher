@@ -1,4 +1,5 @@
 from jl_teacher.images import validate_image
+from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.sessions import Kind
@@ -53,7 +54,7 @@ def test_normalize_no_kanji_when_text_has_no_kanji_despite_model_flag():
 
 def test_recognize_image_sends_system_prompt_and_image(settings):
     llm = FakeLLMClient()
-    result = recognize_image(llm, FakeDictionary(), settings, validate_image(PNG, settings.max_upload_bytes))
+    result = recognize_image(Assistant(llm, settings), FakeDictionary(), validate_image(PNG, settings.max_upload_bytes))
     assert result["lines"] == normalize(kanji_recognition())["lines"]
     assert result["kanji"]["日"]["source"] == "dictionary"
     _, messages = llm.calls[0]
@@ -65,7 +66,7 @@ def test_set_session_render_stores_render_and_name(conn, settings):
     llm = FakeLLMClient()
     session_id = sessions.create_session(conn, Kind.KANJI)
     image = validate_image(PNG, settings.max_upload_bytes)
-    assert set_session_render(conn, llm, FakeDictionary(), settings, session_id, image)
+    assert set_session_render(conn, Assistant(llm, settings), FakeDictionary(), session_id, image)
     render = renders.get_render(conn, session_id)
     assert render["sha256"] == image.sha256
     assert render["result"]["status"] == "kanji"
@@ -76,9 +77,9 @@ def test_same_image_in_same_session_keeps_render(conn, settings):
     llm = FakeLLMClient()
     session_id = sessions.create_session(conn, Kind.KANJI)
     image = validate_image(PNG, settings.max_upload_bytes)
-    set_session_render(conn, llm, FakeDictionary(), settings, session_id, image)
+    set_session_render(conn, Assistant(llm, settings), FakeDictionary(), session_id, image)
     image_id = renders.get_render(conn, session_id)["image_id"]
-    assert not set_session_render(conn, llm, FakeDictionary(), settings, session_id, image)
+    assert not set_session_render(conn, Assistant(llm, settings), FakeDictionary(), session_id, image)
     assert renders.get_render(conn, session_id)["image_id"] == image_id
     assert llm.kinds() == ["parse:KanjiRecognition"]
 
@@ -88,7 +89,7 @@ def test_same_image_in_other_session_is_recognized_again(conn, settings):
     image = validate_image(PNG, settings.max_upload_bytes)
     for _ in range(2):
         assert set_session_render(
-            conn, llm, FakeDictionary(), settings, sessions.create_session(conn, Kind.KANJI), image
+            conn, Assistant(llm, settings), FakeDictionary(), sessions.create_session(conn, Kind.KANJI), image
         )
     assert llm.kinds() == ["parse:KanjiRecognition", "parse:KanjiRecognition"]
 
@@ -97,10 +98,10 @@ def test_different_image_in_same_session_is_recognized(conn, settings):
     llm = FakeLLMClient()
     session_id = sessions.create_session(conn, Kind.KANJI)
     set_session_render(
-        conn, llm, FakeDictionary(), settings, session_id, validate_image(PNG, settings.max_upload_bytes)
+        conn, Assistant(llm, settings), FakeDictionary(), session_id, validate_image(PNG, settings.max_upload_bytes)
     )
     assert set_session_render(
-        conn, llm, FakeDictionary(), settings, session_id, validate_image(JPEG, settings.max_upload_bytes)
+        conn, Assistant(llm, settings), FakeDictionary(), session_id, validate_image(JPEG, settings.max_upload_bytes)
     )
     assert len(llm.calls) == 2
 

@@ -17,7 +17,7 @@ from scripts.check_android import android_problems
 from scripts.dictionary_checks import data_problems
 from scripts.export_android_requirements import OVERRIDES, TARGET
 
-_PROMPT = re.compile(r'render_prompt\(\s*"([^"]+)"')
+_PROMPT = re.compile(r'(?:render_prompt\(\s*|\bprompt=|\bretry=)"([^"]+)"')
 _PART = re.compile(r'{% (?:extends|include) "([^"]+)" %}')
 
 
