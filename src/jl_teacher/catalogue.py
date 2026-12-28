@@ -1,0 +1,99 @@
+"""The texts of the interface, one JSON file per language in `locales/`."""
+
+import json
+import logging
+import re
+from collections.abc import Mapping
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+LOCALES_DIR = Path(__file__).with_name("locales")
+DEFAULT_LANGUAGE = "en"
+PLACEHOLDER = re.compile(r"\{(\w+)\}", re.ASCII)  # like \w in JavaScript
+
+# A text, or its plural forms `one` and `other`. Two "|" enclose the part that becomes a link.
+type Entry = str | Mapping[str, str]
+
+
+class Catalogue:
+    """The texts in one language."""
+
+    def __init__(self, language: str, entries: Mapping[str, Entry], fallback: Mapping[str, Entry]):
+        """Create it from the content of the files.
+
+        Args:
+            language: The code of the language.
+            entries: The texts by their key.
+            fallback: The texts for keys that `entries` lacks.
+        """
+        self.language = language
+        self._entries = entries
+        self._fallback = fallback
+
+    def text(self, key: str, /, **values: object) -> str:
+        """A text of the interface.
+
+        Args:
+            key: The key in the files, for example `menu.open`.
+            **values: The values for the placeholders. `count` selects the plural form.
+
+        Returns:
+            The text, in the default language if this one lacks it.
+
+        Raises:
+            KeyError: If the key does not exist in any of them, or if a value is missing.
+        """
+        entry = self._entries.get(key)
+        if entry is None:
+            logger.warning("The language %s lacks the text %s", self.language, key)
+            entry = self._fallback[key]
+        if not isinstance(entry, str):
+            entry = entry["one" if values["count"] == 1 else "other"]
+        return PLACEHOLDER.sub(lambda match: str(values[match[1]]), entry)
+
+
+def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """The object of a JSON file. Raises a ValueError if a key is repeated."""
+    content: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in content:
+            raise ValueError(f"The key {key} is repeated")
+        content[key] = value
+    return content
+
+
+def read_entries(path: Path) -> dict[str, Entry]:
+    """Read the file of a language.
+
+    Args:
+        path: The JSON file.
+
+    Returns:
+        The texts by their key.
+
+    Raises:
+        FileNotFoundError: If there is no such file.
+        ValueError: If it is not valid or repeats a key.
+    """
+    entries: dict[str, Entry] = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
+    return entries
+
+
+@cache
+def catalogue(language: str = DEFAULT_LANGUAGE) -> Catalogue:
+    """The texts in a language.
+
+    Args:
+        language: The code of a language that has a file.
+
+    Returns:
+        The catalogue, which is read only once.
+
+    Raises:
+        FileNotFoundError: If the language does not exist.
+    """
+    fallback = read_entries(LOCALES_DIR / f"{DEFAULT_LANGUAGE}.json")
+    return Catalogue(language, read_entries(LOCALES_DIR / f"{language}.json"), fallback)

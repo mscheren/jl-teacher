@@ -101,6 +101,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
     app.extensions[chat.EXTENSION_KEY] = chat.AnsweredQuestions()
     app.before_request(common.check_origin)
     app.before_request(common.check_access_token)
+    app.context_processor(common.page_texts)
     app.teardown_appcontext(common.close_db)
     synchronizer = storage_api.init_app(app, runtime, service, open_browser)
     app.extensions[common.ALERTS_KEY] = Alerts(alerts, runtime, synchronizer.run_and_wait) if alerts else None

@@ -1,5 +1,9 @@
+{% macro label(key) %}title="{{ t(key) }}" aria-label="{{ t(key) }}"{% endmacro -%}
+{% macro voice_label(voice) -%}
+  {{ t("voice.female", name=voice.name) if voice.gender == "female" else t("voice.male", name=voice.name) }}
+{%- endmacro -%}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport"
@@ -14,10 +18,10 @@
 <body data-limits='{{ limits | tojson }}'
       data-voice-input="{{ 'on' if has_voice_input else 'off' }}"{% if needs_setup %} data-needs-setup{% endif %}>
   <header class="topbar">
-    <button type="button" id="drawer-toggle" class="icon-button" title="Menu" aria-label="Menu"
+    <button type="button" id="drawer-toggle" class="icon-button" {{ label("menu.open") }}
             aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
     <a href="#" class="brand">JL Teacher</a>
-    <button type="button" class="icon-button theme-toggle" title="Switch theme" aria-label="Switch theme"
+    <button type="button" class="icon-button theme-toggle" {{ label("menu.theme") }}
             data-icon="moon sun"></button>
   </header>
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
@@ -25,22 +29,22 @@
     <div class="sidebar-header">
       <div class="brand-row">
         <a href="#" class="brand">JL Teacher</a>
-        <button type="button" id="theme-toggle" class="icon-button theme-toggle" title="Switch theme"
-                aria-label="Switch theme" data-icon="moon sun"></button>
+        <button type="button" id="theme-toggle" class="icon-button theme-toggle" {{ label("menu.theme") }}
+                data-icon="moon sun"></button>
       </div>
-      <nav id="feature-menu" class="feature-menu" aria-label="Functions"></nav>
+      <nav id="feature-menu" class="feature-menu" aria-label="{{ t('menu.functions') }}"></nav>
       <button type="button" id="new-session" class="button primary" hidden></button>
     </div>
-    <nav id="session-list" class="session-list" aria-label="History" hidden></nav>
-    <nav class="sidebar-pages" aria-label="Pages">
+    <nav id="session-list" class="session-list" aria-label="{{ t('menu.history') }}" hidden></nav>
+    <nav class="sidebar-pages" aria-label="{{ t('menu.pages') }}">
       <a href="#/settings" id="sync-state" class="sync-state" hidden></a>
-      <a href="#/focus" class="button" data-page-link="focus">Learning Focus
-        <span id="focus-badge" class="badge" hidden>New</span></a>
-      <a href="#/settings" class="button" data-page-link="settings">Settings</a>
+      <a href="#/focus" class="button" data-page-link="focus">{{ t("focus.title") }}
+        <span id="focus-badge" class="badge" hidden>{{ t("focus.new_badge") }}</span></a>
+      <a href="#/settings" class="button" data-page-link="settings">{{ t("settings.title") }}</a>
     </nav>
   </aside>
   <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
-       aria-controls="sidebar" aria-label="Resize sidebar" title="Drag to resize, double click to reset"
+       aria-controls="sidebar" aria-label="{{ t('menu.resize') }}" title="{{ t('menu.resize_hint') }}"
        tabindex="0"></div>
 
   <!-- data-start: start page of a function. data-page: page that belongs to no function.
@@ -51,47 +55,48 @@
       <p id="focus-news" class="focus-news" role="status" hidden></p>
       <div id="feature-cards" class="feature-cards"></div>
       <section id="start-impressions" class="card impressions" aria-labelledby="start-impressions-title">
-        <h2 id="start-impressions-title">Add an impression</h2>
-        <p>Something you saw or heard becomes part of your <a href="#/focus">learning focus</a>.</p>
+        <h2 id="start-impressions-title">{{ t("start.impression_title") }}</h2>
+        {% set before, link, after = t("start.impression_text").split("|") %}
+        <p>{{ before }}<a href="#/focus">{{ link }}</a>{{ after }}</p>
         <div id="start-capture"></div>
-        <p class="hint">Photos are sent to the provider of the language model.
-          <span class="mouse-only">Images can also be dropped or pasted here.</span></p>
+        <p class="hint">{{ t("capture.privacy") }}
+          <span class="mouse-only">{{ t("capture.drop") }}</span></p>
       </section>
       <div class="transfer">
-        <a href="{{ url_for('transfer.export_file') }}" class="button">Export sessions</a>
-        <button type="button" id="import-sessions" class="button">Import sessions</button>
-        <p class="hint">The file contains all your sessions with images and is not encrypted.</p>
+        <a href="{{ url_for('transfer.export_file') }}" class="button">{{ t("transfer.export") }}</a>
+        <button type="button" id="import-sessions" class="button">{{ t("transfer.import") }}</button>
+        <p class="hint">{{ t("transfer.hint") }}</p>
         <p id="import-status" role="status"></p>
       </div>
     </section>
 
     <section class="settings-page" data-page="settings" hidden>
-      <h1>Settings</h1>
+      <h1>{{ t("settings.title") }}</h1>
       <div id="settings-area"></div>
       <p id="settings-status" role="status"></p>
       <section id="storage-section" class="card storage-section" aria-labelledby="storage-title" hidden>
-        <h2 id="storage-title">Cloud storage</h2>
+        <h2 id="storage-title">{{ t("storage.title") }}</h2>
         <div id="storage-area" class="settings-form"></div>
         <p id="storage-status" class="form-error" role="status"></p>
       </section>
     </section>
 
     <section id="focus-page" class="focus-page" data-page="focus" hidden>
-      <h1>Learning Focus</h1>
-      <p>What to practise next, based on your recent sessions and impressions.</p>
+      <h1>{{ t("focus.title") }}</h1>
+      <p>{{ t("focus.intro") }}</p>
       <div class="focus-columns">
         <section id="impressions" class="card impressions" aria-labelledby="impressions-title">
-          <h2 id="impressions-title" tabindex="-1">Impressions</h2>
-          <p>Add something you saw or heard, for example a poster or a sentence of a waiter.</p>
+          <h2 id="impressions-title" tabindex="-1">{{ t("impression.title") }}</h2>
+          <p>{{ t("impression.intro") }}</p>
           <div id="capture-bar"></div>
-          <p class="hint">Photos are sent to the provider of the language model.
-            <span class="mouse-only">Images can also be dropped or pasted here.</span></p>
+          <p class="hint">{{ t("capture.privacy") }}
+            <span class="mouse-only">{{ t("capture.drop") }}</span></p>
           <p id="photo-status" class="visually-hidden" role="status"></p>
           <div id="impression-list"></div>
         </section>
         <div>
           <div id="focus-new">
-            <button type="button" id="focus-create" class="button primary">Create now</button>
+            <button type="button" id="focus-create" class="button primary">{{ t("focus.create") }}</button>
             <p id="focus-hint" class="hint"></p>
           </div>
           <p id="focus-status" role="status"></p>
@@ -103,20 +108,20 @@
     <section class="impression-page" data-page="impression" hidden>
       <h1 id="impression-title" lang="ja" tabindex="-1"></h1>
       <div id="impression-area" class="card" hidden>
-        <img id="impression-image" alt="Photo of the impression" hidden>
+        <img id="impression-image" alt="{{ t('impression.photo') }}" hidden>
         <p id="impression-content" lang="ja"></p>
         <div id="impression-state" role="status"></div>
         <form id="impression-form" class="settings-form">
           <div id="impression-text-field" class="field">
-            <label for="impression-text">Text</label>
+            <label for="impression-text">{{ t("impression.text") }}</label>
             <textarea id="impression-text" rows="4" lang="ja"></textarea>
           </div>
           <div class="field">
-            <label for="impression-note">Note</label>
-            <textarea id="impression-note" rows="2" placeholder="For example: waiter in a ramen shop"></textarea>
+            <label for="impression-note">{{ t("impression.note") }}</label>
+            <textarea id="impression-note" rows="2" placeholder="{{ t('impression.note_example') }}"></textarea>
           </div>
           <div class="impression-actions">
-            <button type="submit" id="impression-save" class="button primary">Save</button>
+            <button type="submit" id="impression-save" class="button primary">{{ t("impression.save") }}</button>
             <span id="impression-saved" class="hint" role="status"></span>
           </div>
         </form>
@@ -125,31 +130,31 @@
     </section>
 
     <section class="empty-state" data-start="kanji" hidden>
-      <h1>Kanji Renderer</h1>
-      <p class="mouse-only">Create an analysis or drop, paste or select an image to start a new one.</p>
-      <p class="touch-only">Take a photo or choose an image to start a new analysis.</p>
+      <h1>{{ t("function.kanji") }}</h1>
+      <p class="mouse-only">{{ t("kanji.intro_mouse") }}</p>
+      <p class="touch-only">{{ t("kanji.intro_touch") }}</p>
       <div id="kanji-sources" class="touch-only"></div>
       <div class="dropzone mouse-only" id="kanji-dropzone" tabindex="0" role="button">
-        <p>Drop an image here, paste it (Ctrl+V) or click to select</p>
-        <p class="hint">PNG, JPEG or WebP</p>
+        <p>{{ t("kanji.drop") }}</p>
+        <p class="hint">{{ t("kanji.formats") }}</p>
       </div>
     </section>
 
     <section class="empty-state" data-start="correction" hidden>
-      <h1>Text Correction</h1>
-      <p>Write or dictate a text in Japanese to have it checked.</p>
+      <h1>{{ t("function.correction") }}</h1>
+      <p>{{ t("correction.intro") }}</p>
       <div id="correction-start"></div>
     </section>
 
     <section class="empty-state" data-start="conversation" hidden>
-      <h1>Conversation Partner</h1>
-      <p>Say something in Japanese, for example an order in a restaurant. Your partner takes the matching role.</p>
+      <h1>{{ t("function.conversation") }}</h1>
+      <p>{{ t("conversation.intro") }}</p>
       <fieldset class="voice-choice">
-        <legend>Voice of your partner</legend>
+        <legend>{{ t("conversation.voice_choice") }}</legend>
         {% for voice in voices %}
         <div class="voice-option">
           <label><input type="radio" name="voice" value="{{ voice.id }}" data-name="{{ voice.name }}">
-            {{ voice.name }} ({{ voice.gender }})</label>
+            {{ voice_label(voice) }}</label>
         </div>
         {% endfor %}
       </fieldset>
@@ -157,51 +162,53 @@
     </section>
 
     <section class="empty-state" data-start="dictionary" hidden>
-      <h1>Dictionary</h1>
-      <p>Describe a word or an expression in Japanese or English, or enter the word itself.</p>
+      <h1>{{ t("function.dictionary") }}</h1>
+      <p>{{ t("dictionary.intro") }}</p>
       <div id="dictionary-start"></div>
     </section>
 
     <section id="session-view" class="session-view" hidden>
       <header class="session-header">
-        <h1 id="session-title" class="session-title" title="Double click to rename"></h1>
-        <button type="button" id="rename-session" class="icon-button" title="Rename" aria-label="Rename"
+        <h1 id="session-title" class="session-title" title="{{ t('session.rename_hint') }}"></h1>
+        <button type="button" id="rename-session" class="icon-button" {{ label("session.rename") }}
                 data-icon="pencil"></button>
       </header>
 
-      <section class="card" aria-label="Image render" data-features="kanji" hidden>
+      <section class="card" aria-label="{{ t('kanji.screen_reader_title') }}" data-features="kanji" hidden>
         <div id="render-area"></div>
       </section>
 
-      <section class="card" aria-label="Corrected text" data-features="correction" hidden>
+      <section class="card" aria-label="{{ t('correction.screen_reader_title') }}" data-features="correction" hidden>
         <div id="correction-area"></div>
       </section>
 
-      <section class="card" aria-label="Dictionary entry" data-features="dictionary" hidden>
+      <section class="card" aria-label="{{ t('dictionary.screen_reader_title') }}" data-features="dictionary" hidden>
         <div id="dictionary-area"></div>
       </section>
 
-      <section id="chat" class="card chat" aria-label="Chat" data-features="kanji correction dictionary" hidden>
+      <section id="chat" class="card chat" aria-label="{{ t('chat.screen_reader_title') }}"
+               data-features="kanji correction dictionary" hidden>
         <div id="chat-messages" class="chat-messages"></div>
         <form id="chat-form" class="chat-form">
           <div id="chat-attachments" class="attachments"></div>
           <div class="composer">
-            <button type="button" id="chat-attach" class="icon-button attach-button" title="Attach images"
-                    aria-label="Attach images" data-icon="image" data-features="kanji"></button>
-            <textarea id="chat-input" rows="2" aria-label="Question"></textarea>
-            <button type="submit" id="chat-send" class="button primary">Send</button>
-            <button type="button" id="chat-cancel" class="button" hidden>Cancel</button>
+            <button type="button" id="chat-attach" class="icon-button attach-button" {{ label("chat.attach") }}
+                    data-icon="image" data-features="kanji"></button>
+            <textarea id="chat-input" rows="2" aria-label="{{ t('chat.question') }}"></textarea>
+            <button type="submit" id="chat-send" class="button primary">{{ t("composer.send") }}</button>
+            <button type="button" id="chat-cancel" class="button" hidden>{{ t("composer.cancel") }}</button>
           </div>
         </form>
       </section>
 
-      <section id="conversation" class="card chat" aria-label="Conversation" data-features="conversation" hidden>
+      <section id="conversation" class="card chat" aria-label="{{ t('conversation.screen_reader_title') }}"
+               data-features="conversation" hidden>
         <header class="conversation-header">
           <span id="conversation-role" class="conversation-role" lang="ja"></span>
-          <label class="voice-label">Voice
+          <label class="voice-label">{{ t("conversation.voice") }}
             <select id="voice-select">
               {% for voice in voices %}
-              <option value="{{ voice.id }}">{{ voice.name }} ({{ voice.gender }})</option>
+              <option value="{{ voice.id }}">{{ voice_label(voice) }}</option>
               {% endfor %}
             </select>
           </label>
@@ -211,18 +218,18 @@
         <form id="conversation-form" class="chat-form">
           <!-- The controls are moved into the voice bar -->
           <div id="conversation-voice" data-states="voice">
-            <button type="button" id="use-text" class="icon-button" title="Type instead" aria-label="Type instead"
+            <button type="button" id="use-text" class="icon-button" {{ label("conversation.use_text") }}
                     data-icon="keyboard"></button>
-            <label class="auto-send"><input type="checkbox" id="auto-send"> Send automatically</label>
+            <label class="auto-send"><input type="checkbox" id="auto-send"> {{ t("conversation.auto_send") }}</label>
           </div>
           <div class="composer" data-states="confirm text" hidden>
-            <button type="button" id="use-voice" class="icon-button record-button" title="Speak instead"
-                    aria-label="Speak instead" data-icon="mic" data-states="text"></button>
-            <button type="button" id="record-again" class="icon-button record-button" title="Record again"
-                    aria-label="Record again" data-icon="mic" data-states="confirm"></button>
-            <textarea id="conversation-text" rows="2" lang="ja" aria-label="Your message"></textarea>
-            <button type="submit" id="conversation-send" class="button primary">Send</button>
-            <button type="button" id="conversation-cancel" class="button" hidden>Cancel</button>
+            <button type="button" id="use-voice" class="icon-button record-button" {{ label("conversation.use_voice") }}
+                    data-icon="mic" data-states="text"></button>
+            <button type="button" id="record-again" class="icon-button record-button"
+                    {{ label("conversation.record_again") }} data-icon="mic" data-states="confirm"></button>
+            <textarea id="conversation-text" rows="2" lang="ja" aria-label="{{ t('conversation.message') }}"></textarea>
+            <button type="submit" id="conversation-send" class="button primary">{{ t("composer.send") }}</button>
+            <button type="button" id="conversation-cancel" class="button" hidden>{{ t("composer.cancel") }}</button>
           </div>
         </form>
       </section>
@@ -237,7 +244,7 @@
   <dialog id="sheet" class="sheet">
     <div class="sheet-panel">
       <div id="sheet-content"></div>
-      <button type="button" id="sheet-close" class="icon-button sheet-close" title="Close" aria-label="Close"
+      <button type="button" id="sheet-close" class="icon-button sheet-close" {{ label("sheet.close") }}
               data-icon="close"></button>
     </div>
   </dialog>

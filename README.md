@@ -399,6 +399,7 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
    `createTextView()` from `static/js/text-view.js` creates the view for one text per session with questions.
 7. Mark its sections in `templates/index.html` with `data-start` (start page) and `data-features` (session view).
+   The texts belong into `locales/en.json` and are used with `t("area.name")`.
 
 ### Changing the Database
 
@@ -467,6 +468,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/services/synchronizer.py` | Runs the synchronization in the background, state for the UI |
 | `src/jl_teacher/storage/` | Cloud storages: folder of the computer, Google Drive with its login, WebDAV |
 | `src/jl_teacher/web/` | Flask blueprints (page, sessions, one or more per function), JSON payloads, cancelling |
+| `src/jl_teacher/catalogue.py`, `locales/` | Texts of the interface |
 | `src/jl_teacher/templates/`, `static/` | Single page UI (vanilla JavaScript modules) |
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |

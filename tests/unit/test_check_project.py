@@ -4,9 +4,11 @@ from typing import Protocol
 
 import pytest
 
+from jl_teacher.catalogue import Entry
 from jl_teacher.config import ConfigError
 from scripts import dictionary_checks
 from scripts.build_dictionary import Page, write
+from scripts.catalogue_checks import catalogue_problems, form_problems, language_problems
 from scripts.check_android import protocol_problems
 from scripts.check_project import env_example_problems, main, prompt_problems, requirement_problems
 from scripts.dictionary_checks import data_problems
@@ -90,3 +92,37 @@ def test_exit_code(monkeypatch, capsys, problems, code):
     monkeypatch.setattr("scripts.check_project.CHECKS", (lambda: iter(problems),))
     assert main() == code
     assert ("A problem" in capsys.readouterr().out) == bool(problems)
+
+
+def test_languages_have_the_same_texts():
+    default: dict[str, Entry] = {
+        "a": "A",
+        "b": "{x} of {y}",
+        "c": {"one": "a day", "other": "{count} days"},
+        "d": "a |link|",
+    }
+    assert not list(language_problems("de", {**default, "b": "{y}: {x}"}, default))
+    assert list(
+        language_problems("de", {"a": " ", "b": "{x}", "c": "{count} Tage", "d": "a link", "e": "E"}, default)
+    ) == [
+        "de.json contains the unknown key e",
+        "de.json has other placeholders for b",
+        "de.json has other plural forms for c",
+        "de.json has other separators for d",
+    ]
+    assert list(language_problems("de", {}, {"a": "A"})) == ["de.json lacks a"]
+
+
+def test_unusable_texts():
+    entries: dict[str, Entry] = {"a": " ", "b": "a |link", "c": {"other": "days"}, "d": "a |link|"}
+    assert list(form_problems("en", entries)) == [
+        "en.json has an empty text for a",
+        "en.json has a wrong number of separators for b",
+        "en.json has wrong plural forms for c",
+    ]
+
+
+def test_keys_of_texts(tmp_path):
+    (tmp_path / "en.json").write_text('{"a": "A", "b": "B", "c": "C"}', encoding="utf-8")
+    (tmp_path / "page.html").write_text("""{{ t("a") }} {{ label('b') }} {{ t("d", x=1) }}""", encoding="utf-8")
+    assert list(catalogue_problems(tmp_path, tmp_path)) == ["The text d does not exist", "The text c is not used"]

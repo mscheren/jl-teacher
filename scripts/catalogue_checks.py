@@ -1,0 +1,79 @@
+"""Checks for the texts of the interface: languages and uses fit together."""
+
+import re
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+
+from jl_teacher.catalogue import DEFAULT_LANGUAGE, PLACEHOLDER, Entry, read_entries
+
+_USE = re.compile(r"""\b(?:t|label)\((["'])([^"']+)\1""")
+
+
+def _forms(entry: Entry) -> Mapping[str, str]:
+    """The texts of an entry by their plural form, a single text has the form `text`."""
+    return {"text": entry} if isinstance(entry, str) else entry
+
+
+def form_problems(language: str, entries: Mapping[str, Entry]) -> Iterator[str]:
+    """Texts that the app cannot use.
+
+    Args:
+        language: The code of the language.
+        entries: Its texts.
+
+    Yields:
+        One line per text.
+    """
+    for key, entry in sorted(entries.items()):
+        if not isinstance(entry, str) and entry.keys() != {"one", "other"}:
+            yield f"{language}.json has wrong plural forms for {key}"
+        for text in _forms(entry).values():
+            if not text.strip():
+                yield f"{language}.json has an empty text for {key}"
+            if text.count("|") not in (0, 2):
+                yield f"{language}.json has a wrong number of separators for {key}"
+
+
+def language_problems(language: str, entries: Mapping[str, Entry], default: Mapping[str, Entry]) -> Iterator[str]:
+    """Differences between a language and the default language.
+
+    Args:
+        language: The code of the language.
+        entries: Its texts.
+        default: The texts of the default language.
+
+    Yields:
+        One line per key.
+    """
+    yield from (f"{language}.json lacks {key}" for key in sorted(default.keys() - entries.keys()))
+    yield from (f"{language}.json contains the unknown key {key}" for key in sorted(entries.keys() - default.keys()))
+    for key in sorted(entries.keys() & default.keys()):
+        forms, expected = _forms(entries[key]), _forms(default[key])
+        if forms.keys() != expected.keys():
+            yield f"{language}.json has other plural forms for {key}"
+            continue
+        for form, text in forms.items():
+            if set(PLACEHOLDER.findall(text)) != set(PLACEHOLDER.findall(expected[form])):
+                yield f"{language}.json has other placeholders for {key}"
+            if text.count("|") != expected[form].count("|"):
+                yield f"{language}.json has other separators for {key}"
+
+
+def catalogue_problems(folder: Path, templates: Path) -> Iterator[str]:
+    """Differences between the languages, and between the default language and the keys that are used.
+
+    Args:
+        folder: The folder with one file per language.
+        templates: The folder with the templates of the pages.
+
+    Yields:
+        One line per problem.
+    """
+    default = read_entries(folder / f"{DEFAULT_LANGUAGE}.json")
+    for path in sorted(folder.glob("*.json")):
+        entries = read_entries(path)
+        yield from form_problems(path.stem, entries)
+        yield from language_problems(path.stem, entries, default)
+    used = {key for path in templates.rglob("*.html") for _, key in _USE.findall(path.read_text(encoding="utf-8"))}
+    yield from (f"The text {key} does not exist" for key in sorted(used - default.keys()))
+    yield from (f"The text {key} is not used" for key in sorted(default.keys() - used))

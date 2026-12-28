@@ -10,9 +10,11 @@ from typing import Any
 
 from dotenv import dotenv_values
 
+from jl_teacher.catalogue import LOCALES_DIR
 from jl_teacher.config import PROJECT_ROOT, settings_from_mapping
 from jl_teacher.dictionary.definitions import DEFINITIONS_PATH
 from jl_teacher.llm.templates import PROMPTS_DIR, SUFFIX
+from scripts.catalogue_checks import catalogue_problems
 from scripts.check_android import android_problems
 from scripts.dictionary_checks import data_problems
 from scripts.export_android_requirements import OVERRIDES, TARGET
@@ -105,11 +107,22 @@ def _requirements() -> Iterator[str]:
     return requirement_problems(lock, TARGET.read_text(encoding="utf-8"))
 
 
+def _catalogue() -> Iterator[str]:
+    return catalogue_problems(LOCALES_DIR, LOCALES_DIR.with_name("templates"))
+
+
 def _dictionary() -> Iterator[str]:
     return data_problems(DEFINITIONS_PATH)
 
 
-CHECKS: tuple[Callable[[], Iterator[str]], ...] = (_env_example, _requirements, _prompts, _dictionary, android_problems)
+CHECKS: tuple[Callable[[], Iterator[str]], ...] = (
+    _env_example,
+    _requirements,
+    _prompts,
+    _catalogue,
+    _dictionary,
+    android_problems,
+)
 
 
 def main() -> int:

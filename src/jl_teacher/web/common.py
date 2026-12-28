@@ -13,6 +13,7 @@ from flask import Flask, Response, abort, current_app, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from jl_teacher.alerts import Alerts
+from jl_teacher.catalogue import catalogue
 from jl_teacher.config import Settings
 from jl_teacher.db import connect
 from jl_teacher.dictionary.client import Dictionary
@@ -87,6 +88,16 @@ def assistant() -> Assistant:
     """
     runtime = _runtime()
     return Assistant(CancellableLLM(runtime.llm), runtime.settings)
+
+
+def page_texts() -> dict[str, Any]:
+    """The values that every template gets.
+
+    Returns:
+        `t(key, **values)` for the texts of the interface, and `language` with the code of the language.
+    """
+    texts = catalogue()
+    return {"t": texts.text, "language": texts.language}
 
 
 def dictionary() -> Dictionary:
