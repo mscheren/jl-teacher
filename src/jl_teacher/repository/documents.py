@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from pydantic import ValidationError
 
 from jl_teacher.images import ImageData
-from jl_teacher.repository.conversations import get_situation, set_situation
+from jl_teacher.repository.content_tables import read_content, write_content
 from jl_teacher.repository.document_format import DocumentError, MessagePart, SessionDocument
 from jl_teacher.repository.renders import add_image
 from jl_teacher.repository.sessions import new_session_id
@@ -40,25 +40,13 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
         "WHERE r.session_id = ?",
         (session_id,),
     ).fetchone()
-    correction = conn.execute(
-        "SELECT text, result, created_at FROM corrections WHERE session_id = ?", (session_id,)
-    ).fetchone()
-    lookup = conn.execute(
-        "SELECT query, result, created_at FROM lookups WHERE session_id = ?", (session_id,)
-    ).fetchone()
-    impression = conn.execute(
-        "SELECT source, text, note, revision, created_at FROM impressions WHERE session_id = ?", (session_id,)
-    ).fetchone()
     try:
         return SessionDocument.model_validate(
             {
                 **dict(session),
                 "messages": [part for _, part in _messages(conn, session_id)],
                 "render": {**dict(render), "result": json.loads(render["result"])} if render else None,
-                "correction": {**dict(correction), "result": json.loads(correction["result"])} if correction else None,
-                "lookup": {**dict(lookup), "result": json.loads(lookup["result"])} if lookup else None,
-                "situation": get_situation(conn, session_id),
-                "impression": dict(impression) if impression else None,
+                **read_content(conn, session_id),
             }
         )
     except ValidationError as exc:
@@ -99,28 +87,7 @@ def write_document(conn: sqlite3.Connection, document: SessionDocument, images: 
     session_id = _write_session(conn, document)
     _write_messages(conn, session_id, document.messages, images)
     _write_render(conn, session_id, document, images)
-    conn.execute("DELETE FROM corrections WHERE session_id = ?", (session_id,))
-    if part := document.correction:
-        conn.execute(
-            "INSERT INTO corrections (session_id, text, result, created_at) VALUES (?, ?, ?, ?)",
-            (session_id, part.text, json.dumps(part.result, ensure_ascii=False), part.created_at),
-        )
-    conn.execute("DELETE FROM lookups WHERE session_id = ?", (session_id,))
-    if search := document.lookup:
-        conn.execute(
-            "INSERT INTO lookups (session_id, query, result, created_at) VALUES (?, ?, ?, ?)",
-            (session_id, search.query, json.dumps(search.result, ensure_ascii=False), search.created_at),
-        )
-    conn.execute("DELETE FROM impressions WHERE session_id = ?", (session_id,))
-    if impression := document.impression:
-        conn.execute(
-            "INSERT INTO impressions (session_id, source, text, note, revision, created_at) "
-            "VALUES (:session, :source, :text, :note, :revision, :created_at)",
-            {**impression.model_dump(), "session": session_id},
-        )
-    conn.execute("DELETE FROM conversations WHERE session_id = ?", (session_id,))
-    if situation := document.situation:
-        set_situation(conn, session_id, situation.scenario, situation.learner_role, situation.partner_role)
+    write_content(conn, session_id, document)
     conn.execute(
         "DELETE FROM images WHERE session_id = ? AND id NOT IN (SELECT image_id FROM renders) "
         "AND id NOT IN (SELECT image_id FROM message_images)",

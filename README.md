@@ -385,8 +385,9 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
 
 1. Add its kind to `Kind` and `DEFAULT_NAMES` in `repository/sessions.py`.
 2. Add tables for its content with a migration, see [Changing the Database](#changing-the-database).
-   Synchronization and export need the tables in `documents.py`, `document_format.py`, `transfer.py` and `validation.py`
-   of `repository/`.
+   Synchronization needs a model and a field in `SessionDocument` (`document_format.py`) and an entry in `TABLES`
+   (`content_tables.py`). Export and import need the table in `transfer.py`, import also a check in `validation.py`.
+   All files are in `repository/`.
 3. Add its content to `SessionPayload` and `session_payload()` in `web/payloads.py`, and what the learning focus should
    know about it to `repository/learning.py`. Add it to the stored functions of the learning focus in `_upgraded()` in
    `settings_store.py` and increase `FORMAT_VERSION`.

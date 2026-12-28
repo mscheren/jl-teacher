@@ -8,6 +8,7 @@ import pytest
 from jl_teacher import db
 from jl_teacher.images import ImageData, detect_mime
 from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
+from jl_teacher.repository.content_tables import TABLES
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.repository.document_format import (
     MAX_DOCUMENT_BYTES,
@@ -117,6 +118,33 @@ def _rows(conn, session_id):
             for row in messages.list_messages(conn, session_id)
         ],
     }
+
+
+@pytest.mark.parametrize("name", TABLES)
+def test_model_has_all_columns(conn, name):
+    table, model = TABLES[name]
+    columns = [row["name"] for row in conn.execute("SELECT name FROM pragma_table_info(?)", (table,))]
+    assert sorted(columns) == sorted(["session_id", *model.model_fields])
+
+
+@pytest.mark.parametrize(
+    ("session_id", "change"),
+    [
+        (CORRECTION, "UPDATE corrections SET text = 'other'"),
+        (CORRECTION, "DELETE FROM corrections"),
+        (CONVERSATION, "UPDATE conversations SET partner_role = 'other'"),
+        (CONVERSATION, "DELETE FROM conversations"),
+        (DICTIONARY, "UPDATE lookups SET query = 'other'"),
+        (DICTIONARY, "DELETE FROM lookups"),
+        (IMPRESSION, "UPDATE impressions SET note = 'other', revision = 2"),
+    ],
+)
+def test_changed_content_is_replaced(conn, other, session_id, change):
+    new_id = _move(conn, other, session_id)
+    before = _rows(other, new_id)
+    conn.execute(change)
+    assert _move(conn, other, session_id) == new_id
+    assert _rows(other, new_id) == _rows(conn, session_id) != before
 
 
 @pytest.mark.parametrize("session_id", list(range(1, PHOTO + 1)))
