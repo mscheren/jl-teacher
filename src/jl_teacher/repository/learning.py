@@ -47,7 +47,7 @@ class SessionFacts(TypedDict):
 
     session: int
     function: Kind
-    name: str
+    name: str  # empty if the session has none
     context: str  # summary of a correction or scenario of a conversation
     texts: list[str]  # lines of an image or sentences of the learner in a conversation, oldest first
     mistakes: list[Mistake]

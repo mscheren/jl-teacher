@@ -15,6 +15,7 @@ from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
 from jl_teacher.services.learning import UNUSABLE, create_focus
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.settings_store import FocusSettings
 from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
 
@@ -128,7 +129,7 @@ def test_empty_sessions_are_left_out(conn):
         sessions.create_session(conn, kind)
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, ImageData(PNG, "image/png"))
-    renders.set_render(conn, session_id, image_id, {"status": "no_kanji", "message": "No Kanji found.", "title": "Cat"})
+    renders.set_render(conn, session_id, image_id, {"status": "no_kanji", "title": "Cat"})
     assert _facts(conn) == []
 
 
@@ -222,6 +223,12 @@ def test_summary_without_the_model(conn, create, settings):
     assert points[1]["reason"] == "過去の否定の形です。"
     assert sorted(points[1]["sessions"]) == [first, second]
     assert report["notification"].startswith("Review: 学校 → 学校に, 行かないでした → 行きませんでした")
+
+
+def test_summary_names_sessions_without_a_name(conn, create):
+    _conversation(conn, "はい。")
+    [point] = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
+    assert point["topic"] == str(PLACEHOLDER_NAMES[Kind.CONVERSATION])
 
 
 def test_summary_without_the_model_is_replaced_later(conn, create):

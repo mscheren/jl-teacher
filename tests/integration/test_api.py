@@ -9,7 +9,8 @@ from jl_teacher import MAX_ATTACHMENTS
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
 from jl_teacher.repository import messages, sessions
-from jl_teacher.repository.sessions import DEFAULT_NAMES, FUNCTIONS, MAX_NAME_LENGTH, Kind
+from jl_teacher.repository.sessions import FUNCTIONS, MAX_NAME_LENGTH, Kind
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
 from jl_teacher.web.responses import SESSION_NOT_FOUND
 from jl_teacher.web.sessions import UNKNOWN_KIND
@@ -51,7 +52,9 @@ def test_favicon(client):
 
 def test_session_crud(client):
     session_id = _create(client)
-    assert client.get("/api/sessions?kind=kanji").get_json()["sessions"][0]["name"] == DEFAULT_NAMES[Kind.KANJI]
+    assert client.get("/api/sessions?kind=kanji").get_json()["sessions"][0]["name"] == str(
+        PLACEHOLDER_NAMES[Kind.KANJI]
+    )
 
     response = client.patch(f"/api/sessions/{session_id}", json={"name": "  My   session "})
     assert response.get_json()["session"]["name"] == "My session"
@@ -67,7 +70,7 @@ def test_sessions_are_separated_by_kind(client):
     ids = {kind: _create(client, kind) for kind in FUNCTIONS}
     for kind, session_id in ids.items():
         listed = client.get(f"/api/sessions?kind={kind}").get_json()["sessions"]
-        assert [(s["id"], s["kind"], s["name"]) for s in listed] == [(session_id, kind, DEFAULT_NAMES[kind])]
+        assert [(s["id"], s["kind"], s["name"]) for s in listed] == [(session_id, kind, str(PLACEHOLDER_NAMES[kind]))]
         assert ("render" in client.get(f"/api/sessions/{session_id}").get_json()) == (kind == Kind.KANJI)
 
 
@@ -129,7 +132,6 @@ def test_no_kanji_render(client, llm):
     session_id = _create(client)
     render = _upload(client, session_id).get_json()["render"]
     assert render["status"] == "no_kanji"
-    assert render["message"] == "No Kanji found."
 
 
 def test_replacing_render_keeps_one_render_and_user_name(client):
@@ -250,6 +252,13 @@ def test_database_is_free_while_the_name_is_inferred(client, llm, conn):
     _, events = _chat(client, session_id, "What does 駅 mean?")
     assert stored == ["user", "assistant"]
     assert events[-1]["session"]["name"] == "Station"
+
+
+def test_chat_without_an_inferred_name(client, llm):
+    llm.fail = {"SessionTitle"}
+    _, events = _chat(client, _create(client), "What does 駅 mean?")
+    placeholder = str(PLACEHOLDER_NAMES[Kind.KANJI])
+    assert [event["session"]["name"] for event in events if "session" in event] == [placeholder] * 2
 
 
 @pytest.mark.parametrize("moment", ["answer", "name"])

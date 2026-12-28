@@ -103,7 +103,7 @@ def test_vertical_text_is_transcribed_in_reading_order(live, fixture, expected_l
 def test_latin_image_has_no_kanji(live):
     settings, llm, dictionary = live
     image = validate_image((FIXTURES / "latin.png").read_bytes(), settings.max_upload_bytes)
-    assert recognize_image(Assistant(llm, settings), dictionary, image)["message"] == "No Kanji found."
+    assert recognize_image(Assistant(llm, settings), dictionary, image)["status"] == "no_kanji"
 
 
 def test_jotoba_batches_more_than_ten_kanji(live):
@@ -160,7 +160,7 @@ def test_question_with_the_largest_images_is_answered(live, conn, monkeypatch):
     settings, llm, _ = live
     session_id = sessions.create_session(conn, Kind.KANJI)
     analysed = renders.add_image(conn, session_id, validate_image((FIXTURES / "kanji.png").read_bytes(), 10_000_000))
-    renders.set_render(conn, session_id, analysed, {"status": "no_kanji", "message": "", "title": ""})
+    renders.set_render(conn, session_id, analysed, {"status": "no_kanji", "title": ""})
     noise = [renders.add_image(conn, session_id, _noise(1240, 1236)) for _ in range(4)]
     messages.add_message(conn, session_id, "user", "These images show noise.", noise)
     messages.add_message(conn, session_id, "assistant", "OK.")

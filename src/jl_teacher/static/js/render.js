@@ -26,7 +26,7 @@ function segmentNode(segment, kanjiInfo) {
 
 function kanjiBox(render) {
   if (render.status !== "kanji") {
-    return el("div", { className: "kanji-box" }, [el("p", { className: "no-kanji", text: render.message })]);
+    return el("div", { className: "kanji-box" }, [el("p", { className: "no-kanji", text: t("kanji.no_kanji") })]);
   }
   return el("div", { className: "kanji-box", attrs: { lang: "ja" } },
     render.lines.map((line) => el("div", { className: "kanji-line" },

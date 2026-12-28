@@ -1,21 +1,45 @@
-"""Session name inference. A session keeps its placeholder name until its first content arrives."""
+"""Session names: placeholders and the inference from the first content."""
 
 import logging
 import sqlite3
 
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.repository import sessions
 from jl_teacher.repository.renders import Word
+from jl_teacher.repository.sessions import Kind
 
 logger = logging.getLogger(__name__)
 
 TITLE = Task(prompt="kanji/title", function="chat", schema=SessionTitle, has_effort=False)
 
+# Shown for sessions without a name
+PLACEHOLDER_NAMES = {
+    Kind.KANJI: Text("kanji.new"),
+    Kind.CORRECTION: Text("correction.new"),
+    Kind.CONVERSATION: Text("conversation.new"),
+    Kind.DICTIONARY: Text("dictionary.new"),
+    Kind.IMPRESSION: Text("impression.new"),
+}
+
 QUOTES = "\"'`「」『』"
 TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
+
+
+def shown_name(kind: Kind, name: str) -> str:
+    """The name of a session, or a placeholder.
+
+    Args:
+        kind: The function of the session.
+        name: The stored name, empty if there is none.
+
+    Returns:
+        A name that is never empty.
+    """
+    return name or str(PLACEHOLDER_NAMES[kind])
 
 
 def clean_title(raw: str) -> str | None:
@@ -43,7 +67,7 @@ def text_title(lines: list[list[Word]]) -> str:
 
 
 def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bool:
-    """Use `raw_title` as the session name if the session still has its placeholder name. True if changed."""
+    """Use `raw_title` as the session name if the session has no name. True if changed."""
     title = clean_title(raw_title)
     return title is not None and sessions.set_inferred_name(conn, session_id, title)
 
@@ -51,7 +75,7 @@ def apply_title(conn: sqlite3.Connection, session_id: int, raw_title: str) -> bo
 def infer_title_from_message(conn: sqlite3.Connection, assistant: Assistant, session_id: int, message: str) -> bool:
     """Infer the session name from the first chat message (only for sessions without a name yet).
 
-    Failures are logged and ignored: the session keeps its placeholder name and the chat continues.
+    Failures are logged and ignored: the session stays without a name and the chat continues.
 
     Returns:
         True if the name was changed.
@@ -61,6 +85,6 @@ def infer_title_from_message(conn: sqlite3.Connection, assistant: Assistant, ses
     try:
         result = assistant.ask(TITLE, [user(message)])
     except LLMError:
-        logger.warning("Title inference failed for session %d, keeping placeholder name", session_id)
+        logger.warning("Title inference failed for session %d, it stays without a name", session_id)
         return False
     return apply_title(conn, session_id, result.title)

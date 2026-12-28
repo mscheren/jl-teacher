@@ -61,7 +61,7 @@ def test_infer_title_failure_keeps_placeholder(conn, settings):
     llm = FakeLLMClient(fail={"SessionTitle"})
     session_id = sessions.create_session(conn, Kind.KANJI)
     assert not infer_title_from_message(conn, Assistant(llm, settings), session_id, "Hello")
-    assert sessions.get_session(conn, session_id)["name"] == sessions.DEFAULT_NAMES[Kind.KANJI]
+    assert sessions.get_session(conn, session_id)["name"] == ""
 
 
 def _lines(*texts):

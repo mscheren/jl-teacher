@@ -24,7 +24,7 @@ from jl_teacher.services.questions import QUESTIONS
 from jl_teacher.services.titles import infer_title_from_message
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import assistant, db
-from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload
+from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload, named
 from jl_teacher.web.render import read_upload
 from jl_teacher.web.responses import SESSION_NOT_FOUND, json_error, reject, require_session, translated
 
@@ -119,7 +119,7 @@ def _answer(session: Session, kind: Kind, question: MessagePayload) -> Iterator[
     """Stream the answer to a stored question, then store it."""
     conn = db()
     session_id = session["id"]
-    yield _line({"type": "user", "message": question, "session": session})
+    yield _line({"type": "user", "message": question, "session": named(session)})
     parts: list[str] = []
     try:
         for piece in stream_reply(conn, assistant(), session_id, kind):
@@ -149,7 +149,7 @@ def _add_first_answer(session_id: int, question_id: int, answer: str) -> Message
 
 
 def _store_answer(session_id: int, question: MessagePayload, answer: str) -> DoneEvent | ErrorEvent:
-    """Store the answer and infer the session name if it is still the placeholder. Returns the last stream event."""
+    """Store the answer and infer the session name if it has none. Returns the last stream event."""
     if not keep_result():
         return _error(CANCELLED)
     conn = db()
@@ -163,4 +163,4 @@ def _store_answer(session_id: int, question: MessagePayload, answer: str) -> Don
     infer_title_from_message(conn, assistant(), session_id, question["content"])
     conn.commit()
     session = session_repo.get_session(conn, session_id)
-    return {"type": "done", "message": message, "session": session} if session else deleted
+    return {"type": "done", "message": message, "session": named(session)} if session else deleted

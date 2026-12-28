@@ -112,8 +112,11 @@ class _World:
         elif action < 0.6:
             self._add_text(conn, self.random.choice(ids))
         elif action < 0.8:  # the content is repeated, and the time stays the same
-            name = "UPDATE sessions SET name = CASE name WHEN 'x' THEN 'y' ELSE 'x' END WHERE id = ?"
-            conn.execute(name, (self.random.choice(ids),))
+            conn.execute(
+                "UPDATE sessions SET name = CASE name WHEN 'x' THEN 'y' ELSE 'x' END, name_source = 'user' "
+                "WHERE id = ?",
+                (self.random.choice(ids),),
+            )
         elif action < 0.97:
             session_id = self.random.choice(ids)
             self.dropped.update(message["content"] for message in messages.list_messages(conn, session_id))

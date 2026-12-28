@@ -67,7 +67,7 @@ def test_other_languages_are_not_understood_without_a_request(conn, settings, se
     take_turn(conn, Assistant(llm, settings), session_id, text)
     assert _contents(conn, session_id) == [("user", text), ("assistant", NOT_UNDERSTOOD)]
     assert conversations.get_situation(conn, session_id) is None
-    assert _name(conn, session_id) == sessions.DEFAULT_NAMES[Kind.CONVERSATION]
+    assert _name(conn, session_id) == ""
     assert llm.calls == []
 
 

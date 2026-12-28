@@ -12,6 +12,7 @@ from jl_teacher.services.learning import CREATION_LOCK, create_focus
 from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import assistant, db, settings
+from jl_teacher.web.payloads import named
 from jl_teacher.web.responses import json_error, reject
 from jl_teacher.web.storage import synchronizer
 
@@ -45,7 +46,7 @@ def _source(session_id: int) -> Source:
     session = get_session(db(), session_id)
     if session is None:
         return {"id": session_id, "kind": None, "name": None}
-    return {"id": session_id, "kind": session["kind"], "name": session["name"]}
+    return {"id": session_id, "kind": session["kind"], "name": named(session)["name"]}
 
 
 def _payload(report: FocusReport | None) -> FocusPayload:

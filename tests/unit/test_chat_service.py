@@ -29,7 +29,7 @@ def _request(conn, settings, session_id, kind=Kind.KANJI):
 def _session_with_render(conn):
     session_id = sessions.create_session(conn, Kind.KANJI)
     image_id = renders.add_image(conn, session_id, validate_image(PNG, 10_000))
-    renders.set_render(conn, session_id, image_id, {"status": "kanji", "title": "駅"})  # type: ignore[arg-type]
+    renders.set_render(conn, session_id, image_id, {"status": "kanji", "title": "駅"})
     return session_id
 
 

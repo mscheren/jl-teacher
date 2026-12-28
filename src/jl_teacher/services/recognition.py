@@ -18,7 +18,6 @@ from jl_teacher.services.titles import apply_title, text_title
 logger = logging.getLogger(__name__)
 
 RECOGNIZE = Task(prompt="kanji/recognize", function="recognition", schema=KanjiRecognition)
-NO_KANJI_MESSAGE = "No Kanji found."
 
 
 def _clean_list(values: list[str]) -> list[str]:
@@ -52,7 +51,7 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
     lines = [line for line in lines if line]
     text = "".join(segment["text"] for line in lines for segment in line)
     if not recognition.contains_japanese_kanji or not contains_kanji(text):
-        return {"status": "no_kanji", "message": NO_KANJI_MESSAGE, "title": title}
+        return {"status": "no_kanji", "title": title}
     used = {char for char in text if is_kanji(char)}
     kanji: dict[str, KanjiDetails] = {}
     for info in recognition.kanji:
@@ -88,7 +87,7 @@ def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: Im
 def set_session_render(
     conn: sqlite3.Connection, assistant: Assistant, dictionary: KanjiDictionary, session_id: int, image: ImageData
 ) -> bool:
-    """Make `image` the single render of the session and infer the session name if it is still the placeholder.
+    """Make `image` the single render of the session and infer the session name if it has none.
 
     Every session recognizes its own image; results are never shared between sessions. Uploading the image that
     is already the render of the session keeps the stored render (same result, no new request). The caller commits.

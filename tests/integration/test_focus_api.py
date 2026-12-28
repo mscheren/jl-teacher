@@ -5,7 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.transfer import import_sessions
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from tests.fakes import LEARNER_TEXT, UNAVAILABLE, learning_focus
 
@@ -75,6 +77,14 @@ def test_unchanged(client, llm, corrected, answers):
     count = len(llm.calls)
     assert client.post("/api/focus").get_json() == {**first, "status": "unchanged"}
     assert len(llm.calls) == count
+
+
+def test_source_without_a_name(client, conn, corrected, answers):
+    client.post("/api/focus")
+    conn.execute("UPDATE sessions SET name = '', name_source = 'default'")
+    conn.commit()
+    [source] = client.get("/api/focus").get_json()["sources"]
+    assert source["name"] == str(PLACEHOLDER_NAMES[Kind.CORRECTION])
 
 
 def test_deleted_source_session(client, corrected, answers):

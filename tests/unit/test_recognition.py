@@ -3,7 +3,7 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.recognition import NO_KANJI_MESSAGE, normalize, recognize_image, set_session_render
+from jl_teacher.services.recognition import normalize, recognize_image, set_session_render
 from tests.fakes import JPEG, PNG, FakeDictionary, FakeLLMClient, kanji_recognition, no_kanji_recognition
 
 
@@ -35,7 +35,6 @@ def test_normalize_kanji_result():
 def test_normalize_no_kanji_when_model_says_so():
     assert normalize(no_kanji_recognition()) == {
         "status": "no_kanji",
-        "message": NO_KANJI_MESSAGE,
         "title": "A blue square",
     }
 
@@ -49,7 +48,6 @@ def test_normalize_no_kanji_when_text_has_no_kanji_despite_model_flag():
     )
     result = normalize(recognition)
     assert result["status"] == "no_kanji"
-    assert result["message"] == "No Kanji found."
 
 
 def test_recognize_image_sends_system_prompt_and_image(settings):

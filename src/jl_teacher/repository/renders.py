@@ -37,7 +37,6 @@ class NoKanjiResult(TypedDict):
     """An image without Kanji."""
 
     status: Literal["no_kanji"]
-    message: str
     title: str  # the model's description of the image
 
 

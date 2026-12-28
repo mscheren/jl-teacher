@@ -61,7 +61,7 @@ def _delete(conn, session_id=1):
 
 
 def _rename(conn, name, session_id=1):
-    conn.execute("UPDATE sessions SET name = ? WHERE id = ?", (name, session_id))
+    conn.execute("UPDATE sessions SET name = ?, name_source = 'user' WHERE id = ?", (name, session_id))
     conn.commit()
 
 
@@ -120,7 +120,7 @@ def test_change_replaces_the_version(a, b, synced):
 
 
 def test_name_that_is_changed_back(a, b, synced):
-    for name in ("x", "New conversation", "x"):
+    for name in ("x", "y", "x"):
         _rename(a, name)
         sync(a, synced)
         sync(b, synced)

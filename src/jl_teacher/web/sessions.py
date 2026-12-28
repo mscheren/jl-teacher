@@ -8,7 +8,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.web.common import db
-from jl_teacher.web.payloads import session_payload
+from jl_teacher.web.payloads import named, session_payload
 from jl_teacher.web.responses import json_body, json_error, require_session
 
 bp = Blueprint("sessions", __name__, url_prefix="/api/sessions")
@@ -26,12 +26,12 @@ def list_sessions() -> Response | tuple[Response, int]:
     kind = _kind(request.args.get("kind"))
     if kind is None:
         return json_error(400, UNKNOWN_KIND)
-    return jsonify({"sessions": session_repo.list_sessions(db(), kind)})
+    return jsonify({"sessions": [named(session) for session in session_repo.list_sessions(db(), kind)]})
 
 
 @bp.post("")
 def create_session() -> tuple[Response, int]:
-    """Create a session with a placeholder name; the name is inferred from its first content. Body: `{"kind": str}`."""
+    """Create a session without a name, which is inferred from its first content. Body: `{"kind": str}`."""
     kind = _kind(json_body().get("kind"))
     if kind is None:
         return json_error(400, UNKNOWN_KIND)

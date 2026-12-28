@@ -21,22 +21,12 @@ class Kind(StrEnum):
 FUNCTIONS = tuple(kind for kind in Kind if kind != Kind.IMPRESSION)
 
 
-# Placeholder names until the first content arrives
-DEFAULT_NAMES = {
-    Kind.KANJI: "New analysis",
-    Kind.CORRECTION: "New analysis",
-    Kind.CONVERSATION: "New conversation",
-    Kind.DICTIONARY: "New word",
-    Kind.IMPRESSION: "New impression",
-}
-
-
 class Session(TypedDict):
     """A session as stored, the timestamps are in UTC."""
 
     id: int
     kind: str  # see Kind
-    name: str
+    name: str  # empty if name_source is "default"
     name_source: Literal["default", "inferred", "user"]
     created_at: str
     updated_at: str
@@ -67,12 +57,9 @@ def new_session_id(conn: sqlite3.Connection) -> int:
 
 
 def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
-    """Create a session with the placeholder name of its kind and return its id."""
+    """Create a session without a name and return its id."""
     session_id = new_session_id(conn)
-    conn.execute(
-        "INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, ?, ?)",
-        (session_id, kind, DEFAULT_NAMES[kind], uuid4().hex),
-    )
+    conn.execute("INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, '', ?)", (session_id, kind, uuid4().hex))
     return session_id
 
 
@@ -86,7 +73,7 @@ def rename_session(conn: sqlite3.Connection, session_id: int, name: str) -> bool
 
 
 def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str, is_replacing: bool = False) -> bool:
-    """Set an inferred name, but only while the session still has its placeholder name.
+    """Set an inferred name, but only while the session has no name.
 
     Args:
         is_replacing: Also replace an inferred name, but never one of the user.
@@ -103,7 +90,7 @@ def set_inferred_name(conn: sqlite3.Connection, session_id: int, name: str, is_r
 
 
 def needs_name(conn: sqlite3.Connection, session_id: int) -> bool:
-    """True while the session has its placeholder name."""
+    """True while the session has no name."""
     row = conn.execute("SELECT name_source FROM sessions WHERE id = ?", (session_id,)).fetchone()
     return row is not None and row["name_source"] == "default"
 

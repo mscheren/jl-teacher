@@ -8,7 +8,16 @@ import json
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import TIME, UID, check_correction, check_lookup, check_render
@@ -91,8 +100,8 @@ class SessionDocument(_Part):
 
     uid: Uid
     kind: Annotated[Kind, Field(strict=False)]
-    name: Annotated[str, Field(min_length=1)]
     name_source: Literal["default", "inferred", "user"]
+    name: str
     created_at: Time
     updated_at: Time
     messages: list[MessagePart]
@@ -101,6 +110,16 @@ class SessionDocument(_Part):
     lookup: LookupPart | None
     situation: SituationPart | None
     impression: ImpressionPart | None
+
+    @field_validator("name")
+    @classmethod
+    def _check_name(cls, name: str, info: ValidationInfo) -> str:
+        """Only a session without a name of its own has an empty one."""
+        if info.data.get("name_source") == "default":
+            return ""  # older documents contain a placeholder
+        if not name:
+            raise ValueError("The name is empty.")
+        return name
 
     @model_validator(mode="after")
     def _check_impression(self) -> Self:

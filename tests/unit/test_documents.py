@@ -4,6 +4,7 @@ import json
 from contextlib import closing
 
 import pytest
+from pydantic import ValidationError
 
 from jl_teacher import db
 from jl_teacher.images import ImageData, detect_mime
@@ -14,6 +15,7 @@ from jl_teacher.repository.document_format import (
     MAX_DOCUMENT_BYTES,
     DocumentError,
     NewerFormatError,
+    SessionDocument,
     StoredDocument,
     parse_document,
 )
@@ -168,7 +170,7 @@ def test_missing_session(conn):
 def test_every_change_gives_another_hash(conn):
     hashes = {_document(conn, KANJI).content_hash()}
     for change in (
-        "UPDATE sessions SET name = 'x' WHERE id = 1",
+        "UPDATE sessions SET name = 'x', name_source = 'user' WHERE id = 1",
         "UPDATE sessions SET updated_at = '2030-01-01 10:00:00' WHERE id = 1",
         "UPDATE messages SET content = 'x' WHERE role = 'assistant'",
         "UPDATE message_images SET position = 5 WHERE position = 0",
@@ -243,7 +245,6 @@ def _stored(conn, session_id=KANJI):
         (("session", "uid"), "x\n"),
         (("session", "uid"), "x" * 65),
         (("session", "kind"), "unknown"),
-        (("session", "name"), ""),
         (("session", "name"), 5),
         (("session", "name_source"), "other"),
         (("session", "updated_at"), "9999"),
@@ -306,3 +307,11 @@ def test_impressions_fit_their_kind(conn, session_id, changes):
     data = json.dumps({"format": 1, "history": [], "session": content}).encode()
     with pytest.raises(DocumentError):
         parse_document(data)
+
+
+def test_only_sessions_without_a_name_have_an_empty_one(conn):
+    session = _stored(conn)["session"]
+    older = SessionDocument.model_validate_json(json.dumps(session | {"name_source": "default", "name": "Placeholder"}))
+    assert older.name == ""
+    with pytest.raises(ValidationError, match="The name is empty"):
+        SessionDocument.model_validate_json(json.dumps(session | {"name_source": "user", "name": ""}))

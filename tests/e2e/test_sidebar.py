@@ -4,11 +4,12 @@ import pytest
 from playwright.sync_api import Dialog, Page, expect
 
 from jl_teacher.repository import sessions
-from jl_teacher.repository.sessions import DEFAULT_NAMES, Kind
+from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 
 pytestmark = pytest.mark.e2e
 
-DEFAULT_NAME = DEFAULT_NAMES[Kind.KANJI]
+DEFAULT_NAME = str(PLACEHOLDER_NAMES[Kind.KANJI])
 
 
 def test_new_session(page: Page, kanji_url):

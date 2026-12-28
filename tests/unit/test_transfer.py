@@ -30,7 +30,7 @@ def _fill(path, day):
     with closing(db.connect(path)) as conn:
         kanji, correction, conversation, dictionary = (sessions.create_session(conn, kind) for kind in FUNCTIONS)
         image = renders.add_image(conn, kanji, ImageData(PNG, "image/png"))
-        renders.set_render(conn, kanji, image, {"status": "no_kanji", "message": "", "title": f"Day {day}"})
+        renders.set_render(conn, kanji, image, {"status": "no_kanji", "title": f"Day {day}"})
         attachment = renders.add_image(conn, kanji, ImageData(JPEG, "image/jpeg"))
         messages.add_message(conn, kanji, "user", f"Question {day}", [attachment, image])
         messages.add_message(conn, kanji, "assistant", "Answer")
@@ -131,16 +131,16 @@ def test_existing_sessions_are_skipped(own, file, tmp_path):
     copy = shutil.copy(file, tmp_path / "copy.db")
     import_sessions(own, file)
     with closing(db.connect(own)) as conn:
-        conn.execute("UPDATE sessions SET name = 'Mine' WHERE kind = 'kanji'")
+        conn.execute("UPDATE sessions SET name = 'Mine', name_source = 'user' WHERE kind = 'kanji'")
         conn.execute("DELETE FROM sessions WHERE kind = 'correction' AND created_at < '2026-01-02'")
         conn.commit()
     assert import_sessions(own, copy) == {"added": 1, "skipped": 4}
-    assert [row[1] for row in _summary(own)] == [
-        "New conversation",
-        "New analysis",
-        "New word",
-        "New impression",
-        "Mine",
+    assert [row[:2] for row in _summary(own)] == [
+        ("conversation", ""),
+        ("correction", ""),
+        ("dictionary", ""),
+        ("impression", ""),
+        ("kanji", "Mine"),
     ] * 2
 
 
@@ -148,7 +148,7 @@ def test_file_of_version_1_0_0_is_updated(own, tmp_path):
     path = tmp_path / "old.db"
     with closing(db.connect(path)) as conn:
         conn.executescript((db.MIGRATIONS_DIR / "0001_initial.sql").read_text(encoding="utf-8"))
-        conn.execute("INSERT INTO sessions (id, kind, name) VALUES (9, 'kanji', 'Old')")
+        conn.execute("INSERT INTO sessions (id, kind, name, name_source) VALUES (9, 'kanji', 'Old', 'user')")
         conn.commit()
     assert import_sessions(own, path) == {"added": 1, "skipped": 0}
     assert "Old" in [row[1] for row in _summary(own)]

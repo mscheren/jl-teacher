@@ -38,7 +38,7 @@ def existing_db(db_path):
             INSERT INTO sessions VALUES
                 (3, 'kanji', '往人', 'inferred', '2026-01-01 10:00:00', '2026-01-02 10:00:00'),
                 (4, 'correction', 'Mine', 'user', '2026-01-03 10:00:00', '2026-01-03 10:00:00'),
-                (5, 'conversation', 'New conversation', 'default', '2026-01-04 10:00:00', '2026-01-04 10:00:00');
+                (5, 'conversation', 'Café', 'inferred', '2026-01-04 10:00:00', '2026-01-04 10:00:00');
             INSERT INTO images (id, session_id, sha256, mime, data) VALUES (7, 3, 'abc', 'image/png', x'00FF');
             INSERT INTO renders (session_id, image_id, result) VALUES (3, 7, '{}');
             INSERT INTO messages (id, session_id, role, content) VALUES (1, 3, 'user', 'Q'), (2, 5, 'assistant', 'A');
@@ -146,6 +146,16 @@ def test_reports_of_version_7_have_offered_nothing(db_path, migrations):
     db.init_db(db_path)
     with closing(db.connect(db_path)) as conn:
         assert [tuple(row) for row in conn.execute("SELECT title, offered FROM focus_reports")] == [("t", "{}")]
+
+
+def test_placeholders_of_older_versions_are_removed(existing_db):
+    with closing(db.connect(existing_db)) as conn:
+        conn.execute("INSERT INTO sessions (id, kind, name) VALUES (6, 'kanji', 'Placeholder')")
+        conn.commit()
+    db.init_db(existing_db)
+    with closing(db.connect(existing_db)) as conn:
+        names = dict(conn.execute("SELECT id, name FROM sessions").fetchall())
+    assert names == {3: "往人", 4: "Mine", 5: "Café", 6: ""}
 
 
 def test_new_function_needs_no_migration(existing_db):

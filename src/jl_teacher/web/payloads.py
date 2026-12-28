@@ -14,9 +14,10 @@ from jl_teacher.repository.messages import Message
 from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto, UnreadPhoto
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.services.impressions import FocusState, focus_state
+from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import db
-from jl_teacher.web.responses import json_error, require_session
+from jl_teacher.web.responses import json_error, require_session, translated
 
 
 class KanjiPayload(KanjiResult):
@@ -127,11 +128,28 @@ def message_payload(session_id: int, message: Message) -> MessagePayload:
     }
 
 
+def named(session: Session) -> Session:
+    """The session as the UI shows it.
+
+    Args:
+        session: The stored session.
+
+    Returns:
+        The session, with a placeholder in the language of the interface if it has no name.
+    """
+    if session["name_source"] != "default":
+        return session
+    return {**session, "name": translated(PLACEHOLDER_NAMES[Kind(session["kind"])])}
+
+
 def session_payload(session_id: int) -> SessionPayload:
     """The session with its messages and the content of its kind."""
     session = require_session(session_id)
     messages = message_repo.list_messages(db(), session_id)
-    payload: SessionPayload = {"session": session, "messages": [message_payload(session_id, m) for m in messages]}
+    payload: SessionPayload = {
+        "session": named(session),
+        "messages": [message_payload(session_id, m) for m in messages],
+    }
     match kind := Kind(session["kind"]):
         case Kind.KANJI:
             payload["render"] = render_payload(session_id)

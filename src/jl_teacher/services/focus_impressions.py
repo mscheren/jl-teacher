@@ -8,6 +8,7 @@ from jl_teacher.kana import contains_foreign_letters, contains_japanese, contain
 from jl_teacher.llm.schemas.focus import ImpressionPoint
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import ImpressionFacts, SessionFacts
+from jl_teacher.services.titles import shown_name
 
 LATIN_WORDS = re.compile(r"[A-Za-zÀ-ɏ]+")
 PUNCTUATION = re.compile(r"[\s、。，．・！？!?,.「」『』（）()]+")
@@ -27,7 +28,7 @@ def stored_point(facts: SessionFacts, impression: ImpressionFacts) -> FocusPoint
     """A point with the stored content of an impression."""
     text = impression["text"] if impression["text"] != facts["name"] else ""
     return {
-        "topic": facts["name"],
+        "topic": shown_name(facts["function"], facts["name"]),
         "reason": impression["content"] or text,
         "example": "",
         "exercise": "",

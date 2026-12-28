@@ -12,7 +12,7 @@ def test_session_lifecycle(conn):
     first = sessions.create_session(conn, Kind.KANJI)
     second = sessions.create_session(conn, Kind.KANJI)
     session = sessions.get_session(conn, first)
-    assert session["name"] == sessions.DEFAULT_NAMES[Kind.KANJI]
+    assert session["name"] == ""
     assert session["name_source"] == "default"
     assert session["kind"] == "kanji"
     assert [p["id"] for p in sessions.list_sessions(conn, Kind.KANJI)] == [second, first]
@@ -47,7 +47,7 @@ def test_sessions_are_listed_by_kind(conn):
     ids = {kind: sessions.create_session(conn, kind) for kind in FUNCTIONS}
     for kind, session_id in ids.items():
         assert [(s["id"], s["kind"]) for s in sessions.list_sessions(conn, kind)] == [(session_id, kind)]
-        assert sessions.get_session(conn, session_id)["name"] == sessions.DEFAULT_NAMES[kind]
+        assert sessions.get_session(conn, session_id)["name"] == ""
 
 
 def test_changed_session_moves_to_the_top(conn):
