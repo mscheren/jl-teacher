@@ -13,14 +13,23 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.repository.validation import TIME, UID, check_correction, check_lookup, check_render
+from jl_teacher.repository.validation import (
+    TIME,
+    UID,
+    check_correction,
+    check_lookup,
+    check_render,
+    check_summary,
+)
 
 FORMAT: Literal[1] = 1
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
@@ -95,6 +104,13 @@ class SituationPart(_Part):
     partner_role: str
 
 
+class SummaryPart(_Part):
+    """The summary of a closed conversation."""
+
+    result: Annotated[dict[str, Any], AfterValidator(check_summary)]
+    created_at: Time
+
+
 class SessionDocument(_Part):
     """The content of a session."""
 
@@ -109,6 +125,7 @@ class SessionDocument(_Part):
     correction: CorrectionPart | None
     lookup: LookupPart | None
     situation: SituationPart | None
+    summary: SummaryPart | None = None  # missing in older documents
     impression: ImpressionPart | None
 
     @field_validator("name")
@@ -134,6 +151,21 @@ class SessionDocument(_Part):
         if self.impression and not self.impression.text and not is_photo:
             raise ValueError("The impression is empty.")
         return self
+
+    @model_validator(mode="after")
+    def _check_summary(self) -> Self:
+        """Only a conversation with messages can be closed."""
+        if self.summary and (self.kind != Kind.CONVERSATION or not self.messages):
+            raise ValueError("The summary does not fit the session.")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _without_empty_summary(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave a missing summary out, because another hash of an unchanged session looks like a change to the sync."""
+        content: dict[str, Any] = handler(self)
+        if self.summary is None:
+            del content["summary"]
+        return content
 
     def content_hash(self) -> str:
         """The same for equal content on every device."""

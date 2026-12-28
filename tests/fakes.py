@@ -24,6 +24,7 @@ from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 from jl_teacher.llm.schemas.lookup import Lookup, Word
 from jl_teacher.repository.lookups import LookupResult
+from jl_teacher.repository.summaries import SummaryResult
 from jl_teacher.speech.synthesis import SpeechError
 
 T = TypeVar("T", bound=BaseModel)
@@ -150,6 +151,15 @@ def photo_reading(**values: Any) -> PhotoReading:
     }
     return PhotoReading(**(fields | values))
 
+
+SUMMARY_RESULT: SummaryResult = {
+    "overview": "店でラーメンを注文しました。",
+    "corrections": [
+        {"category": "grammar", "quote": "駅に会う", "better": "駅で会う", "explanation": "場所は「で」です。"}
+    ],
+    "expressions": [{"phrase": "お会計をお願いします。", "usage": "店でお金を払う時に使います。"}],
+    "is_partial": False,
+}
 
 LOOKUP_RESULT: LookupResult = {
     "entries": [

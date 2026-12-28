@@ -8,7 +8,16 @@ from pydantic import ValidationError
 
 from jl_teacher import db
 from jl_teacher.images import ImageData, detect_mime
-from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
+from jl_teacher.repository import (
+    conversations,
+    corrections,
+    impressions,
+    lookups,
+    messages,
+    renders,
+    sessions,
+    summaries,
+)
 from jl_teacher.repository.content_tables import TABLES
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.repository.document_format import (
@@ -29,7 +38,7 @@ from jl_teacher.repository.documents import (
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.impressions import add_photo, add_text
-from tests.fakes import JPEG, LOOKUP_RESULT, PNG
+from tests.fakes import JPEG, LOOKUP_RESULT, PNG, SUMMARY_RESULT
 
 KANJI, CORRECTION, CONVERSATION, DICTIONARY, IMPRESSION, PHOTO = 1, 2, 3, 4, 5, 6
 WORD: Word = {"text": "語", "reading": "ゴ"}
@@ -69,6 +78,8 @@ def conn(tmp_path):
         corrections.add_correction(conn, CORRECTION, "昨日学校", RESULT)
         sessions.rename_session(conn, CORRECTION, 'Mine "1" 名前')
         conversations.set_situation(conn, CONVERSATION, "カフェ", "客", "店員")
+        last = messages.add_message(conn, CONVERSATION, "user", "駅に会う")
+        assert summaries.add_summary(conn, CONVERSATION, SUMMARY_RESULT, last)
         lookups.add_lookup(conn, DICTIONARY, "a bar", LOOKUP_RESULT)
         add_text(conn, "お先に", "voice", "office")
         add_photo(conn, PNG_IMAGE, "poster")
@@ -113,6 +124,7 @@ def _rows(conn, session_id):
         "render": {**(renders.get_render(conn, session_id) or {}), "image_id": None},
         "correction": corrections.get_correction(conn, session_id),
         "situation": conversations.get_situation(conn, session_id),
+        "summary": summaries.get_summary(conn, session_id),
         "lookup": lookups.get_lookup(conn, session_id),
         "impression": impressions.get_impression(conn, session_id),
         "messages": [
@@ -136,6 +148,8 @@ def test_model_has_all_columns(conn, name):
         (CORRECTION, "DELETE FROM corrections"),
         (CONVERSATION, "UPDATE conversations SET partner_role = 'other'"),
         (CONVERSATION, "DELETE FROM conversations"),
+        (CONVERSATION, "UPDATE conversation_summaries SET result = replace(result, '駅', '店')"),
+        (CONVERSATION, "DELETE FROM conversation_summaries"),
         (DICTIONARY, "UPDATE lookups SET query = 'other'"),
         (DICTIONARY, "DELETE FROM lookups"),
         (IMPRESSION, "UPDATE impressions SET note = 'other', revision = 2"),
@@ -257,6 +271,7 @@ def _stored(conn, session_id=KANJI):
         (("session", "render", "result"), []),
         (("session", "correction"), {"text": "x", "result": {}, "created_at": "2026-01-01 10:00:00"}),
         (("session", "situation"), {"scenario": "x"}),
+        (("session", "summary"), {"result": {"overview": "x"}, "created_at": "2026-01-01 10:00:00"}),
         (("session", "lookup"), {"query": "x", "result": {"entries": []}, "created_at": "2026-01-01 10:00:00"}),
     ],
 )
@@ -307,6 +322,25 @@ def test_impressions_fit_their_kind(conn, session_id, changes):
     data = json.dumps({"format": 1, "history": [], "session": content}).encode()
     with pytest.raises(DocumentError):
         parse_document(data)
+
+
+@pytest.mark.parametrize("changes", [{"kind": "kanji"}, {"messages": []}])
+def test_only_conversations_with_messages_have_a_summary(conn, changes):
+    content = _document(conn, CONVERSATION).model_dump(mode="json")
+    SessionDocument.model_validate_json(json.dumps(content))
+    with pytest.raises(ValidationError, match="The summary does not fit"):
+        SessionDocument.model_validate_json(json.dumps(content | changes))
+
+
+def test_summary_is_only_part_of_closed_conversations(conn):
+    """Older documents have no such field, and their hash must stay the same."""
+    assert "summary" in _stored(conn, CONVERSATION)["session"]
+    closed = _document(conn, CONVERSATION).content_hash()
+    summaries.delete_summary(conn, CONVERSATION)
+    content = _stored(conn, CONVERSATION)
+    assert "summary" not in content["session"]
+    assert parse_document(json.dumps(content).encode()).session == _document(conn, CONVERSATION)
+    assert _document(conn, CONVERSATION).content_hash() != closed
 
 
 def test_only_sessions_without_a_name_have_an_empty_one(conn):

@@ -8,7 +8,16 @@ import pytest
 
 from jl_teacher import db
 from jl_teacher.images import ImageData
-from jl_teacher.repository import conversations, corrections, impressions, lookups, messages, renders, sessions
+from jl_teacher.repository import (
+    conversations,
+    corrections,
+    impressions,
+    lookups,
+    messages,
+    renders,
+    sessions,
+    summaries,
+)
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.repository.transfer import (
@@ -19,7 +28,7 @@ from jl_teacher.repository.transfer import (
     import_sessions,
 )
 from jl_teacher.services.impressions import add_photo
-from tests.fakes import JPEG, LOOKUP_RESULT, PNG
+from tests.fakes import JPEG, LOOKUP_RESULT, PNG, SUMMARY_RESULT
 
 CORRECTION: CorrectionResult = {"segments": [], "summary": "", "intended_meaning": ""}
 
@@ -36,6 +45,8 @@ def _fill(path, day):
         messages.add_message(conn, kanji, "assistant", "Answer")
         corrections.add_correction(conn, correction, f"text {day}", CORRECTION)
         conversations.set_situation(conn, conversation, f"Café {day}", "Guest", "Waiter")
+        last = messages.add_message(conn, conversation, "user", "駅に会う")
+        summaries.add_summary(conn, conversation, SUMMARY_RESULT, last)
         lookups.add_lookup(conn, dictionary, f"bar {day}", LOOKUP_RESULT)
         add_photo(conn, ImageData(PNG, "image/png"), f"note {day}")
         time = f"2026-01-0{day} 10:00:00"
@@ -64,6 +75,7 @@ def _summary(path):
                     images,
                     correction and correction["text"],
                     conversations.get_situation(conn, session_id),
+                    summaries.get_summary(conn, session_id),
                     lookups.get_lookup(conn, session_id),
                     impressions.get_impression(conn, session_id),
                 )
@@ -234,6 +246,8 @@ def _nested(depth):
         ("UPDATE corrections SET result = '[]'", NOT_AN_EXPORT),
         ("UPDATE corrections SET result = '{}'", NOT_AN_EXPORT),
         ("UPDATE lookups SET result = '{}'", NOT_AN_EXPORT),
+        ("UPDATE conversation_summaries SET result = '{}'", NOT_AN_EXPORT),
+        ("UPDATE conversation_summaries SET session_id = 1", NOT_AN_EXPORT),
         ("UPDATE lookups SET result = '{\"entries\": []}'", NOT_AN_EXPORT),
         ("UPDATE lookups SET created_at = 5", NOT_AN_EXPORT),
         ("UPDATE impressions SET created_at = 5", NOT_AN_EXPORT),
@@ -289,7 +303,7 @@ def test_harmless_changes_are_repaired(own, file, change):
     import_sessions(own, file)
     with closing(db.connect(own)) as conn:
         assert {row[0] for row in conn.execute("SELECT DISTINCT mime FROM images")} == {"image/png", "image/jpeg"}
-        assert conn.execute("SELECT max(id) FROM messages").fetchone()[0] == 4
+        assert conn.execute("SELECT max(id) FROM messages").fetchone()[0] == 6
         statuses = [row[0] for row in conn.execute("SELECT json_extract(result, '$.status') FROM renders ORDER BY 1")]
         assert statuses == ["no_kanji", "no_kanji", "unread", "unread"]
 

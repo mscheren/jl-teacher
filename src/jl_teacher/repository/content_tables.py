@@ -13,6 +13,7 @@ from jl_teacher.repository.document_format import (
     LookupPart,
     SessionDocument,
     SituationPart,
+    SummaryPart,
 )
 
 # Field of the document: table and model, whose fields are the columns. Only these constants become part of the SQL.
@@ -20,6 +21,7 @@ TABLES: Mapping[str, tuple[str, type[BaseModel]]] = {
     "correction": ("corrections", CorrectionPart),
     "lookup": ("lookups", LookupPart),
     "situation": ("conversations", SituationPart),
+    "summary": ("conversation_summaries", SummaryPart),
     "impression": ("impressions", ImpressionPart),
 }
 

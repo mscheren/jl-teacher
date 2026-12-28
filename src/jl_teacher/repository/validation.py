@@ -8,6 +8,7 @@ from pydantic import TypeAdapter
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.repository.renders import PhotoResult, RenderResult
+from jl_teacher.repository.summaries import SummaryResult
 
 UID = re.compile(r"[a-z0-9-]{1,64}")  # becomes a part of file names
 TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")  # CURRENT_TIMESTAMP of SQLite
@@ -15,6 +16,7 @@ TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}")  # C
 _RENDER: TypeAdapter[RenderResult | PhotoResult] = TypeAdapter(RenderResult | PhotoResult)
 _CORRECTION: TypeAdapter[CorrectionResult] = TypeAdapter(CorrectionResult)
 _LOOKUP: TypeAdapter[LookupResult] = TypeAdapter(LookupResult)
+_SUMMARY: TypeAdapter[SummaryResult] = TypeAdapter(SummaryResult)
 
 
 def check_render(value: dict[str, Any]) -> dict[str, Any]:
@@ -32,4 +34,10 @@ def check_correction(value: dict[str, Any]) -> dict[str, Any]:
 def check_lookup(value: dict[str, Any]) -> dict[str, Any]:
     """The unchanged result of a search for a word. Raises a ValueError if the app could not show it."""
     _LOOKUP.validate_python(value, strict=True)
+    return value
+
+
+def check_summary(value: dict[str, Any]) -> dict[str, Any]:
+    """The unchanged summary of a conversation. Raises a ValueError if the app could not show it."""
+    _SUMMARY.validate_python(value, strict=True)
     return value
