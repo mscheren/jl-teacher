@@ -10,6 +10,7 @@ import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
+import { t } from "./texts.js";
 import { pastedImages, setupDropTarget } from "./upload.js";
 
 
@@ -21,7 +22,7 @@ let attachments = [];  // [{file, url}]
 function messageNode(message) {
   const images = message.images?.length
     ? el("div", { className: "message-images" },
-      message.images.map((src) => el("img", { attrs: { src, alt: "Attached image" } })))
+      message.images.map((src) => el("img", { attrs: { src, alt: t("chat.image") } })))
     : null;
   return el("div", { className: `message ${message.role}` }, [images, message.content || null]);
 }
@@ -53,7 +54,7 @@ function pendingNodes(question, messages) {
 
 function repeatButton(message) {
   return el("button", {
-    className: "button repeat-button", text: "Try again", attrs: { type: "button" },
+    className: "button repeat-button", text: t("action.try_again"), attrs: { type: "button" },
     on: { click: () => { focusInput(); repeat(message); } },
   });
 }
@@ -67,7 +68,7 @@ export function drawMessages(messages) {
   const pending = question ? pendingNodes(question, messages) : [];
   list.replaceChildren(...messages.map(storedNode), ...pending);
   if (failure?.input.stored) {
-    list.append(el("div", { className: "message error", text: failure.message || "The answer was cancelled." }));
+    list.append(el("div", { className: "message error", text: failure.message || t("chat.cancelled") }));
   } else if (failure) {
     returnQuestion(failure.input);
     if (failure.message) showError(failure.message);
@@ -87,7 +88,7 @@ function redraw() {
 function drawAttachments() {
   $("chat-attachments").replaceChildren(...attachments.map((item, index) => el("div", { className: "attachment" }, [
     el("img", { attrs: { src: item.url, alt: item.file.name } }),
-    el("button", { attrs: { type: "button", title: "Remove image", "aria-label": "Remove image" },
+    el("button", { attrs: { type: "button", title: t("chat.remove_image"), "aria-label": t("chat.remove_image") },
       on: { click: () => removeAttachment(index) } }, [icon("close")]),
   ])));
 }
@@ -100,15 +101,15 @@ function removeAttachment(index) {
 
 function addAttachments(files) {
   if ($("chat-attach").hidden) {
-    showError("Images cannot be attached here.");
+    showError(t("chat.no_images"));
     return;
   }
   if (files.length === 0) {
-    showError("Only PNG, JPEG or WebP images can be attached.");
+    showError(t("chat.wrong_type"));
     return;
   }
   const free = limits.attachments - attachments.length;
-  if (files.length > free) showError(`At most ${limits.attachments} images per message.`);
+  if (files.length > free) showError(t("chat.too_many_images", { limit: limits.attachments }));
   for (const file of files.slice(0, Math.max(0, free))) attachments.push({ file, url: URL.createObjectURL(file) });
   drawAttachments();
 }
@@ -209,7 +210,7 @@ export function initChat(shared) {
   const input = $("chat-input");
   $("chat-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   $("chat-cancel").addEventListener("click", () => { focusInput(); requests.cancel(); });
-  input.placeholder = inputHint("Ask in English or Japanese");
+  input.placeholder = inputHint(t("chat.input_example"));
   submitOnEnter(input, submit);
   input.addEventListener("paste", (event) => {
     const files = pastedImages(event);

@@ -8,6 +8,7 @@ import { $, el, showError } from "./dom.js";
 import { limits } from "./limits.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
+import { t } from "./texts.js";
 import { initVoices, voiceFor } from "./voices.js";
 
 let app = null;  // see main.js
@@ -20,7 +21,7 @@ const speechUrl = (sessionId, message) =>
 function messageNode(sessionId, message) {
   return el("div", { className: `message spoken ${message.role}`, attrs: { "data-audio": audioKey(message) } }, [
     el("span", { className: "message-text", text: message.content, attrs: { lang: "ja" } }),
-    playButton(audioKey(message), "Play", () => speechUrl(sessionId, message)),
+    playButton(audioKey(message), t("voice.play"), () => speechUrl(sessionId, message)),
   ]);
 }
 
@@ -28,7 +29,7 @@ function waitingNodes(text) {
   return [
     el("div", { className: "message user", text, attrs: { lang: "ja" } }),
     el("div", {
-      className: "message assistant typing", attrs: { role: "status", "aria-label": "Waiting for the answer" },
+      className: "message assistant typing", attrs: { role: "status", "aria-label": t("conversation.waiting_label") },
     }, [el("span"), el("span"), el("span")]),
   ];
 }

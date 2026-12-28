@@ -29,6 +29,7 @@ import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
 import { initSyncState } from "./sync-state.js";
+import { t } from "./texts.js";
 import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
@@ -36,7 +37,7 @@ const views = {
   kanji: kanjiView, correction: correctionView, conversation: conversationView, dictionary: dictionaryView,
 };
 const pages = { settings: settingsPage, focus: focusPage, impression: impressionPage };
-const LIST_FAILED = "The list could not be loaded.";
+const LIST_FAILED = t("session.list_failed");
 // page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,
 // current: {session, ...}
 const state = { page: null, pageItem: null, feature: null, sessions: [], listFailed: false, current: null };
@@ -155,7 +156,7 @@ async function loadSession(feature, id) {
     count = finishedRequests();
     data = await api.getSession(id);
   }
-  if (data.session.kind !== feature.id) throw new Error("Session not found.");
+  if (data.session.kind !== feature.id) throw new Error(t("error.no_session"));
   return data;
 }
 
@@ -224,7 +225,7 @@ async function reloadCurrent() {
   isOutdated = current !== null && isInUse();
   if (current === null || isOutdated) return;
   if (!state.sessions.some(({ id }) => id === current.session.id)) {
-    showError("This session was deleted on another device.");
+    showError(t("session.deleted_elsewhere"));
     location.hash = routeTo(feature.id);
     return;
   }

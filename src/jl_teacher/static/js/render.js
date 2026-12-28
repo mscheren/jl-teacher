@@ -5,6 +5,7 @@ import { el, loadingNode } from "./dom.js";
 import { sourceButtons } from "./image-source.js";
 import { kanjiDetails } from "./kanji-details.js";
 import { attachDetails, hidePopover } from "./popover.js";
+import { t } from "./texts.js";
 
 const KANJI = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u{20000}-\u{2a6df}]/u;
 
@@ -13,7 +14,7 @@ function segmentNode(segment, kanjiInfo) {
   for (const char of segment.text) {
     if (KANJI.test(char)) {
       const span = el("span", { className: "kanji", text: char, attrs: { tabindex: "0" } });
-      attachDetails(span, `Details of ${char}`, () => kanjiDetails(char, kanjiInfo[char]));
+      attachDetails(span, t("kanji.details", { char }), () => kanjiDetails(char, kanjiInfo[char]));
       text.append(span);
     } else {
       text.append(char);
@@ -51,16 +52,16 @@ export function drawRender(container, render, handlers) {
       attrs: { tabindex: "0", role: "button" },
       on: { click: handlers.onSelect, keydown: (e) => { if (e.key === "Enter") handlers.onSelect(); } },
     }, [
-      el("p", { text: "Drop an image here, paste it (Ctrl+V) or click to select" }),
-      el("p", { className: "hint", text: "Japanese text with Kanji is rendered with its Katakana reading." }),
+      el("p", { text: t("kanji.drop") }),
+      el("p", { className: "hint", text: t("kanji.hint") }),
     ]);
     container.replaceChildren(zone);
     return;
   }
   const image = el("div", { className: "render-image" }, [
-    el("img", { attrs: { src: render.image_url, alt: "Uploaded image" } }),
+    el("img", { attrs: { src: render.image_url, alt: t("kanji.image") } }),
     el("div", { className: "render-actions" }, [
-      el("button", { className: "button", text: "Replace image", attrs: { type: "button" },
+      el("button", { className: "button", text: t("kanji.replace"), attrs: { type: "button" },
         on: { click: handlers.onReplace } }),
     ]),
   ]);
@@ -70,5 +71,5 @@ export function drawRender(container, render, handlers) {
 /** Show the analysing state. */
 export function drawLoading(container, onCancel) {
   hidePopover();
-  container.replaceChildren(loadingNode("Analysing image...", onCancel));
+  container.replaceChildren(loadingNode(t("kanji.analysing"), onCancel));
 }

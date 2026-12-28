@@ -29,9 +29,9 @@ const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => {
 export const t = (key, values = {}) => fill(entry(key, values), values);
 
 /**
- * The three parts of a text with a part that is marked up, for example as a link.
+ * The parts of a text in which some are marked up, for example as links.
  * @param {TextKey} key
  * @param {Object<string, string|number>} [values]
- * @returns {string[]} The text before the marked part, the marked part, the text after it.
+ * @returns {string[]} Every second one is marked, the first one is not.
  */
 export const parts = (key, values = {}) => entry(key, values).split("|").map((part) => fill(part, values));

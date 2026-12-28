@@ -8,6 +8,7 @@ import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
 import { closeSheet, openSheet } from "./sheet.js";
+import { t } from "./texts.js";
 import { IMAGE_TYPES } from "./upload.js";
 
 let count = 0;  // only the content that was shared last is shown
@@ -19,8 +20,8 @@ export function sharedText({ text, subject }) {
 }
 
 function open(children) {
-  openSheet("Add an impression", [
-    el("div", { className: "share-sheet" }, [el("h2", { text: "Add an impression" }), ...children]),
+  openSheet(t("start.impression_title"), [
+    el("div", { className: "share-sheet" }, [el("h2", { text: t("start.impression_title") }), ...children]),
   ]);
 }
 
@@ -31,27 +32,29 @@ const closeButton = (text) => el("button", {
 /** The page stays open, because it can have an input that was not sent. */
 function showAdded(id) {
   open([
-    el("p", { text: "Added to your learning focus.", attrs: { role: "status" } }),
+    el("p", { text: t("capture.shared"), attrs: { role: "status" } }),
     el("div", { className: "impression-actions" }, [
       el("a", {
-        className: "button", text: "Add a note", attrs: { href: routeTo("impression", id) }, on: { click: closeSheet },
+        className: "button", text: t("capture.add_note"), attrs: { href: routeTo("impression", id) },
+        on: { click: closeSheet },
       }),
-      closeButton("Close"),
+      closeButton(t("action.close")),
     ]),
   ]);
 }
 
 async function loadImage(path) {
   const blob = await (await request("GET", path)).blob();
-  if (!IMAGE_TYPES.includes(blob.type)) throw new Error("Please use a PNG, JPEG or WebP image.");
+  if (!IMAGE_TYPES.includes(blob.type)) throw new Error(t("image.wrong_type"));
   return new File([blob], "shared", { type: blob.type });
 }
 
 /** Ask whether to add the content. `send` stores it, or returns null if it cannot be stored like this. */
 function ask(content, send) {
-  const cancel = closeButton("Cancel");
+  const cancel = closeButton(t("action.cancel"));
   const add = el("button", {
-    className: "button primary", text: "Add", attrs: { type: "button", autofocus: "" },  // keeps the keyboard closed
+    className: "button primary", text: t("action.add"),
+    attrs: { type: "button", autofocus: "" },  // keeps the keyboard closed
   });
   add.addEventListener("click", async () => {
     add.disabled = cancel.disabled = true;
@@ -70,7 +73,7 @@ function ask(content, send) {
 }
 
 function askForText(text) {
-  const input = el("textarea", { attrs: { rows: "5", lang: "ja", "aria-label": "Text of the impression" } });
+  const input = el("textarea", { attrs: { rows: "5", lang: "ja", "aria-label": t("impression.input") } });
   input.value = text;
   ask(el("div", { className: "field" }, [input]), async () => {
     if (!input.value.trim() || !checkLength(input.value, limits.impression, "composer.long_text")) return null;
@@ -81,12 +84,12 @@ function askForText(text) {
 async function askForImage(path) {
   count += 1;
   const current = count;
-  open([el("p", { text: "Loading the image...", attrs: { role: "status" } }), closeButton("Cancel")]);
+  open([el("p", { text: t("capture.loading"), attrs: { role: "status" } }), closeButton(t("action.cancel"))]);
   try {
     const file = await loadImage(path);
     if (current !== count) return;
     const url = URL.createObjectURL(file);
-    const image = el("img", { attrs: { src: url, alt: "Shared image" } });
+    const image = el("img", { attrs: { src: url, alt: t("capture.shared_image") } });
     image.addEventListener("load", () => URL.revokeObjectURL(url));
     if (closeSheet()) ask(image, () => addPhoto(file));
   } catch (error) {
@@ -105,6 +108,6 @@ export function share({ image, text, subject }) {
   count += 1;
   if (image) askForImage(image);
   else if (text || subject) askForText(sharedText({ text, subject }));
-  else showError("This content cannot be added.");
+  else showError(t("capture.not_possible"));
   return true;
 }

@@ -5,6 +5,7 @@ import { practiseAgain } from "./api-impressions.js";
 import { all, el, showError } from "./dom.js";
 import { dropPhoto, isReading, readingError, readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
+import { t } from "./texts.js";
 
 /** Identifies a control of an impression, see `redraw`. */
 export const controlKey = (id, name) => `${id}:${name}`;
@@ -32,14 +33,14 @@ export function statusNode({ session: { id }, focus: { status, report } }) {
   const line = (...content) => el("p", { className: "hint impression-status" }, content);
   if (status === "used") {
     return line(el("a", {
-      text: "Used in a learning focus", attrs: { href: routeTo("focus", report), "data-key": controlKey(id, "report") },
+      text: t("impression.used"), attrs: { href: routeTo("focus", report), "data-key": controlKey(id, "report") },
     }));
   }
-  if (status === "waiting") return line("Waiting for the next learning focus");
-  if (status === "unused") return line("Not used");
-  if (isReading(id)) return line("Reading the photo...");
+  if (status === "waiting") return line(t("impression.waiting"));
+  if (status === "unused") return line(t("impression.unused"));
+  if (isReading(id)) return line(t("impression.reading"));
   const error = readingError(id);
-  return line(error ? `Not read yet: ${error}` : "Not read yet");
+  return line(error ? t("impression.unread_reason", { error }) : t("impression.unread"));
 }
 
 /**
@@ -60,15 +61,15 @@ export function actionNodes({ session: { id, name }, focus: { status } }, { onCh
     }
   };
   const remove = run(async () => {
-    if (!confirm(`Delete the impression "${name}"?`)) return;
+    if (!confirm(t("impression.delete_question", { name }))) return;
     await deleteSession(id);
     dropPhoto(id);
     onDelete();
   });
   return [
-    status === "unread" && !isReading(id) ? button("Try again", () => readPhotos([id])) : null,
+    status === "unread" && !isReading(id) ? button(t("action.try_again"), () => readPhotos([id])) : null,
     status === "used" || status === "unused"
-      ? button("Practise again", run(async () => onChange(await practiseAgain(id)))) : null,
-    button("Delete", remove),
+      ? button(t("impression.practise_again"), run(async () => onChange(await practiseAgain(id)))) : null,
+    button(t("action.delete"), remove),
   ].filter((node) => node !== null);
 }

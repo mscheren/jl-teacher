@@ -114,7 +114,7 @@ def test_languages_have_the_same_texts():
 
 
 def test_unusable_texts():
-    entries: dict[str, Entry] = {"a": " ", "b": "a |link", "c": {"other": "days"}, "d": "a |link|"}
+    entries: dict[str, Entry] = {"a": " ", "b": "a |link", "c": {"other": "days"}, "d": "a |link| and |b|"}
     assert list(form_problems("en", entries)) == [
         "en.json has an empty text for a",
         "en.json has a wrong number of separators for b",

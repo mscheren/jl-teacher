@@ -4,6 +4,7 @@ import { getLatestFocus } from "./api.js";
 import { $, el } from "./dom.js";
 import { routeTo } from "./router.js";
 import { loadChoice, saveChoice } from "./storage.js";
+import { parts } from "./texts.js";
 
 const SEEN_KEY = "jl-teacher-focus-seen";
 const INTERVAL = 60_000;  // as in reminder_thread.py
@@ -16,9 +17,14 @@ let seen = loadChoice(SEEN_KEY);
 function draw(report) {
   const isNew = report !== null && keyOf(report) !== seen;
   $("focus-badge").hidden = $("focus-news").hidden = !isNew;
-  $("focus-news").replaceChildren(...(isNew ? [
-    "New learning focus: ", el("a", { text: report.title, attrs: { href: routeTo("focus", report.id) } }),
-  ] : []));
+  if (!isNew) {
+    $("focus-news").replaceChildren();
+    return;
+  }
+  const [before, title, after] = parts("focus.news", { title: report.title });
+  $("focus-news").replaceChildren(
+    before, el("a", { text: title, attrs: { href: routeTo("focus", report.id) } }), after,
+  );
 }
 
 /** The latest report is shown on its page. */

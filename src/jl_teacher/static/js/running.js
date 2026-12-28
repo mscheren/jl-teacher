@@ -3,6 +3,7 @@
 
 import { cancelRequest } from "./api.js";
 import { showError } from "./dom.js";
+import { t } from "./texts.js";
 
 let finished = 0;
 const requestsOfViews = [];  // the running requests by session id, one map per view
@@ -80,7 +81,7 @@ export function createRequests(app, redraw) {
       if (!request) return;
       try {
         if (await cancelRequest(request.id)) request.controller.abort();
-        else if (running.get(sessionId) === request) showError("The answer is already complete.");
+        else if (running.get(sessionId) === request) showError(t("error.already_done"));
       } catch (error) {
         showError(error.message);
       }

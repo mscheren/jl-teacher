@@ -7,6 +7,7 @@ import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
 import { $, all } from "./dom.js";
 import { loadChoice, saveChoice } from "./storage.js";
+import { t } from "./texts.js";
 import { createVoiceBar } from "./voice-bar.js";
 import { hasVoiceInput, onVoiceSetting } from "./voice-setting.js";
 
@@ -82,7 +83,7 @@ export function placeInput(container, isBusy) {
   const form = $("conversation-form");
   const moved = form.parentElement !== container;
   if (moved) container.append(form);
-  voiceBar.setBusy(isBusy ? "Waiting for the answer..." : null);
+  voiceBar.setBusy(isBusy ? t("conversation.waiting") : null);
   $("record-again").disabled = $("conversation-send").hidden = isBusy;
   $("conversation-cancel").hidden = !isBusy;
   draw();
@@ -107,7 +108,7 @@ export function initInput(send, cancel) {
   $("conversation-voice").append(voiceBar.element);
   const text = $("conversation-text");
   const submit = () => onSend(text.value);
-  text.placeholder = inputHint("Say something in Japanese");
+  text.placeholder = inputHint(t("conversation.input_example"));
   submitOnEnter(text, submit);
   $("conversation-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   $("record-again").addEventListener("click", voiceBar.listen);

@@ -1,11 +1,12 @@
 // Meaning, readings and source of a Kanji: content of the hover box and of the sheet on touch devices (popover.js).
 
 import { el } from "./dom.js";
+import { t } from "./texts.js";
 
 // Attribution required by the EDRDG licence for KANJIDIC2 data
 const SOURCES = {
-  dictionary: "Source: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
-  model: "Source: language model (no dictionary entry, may contain errors)",
+  dictionary: t("kanji.source_dictionary"),
+  model: t("kanji.source_model"),
 };
 
 function readingRow(label, values) {
@@ -20,14 +21,14 @@ function readingRow(label, values) {
  */
 export function kanjiDetails(char, info) {
   const character = el("div", { className: "details-char", text: char, attrs: { lang: "ja" } });
-  if (!info) return el("div", { className: "kanji-details" }, [character, el("p", { text: "No details available." })]);
+  if (!info) return el("div", { className: "kanji-details" }, [character, el("p", { text: t("kanji.no_details") })]);
   return el("div", { className: "kanji-details" }, [
     character,
     el("div", { className: "details-meanings", text: info.meanings.join(", ") }),
     el("dl", {}, [
-      ...readingRow("On'yomi", info.onyomi),
-      ...readingRow("Kun'yomi", info.kunyomi),
-      ...readingRow("Nanori", info.nanori),
+      ...readingRow(t("kanji.onyomi"), info.onyomi),
+      ...readingRow(t("kanji.kunyomi"), info.kunyomi),
+      ...readingRow(t("kanji.nanori"), info.nanori),
     ]),
     info.source ? el("div", { className: "details-source", text: SOURCES[info.source] || "" }) : null,
   ]);

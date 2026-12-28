@@ -5,6 +5,7 @@ import { $, el, showError } from "./dom.js";
 import { actionNodes, controlKey, redraw, statusNode } from "./impression-state.js";
 import { isReading, onPhotoChange, readingError, readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
+import { t } from "./texts.js";
 
 const isDone = ({ focus: { status } }) => status === "used" || status === "unused";
 
@@ -31,9 +32,9 @@ function announce(items) {
   const unread = items.filter(({ focus }) => focus.status === "unread").map(({ session }) => session.id);
   const status = $("photo-status");
   const error = unread.map(readingError).find(Boolean);
-  let text = status.textContent ? "All photos were read." : "";
-  if (unread.some(isReading)) text = "Reading photos...";
-  else if (unread.length > 0) text = error ? `A photo was not read: ${error}` : "";
+  let text = status.textContent ? t("impression.photos_read") : "";
+  if (unread.some(isReading)) text = t("impression.reading_photos");
+  else if (unread.length > 0) text = error ? t("impression.photo_not_read", { error }) : "";
   if (status.textContent !== text) status.textContent = text;
 }
 
@@ -42,10 +43,11 @@ function draw(items) {
   const open = items.filter((item) => !isDone(item));
   const done = items.filter(isDone);
   /** @type {HTMLElement[]} */
-  const nodes = [open.length > 0 ? listNode(open) : el("p", { text: "No impressions are waiting." })];
+  const nodes = [open.length > 0 ? listNode(open) : el("p", { text: t("impression.none") })];
   if (done.length > 0) {
     const details = el("details", {}, [
-      el("summary", { text: `Already offered (${done.length})`, attrs: { "data-key": "done" } }), listNode(done),
+      el("summary", { text: t("impression.offered", { count: done.length }), attrs: { "data-key": "done" } }),
+      listNode(done),
     ]);
     details.open = isOpen;
     nodes.push(details);

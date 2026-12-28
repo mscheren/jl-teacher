@@ -8,6 +8,7 @@ import { actionNodes, redraw, statusNode } from "./impression-state.js";
 import { limits } from "./limits.js";
 import { onPhotoChange } from "./photo-reader.js";
 import { routeTo } from "./router.js";
+import { t } from "./texts.js";
 
 let openId = null;  // null while another page is open
 let item = null;  // the shown session, see SessionPayload in web/payloads.py
@@ -52,7 +53,7 @@ async function load() {
   try {
     const loaded = await getSession(id);
     if (count !== loadCount) return;
-    if (!loaded.impression) throw new Error("Impression not found.");
+    if (!loaded.impression) throw new Error(t("impression.not_found"));
     show(loaded);
     $("impression-area").hidden = false;
   } catch (error) {
@@ -75,7 +76,7 @@ async function save() {
     if ($("impression-text").value === text) $("impression-text").value = changed.impression.text;
     if ($("impression-note").value === note) $("impression-note").value = changed.impression.note;
     showIfOpen(changed);
-    $("impression-saved").textContent = "Saved.";
+    $("impression-saved").textContent = t("settings.saved");
   } catch (error) {
     showError(error.message);
   } finally {
@@ -84,7 +85,7 @@ async function save() {
 }
 
 export const impressionPage = {
-  title: "Impression",
+  title: t("impression.page"),
   init() {
     $("impression-form").addEventListener("submit", (event) => { event.preventDefault(); save(); });
     $("impression-form").addEventListener("input", () => { $("impression-saved").textContent = ""; });

@@ -32,7 +32,7 @@ def form_problems(language: str, entries: Mapping[str, Entry]) -> Iterator[str]:
         for text in _forms(entry).values():
             if not text.strip():
                 yield f"{language}.json has an empty text for {key}"
-            if text.count("|") not in (0, 2):
+            if text.count("|") % 2:
                 yield f"{language}.json has a wrong number of separators for {key}"
 
 

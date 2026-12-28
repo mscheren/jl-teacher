@@ -7,6 +7,7 @@ import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
 import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
 import { createRequests } from "./running.js";
+import { t } from "./texts.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 let app = null;  // see main.js
@@ -21,14 +22,14 @@ const handlers = {
 /** Recognize an image as the render of the open session (or of a new session if none is open). */
 async function uploadRender(files) {
   if (files.length === 0) {
-    showError("Please use a PNG, JPEG or WebP image.");
+    showError(t("image.wrong_type"));
     return;
   }
   if (uploads.running(app.currentId())) {
-    showError("The current image is still being analysed.");
+    showError(t("kanji.running"));
     return;
   }
-  if (app.current()?.render && !confirm("Replace the current image? Each analysis holds exactly one render.")) return;
+  if (app.current()?.render && !confirm(t("kanji.replace_question"))) return;
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   const data = await uploads.run(sessionId, true, (options) => api.uploadRender(sessionId, files[0], options));

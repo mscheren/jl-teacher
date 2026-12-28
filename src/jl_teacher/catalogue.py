@@ -15,7 +15,7 @@ LOCALES_DIR = Path(__file__).with_name("locales")
 DEFAULT_LANGUAGE = "en"
 PLACEHOLDER = re.compile(r"\{(\w+)\}", re.ASCII)  # like \w in JavaScript
 
-# A text, or its plural forms `one` and `other`. Two "|" enclose the part that is marked up, for example as a link.
+# A text, or its plural forms `one` and `other`. Two "|" enclose a part that is marked up, for example as a link.
 type Entry = str | Mapping[str, str]
 
 

@@ -9,6 +9,7 @@ import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
 import { drawTextForm } from "./text-form.js";
+import { t } from "./texts.js";
 import { pastedImages, pickFiles, setupDropTarget } from "./upload.js";
 
 /**
@@ -27,14 +28,14 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   let storing = 0;  // number of inputs that are being stored or wait for it
 
   function report(ids) {
-    const text = ids.length === 1 ? "Added. " : `${ids.length} images added.`;
+    const text = ids.length === 1 ? `${t("capture.added")} ` : t("capture.images_added", { count: ids.length });
     status.replaceChildren(...(ids.length === 0 ? [] : [text]), ...(ids.length !== 1 ? [] : [
-      el("a", { text: "Add a note", attrs: { href: routeTo("impression", ids[0]) } }),
+      el("a", { text: t("capture.add_note"), attrs: { href: routeTo("impression", ids[0]) } }),
     ]));
   }
 
   async function send(requests) {
-    status.textContent = "Adding...";
+    status.textContent = t("capture.adding");
     const ids = [];
     try {
       for (const request of requests) {
@@ -59,7 +60,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   }
 
   async function addFiles(files) {
-    if (files.length === 0) showError("Please use a PNG, JPEG or WebP image.");
+    if (files.length === 0) showError(t("image.wrong_type"));
     else await store(files.map((file) => () => addPhoto(file)));
   }
 
@@ -71,7 +72,8 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
   }
 
   const form = drawTextForm(textArea, {
-    label: "Text of the impression", placeholder: "What you saw or heard", button: "Add", rows: 3, onSubmit: submit,
+    label: t("impression.input"), placeholder: t("impression.input_example"), button: t("action.add"), rows: 3,
+    onSubmit: submit,
   });
   container.replaceChildren(sourceButtons({
     onCamera: isTouch() ? () => takePhoto(addFiles) : null, onSelect: () => pickFiles($("file-render"), addFiles),
