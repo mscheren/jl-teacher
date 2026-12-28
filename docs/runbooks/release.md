@@ -16,7 +16,7 @@ git push origin main v<version>
 | Verify | The commit is on `main`, `uv.lock` is current, the tag matches `pyproject.toml` and is the highest version |
 | Checks | All checks including the browser tests |
 | Build | App Bundle signed with the upload key, release notes from the commits (`cliff.toml`) |
-| Google Play | Upload to the internal test (`fastlane/Fastfile`) |
+| Google Play | Upload to the internal test (`android/fastlane/Fastfile`) |
 | GitHub Release | App Bundle, APK signed by Google, checksums and release notes |
 
 The release notes contain the commits of the types `feat`, `fix` and `perf` since the last tag. Google Play gets as many

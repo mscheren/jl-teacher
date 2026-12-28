@@ -8,7 +8,8 @@ What the page does not say about the functions: which data goes where, how resul
   keeps its own values. Values from `.env` only apply to the provider that `LLM_BASE_URL` belongs to.
 - **Key and address**: a key is only used for the host for which it was entered. After a change of the host it has to be
   entered again. Addresses with `http://` are only possible in the local network.
-- **Access**: the page works only on the computer that runs the app, also with `--host`.
+- **Access**: the settings page and the cloud storage can only be used on the computer that runs the app, also with
+  `--host`.
 - **Android**: the keys are encrypted with the Android Keystore. The app starts with the language of the phone.
 - **Language**: new titles of images and new learning focuses have the language of the app. Existing ones do not change,
   and Japanese content stays Japanese.
@@ -95,7 +96,8 @@ A mistake that the service corrects silently does not show up in the text correc
 - **Request**: excerpts of the latest sessions without images: corrected passages, what you said in conversations,
   recognized text, your questions, looked-up words and waiting impressions. The newest ones come first until the limit
   of the request is reached. Up to two photos that were not read yet are read before.
-- **No request** is sent if neither the sessions nor the language have changed and no impression waits.
+- **No request** is sent if the sessions, the language, the goal and the number of points are the same as for the last
+  learning focus, no impression waits and the model created the last one.
 - **Words and impressions** are only explained in Japanese, whatever the language of the app is.
 - **Impressions** are used once. A changed text or note, or "Practise again", lets them wait again. After three
   summaries that used none of their impressions they are no longer offered. Every device remembers this for itself. A

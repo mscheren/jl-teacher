@@ -34,8 +34,9 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
   are a `UserError`.
 - **Services outside** (model, dictionary, speech, storage, secrets, alerts, Android shell) are protocols. Tests replace
   them with the classes in `tests/fakes.py`.
-- **Settings** are validated in `config.py` and `settings_store.py`. Every stored field has a description. Increase
-  `FORMAT_VERSION` with every change of the stored models.
+- **Settings** are validated in `config.py` (environment, described in `.env.example`) and `settings_store.py` (settings
+  page, every field has a description). Increase `FORMAT_VERSION` in `settings_store.py` with every change of its
+  models.
 - **Requests in the page** to a model use `createRequests()` from `static/js/running.js`, so that the user can leave the
   session and cancel. Exceptions are the connection test and the reading of photos. The JavaScript modules have no build
   step.
