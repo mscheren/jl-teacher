@@ -5,6 +5,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.learning import ImpressionPoint, LearningFocus
+from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from tests.conftest import FIXTURES
 from tests.fakes import SPOKEN_TEXT, UNAVAILABLE, learning_focus, photo_reading
 
@@ -88,9 +89,9 @@ def test_drop_and_paste(manager: Page, dispatch_files, kind):
 
 
 def test_text_that_is_not_stored_stays(manager: Page):
-    _write(manager, "あ" * 2001)
-    expect(manager.locator("#toast")).to_contain_text("must not be longer than 2000 characters")
-    expect(_input(manager)).to_have_value("あ" * 2001)
+    _write(manager, "あ" * (MAX_TEXT_LENGTH + 1))
+    expect(manager.locator("#toast")).to_contain_text(f"must not be longer than {MAX_TEXT_LENGTH} characters")
+    expect(_input(manager)).to_have_value("あ" * (MAX_TEXT_LENGTH + 1))
     expect(_items(manager)).to_have_count(0)
 
 

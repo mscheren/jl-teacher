@@ -13,6 +13,7 @@ from jl_teacher.config import DEFAULT_MODEL, Settings
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.services.settings import MAX_KEY_LENGTH
 from jl_teacher.settings_store import FocusSettings, SettingsStore
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
@@ -98,7 +99,7 @@ def test_key_is_kept_until_it_is_removed(client, used):
     [
         ({"api_key": "ab cd"}, "api_key"),
         ({"api_key": "鍵"}, "api_key"),
-        ({"api_key": "a" * 1001}, "api_key"),
+        ({"api_key": "a" * (MAX_KEY_LENGTH + 1)}, "api_key"),
         ({"llm": {"model": " "}}, "llm.model"),
         ({"llm": {"chat": {"model": "m" * 201}}}, "llm.chat.model"),
         ({"llm": {"chat": {"effort": "extreme"}}}, "llm.chat.effort"),
@@ -134,7 +135,7 @@ def test_failed_write_restores_the_key(client, used, folder, monkeypatch):
     response = _put(client, api_key=KEY)
     assert (response.status_code, response.get_json()) == (500, {"error": "Disk full"})
     assert used().llm_api_key == "old-key"
-    assert KEY not in (folder / "secrets.json").read_text(encoding="utf-8")
+    assert list(_secrets(folder).values()) == ["old-key"]
 
 
 def _secrets(folder) -> dict:

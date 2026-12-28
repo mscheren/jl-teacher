@@ -7,6 +7,7 @@ import pytest
 
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.services.lookup import NOT_FOUND
+from jl_teacher.web.lookup import MAX_QUERY_LENGTH
 from tests.fakes import JAPANESE_ANSWER, PNG
 
 
@@ -53,7 +54,7 @@ def test_description_without_a_word(client, session_id, llm):
     assert (data["lookup"], data["session"]["name"]) == (None, "New word")
 
 
-@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * 501])
+@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * (MAX_QUERY_LENGTH + 1)])
 def test_invalid_description(client, session_id, llm, text):
     assert _search(client, session_id, text).status_code == 400
     assert llm.calls == []

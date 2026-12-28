@@ -175,6 +175,12 @@ def test_alert_without_new_sessions(conn, alert):
     assert alert("2026-12-23T09:00", skip_unchanged=False) == "Particles and past forms"
 
 
+def test_alert_shows_a_report_created_at_the_time_of_the_summary(conn, alert):
+    assert alert("2026-12-21T09:00")
+    conn.execute("UPDATE focus_reports SET created_at = '2026-12-22 05:00:00'")  # 06:00 in Berlin
+    assert alert("2026-12-22T09:00") == "Particles and past forms"
+
+
 def test_no_alert_without_a_report(conn, corrected, alert):
     delete_session(conn, corrected)
     assert alert("2026-12-21T09:00", skip_unchanged=False) is None

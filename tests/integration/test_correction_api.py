@@ -7,6 +7,7 @@ import pytest
 
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.services.correction import NOT_JAPANESE
+from jl_teacher.web.correction import MAX_TEXT_LENGTH
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, PNG, not_japanese
 
 
@@ -55,7 +56,7 @@ def test_text_that_is_not_japanese(client, session_id, llm):
     assert (data["correction"], data["session"]["name"]) == (None, "New analysis")
 
 
-@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * 2001])
+@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * (MAX_TEXT_LENGTH + 1)])
 def test_invalid_text(client, session_id, llm, text):
     assert _correct(client, session_id, text).status_code == 400
     assert llm.calls == []

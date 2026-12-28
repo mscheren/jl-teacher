@@ -5,9 +5,11 @@ import json
 
 import pytest
 
+from jl_teacher import MAX_ATTACHMENTS
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
 from jl_teacher.repository import messages, sessions
-from jl_teacher.repository.sessions import DEFAULT_NAMES, FUNCTIONS, Kind
+from jl_teacher.repository.sessions import DEFAULT_NAMES, FUNCTIONS, MAX_NAME_LENGTH, Kind
+from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
 from tests.fakes import JPEG, PNG, no_kanji_recognition
 
 
@@ -51,7 +53,6 @@ def test_session_crud(client):
     response = client.patch(f"/api/sessions/{session_id}", json={"name": "  My   session "})
     assert response.get_json()["session"]["name"] == "My session"
     assert client.patch(f"/api/sessions/{session_id}", json={"name": " "}).status_code == 400
-    assert client.patch(f"/api/sessions/{session_id}", json={"name": "x" * 81}).status_code == 400
     assert client.patch(f"/api/sessions/{session_id}", data="nope").status_code == 400
 
     assert client.delete(f"/api/sessions/{session_id}").status_code == 204
@@ -196,11 +197,22 @@ def test_chat_after_render_does_not_rename(client, llm):
     assert "parse:SessionTitle" not in llm.kinds()
 
 
+@pytest.mark.parametrize(("length", "status"), [(MAX_NAME_LENGTH, 200), (MAX_NAME_LENGTH + 1, 400)])
+def test_length_of_a_name(client, length, status):
+    response = client.patch(f"/api/sessions/{_create(client)}", json={"name": "x" * length})
+    assert response.status_code == status
+
+
+def test_largest_chat_message(client):
+    response, _ = _chat(client, _create(client), "x" * MAX_MESSAGE_LENGTH, images=[PNG] * MAX_ATTACHMENTS)
+    assert response.status_code == 200
+
+
 def test_chat_validation(client):
     session_id = _create(client)
     assert _chat(client, session_id, "  ")[0].status_code == 400
-    assert _chat(client, session_id, "x" * 4001)[0].status_code == 400
-    assert _chat(client, session_id, "Hi", images=[PNG] * 5)[0].status_code == 400
+    assert _chat(client, session_id, "x" * (MAX_MESSAGE_LENGTH + 1))[0].status_code == 400
+    assert _chat(client, session_id, "Hi", images=[PNG] * (MAX_ATTACHMENTS + 1))[0].status_code == 400
     assert _chat(client, session_id, "Hi", images=[b"nope"])[0].status_code == 400
     assert client.get(f"/api/sessions/{session_id}").get_json()["messages"] == []
 

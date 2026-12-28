@@ -7,6 +7,7 @@ import pytest
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
+from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.speech import NO_SPEECH, SAMPLE_TEXT
 from tests.fakes import PARTNER_REPLY, SPOKEN_TEXT, WEBM, conversation_turn, silence
 
@@ -44,10 +45,14 @@ def test_other_language_is_answered_in_japanese(client, session_id, llm):
     assert llm.calls == []
 
 
-@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * 1001])
+@pytest.mark.parametrize("text", [None, "", " \n ", 5, "あ" * (MAX_TURN_LENGTH + 1)])
 def test_invalid_text(client, session_id, llm, text):
     assert _say(client, session_id, text).status_code == 400
     assert llm.calls == []
+
+
+def test_longest_text(client, session_id):
+    assert _say(client, session_id, "あ" * MAX_TURN_LENGTH).status_code == 200
 
 
 def test_failed_turn_stores_nothing(client, session_id, llm):

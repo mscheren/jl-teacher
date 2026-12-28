@@ -9,7 +9,7 @@ MP4 = b"\x00\x00\x00\x1cftypiso5" + bytes(16)
 
 @pytest.mark.parametrize(("data", "mime"), [(WEBM, "audio/webm"), (OGG, "audio/ogg"), (MP4, "audio/mp4")])
 def test_format_is_taken_from_the_content(data, mime):
-    recording = validate_recording(data, max_bytes=1000)
+    recording = validate_recording(data, max_bytes=len(data))
     assert (recording.data, recording.mime) == (data, mime)
 
 

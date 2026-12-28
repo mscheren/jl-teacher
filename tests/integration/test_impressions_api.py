@@ -8,6 +8,7 @@ import pytest
 from jl_teacher.db import connect, transaction
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository.sessions import FUNCTIONS
+from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from jl_teacher.services.photo_reading import UNUSABLE
 from jl_teacher.web import impressions as api
 from tests.fakes import PNG, photo_reading
@@ -58,8 +59,11 @@ def test_photo_is_stored_without_a_request_to_the_model(client, llm):
     [
         ({}, "Please add either an image or a text."),
         ({"text": " \n", "note": "x"}, "Please add either an image or a text."),
-        ({"text": "あ" * 2001}, "The text must not be longer than 2000 characters."),
-        ({"text": "あ", "note": "x" * 501}, "The note must not be longer than 500 characters."),
+        ({"text": "あ" * (MAX_TEXT_LENGTH + 1)}, f"The text must not be longer than {MAX_TEXT_LENGTH} characters."),
+        (
+            {"text": "あ", "note": "x" * (api.MAX_NOTE_LENGTH + 1)},
+            f"The note must not be longer than {api.MAX_NOTE_LENGTH} characters.",
+        ),
         ({"text": "あ", "source": "photo"}, "The source must be one of: text, voice."),
     ],
 )
@@ -67,6 +71,11 @@ def test_invalid_input_is_not_stored(client, fields, message):
     response = _add(client, **fields)
     assert (response.status_code, response.get_json()["error"]) == (400, message)
     assert _all(client) == []
+
+
+def test_longest_input(client):
+    response = _add(client, text="あ" * MAX_TEXT_LENGTH, note="x" * api.MAX_NOTE_LENGTH)
+    assert response.status_code == 201
 
 
 def test_invalid_photo_is_not_stored(client):
@@ -101,7 +110,9 @@ def test_name_of_the_user_is_kept(client):
     assert data["session"]["name"] == "Mine"
 
 
-@pytest.mark.parametrize("body", [{"text": " "}, {"text": 5}, {"text": None}, {"note": "x" * 501}])
+@pytest.mark.parametrize(
+    "body", [{"text": " "}, {"text": 5}, {"text": None}, {"note": "x" * (api.MAX_NOTE_LENGTH + 1)}]
+)
 def test_invalid_change(client, body):
     session_id = _add(client, text="おさきに").get_json()["session"]["id"]
     assert client.patch(f"/api/sessions/{session_id}/impression", json=body).status_code == 400

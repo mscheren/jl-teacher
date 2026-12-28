@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
+from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from tests.conftest import FIXTURES
 
 pytestmark = pytest.mark.e2e
@@ -71,9 +72,9 @@ def test_cancel(opened: Page, client):
 
 
 def test_text_that_is_too_long_can_be_shortened(opened: Page):
-    _share(opened, text="あ" * 2001)
+    _share(opened, text="あ" * (MAX_TEXT_LENGTH + 1))
     opened.locator(SHEET).get_by_role("button", name="Add").click()
-    expect(opened.locator("#toast")).to_contain_text("must not be longer than 2000 characters")
+    expect(opened.locator("#toast")).to_contain_text(f"must not be longer than {MAX_TEXT_LENGTH} characters")
     opened.locator(f"{SHEET} textarea").fill("短い")
     opened.locator(SHEET).get_by_role("button", name="Add").click()
     expect(opened.locator(SHEET)).to_contain_text("Added to your learning focus.")

@@ -9,7 +9,10 @@ from tests.fakes import JPEG, PNG
 WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 16
 
 
-@pytest.mark.parametrize(("data", "mime"), [(PNG, "image/png"), (JPEG, "image/jpeg"), (WEBP, "image/webp")])
+@pytest.mark.parametrize(
+    ("data", "mime"),
+    [(PNG, "image/png"), (JPEG, "image/jpeg"), (WEBP, "image/webp"), (WEBP[:12], "image/webp")],
+)
 def test_detect_mime_from_magic_bytes(data, mime):
     assert detect_mime(data) == mime
 
@@ -20,7 +23,7 @@ def test_detect_mime_rejects_unsupported_formats(data):
 
 
 def test_validate_image_returns_data_and_mime():
-    image = validate_image(PNG, max_bytes=1000)
+    image = validate_image(PNG, max_bytes=len(PNG))
     assert image.mime == "image/png"
     assert image.sha256 == hashlib.sha256(PNG).hexdigest()
     assert image.data_url() == "data:image/png;base64," + base64.b64encode(PNG).decode()

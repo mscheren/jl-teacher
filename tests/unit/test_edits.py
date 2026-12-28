@@ -73,6 +73,7 @@ def test_unverified_edits_add_nothing_that_is_already_there(target):
     ("text", "edits"),
     [
         ("学校行く", [("駅", "駅に")]),
+        ("学校行く", [("駅", "駅に"), ("学校", "学校に")]),  # one phrase is missing
         ("学校行く", [("", "に")]),
         ("学校行く", [("行く", "行きます"), ("学校", "学校に")]),  # wrong order
         ("私は学校は行く", [("は", "に")]),  # ambiguous

@@ -12,6 +12,7 @@ from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import drive_login
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.oauth import client_secret_name, refresh_token_name
+from jl_teacher.web.request_log import hide_query
 from tests.device import Device
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL
 from tests.fakes import FakeDictionary, FakeLLMClient
@@ -203,6 +204,12 @@ def test_login_again_with_another_account(a, drive):
     assert (state["connection"]["account_id"], a.secrets()) == ("account-1", before)
 
 
+def test_login_with_another_client(a):
+    a.connect_drive()
+    url = a.begin({**CLIENT, "client_id": f"other-{CLIENT_ID}"})
+    assert parse_qs(urlsplit(url).query)["client_id"] == [f"other-{CLIENT_ID}"]
+
+
 def test_only_from_the_same_computer(a):
     for method, path in (("POST", "login"), ("DELETE", "login"), ("GET", "callback")):
         response = a.client.open(
@@ -220,6 +227,17 @@ def test_code_is_not_in_the_request_log(a, caplog):
     assert "GET /api/storage/callback HTTP/1.1" in caplog.text
     assert "since=3" in caplog.text
     assert "c1" not in caplog.text
+
+
+def test_filter_of_the_request_log_is_added_once():
+    logger = logging.getLogger("werkzeug")
+    before = list(logger.filters)
+    try:
+        for path in ("/a", "/a", "/b"):
+            hide_query(path)
+        assert len(logger.filters) == len(before) + 2
+    finally:
+        logger.filters = before
 
 
 @pytest.fixture
