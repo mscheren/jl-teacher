@@ -12,6 +12,7 @@ import pytest
 from jl_teacher.audio import Recording
 from jl_teacher.config import load_settings
 from jl_teacher.dictionary.client import JotobaClient
+from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.kana import is_japanese_text
@@ -19,12 +20,15 @@ from jl_teacher.llm import transport
 from jl_teacher.llm.capabilities import CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.providers import PROVIDERS
-from jl_teacher.repository import conversations, messages, renders, sessions
+from jl_teacher.repository import conversations, impressions, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, kanji_messages, stream_reply
 from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
 from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
+from jl_teacher.services.impressions import add_photo
+from jl_teacher.services.lookup import Dictionaries, look_up
+from jl_teacher.services.photo_reading import read_photo
 from jl_teacher.services.recognition import recognize_image
 from jl_teacher.speech.synthesis import AUDIO_MIME, VOICES, EdgeSynthesizer
 from jl_teacher.speech.transcription import GeminiTranscriber
@@ -165,6 +169,24 @@ def test_question_with_the_largest_images_is_answered(live, conn, monkeypatch):
     assert PROVIDERS["gemini"].max_image_bytes * 4 / 3 * 0.97 < len(request) < 20_000_000
     answer = "".join(stream_reply(conn, llm, settings, session_id, Kind.KANJI))
     assert "東京" in answer or "Tokyo" in answer
+
+
+def test_described_word_is_found(live):
+    settings, llm, dictionary = live
+    dictionaries = Dictionaries(dictionary, DefinitionDictionary())
+    entry = look_up(llm, dictionaries, settings, "sunlight that shines through the leaves of trees")["entries"][0]
+    assert (entry["term"], entry["reading"]) == ("木漏れ日", "こもれび")
+    assert (entry["check"], entry["source"]) == ("found", "wiktionary")
+    assert is_japanese_text(entry["example"])
+
+
+def test_photo_of_an_impression_is_read(live, conn):
+    settings, llm, _ = live
+    session_id = add_photo(conn, validate_image((FIXTURES / "poster.png").read_bytes(), 10_000_000), "")
+    assert read_photo(conn, llm, settings, session_id)
+    impression, render = impressions.get_impression(conn, session_id), renders.get_render(conn, session_id)
+    assert impression and "なつまつり" in impression["text"]
+    assert render and is_japanese_text(render["result"]["content"])
 
 
 def test_partner_takes_the_role_and_keeps_it(live, conn):

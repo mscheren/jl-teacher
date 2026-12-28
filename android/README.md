@@ -3,7 +3,7 @@
 Standalone Android app with the same features as the desktop app, plus photos from the camera. The app contains the
 Python package from `../src` ([Chaquopy](https://chaquo.com/chaquopy/)), which runs a local server on `127.0.0.1`. The
 app shows its pages in a WebView. This folder contains only the Android shell: start-up, file chooser, saving the
-export, microphone permission, encryption of the API keys, reminders, the login at Google, links and the back button.
+export, share menu, microphone permission, encryption of the API keys, reminders, the login at Google, links and the back button.
 
 Requirements: Android 8.0 (API 26) or later, an API key of a [provider](../README.md#providers), internet access.
 

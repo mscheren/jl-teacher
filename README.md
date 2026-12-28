@@ -10,8 +10,9 @@ Local Flask web app for learning Japanese. The same app also runs standalone on 
 | Conversation Partner | Role play in Japanese by voice or text with spoken answers |
 | Dictionary | Finds a word by its description, with a definition in Japanese, plus a chat about it |
 
-The [learning focus](#learning-focus) summarizes from the recent sessions what to practise next, on request or as a
-daily reminder. The sessions can be [synchronized](#cloud-storage) between several devices.
+The [learning focus](#learning-focus) summarizes what to practise next from the recent sessions and from impressions:
+photos, texts and sentences that you come across during the day. It is created on request or as a daily reminder. The
+sessions can be [synchronized](#cloud-storage) between several devices.
 
 ## Setup
 
@@ -116,8 +117,9 @@ A mistake that the service corrects silently does not show up in the text correc
   question that is already in the chat stays there without an answer. The request can still count towards the quota.
 - **Try again**: if the last question of a chat has no answer, for example after an error, this button requests the
   answer again. The question is not stored a second time. Each repetition counts towards the quota.
-- **Length**: a text for correction can have up to 2000 characters, a question 4000, a message in a conversation
-  1000 and a description for the dictionary 500. A longer text is not sent and stays in the input.
+- **Length**: a text for correction can have up to 2000 characters, a question 4000, a message in a conversation 1000, a
+  description for the dictionary 500, an impression 2000 and its note 500. A longer text is not sent and stays in the
+  input.
 - **Dark mode**: follows the system setting. The sun/moon button next to the app name switches the theme. The choice
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
@@ -236,8 +238,8 @@ The summary:
   to 10 impressions. Up to two photos that were not read yet are read before, with one request each. If nothing has
   changed since the last focus and no impression waits, no summary is requested.
 - **Words from the dictionary** are only explained in Japanese, whatever the language of the summary is. The model
-  chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a word
-  in another language, the app shows the stored correction and entry instead.
+  chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a
+  word in another language, the app shows the stored correction and entry instead.
 - **Options** ("Settings", "Details of the summary"): period (default 7 days with at most 20 sessions), functions,
   number of points, language and your learning goal. The model and the effort are part of "Advanced".
 - **Without the model**: if the request fails, the app shows the most frequent corrections, then the latest sessions
@@ -245,8 +247,9 @@ The summary:
 - **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
   The export contains them, the import ignores them.
 - **Schedule**: "Create a summary automatically" in the settings, off by default. Every run sends one request to the
-  provider. The time is the local time of the device, also after a change of the time zone. With "Skip without new
-  sessions" days on which nothing has changed are left out. The settings only apply to this device.
+  provider, and up to two more for photos that were not read yet. The time is the local time of the device, also after a
+  change of the time zone. With "Skip without new sessions" days on which nothing has changed and no impression waits
+  are left out. The settings only apply to this device.
 - **On the desktop**: the summary is created while the app runs, or when it is started later on the same day. Missed
   summaries of earlier days are left out. "New" in the sidebar and a link on the start page point to the result. There
   are no notifications of the operating system. This needs `uv run jl-teacher`, not `flask run`.
@@ -268,8 +271,9 @@ in the storage before it starts. Nothing is deleted by the first synchronization
 | Nextcloud | Address of the server, user name and app password | Desktop, Android |
 | WebDAV | Address of a folder on the server, user name and password | Desktop, Android |
 
-- **What is transferred**: all sessions with images and chats. The files are **not encrypted**, so the provider of the
-  storage can read them. API keys, settings and the learning focus stay on the device.
+- **What is transferred**: all sessions with images and chats, and the impressions. A photo follows after it was read.
+  Whether an impression was used is stored per device. The files are **not encrypted**, so the provider of the storage
+  can read them. API keys, settings and the learning focus stay on the device.
 - **When**: at the start of the app, 30 seconds after the last change, before a learning focus is created and with
   "Synchronize now". After an error the app tries again every 5 minutes. The sidebar shows the state.
 - **Changes on two devices**: if a session was changed on two devices before they synchronized, the newer version keeps
@@ -387,7 +391,8 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
    know about it to `repository/learning.py`.
 4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
    `uv run mypy src` reports the places of steps 3 and 4 that lack the new kind.
-5. Describe it in `static/js/features.js` with the kind as `id`.
+5. Describe it in `static/js/features.js` with the kind as `id`. A kind that is no function, like the impressions, is
+   left out there and in `FUNCTIONS` in `repository/sessions.py`.
 6. Write a view with `init`, `draw`, `leave` and optionally `start` and register it in `static/js/main.js`. Send its
    requests to the model with `createRequests()` from `static/js/running.js`, so that the user can leave the session.
    `createTextView()` from `static/js/text-view.js` creates the view for one text per session with questions.
@@ -422,15 +427,15 @@ Desktop and Android use the same Python package and the same frontend. A change 
 next build, without changes in `android/`.
 
 - Functions go into `src/jl_teacher`, never into `android/`. `android/` contains only what the browser does on the
-  desktop: start-up, file chooser, saving the export, microphone permission, encryption of the API key, alarms and
-  notifications, links and back button.
+  desktop: start-up, file chooser, saving the export, share menu, microphone permission, encryption of the API key,
+  alarms and notifications, links and back button.
 - Differences between devices depend on capabilities, not on the platform: media queries in `static/mobile.css` and the
   checks in `static/js/device.js` (window width, `pointer: coarse`, `hover: hover`). Differences in the backend come
   from `mobile.py`: the access token in `Settings`, the store for secrets and the alerts.
 - Python uses functions of Android only through the protocols in `src/jl_teacher/shell.py` and `alerts.py`, implemented
   in `Shell.kt`, `SecretVault.kt` and `Alerts.kt`.
-- The Android app calls functions of `window.jlTeacher` (`static/js/shell.js`), for example `back()` for the back button
-  and `pause()` when it goes to the background.
+- The Android app calls functions of `window.jlTeacher` (`static/js/shell.js`), for example `back()` for the back
+  button, `pause()` when it goes to the background and `share()` for content of other apps.
 - After a dependency change, run `scripts/build_android.sh`: it updates `android/requirements.txt` and builds the
   `pydantic-core` wheels for a new version. New runtime dependencies with compiled parts need an Android wheel or a pure
   Python version (see the troubleshooting in `android/README.md`).
