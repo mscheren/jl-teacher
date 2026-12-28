@@ -205,11 +205,11 @@ def test_reminders(client, used):
         False,
     )
     reminders = {"is_on": True, "summary_time": "05:30", "alert_times": ["07:00", "19:00"], "weekdays": [0, 4, 0]}
-    focus = {"days": "14", "kinds": ["correction"], "language": " German ", "goal": "JLPT N4"}
+    focus = {"days": "14", "kinds": ["correction"], "goal": "JLPT N4"}
     state = _put(client, reminders=reminders, focus=focus).get_json()
     assert state["reminders"] == {**state["reminders"], **reminders, "weekdays": [0, 4]}
     assert (used().reminders.alert_times, used().reminders.is_on) == (("07:00", "19:00"), True)
-    assert (used().focus.days, used().focus.language, used().focus.kinds) == (14, "German", ("correction",))
+    assert (used().focus.days, used().focus.goal, used().focus.kinds) == (14, "JLPT N4", ("correction",))
     client.post("/api/settings/reset")
     assert (used().reminders.is_on, used().focus.days) == (False, FocusSettings().days)
 
@@ -242,7 +242,6 @@ def test_passed_times_do_not_count_after_a_change_of_the_schedule(client, conn):
         ("focus", {"days": ""}, "focus.days"),
         ("focus", {"points": "11"}, "focus.points"),
         ("focus", {"kinds": []}, "focus.kinds"),
-        ("focus", {"language": " "}, "focus.language"),
         ("focus", {"goal": "a" * 501}, "focus.goal"),
     ],
 )

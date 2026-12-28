@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 
+from jl_teacher.catalogue import catalogue
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToReview
@@ -14,10 +15,11 @@ from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
+from jl_teacher.services.impressions import add_text
 from jl_teacher.services.learning import UNUSABLE, create_focus
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.settings_store import FocusSettings
-from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, FakeLLMClient, learning_focus
+from tests.fakes import LEARNER_TEXT, LOOKUP_RESULT, PNG, UNAVAILABLE, UNAVAILABLE_TEXT, FakeLLMClient, learning_focus
 
 ALWAYS = "2000-01-01 00:00:00"
 
@@ -83,8 +85,9 @@ def _facts(conn, kinds=FUNCTIONS):
 
 @pytest.fixture
 def create(conn, settings):
-    def run(llm=None, **options):
-        return create_focus(conn, Assistant(llm or FakeLLMClient(), replace(settings, focus=FocusSettings(**options))))
+    def run(llm=None, language="en", **options):
+        changed = replace(settings, language=language, focus=FocusSettings(**options))
+        return create_focus(conn, Assistant(llm or FakeLLMClient(), changed))
 
     return run
 
@@ -184,10 +187,10 @@ def test_report_of_the_model(conn, create):
 def test_options_are_part_of_the_prompt(conn, create):
     _conversation(conn, "はい。")
     llm = FakeLLMClient()
-    create(llm, points=1, language="German", goal="JLPT N4")
+    create(llm, points=1, language="de", goal="JLPT N4")
     system = llm.calls[0][1][0]["content"]
     assert "Choose one point," in system
-    assert "in German." in system
+    assert "in German," in system
     assert system.endswith("JLPT N4")
     assert len(create(llm, points=1)["result"]["points"]) == 1
 
@@ -229,6 +232,35 @@ def test_summary_names_sessions_without_a_name(conn, create):
     _conversation(conn, "はい。")
     [point] = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
     assert point["topic"] == str(PLACEHOLDER_NAMES[Kind.CONVERSATION])
+
+
+@pytest.mark.parametrize(
+    ("days", "has_impression", "title"),
+    [
+        (7, False, "2 Sitzungen in den letzten 7 Tagen"),
+        (1, True, "2 Sitzungen am letzten Tag, 1 Eindruck"),
+    ],
+)
+def test_summary_without_the_model_has_the_language_of_the_interface(
+    conn, create, settings, days, has_impression, title
+):
+    _correction(conn, settings)
+    _conversation(conn, "はい。")
+    if has_impression:
+        add_text(conn, "いらっしゃいませ", "text", "")
+    report = create(FakeLLMClient(fail={"LearningFocus"}), language="de", days=days, points=5)
+    assert report["title"] == title
+    assert report["notification"].startswith("Wiederholen: ")
+    assert report["result"]["problem"] == catalogue("de").render(UNAVAILABLE_TEXT)
+    assert "Neues Gespräch" in [point["topic"] for point in report["result"]["points"]]
+
+
+def test_change_of_the_language_gives_a_new_summary(conn, create):
+    _conversation(conn, "はい。")
+    llm = FakeLLMClient()
+    first = create(llm)
+    assert create(llm, language="de")["id"] != first["id"]
+    assert len(llm.calls) == 2
 
 
 def test_summary_without_the_model_is_replaced_later(conn, create):

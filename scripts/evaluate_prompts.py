@@ -17,6 +17,7 @@ from typing import Any, NamedTuple, TypeVar
 
 from pydantic import BaseModel
 
+from jl_teacher.catalogue import DEFAULT_LANGUAGE, languages
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
@@ -127,14 +128,14 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
                     return
 
 
-def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
-    """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
+def with_options(settings: Settings, model: str | None, effort: str | None, language: str) -> Settings:
+    """The settings with the options: model and reasoning effort (NO_EFFORT for none), if given, and the language."""
     models = {}
     for name, options in settings.models.items():
         if effort:
             options = options._replace(effort=None if effort == NO_EFFORT else effort)
         models[name] = options._replace(model=model or options.model)
-    return dataclasses.replace(settings, models=models)
+    return dataclasses.replace(settings, models=models, language=language)
 
 
 def _positive(value: str) -> int:
@@ -150,6 +151,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--function", choices=FUNCTIONS, help="evaluate only this function (default: all)")
     parser.add_argument("--model", help="model (default: from .env)")
     parser.add_argument("--effort", choices=(*REASONING_EFFORTS, NO_EFFORT), help="reasoning (default: from .env)")
+    parser.add_argument(
+        "--language", choices=languages(), default=DEFAULT_LANGUAGE, help="language of titles and learning focus"
+    )
     parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")
     parser.add_argument("--yes", action="store_true", help="send the requests")
     return parser.parse_args(argv)
@@ -168,7 +172,7 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
     args = parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     try:
-        settings = with_options(load_settings(), args.model, args.effort)
+        settings = with_options(load_settings(), args.model, args.effort, args.language)
     except ConfigError as exc:
         print(f"Invalid configuration: {exc}", file=sys.stderr)
         return 2

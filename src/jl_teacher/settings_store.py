@@ -18,7 +18,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 8  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 9  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelFunction = Literal["recognition", "chat", "correction", "conversation", "focus"]  # fields of LLMSettings
@@ -111,7 +111,6 @@ class FocusSettings(_Section):
     max_sessions: int = Field(default=20, ge=1, le=50)
     kinds: Annotated[tuple[Function, ...], AfterValidator(_check_choice)] = FUNCTIONS
     points: int = Field(default=3, ge=1, le=10)
-    language: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)] = "English"
     goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
@@ -150,8 +149,13 @@ _CONTENT = TypeAdapter(dict[str, Any])
 def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
     """The content in the present format."""
     focus = content.get("focus")
-    if version < 7 and isinstance(focus, dict) and isinstance(focus.get("kinds"), list):  # without the dictionary
-        content = {**content, "focus": {**focus, "kinds": [*focus["kinds"], Kind.DICTIONARY]}}
+    if isinstance(focus, dict):
+        focus = dict(focus)
+        if version < 7 and isinstance(focus.get("kinds"), list):  # without the dictionary
+            focus["kinds"] = [*focus["kinds"], Kind.DICTIONARY]
+        if version < 9:  # with a language of its own
+            focus.pop("language", None)
+        content = {**content, "focus": focus}
     if content.get("language") not in list(languages()):  # its file was removed
         content = {**content, "language": None}
     return {**content, "version": FORMAT_VERSION}

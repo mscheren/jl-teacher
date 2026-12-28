@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from jl_teacher.config import Settings
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import LanguagePolicy
+from jl_teacher.llm.language import LanguagePolicy, interface_language
 from jl_teacher.llm.messages import Messages, model_answer, system, user
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.settings_store import ModelFunction
@@ -65,7 +65,7 @@ class Assistant:
         """
         self._llm = llm
         self.settings = settings
-        self.languages = LanguagePolicy()
+        self.languages = LanguagePolicy(interface=interface_language(settings.language))
 
     def _with_prompt(self, prompt: str, messages: Messages, values: dict[str, Any]) -> Messages:
         """The messages after the system message with the prompt."""

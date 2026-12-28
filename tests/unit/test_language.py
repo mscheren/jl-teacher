@@ -6,7 +6,7 @@ import pytest
 
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import ENGLISH, JAPANESE, LanguagePolicy
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy, interface_language
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.sessions import Kind
@@ -15,6 +15,7 @@ from jl_teacher.services.questions import QUESTIONS
 from tests.errors import raises
 from tests.fakes import LEARNER_TEXT, FakeLLMClient, correction
 
+ENGLISH = interface_language()
 ENGLISH_ANSWER = "Because it is a destination."
 
 
@@ -57,3 +58,9 @@ def test_words_are_explained_in_japanese_whatever_the_policy_is():
 @pytest.mark.parametrize("name", ["kanji/recognize", "kanji/title"])
 def test_titles_follow_the_policy(name):
     assert "short Japanese title" in render_prompt(name, languages=LanguagePolicy(interface=JAPANESE))
+
+
+@pytest.mark.parametrize(("language", "name"), [("en", "English"), ("de", "German")])
+def test_titles_and_learning_focus_have_the_language_of_the_interface(settings, language, name):
+    languages = Assistant(FakeLLMClient(), replace(settings, language=language)).languages
+    assert (languages.interface.name, languages.explanation, languages.japanese) == (name, JAPANESE, JAPANESE)

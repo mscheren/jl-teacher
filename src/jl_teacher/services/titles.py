@@ -29,19 +29,6 @@ QUOTES = "\"'`「」『』"
 TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
 
 
-def shown_name(kind: Kind, name: str) -> str:
-    """The name of a session, or a placeholder.
-
-    Args:
-        kind: The function of the session.
-        name: The stored name, empty if there is none.
-
-    Returns:
-        A name that is never empty.
-    """
-    return name or str(PLACEHOLDER_NAMES[kind])
-
-
 def clean_title(raw: str) -> str | None:
     """Collapse whitespace, strip quotes and cut to the maximum length. None if nothing usable is left."""
     title = " ".join(raw.split()).strip(QUOTES + " .")

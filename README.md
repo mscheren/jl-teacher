@@ -63,7 +63,8 @@ options of the [learning focus](#learning-focus). Changes apply at once.
 - **Android**: the keys are encrypted with the Android Keystore instead of being stored in `secrets.json`.
 - **Access**: the page works only on the computer that runs the app, at `127.0.0.1` or `localhost`, also with `--host`.
 - **Language**: the interface is available in English and German. The Android app starts with the language of the phone,
-  which it reads once at the start. Japanese content stays Japanese.
+  which it reads once at the start. New titles of images and learning focuses follow the setting, Japanese content stays
+  Japanese.
 - **Damaged file**: the app then uses `.env` and the defaults, and the page shows the reason. "Start with empty
   settings" renames the file to `<name>.bak`.
 
@@ -141,7 +142,7 @@ A mistake that the service corrects silently does not show up in the text correc
   of it, and after a first chat message an LLM title that includes the Kanji asked about.
 - **Determinism**: the recognition runs with temperature 0 and a fixed JSON schema. An analysis stores its render, so
   reopening it or uploading the same image again shows the same result. The same image in another analysis is recognized
-  anew. Images without Japanese Kanji show exactly `No Kanji found.`
+  anew. Images without Japanese Kanji show "No Kanji found."
 - **Writing direction**: horizontal text, vertical text (columns top to bottom, right to left) and mixed layouts
   are transcribed in reading order and always displayed as left-to-right lines (one line per row or column).
 - **Kanji details** (hover box, on touch devices a sheet after a tap): meanings, on'yomi and kun'yomi come from the
@@ -236,13 +237,14 @@ The summary:
 - **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages,
   what you said in conversations, recognized text and your questions, but no images. The request is limited to about
   12,000 characters, the newest sessions first, 3,000 more for up to 20 words from the dictionary and 4,000 more for up
-  to 10 impressions. Up to two photos that were not read yet are read before, with one request each. If nothing has
-  changed since the last focus and no impression waits, no summary is requested.
-- **Words from the dictionary** are only explained in Japanese, whatever the language of the summary is. The model
+  to 10 impressions. Up to two photos that were not read yet are read before, with one request each. If neither the
+  sessions nor the language have changed since the last focus and no impression waits, no summary is requested.
+- **Words from the dictionary** are only explained in Japanese, whatever the language of the interface is. The model
   chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a
   word in another language, the app shows the stored correction and entry instead.
 - **Options** ("Settings", "Details of the summary"): period (default 7 days with at most 20 sessions), functions,
-  number of points, language and your learning goal. The model and the effort are part of "Advanced".
+  number of points and your learning goal. The summary has the language of the interface. The model and the effort are
+  part of "Advanced".
 - **Without the model**: if the request fails, the app shows the most frequent corrections, waiting impressions and the
   latest sessions and words instead. The impressions keep waiting. "Create now" replaces them later.
 - **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
@@ -376,6 +378,7 @@ samples from `scripts/evaluation_samples.py` one after another and prints which 
 uv run python -m scripts.evaluate_prompts         # only shows the number of requests
 uv run python -m scripts.evaluate_prompts --yes   # sends them, with the settings from .env
 uv run python -m scripts.evaluate_prompts --function correction --model gemini-3.5-flash-lite --effort low --yes
+uv run python -m scripts.evaluate_prompts --function focus --language de --yes
 ```
 
 - A run takes at least one request per sample from the quota of the API key. It stops when the quota is exhausted.

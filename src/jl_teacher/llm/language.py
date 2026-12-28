@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from jl_teacher.catalogue import DEFAULT_LANGUAGE, Text, catalogue
 from jl_teacher.kana import is_japanese_text
 
 
@@ -24,7 +25,18 @@ def _has_text(text: str) -> bool:
 
 
 JAPANESE = OutputLanguage("Japanese", is_japanese_text)
-ENGLISH = OutputLanguage("English", _has_text)
+
+
+def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
+    """A language of the interface for texts of the model.
+
+    Args:
+        code: The code of the language, see `catalogue.languages`.
+
+    Returns:
+        The language with its name for prompts.
+    """
+    return OutputLanguage(catalogue(code).render(Text("language.prompt_name")), _has_text)
 
 
 @dataclass(frozen=True)
@@ -34,9 +46,9 @@ class LanguagePolicy:
     Attributes:
         japanese: What the learner studies: definitions, examples and conversations.
         explanation: Explanations of mistakes and answers to questions about them.
-        interface: Texts that belong to the interface, for example titles.
+        interface: Titles and the learning focus, in the language of the interface.
     """
 
     japanese: OutputLanguage = JAPANESE
     explanation: OutputLanguage = JAPANESE
-    interface: OutputLanguage = ENGLISH
+    interface: OutputLanguage = interface_language()

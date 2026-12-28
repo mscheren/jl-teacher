@@ -19,7 +19,6 @@ from jl_teacher.llm.schemas.focus import WordToReview
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
 from jl_teacher.services.focus_impressions import impressions_of, is_quoted, stored_point
-from jl_teacher.services.titles import shown_name
 
 Words = Mapping[int, WordFacts]  # by session
 
@@ -53,8 +52,7 @@ def mistake_point(mistake: Mistake, sessions: Sequence[int]) -> FocusPoint:
 
 def named_point(facts: SessionFacts) -> FocusPoint:
     """A point that only names a session."""
-    topic = shown_name(facts["function"], facts["name"])
-    return {"topic": topic, "reason": "", "example": "", "exercise": "", "sessions": [facts["session"]]}
+    return {"topic": facts["name"], "reason": "", "example": "", "exercise": "", "sessions": [facts["session"]]}
 
 
 def _names(text: str, word: WordFacts) -> bool:

@@ -157,8 +157,11 @@
   "focus.functions": "Funktionen",
   "focus.goal_hint": "Zum Beispiel eine Prüfung oder ein Thema. Es hat bei der Auswahl der Punkte Vorrang.",
   "focus.goal_label": "Dein Lernziel",
+  "focus.impressions": {
+    "one": "{count} Eindruck",
+    "other": "{count} Eindrücke"
+  },
   "focus.intro": "Was du als Nächstes üben solltest, anhand deiner letzten Sitzungen und Eindrücke.",
-  "focus.language_label": "Sprache der Zusammenfassung",
   "focus.max_sessions_label": "Höchstzahl der Sitzungen",
   "focus.new_badge": "Neu",
   "focus.news": "Neuer Lernfokus: |{title}|",
@@ -169,12 +172,17 @@
   "focus.none": "Noch kein Lernfokus.",
   "focus.not_found": "Lernfokus nicht gefunden.",
   "focus.not_usable": "Das Modell hat keinen brauchbaren Lernfokus geliefert.",
+  "focus.period": {
+    "one": "{sessions} am letzten Tag",
+    "other": "{sessions} in den letzten {count} Tagen"
+  },
   "focus.points_label": "Anzahl der Punkte",
   "focus.privacy": {
     "one": "Sendet Auszüge aus deinen Sitzungen vom letzten Tag und deine wartenden Eindrücke an den Anbieter des Sprachmodells.",
     "other": "Sendet Auszüge aus deinen Sitzungen der letzten {count} Tage und deine wartenden Eindrücke an den Anbieter des Sprachmodells."
   },
   "focus.reading": "Deine Sitzungen werden gelesen...",
+  "focus.review": "Wiederholen: {topics}",
   "focus.sessions": "Sitzungen",
   "focus.title": "Lernfokus",
   "focus.unchanged": "Seit diesem Lernfokus gibt es nichts Neues.",
@@ -254,6 +262,7 @@
   "kanji.source_dictionary": "Quelle: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "Quelle: Sprachmodell (kein Wörterbucheintrag, kann Fehler enthalten)",
   "language.name": "Deutsch",
+  "language.prompt_name": "German",
   "menu.functions": "Funktionen",
   "menu.history": "Verlauf",
   "menu.open": "Menü",
