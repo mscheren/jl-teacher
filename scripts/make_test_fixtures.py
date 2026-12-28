@@ -117,7 +117,7 @@ def main() -> None:
     """Write all images to the folder of the fixtures.
 
     Raises:
-        SystemExit: If the font does not exist.
+        SystemExit: If Pillow cannot render vertical text.
     """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--font", type=Path, default=DEFAULT_FONT, help="TrueType/TTC font with Japanese glyphs")
