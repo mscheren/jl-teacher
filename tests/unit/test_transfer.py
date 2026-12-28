@@ -210,6 +210,12 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
     _reject(own, path)
 
 
+def _nested(depth):
+    """Adds an unknown key with lists within lists to a correction."""
+    value = "[" * depth + "]" * depth
+    return f"UPDATE corrections SET result = json_set(result, '$.x', json('{value}'))"  # noqa: S608
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [
@@ -254,8 +260,8 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("UPDATE images SET session_id = 2", NOT_AN_EXPORT),
         ("UPDATE renders SET result = '" + "[" * 100_000 + "'", NOT_AN_EXPORT),
         # other devices could not read these sessions
-        (f"UPDATE corrections SET result = json_set(result, '$.x', json('{'[' * 230 + ']' * 230}'))", NOT_AN_EXPORT),
-        (f"UPDATE corrections SET result = json_set(result, '$.x', json('{'[' * 400 + ']' * 400}'))", NOT_AN_EXPORT),
+        (_nested(230), NOT_AN_EXPORT),
+        (_nested(400), NOT_AN_EXPORT),
         ('UPDATE corrections SET result = replace(result, \'"summary": "\', \'"summary": "\\ud800\')', NOT_AN_EXPORT),
     ],
 )
