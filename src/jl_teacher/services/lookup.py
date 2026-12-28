@@ -12,6 +12,7 @@ from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_kana, is_only_japanese
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import assistant, system, user
 from jl_teacher.llm.prompts.lookup import LOOKUP_RETRY, LOOKUP_SYSTEM
 from jl_teacher.llm.schemas.lookup import Lookup, Word
 from jl_teacher.repository import lookups, sessions
@@ -107,17 +108,14 @@ def look_up(llm: LLMClient, dictionaries: Dictionaries, settings: Settings, quer
     """
     model, effort = settings.model_chat, settings.reasoning_effort_chat
     check = _Check(dictionaries.words)
-    messages = [{"role": "system", "content": LOOKUP_SYSTEM}, {"role": "user", "content": query}]
+    messages = [system(LOOKUP_SYSTEM), user(query)]
     answer = llm.parse(model, messages, Lookup, effort)
     if not answer.is_understood:
         raise NotFoundError(NOT_FOUND)
     entries, is_complete = _entries(answer, check, dictionaries.definitions)
     if not is_complete:
         logger.warning("Search for a word requested again: the best entry is not usable")
-        messages += [
-            {"role": "assistant", "content": answer.model_dump_json()},
-            {"role": "user", "content": LOOKUP_RETRY.format(problem=PROBLEM)},
-        ]
+        messages += [assistant(answer.model_dump_json()), user(LOOKUP_RETRY.format(problem=PROBLEM))]
         try:
             second, _ = _entries(llm.parse(model, messages, Lookup, effort), check, dictionaries.definitions)
         except LLMError:

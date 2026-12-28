@@ -3,13 +3,13 @@
 import logging
 import sqlite3
 from collections.abc import Callable
-from typing import Any
 
 from jl_teacher.config import Settings
 from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.images import ImageData
 from jl_teacher.kana import contains_kanji, is_hiragana_reading, is_kanji, is_katakana_reading, to_katakana
 from jl_teacher.llm.client import LLMClient
+from jl_teacher.llm.messages import system, user
 from jl_teacher.llm.prompts.kanji import RECOGNITION_SYSTEM
 from jl_teacher.llm.schemas.kanji import KanjiRecognition
 from jl_teacher.repository import renders, sessions
@@ -80,10 +80,7 @@ def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Setti
     Raises:
         LLMError: If the request to the model fails.
     """
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": RECOGNITION_SYSTEM},
-        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": image.data_url()}}]},
-    ]
+    messages = [system(RECOGNITION_SYSTEM), user([image])]
     recognition = llm.parse(
         settings.model_recognition, messages, KanjiRecognition, settings.reasoning_effort_recognition
     )

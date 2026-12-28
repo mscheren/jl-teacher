@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
+from jl_teacher.llm.messages import Messages
 from scripts.evaluation_checks import (
     check_conversation,
     check_correction,
@@ -43,7 +44,7 @@ class TimedClient:
         self.seconds: list[float] = []
 
     def parse(
-        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+        self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         """See `LLMClient.parse`."""
         start = time.monotonic()
@@ -52,7 +53,7 @@ class TimedClient:
         finally:
             self.seconds.append(time.monotonic() - start)
 
-    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+    def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         """See `LLMClient.stream`. Not timed, because no sample uses it."""
         return self._llm.stream(model, messages, effort)
 

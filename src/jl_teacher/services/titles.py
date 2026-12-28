@@ -6,6 +6,7 @@ import sqlite3
 from jl_teacher.config import Settings
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import system, user
 from jl_teacher.llm.prompts.kanji import TITLE_SYSTEM
 from jl_teacher.llm.schemas.kanji import SessionTitle
 from jl_teacher.repository import sessions
@@ -59,7 +60,7 @@ def infer_title_from_message(
     """
     if not message.strip() or not sessions.needs_name(conn, session_id):
         return False
-    messages = [{"role": "system", "content": TITLE_SYSTEM}, {"role": "user", "content": message}]
+    messages = [system(TITLE_SYSTEM), user(message)]
     try:
         result = llm.parse(settings.model_chat, messages, SessionTitle, None)
     except LLMError:

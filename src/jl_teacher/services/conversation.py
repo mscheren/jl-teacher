@@ -7,6 +7,7 @@ from jl_teacher.config import Settings
 from jl_teacher.kana import contains_japanese, is_japanese_text
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import history, system, user
 from jl_teacher.llm.prompts.conversation import CONVERSATION_SYSTEM, CURRENT_SITUATION, NEW_SITUATION
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.repository import conversations, sessions
@@ -30,12 +31,8 @@ def _request_turn(
     """The partner's turn, or None if the learner was not understood. An unusable answer is requested once more."""
     situation = conversations.get_situation(conn, session_id)
     context = CURRENT_SITUATION.format(**situation) if situation else NEW_SITUATION
-    history = message_repo.recent_messages(conn, session_id, settings.conversation_history_limit)
-    messages = [
-        {"role": "system", "content": CONVERSATION_SYSTEM.format(situation=context)},
-        *({"role": message["role"], "content": message["content"]} for message in history),
-        {"role": "user", "content": text},
-    ]
+    earlier = message_repo.recent_messages(conn, session_id, settings.conversation_history_limit)
+    messages = [system(CONVERSATION_SYSTEM.format(situation=context)), *history(earlier), user(text)]
     for _ in range(2):
         turn = llm.parse(
             settings.model_conversation,

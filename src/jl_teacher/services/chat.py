@@ -3,13 +3,14 @@
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
-from typing import Any, assert_never
+from typing import assert_never
 
 from jl_teacher.config import Settings
 from jl_teacher.images import ImageData
 from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import Messages, assistant, history, system, user
 from jl_teacher.llm.prompts.correction import QUESTION_SYSTEM
 from jl_teacher.llm.prompts.kanji import CHAT_NO_RENDER, CHAT_SYSTEM
 from jl_teacher.llm.prompts.lookup import LOOKUP_QUESTION_SYSTEM
@@ -25,19 +26,15 @@ NOT_JAPANESE = "The model did not answer in Japanese. Please try again."
 LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is Japanese
 
 
-def _image_part(image: ImageData) -> dict[str, Any]:
-    return {"type": "image_url", "image_url": {"url": image.data_url()}}
-
-
 def _images_to_send(
-    conn: sqlite3.Connection, session_id: int, analysed_id: int | None, history: list[Message], max_bytes: int
+    conn: sqlite3.Connection, session_id: int, analysed_id: int | None, recent: list[Message], max_bytes: int
 ) -> dict[int, ImageData]:
     """The images for a request by id: the analysed one, those of the latest message and older ones up to the limit.
 
     Older images are added from the newest message to the oldest until one exceeds `max_bytes`.
     """
-    latest = [image_id for message in history[-1:] for image_id in message["image_ids"]]
-    older = [image_id for message in reversed(history[:-1]) for image_id in message["image_ids"]]
+    latest = [image_id for message in recent[-1:] for image_id in message["image_ids"]]
+    older = [image_id for message in reversed(recent[:-1]) for image_id in message["image_ids"]]
     always = latest if analysed_id is None else [analysed_id, *latest]
     images: dict[int, ImageData] = {}
     size = 0
@@ -52,46 +49,39 @@ def _images_to_send(
     return images
 
 
-def _user_content(message: Message, images: dict[int, ImageData]) -> list[dict[str, Any]]:
-    parts: list[dict[str, Any]] = []
-    if message["content"]:
-        parts.append({"type": "text", "text": message["content"]})
-    for image_id in message["image_ids"]:
-        image = images.get(image_id)
-        parts.append(_image_part(image) if image else {"type": "text", "text": OMITTED_IMAGE_LABEL})
-    return parts
+def _user_content(message: Message, images: dict[int, ImageData]) -> list[str | ImageData]:
+    text = [message["content"]] if message["content"] else []
+    return [*text, *(images.get(image_id, OMITTED_IMAGE_LABEL) for image_id in message["image_ids"])]
 
 
-def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+def kanji_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
     """Model context for a Kanji session: system prompt with the recognition result, then the recent history.
 
     The render image is attached to the first user message of the history window, so the model always sees it.
     """
     render = renders.get_render(conn, session_id)
     recognition = json.dumps(render["result"], ensure_ascii=False) if render else CHAT_NO_RENDER
-    result: list[dict[str, Any]] = [{"role": "system", "content": CHAT_SYSTEM.format(recognition=recognition)}]
-    history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
+    result = [system(CHAT_SYSTEM.format(recognition=recognition))]
+    recent = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
     max_bytes = PROVIDERS[settings.llm_provider].max_image_bytes
-    images = _images_to_send(conn, session_id, render["image_id"] if render else None, history, max_bytes)
-    for index, message in enumerate(history):
+    images = _images_to_send(conn, session_id, render["image_id"] if render else None, recent, max_bytes)
+    for index, message in enumerate(recent):
         if message["role"] == "assistant":
-            result.append({"role": "assistant", "content": message["content"]})
+            result.append(assistant(message["content"]))
             continue
         content = _user_content(message, images)
         if index == 0 and render and render["image_id"] in images:
-            analysed = _image_part(images[render["image_id"]])
-            content = [{"type": "text", "text": RENDER_IMAGE_LABEL}, analysed, *content]
-        result.append({"role": "user", "content": content})
+            content = [RENDER_IMAGE_LABEL, images[render["image_id"]], *content]
+        result.append(user(content))
     return result
 
 
-def _with_history(conn: sqlite3.Connection, settings: Settings, session_id: int, system: str) -> list[dict[str, Any]]:
+def _with_history(conn: sqlite3.Connection, settings: Settings, session_id: int, prompt: str) -> Messages:
     """The system prompt and the recent messages of a session without images."""
-    history = message_repo.recent_messages(conn, session_id, settings.chat_history_limit)
-    return [{"role": "system", "content": system}, *({"role": m["role"], "content": m["content"]} for m in history)]
+    return [system(prompt), *history(message_repo.recent_messages(conn, session_id, settings.chat_history_limit))]
 
 
-def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
     """Model context for a correction session: system prompt with text and edits, then the recent history."""
     correction = corrections.get_correction(conn, session_id)
     if correction is None:
@@ -112,11 +102,11 @@ def correction_messages(conn: sqlite3.Connection, settings: Settings, session_id
         ],
         "summary": result["summary"],
     }
-    system = QUESTION_SYSTEM.format(correction=json.dumps(context, ensure_ascii=False))
-    return _with_history(conn, settings, session_id, system)
+    prompt = QUESTION_SYSTEM.format(correction=json.dumps(context, ensure_ascii=False))
+    return _with_history(conn, settings, session_id, prompt)
 
 
-def lookup_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> list[dict[str, Any]]:
+def lookup_messages(conn: sqlite3.Connection, settings: Settings, session_id: int) -> Messages:
     """Model context for a dictionary session: system prompt with the entries, then the recent history."""
     lookup = lookups.get_lookup(conn, session_id)
     if lookup is None:
@@ -128,8 +118,8 @@ def lookup_messages(conn: sqlite3.Connection, settings: Settings, session_id: in
             for entry in lookup["result"]["entries"]
         ],
     }
-    system = LOOKUP_QUESTION_SYSTEM.format(lookup=json.dumps(context, ensure_ascii=False))
-    return _with_history(conn, settings, session_id, system)
+    prompt = LOOKUP_QUESTION_SYSTEM.format(lookup=json.dumps(context, ensure_ascii=False))
+    return _with_history(conn, settings, session_id, prompt)
 
 
 def japanese_only(answer: Callable[[], Iterator[str]]) -> Iterator[str]:

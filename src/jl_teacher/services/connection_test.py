@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Literal, TypedDict, get_args
+from typing import Literal, TypedDict, get_args
 
 from jl_teacher.audio import Recording
 from jl_teacher.config import Settings
@@ -13,6 +13,7 @@ from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
+from jl_teacher.llm.messages import system, user
 from jl_teacher.llm.prompts.connection_test import IMAGE_SYSTEM, STRUCTURED_SYSTEM, STRUCTURED_USER, TEXT_USER
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.schemas.connection_test import TestAnswer
@@ -111,7 +112,7 @@ class ConnectionTest:
         return {"function": function, "status": "warning" if messages else "ok", "message": " ".join(messages)}
 
     def _text(self, model: str, effort: str | None) -> None:
-        messages = [{"role": "user", "content": TEXT_USER}]
+        messages = [user(TEXT_USER)]
 
         def send() -> None:
             if not "".join(self._llm.stream(model, messages, effort)).strip():
@@ -120,17 +121,12 @@ class ConnectionTest:
         self._adapted(model, effort, send, is_structured=False)
 
     def _structured(self, model: str, effort: str | None) -> None:
-        messages = [{"role": "system", "content": STRUCTURED_SYSTEM}, {"role": "user", "content": STRUCTURED_USER}]
+        messages = [system(STRUCTURED_SYSTEM), user(STRUCTURED_USER)]
         self._adapted(model, effort, lambda: self._llm.parse(model, messages, TestAnswer, effort), is_structured=True)
 
     def _image(self, model: str, effort: str | None) -> None:
         image = validate_image((SAMPLES / "kanji.png").read_bytes(), 100_000)
-        content = [{"type": "image_url", "image_url": {"url": image.data_url()}}]
-        messages: list[dict[str, Any]] = [
-            {"role": "system", "content": IMAGE_SYSTEM},
-            {"role": "user", "content": content},
-        ]
-        if IMAGE_TEXT not in self._llm.parse(model, messages, TestAnswer, effort).answer:
+        if IMAGE_TEXT not in self._llm.parse(model, [system(IMAGE_SYSTEM), user([image])], TestAnswer, effort).answer:
             raise LLMError("The model did not read the Kanji in the test image.")
 
     def _adapted(self, model: str, effort: str | None, send: Callable[[], object], is_structured: bool) -> None:

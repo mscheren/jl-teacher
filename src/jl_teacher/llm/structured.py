@@ -6,9 +6,8 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from jl_teacher.llm.capabilities import AnswerFormat
+from jl_teacher.llm.messages import Messages, assistant, system, user
 from jl_teacher.llm.prompts.structured import ANSWER_FORMAT, INVALID_ANSWER
-
-Messages = list[dict[str, Any]]
 
 
 def _with_schema(messages: Messages, schema: dict[str, Any]) -> Messages:
@@ -16,7 +15,7 @@ def _with_schema(messages: Messages, schema: dict[str, Any]) -> Messages:
     text = ANSWER_FORMAT.format(schema=json.dumps(schema, ensure_ascii=False))
     if messages and messages[0]["role"] == "system":
         return [{**messages[0], "content": f"{messages[0]['content']}\n\n{text}"}, *messages[1:]]
-    return [{"role": "system", "content": text}, *messages]
+    return [system(text), *messages]
 
 
 def format_parameters(messages: Messages, schema: type[BaseModel], answer_format: AnswerFormat) -> dict[str, Any]:
@@ -44,5 +43,5 @@ def second_attempt(messages: Messages, answer: str, error: ValidationError) -> M
         f"- {'.'.join(map(str, problem['loc'])) or 'answer'}: {problem['msg']}"
         for problem in error.errors(include_url=False, include_input=False)
     )
-    previous = [{"role": "assistant", "content": answer}] if answer else []
-    return [*messages, *previous, {"role": "user", "content": INVALID_ANSWER.format(problems=problems)}]
+    previous = [assistant(answer)] if answer else []
+    return [*messages, *previous, user(INVALID_ANSWER.format(problems=problems))]

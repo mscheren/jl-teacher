@@ -13,6 +13,7 @@ from jl_teacher.audio import Recording
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import Messages
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.impression import PhotoReading
@@ -209,10 +210,10 @@ class FakeLLMClient:
         self.responses.update(responses or {})
         self.stream_text = stream_text
         self.fail = fail or set()  # schema names or "stream" that raise LLMError
-        self.calls: list[tuple[str, list[dict[str, Any]]]] = []
+        self.calls: list[tuple[str, Messages]] = []
 
     def parse(
-        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+        self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         self.calls.append((f"parse:{schema.__name__}", messages))
         if schema.__name__ in self.fail:
@@ -221,7 +222,7 @@ class FakeLLMClient:
         assert isinstance(result, schema)
         return result
 
-    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+    def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         self.calls.append(("stream", messages))
         if "stream" in self.fail:
             raise LLMError(UNAVAILABLE)

@@ -3,12 +3,12 @@
 import logging
 import sqlite3
 import threading
-from typing import Any
 
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
+from jl_teacher.llm.messages import system, user
 from jl_teacher.llm.prompts.impression import PHOTO_SYSTEM
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository import impressions, renders, sessions
@@ -43,10 +43,7 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
     image = renders.get_image(conn, session_id, render["image_id"])
     if image is None:  # deleted in the meantime
         return False
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": PHOTO_SYSTEM},
-        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": image.data_url()}}]},
-    ]
+    messages = [system(PHOTO_SYSTEM), user([image])]
     answer = llm.parse(settings.model_recognition, messages, PhotoReading, settings.reasoning_effort_recognition)
     lines = [clean_text(line) for line in answer.lines if contains_japanese(line) or not contains_foreign_words(line)]
     text = "\n".join(filter(None, lines))[:MAX_TEXT_LENGTH]

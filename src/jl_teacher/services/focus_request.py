@@ -6,6 +6,7 @@ from collections.abc import Iterable, Sequence
 from itertools import islice
 from typing import Any, NamedTuple
 
+from jl_teacher.llm.messages import Messages, system, user
 from jl_teacher.llm.prompts.learning import FOCUS_GOAL, FOCUS_IMPRESSIONS, FOCUS_SYSTEM, FOCUS_WORDS
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind
@@ -38,7 +39,7 @@ class FocusRequest(NamedTuple):
         offered: The impressions in the messages, see `NewReport`.
     """
 
-    messages: list[dict[str, str]]
+    messages: Messages
     facts: list[SessionFacts]
     basis: str
     offered: dict[str, int]
@@ -110,8 +111,8 @@ def focus_request(conn: sqlite3.Connection, options: FocusSettings, since: str) 
     impressions = impressions[: len(offered)]
     return FocusRequest(
         messages=[
-            {"role": "system", "content": _system(options, bool(words), bool(offered))},
-            {"role": "user", "content": "[" + ",\n".join(texts + offered) + "]"},
+            system(_system(options, bool(words), bool(offered))),
+            user("[" + ",\n".join(texts + offered) + "]"),
         ],
         facts=sessions + words + impressions,
         basis=json.dumps([_system(options, bool(words), False), texts]),

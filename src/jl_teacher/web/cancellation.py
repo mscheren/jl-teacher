@@ -2,7 +2,7 @@
 
 import threading
 from collections.abc import Iterator
-from typing import Any, TypeVar, cast
+from typing import TypeVar, cast
 
 from flask import Blueprint, Response, current_app, jsonify, request
 from pydantic import BaseModel
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from jl_teacher.audio import Recording
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.messages import Messages
 from jl_teacher.speech.transcription import Transcriber
 
 T = TypeVar("T", bound=BaseModel)
@@ -73,13 +74,13 @@ class CancellableLLM:
         self._client = client
 
     def parse(
-        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+        self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         """See LLMClient. Raises LLMError if the request was cancelled."""
         _check()
         return self._client.parse(model, messages, schema, effort, temperature=temperature)
 
-    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+    def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         """See LLMClient. Raises LLMError if the request was cancelled."""
         _check()
         for piece in self._client.stream(model, messages, effort):

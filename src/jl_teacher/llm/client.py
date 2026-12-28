@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 from jl_teacher.config import Settings
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
+from jl_teacher.llm.messages import Messages
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.structured import extract_json, format_parameters, second_attempt
 from jl_teacher.llm.transport import ApiTransport, Endpoint, blocked, connection_error, status_error
@@ -29,11 +30,11 @@ class LLMClient(Protocol):
     """What the services need from a language model."""
 
     def parse(
-        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+        self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         """Return a structured answer validated against `schema`."""
 
-    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+    def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         """Yield the answer text in pieces."""
 
 
@@ -120,7 +121,7 @@ class OpenAICompatibleClient:
         raise LLMError(message)
 
     def parse(
-        self, model: str, messages: list[dict[str, Any]], schema: type[T], effort: str | None, *, temperature: float = 0
+        self, model: str, messages: Messages, schema: type[T], effort: str | None, *, temperature: float = 0
     ) -> T:
         """Structured answer. Raises LLMError on API failures or an unusable answer."""
 
@@ -153,7 +154,7 @@ class OpenAICompatibleClient:
         self._check(choice, model)
         return choice.message.content or ""
 
-    def stream(self, model: str, messages: list[dict[str, Any]], effort: str | None) -> Iterator[str]:
+    def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
         """Streamed answer text. Raises LLMError on API failures (also mid-stream)."""
 
         def payload(capabilities: Capabilities) -> dict[str, Any]:
