@@ -1,9 +1,12 @@
 // Addresses: "" (start page), "#/kanji" (a function), "#/kanji/5" (a session of the function), "#/settings" (a page),
-// "#/focus/2" (an item of a page).
+// "#/focus/2" (an item of a page), "#/impression/7" (an item of a page that is only reached through another page).
 
 import { featureById } from "./features.js";
 
-const PAGES = { settings: { hasItems: false }, focus: { hasItems: true } };
+// parent: the page one level up, for pages that only exist for an item
+const PAGES = {
+  settings: { hasItems: false }, focus: { hasItems: true }, impression: { hasItems: true, parent: "focus" },
+};
 
 /**
  * Read an address.
@@ -12,7 +15,8 @@ const PAGES = { settings: { hasItems: false }, focus: { hasItems: true } };
  */
 export function parseRoute(hash) {
   const [, name, number] = hash.match(/^#\/([a-z]+)(?:\/(\d+))?$/) ?? [];
-  const page = Object.hasOwn(PAGES, name) && (!number || PAGES[name].hasItems) ? name : null;
+  const isPage = Object.hasOwn(PAGES, name) && (number ? PAGES[name].hasItems : !PAGES[name].parent);
+  const page = isPage ? name : null;
   const feature = featureById(name);
   return { page, feature, id: (page || feature) && number ? Number(number) : null };
 }
@@ -24,5 +28,5 @@ export const routeTo = (name, id = null) => (id === null ? `#/${name}` : `#/${na
 export function parentRoute(hash) {
   const { page, feature, id } = parseRoute(hash);
   if (!page && !feature) return null;
-  return id === null ? "" : routeTo(page ?? feature.id);
+  return id === null ? "" : routeTo(PAGES[page]?.parent ?? page ?? feature.id);
 }

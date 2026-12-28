@@ -14,18 +14,21 @@ import { hasVoiceInput } from "./voice-setting.js";
  * @param {string} options.label - Name of the input for screen readers.
  * @param {string} options.placeholder - What to write. The keys that work on this device are added.
  * @param {string} options.button - Text of the button.
- * @param {(text: string) => void} options.onSubmit
+ * @param {(text: string, isSpoken: boolean) => void} options.onSubmit - `isSpoken`: at least a part was dictated.
+ * @param {number} [options.rows] - Height of the input in lines.
  * @param {string} [options.text] - Content of the input at the start.
  * @param {string} [options.error] - Why the text was rejected.
- * @returns {{cancel: () => void}} `cancel` drops a running recording or recognition. Call it before the form is drawn
+ * @returns {{cancel: () => void, clear: (sent: string) => void}} `clear` empties the input unless it was changed since
+ *   `sent` was submitted. `cancel` drops a running recording or recognition. Call it before the form is drawn
  *   again and when the view is left.
  */
-export function drawTextForm(container, { label, placeholder, button, onSubmit, text = "", error = "" }) {
+export function drawTextForm(container, { label, placeholder, button, onSubmit, rows = 5, text = "", error = "" }) {
   const input = el("textarea", {
-    attrs: { rows: "5", lang: "ja", "aria-label": label, placeholder: inputHint(placeholder) },
+    attrs: { rows: String(rows), lang: "ja", "aria-label": label, placeholder: inputHint(placeholder) },
   });
   input.value = text;
-  const submit = () => onSubmit(input.value);
+  let isSpoken = false;
+  const submit = () => onSubmit(input.value, isSpoken);
   const bar = createVoiceBar({
     onState: () => {
       const isIdle = bar.state() === "idle";
@@ -34,7 +37,10 @@ export function drawTextForm(container, { label, placeholder, button, onSubmit, 
       if (!isTouch()) (isIdle ? input : bar).focus();
     },
     // at the cursor, so that a text can be dictated in parts
-    onText: (spoken) => input.setRangeText(spoken, input.selectionStart, input.selectionEnd, "end"),
+    onText: (spoken) => {
+      input.setRangeText(spoken, input.selectionStart, input.selectionEnd, "end");
+      isSpoken = true;
+    },
   });
   bar.element.hidden = true;
   const composer = el("div", { className: "composer" }, [
@@ -50,8 +56,14 @@ export function drawTextForm(container, { label, placeholder, button, onSubmit, 
     error ? el("p", { className: "form-error", text: error, attrs: { role: "alert" } }) : null,
     composer, bar.element,
   ]);
+  input.addEventListener("input", () => { if (!input.value) isSpoken = false; });
   submitOnEnter(input, submit);
   container.replaceChildren(form);
   if (!isTouch() && container.offsetParent !== null) input.focus();
-  return { cancel: bar.cancel };
+  const clear = (sent) => {
+    if (input.value !== sent) return;
+    input.value = "";
+    isSpoken = false;
+  };
+  return { cancel: bar.cancel, clear };
 }

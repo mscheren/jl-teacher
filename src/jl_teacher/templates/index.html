@@ -71,11 +71,50 @@
 
     <section id="focus-page" class="focus-page" data-page="focus" hidden>
       <h1>Learning Focus</h1>
-      <p>What to practise next, based on your recent sessions.</p>
-      <button type="button" id="focus-create" class="button primary">Create now</button>
-      <p id="focus-hint" class="hint"></p>
-      <p id="focus-status" role="status"></p>
-      <div id="focus-area" class="focus-area"></div>
+      <p>What to practise next, based on your recent sessions and impressions.</p>
+      <div class="focus-columns">
+        <section id="impressions" class="card impressions" aria-labelledby="impressions-title">
+          <h2 id="impressions-title" tabindex="-1">Impressions</h2>
+          <p>Add something you saw or heard, for example a poster or a sentence of a waiter.</p>
+          <div id="capture-bar"></div>
+          <p class="hint">Photos are sent to the provider of the language model.
+            <span class="mouse-only">Images can also be dropped or pasted here.</span></p>
+          <p id="photo-status" class="visually-hidden" role="status"></p>
+          <div id="impression-list"></div>
+        </section>
+        <div>
+          <div id="focus-new">
+            <button type="button" id="focus-create" class="button primary">Create now</button>
+            <p id="focus-hint" class="hint"></p>
+          </div>
+          <p id="focus-status" role="status"></p>
+          <div id="focus-area" class="focus-area"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="impression-page" data-page="impression" hidden>
+      <h1 id="impression-title" lang="ja" tabindex="-1"></h1>
+      <div id="impression-area" class="card" hidden>
+        <img id="impression-image" alt="Photo of the impression" hidden>
+        <p id="impression-content" lang="ja"></p>
+        <div id="impression-state" role="status"></div>
+        <form id="impression-form" class="settings-form">
+          <div id="impression-text-field" class="field">
+            <label for="impression-text">Text</label>
+            <textarea id="impression-text" rows="4" lang="ja"></textarea>
+          </div>
+          <div class="field">
+            <label for="impression-note">Note</label>
+            <textarea id="impression-note" rows="2" placeholder="For example: waiter in a ramen shop"></textarea>
+          </div>
+          <div class="impression-actions">
+            <button type="submit" id="impression-save" class="button primary">Save</button>
+            <span id="impression-saved" class="hint" role="status"></span>
+          </div>
+        </form>
+        <div id="impression-actions" class="impression-actions"></div>
+      </div>
     </section>
 
     <section class="empty-state" data-start="kanji" hidden>

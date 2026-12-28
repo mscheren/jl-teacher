@@ -3,7 +3,9 @@
 //   start()     draw the start page of the function (optional)
 //   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
 //   leave()     drop unsent input before another session or function is opened
-// Pages that belong to no function (data-page) are drawn by `open(id)`, the id is null without an item.
+// Pages that belong to no function (data-page) are drawn by `open(id)`, the id is null without an item. Optional:
+//   leave()               drop unsent input before another address is opened
+//   sessionsChanged(ids)  show what a synchronization changed
 
 import * as api from "./api.js";
 import { initChat } from "./chat.js";
@@ -14,6 +16,7 @@ import { $, all, inlineEdit, showError } from "./dom.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
 import { focusPage } from "./focus-view.js";
 import { fillIcons } from "./icons.js";
+import { impressionPage } from "./impression-page.js";
 import { kanjiView } from "./kanji-view.js";
 import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
@@ -31,7 +34,7 @@ const APP_NAME = "JL Teacher";
 const views = {
   kanji: kanjiView, correction: correctionView, conversation: conversationView, dictionary: dictionaryView,
 };
-const pages = { settings: settingsPage, focus: focusPage };
+const pages = { settings: settingsPage, focus: focusPage, impression: impressionPage };
 const LIST_FAILED = "The list could not be loaded.";
 // page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,
 // current: {session, ...}
@@ -176,6 +179,7 @@ async function openRoute() {
   }
   if (count !== routeCount) return;  // another address was opened while loading
   currentView()?.leave();
+  pages[state.page]?.leave?.();
   state.page = page;
   state.pageItem = page ? id : null;
   state.feature = feature;
@@ -232,6 +236,7 @@ async function reloadCurrent() {
 
 /** Take over what a synchronization changed. @param {number[]} ids - Changed or deleted sessions. */
 async function sessionsChanged(ids) {
+  pages[state.page]?.sessionsChanged?.(ids);
   await reloadList();
   if (ids.includes(currentId())) reloadCurrent();
 }
@@ -285,6 +290,7 @@ function init() {
   initChat(app);
   for (const view of Object.values(views)) view.init(app);
   focusPage.init();
+  impressionPage.init();
   initAlertProblems();
   initSidebarResize();
   initDrawer();

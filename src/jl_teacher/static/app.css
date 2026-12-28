@@ -228,7 +228,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .settings-section details > div { margin-top: 16px; }
 
 /* Learning focus */
-.focus-page { max-width: 760px; margin: 0 auto; }
+.focus-page { max-width: 1160px; margin: 0 auto; }
+.focus-columns { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; gap: 24px; }
+@media (min-width: 1100px) {
+  .focus-columns:has(> .impressions:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); }
+  .impressions { order: 1; }
+}
 .focus-page a { color: var(--accent-text); overflow-wrap: anywhere; }
 .focus-area { display: flex; flex-direction: column; gap: 24px; }
 .focus-report { overflow-wrap: anywhere; }
@@ -243,6 +248,28 @@ body.resizing { cursor: col-resize; user-select: none; }
 .focus-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .focus-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
 .focus-history [aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+
+/* Impressions */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.impressions { align-self: start; }
+.impressions h2 { margin: 0; font-size: 1.3rem; }
+.impressions.dragover { border-color: var(--accent); background: var(--accent-soft); }
+.impressions summary { cursor: pointer; }
+.capture-bar { display: flex; flex-direction: column; gap: 12px; }
+.capture-bar .source-buttons { flex-flow: row wrap; }
+.capture-bar .source-buttons .button { flex: 1; white-space: nowrap; }
+.capture-bar > .hint { margin: 0; }
+.impression-list { display: grid; gap: 14px; margin: 14px 0; padding: 0; list-style: none; }
+.impression-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.impression-item img { width: 56px; height: 56px; object-fit: cover; border-radius: 4px; }
+.impression-text { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.impression-text p { margin: 2px 0 0; }
+.impression-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.impression-page { max-width: 640px; margin: 0 auto; }
+.impression-page h1 { overflow-wrap: anywhere; }
+.impression-page a { color: var(--accent-text); }
+.impression-page img { max-width: 100%; max-height: 50dvh; border-radius: var(--radius); }
+.impression-page form { margin: 16px 0; }
 
 /* Dropzone */
 .dropzone {

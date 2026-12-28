@@ -8,7 +8,7 @@ from typing import Any
 from jl_teacher.config import Settings
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese
 from jl_teacher.llm.client import LLMClient
-from jl_teacher.llm.errors import LLMError, QuotaError
+from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
 from jl_teacher.llm.prompts.impression import PHOTO_SYSTEM
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository import impressions, renders, sessions
@@ -55,7 +55,7 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
         logger.warning("The description of a photo is not in Japanese and left out (%s)", settings.model_recognition)
         content = ""
     if not text and not content:
-        raise LLMError(UNUSABLE)
+        raise UnusableAnswerError(UNUSABLE)
     title = next(filter(_is_title, (answer.title.strip(), *map(shorten, lines))), PLACEHOLDER)
     if not impressions.set_reading(conn, session_id, text, content):
         return False

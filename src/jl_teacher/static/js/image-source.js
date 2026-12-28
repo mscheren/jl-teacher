@@ -11,11 +11,11 @@ export function takePhoto(onFiles) {
   pickFiles($("file-camera"), onFiles);
 }
 
-/** Buttons "Take photo" and "Choose image". */
+/** Buttons "Take photo" and "Choose image". Without `onCamera` only the second one. */
 export function sourceButtons({ onCamera, onSelect }) {
   return el("div", { className: "source-buttons" }, [
-    el("button", { className: "button primary", attrs: { type: "button" }, on: { click: onCamera } },
-      [icon("camera"), "Take photo"]),
+    onCamera ? el("button", { className: "button primary", attrs: { type: "button" }, on: { click: onCamera } },
+      [icon("camera"), "Take photo"]) : null,
     el("button", { className: "button", attrs: { type: "button" }, on: { click: onSelect } },
       [icon("image"), "Choose image"]),
   ]);

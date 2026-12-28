@@ -4,8 +4,9 @@ from flask import Blueprint, current_app, render_template
 
 from jl_teacher.llm.client import llm_endpoint
 from jl_teacher.repository.sessions import MAX_NAME_LENGTH
+from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from jl_teacher.speech.synthesis import VOICES
-from jl_teacher.web import chat, common, conversation, correction, lookup
+from jl_teacher.web import chat, common, conversation, correction, impressions, lookup
 
 bp = Blueprint("pages", __name__)
 
@@ -16,7 +17,9 @@ def index() -> str:
     limits = {  # read by static/js/limits.js, the lengths are in characters
         "attachments": current_app.config["MAX_ATTACHMENTS"],
         "description": lookup.MAX_QUERY_LENGTH,
+        "impression": MAX_TEXT_LENGTH,
         "name": MAX_NAME_LENGTH,
+        "note": impressions.MAX_NOTE_LENGTH,
         "question": chat.MAX_MESSAGE_LENGTH,
         "text": correction.MAX_TEXT_LENGTH,
         "turn": conversation.MAX_TURN_LENGTH,

@@ -6,7 +6,7 @@ from flask import Blueprint, Response, abort, jsonify, request
 
 from jl_teacher.db import transaction
 from jl_teacher.images import ImageError
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.errors import InvalidRequestError, LLMError, UnusableAnswerError
 from jl_teacher.repository.impressions import Impression, Source, get_impression, list_impressions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH, ChangeError, add_photo, add_text, change, practise_again
@@ -102,11 +102,14 @@ def post_again(session_id: int) -> Response:
 
 @bp.post("/sessions/<int:session_id>/impression/reading")
 def post_reading(session_id: int) -> Response | tuple[Response, int]:
-    """Read the photo of an impression. A photo that was read already stays as it is. If it fails, it stays unread."""
+    """Read the photo of an impression. A photo that was read already stays as it is. If it fails, it stays unread.
+
+    Status 422 means that only this photo is concerned, 502 that the provider has a problem.
+    """
     _require_impression(session_id)
     with READING_LOCK:
         try:
             read_photo(db(), llm(), settings(), session_id)
         except LLMError as exc:
-            return json_error(502, str(exc))
+            return json_error(422 if isinstance(exc, (InvalidRequestError, UnusableAnswerError)) else 502, str(exc))
         return commit_result(session_id)

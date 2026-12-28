@@ -32,7 +32,7 @@ export async function request(method, url, body, { id, signal } = {}) {
   return response.status === 204 ? null : response;
 }
 
-/** The error of the API. `cause` contains the messages for single fields, if there are any. */
+/** The error of the API with its `status`. `cause` contains the messages for single fields, if there are any. */
 async function responseError(response) {
   let data = {};
   try {
@@ -40,7 +40,8 @@ async function responseError(response) {
   } catch {
     // no JSON, for example from a proxy
   }
-  return new Error(data.error || `Request failed (${response.status}).`, { cause: data.fields });
+  const error = new Error(data.error || `Request failed (${response.status}).`, { cause: data.fields });
+  return Object.assign(error, { status: response.status });
 }
 
 /** Call onEvent for every NDJSON event of a streamed answer. */

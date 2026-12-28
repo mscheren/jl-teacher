@@ -211,12 +211,28 @@ A mistake that the service corrects silently does not show up in the text correc
 ### Learning Focus
 
 "Learning Focus" in the sidebar shows what to practise next: a few points with the reason, an example, an exercise and
-links to the sessions they come from.
+links to the sessions they come from. It also collects **impressions**: things that you see or hear during the day and
+want to learn.
+
+- **Add an impression**: take or choose a photo, drop or paste an image, write a text, or speak. Photos are stored at
+  once and then read with one request to the model. If this fails, for example without a network, "Try again" repeats it.
+  Opening the page also reads such photos.
+- **Text and note**: open an impression to correct its text or to add a note about the situation, for example "waiter in
+  a ramen shop". The note helps the model to work out what was said if the text was misheard.
+- **Use**: "Create now" and the schedule turn waiting impressions into points, which are always in Japanese. An
+  impression is used once. "Practise again" or a changed text or note lets it wait again. It is marked as "Not used" and
+  no longer offered after three summaries that used none of their impressions.
+- **Privacy**: photos are sent to the provider of the language model, recordings to the service for speech recognition.
+  Ask before you photograph or record other people. In some countries recording a conversation without consent is an
+  offence. To add something you heard, repeat it yourself.
+
+The summary:
 
 - **Create now**: sends one request with excerpts of your latest sessions to the language model: corrected passages,
   what you said in conversations, recognized text and your questions, but no images. The request is limited to about
-  12,000 characters, the newest sessions first, and 3,000 more for up to 20 words from the dictionary. If nothing has
-  changed since the last focus, no request is sent.
+  12,000 characters, the newest sessions first, 3,000 more for up to 20 words from the dictionary and 4,000 more for up
+  to 10 impressions. Up to two photos that were not read yet are read before, with one request each. If nothing has
+  changed since the last focus and no impression waits, no summary is requested.
 - **Words from the dictionary** are only explained in Japanese, whatever the language of the summary is. The model
   chooses the words and writes an exercise in Japanese, the app adds the stored entry. If another point names such a word
   in another language, the app shows the stored correction and entry instead.
@@ -446,6 +462,8 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/features.js`, `router.js`, `menu.js` | Functions, addresses, menu and start page |
 | `src/jl_teacher/static/js/main.js`, `*-view.js` | App wiring, one view per function |
 | `src/jl_teacher/static/js/focus-view.js`, `focus-hint.js` | Page of the learning focus, hint at a new one |
+| `src/jl_teacher/static/js/capture-bar.js`, `impression-*.js` | Input, list and page of the impressions |
+| `src/jl_teacher/static/js/photo-reader.js` | Reads the photos of impressions one after another |
 | `src/jl_teacher/static/js/settings-*.js`, `form.js` | Settings page, form fields with error messages |
 | `src/jl_teacher/static/js/sync-state.js` | State of the synchronization in the sidebar, sessions that it changed |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |

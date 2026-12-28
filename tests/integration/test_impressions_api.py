@@ -8,6 +8,7 @@ import pytest
 from jl_teacher.db import connect, transaction
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository.sessions import FUNCTIONS
+from jl_teacher.services.photo_reading import UNUSABLE
 from jl_teacher.web import impressions as api
 from tests.fakes import PNG, photo_reading
 
@@ -171,6 +172,12 @@ def test_failed_reading_can_be_repeated(client, llm):
     assert _all(client)[0]["render"]["status"] == "unread"
     llm.fail = set()
     assert _reading(client, session_id).status_code == 200
+
+
+def test_unusable_reading_concerns_only_this_photo(client, llm):
+    llm.responses[PhotoReading] = lambda: photo_reading(lines=[], content="")
+    answer = _reading(client, _photo(client).get_json()["session"]["id"])
+    assert (answer.status_code, answer.get_json()["error"]) == (422, UNUSABLE)
 
 
 def test_cancelled_reading_is_not_stored(client, llm):

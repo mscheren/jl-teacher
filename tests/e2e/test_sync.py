@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 from jl_teacher import create_app
 from jl_teacher.db import connect
 from jl_teacher.repository import messages, sessions
+from jl_teacher.services.impressions import add_text
 from jl_teacher.web.storage import synchronizer
 from tests.fake_webdav import PASSWORD, URL, USER
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, FakeDictionary, FakeLLMClient
@@ -191,6 +192,26 @@ def test_open_session_that_was_deleted(page, app_url, connected, other):
     expect(page.locator("#toast")).to_have_text("This session was deleted on another device.")
     expect(page.locator("#correction-start textarea")).to_be_visible()
     expect(page.locator(".session-item")).to_have_count(0)
+
+
+def test_impressions_follow_the_synchronization(page, app_url, connected, other):
+    first, second = "空車", "お先に失礼します"
+    added = page.request.post(f"{app_url}/api/impressions", form={"text": first})
+    connected()
+    expect(page.locator("#sync-state")).to_have_text("Synchronized")
+    page.goto(f"{app_url}/#/focus")
+    expect(page.locator(".impression-item")).to_have_count(1)
+    other.change(lambda conn: add_text(conn, second, "text", ""))
+    _synchronize(page)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator(".impression-item")).to_have_count(2)
+    page.get_by_role("link", name=first).click()
+    page.get_by_label("Note").fill("taxi")
+    other.change(lambda conn: sessions.delete_session(conn, added.json()["session"]["id"]))
+    _synchronize(page)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator("#toast")).to_have_text("Session not found.")
+    expect(page.locator(".impression-item")).to_have_count(1)
 
 
 def test_late_answer_does_not_replace_a_newer_state(page, connected):

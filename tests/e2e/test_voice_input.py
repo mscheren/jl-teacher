@@ -61,7 +61,7 @@ def test_recognized_text_is_confirmed_before_it_is_sent(start: Page, transcriber
     expect(start.locator(INPUT)).to_be_hidden()
     start.locator(BUTTON).click()
     expect(start.get_by_role("button", name="Stop recording")).to_be_visible()
-    expect(start.locator(".recording-time")).to_have_text("0:01 / 2:00")
+    expect(start.locator("#conversation-form .recording-time")).to_have_text("0:01 / 2:00")
     assert start.evaluate(OPEN_MICROPHONES) == 1
     start.locator(BUTTON).click()
     expect(start.locator(INPUT)).to_have_value(SPOKEN_TEXT)
@@ -138,7 +138,7 @@ def test_cancel_a_recording(start: Page, transcriber):
     expect(start.locator(STATUS)).to_have_text("Click to stop")
     start.get_by_role("button", name="Cancel").click()
     expect(start.locator(STATUS)).to_have_text("Click to speak")
-    expect(start.locator(".recording-time")).to_be_hidden()
+    expect(start.locator("#conversation-form .recording-time")).to_be_hidden()
     start.wait_for_function(f"{OPEN_MICROPHONES} === 0")
     assert transcriber.calls == []
 
