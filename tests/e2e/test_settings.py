@@ -73,8 +73,8 @@ def test_save_and_reset(opened: Page, used):
     chat.get_by_label("Reasoning effort").select_option("Off (for models that reject it)")
     opened.get_by_role("button", name="Save").click()
     _status(opened, "Saved.")
-    assert (used().llm_api_key, used().model_correction, used().model_chat) == ("new-key", "all", "other")
-    assert used().reasoning_effort_chat is None
+    assert (used().llm_api_key, used().models["correction"].model) == ("new-key", "all")
+    assert used().models["chat"] == ("other", None)
 
     opened.reload()
     expect(chat.get_by_label("Model")).to_have_value("other")
@@ -85,7 +85,7 @@ def test_save_and_reset(opened: Page, used):
     opened.once("dialog", lambda dialog: dialog.accept())
     opened.get_by_role("button", name="Reset").click()
     _status(opened, "The stored settings were removed.")
-    assert (used().llm_api_key, used().model_chat) == ("test-key", DEFAULT_MODEL)
+    assert (used().llm_api_key, used().models["chat"].model) == ("test-key", DEFAULT_MODEL)
 
 
 def test_error_is_shown_at_the_field(opened: Page, used):
@@ -99,7 +99,7 @@ def test_error_is_shown_at_the_field(opened: Page, used):
         "Set in .env. Enter a key to use another one. This is not an API key. Please copy it again."
     )
     expect(key).to_be_focused()
-    assert used().model_correction == DEFAULT_MODEL
+    assert used().models["correction"].model == DEFAULT_MODEL
     key.fill("ab")
     key.press("Enter")
     _status(opened, "Saved.")
@@ -133,7 +133,8 @@ def test_providers_keep_their_values(opened: Page, used):
     opened.get_by_label("Model", exact=True).first.fill("deployment")
     opened.get_by_role("button", name="Save").click()
     _status(opened, "Saved.")
-    assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("azure", "azure-key", "deployment")
+    assert (used().llm_provider, used().llm_api_key) == ("azure", "azure-key")
+    assert used().models["chat"].model == "deployment"
 
     opened.reload()
     expect(opened.get_by_label("Name of the Azure resource")).to_have_value("example")
@@ -393,7 +394,7 @@ def test_keyboard(opened: Page, used):
     expect(opened.get_by_role("group", name="Recognition of images").get_by_label("Model")).to_be_focused()
     opened.keyboard.press("Enter")
     _status(opened, "Saved.")
-    assert (used().llm_api_key, used().model_chat) == ("typed-key", "typed-model")
+    assert (used().llm_api_key, used().models["chat"].model) == ("typed-key", "typed-model")
     expect(opened.locator("#settings-status")).to_be_in_viewport()
     expect(opened.get_by_role("button", name="Save")).to_be_focused()
     expect(opened.locator("details").first).to_have_attribute("open", "")

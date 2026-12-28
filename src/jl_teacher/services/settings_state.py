@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 from typing import Any, Literal, TypedDict
 
-from jl_teacher.config import Settings
+from jl_teacher.config import DEFAULT_EFFORTS, Settings
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import llm_key_name
 from jl_teacher.settings_merge import env_key, llm_base_url, speech_base_url, speech_without_ui, without_ui
-from jl_teacher.settings_store import LLMSettings, SpeechServiceSettings, StoredSettings
+from jl_teacher.settings_store import LLMSettings, ModelFunction, SpeechServiceSettings, StoredSettings
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, SpeechServiceId
 
 KeySource = Literal["ui", "env"] | None
@@ -34,7 +34,7 @@ class ProviderState(TypedDict):
     llm: dict[str, Any]  # the stored LLMSettings
     base_url: str  # applies if none is stored, empty if there is none
     speech: SpeechChoice  # the service that is used automatically
-    fallback: dict[str, dict[Literal["model", "effort"], Fallback]]  # by function
+    fallback: dict[ModelFunction, dict[Literal["model", "effort"], Fallback]]  # by function
 
 
 class SpeechServiceState(TypedDict):
@@ -98,12 +98,10 @@ def _provider_state(
         "speech": speech_without_ui(settings, name).speech_service,
         "fallback": {
             function: {
-                "model": _fallback(getattr(base, f"model_{function}"), provider.model),
-                "effort": _fallback(
-                    getattr(base, f"reasoning_effort_{function}"), getattr(Settings, f"reasoning_effort_{function}")
-                ),
+                "model": _fallback(options.model, provider.model),
+                "effort": _fallback(options.effort, DEFAULT_EFFORTS[function]),
             }
-            for function in llm.functions()
+            for function, options in base.models.items()
         },
     }
 

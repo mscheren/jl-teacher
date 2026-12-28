@@ -54,11 +54,12 @@ def _model_report(
     llm: LLMClient, settings: Settings, messages: list[dict[str, str]], facts: Sequence[SessionFacts], limit: int
 ) -> tuple[str, str, list[FocusPoint]]:
     """Title, notification and points from the model. Raises LLMError if there is no usable answer."""
-    answer = llm.parse(settings.model_focus, messages, LearningFocus, settings.reasoning_effort_focus)
+    model, effort = settings.models["focus"]
+    answer = llm.parse(model, messages, LearningFocus, effort)
     others, impressions = _points(answer, facts), impression_points(answer.impressions, impressions_of(facts))
     points = _selected(others, impressions, limit)
     if not points:
-        logger.error("The learning focus contains no usable points (%s)", settings.model_focus)
+        logger.error("The learning focus contains no usable points (%s)", model)
         raise LLMError(UNUSABLE)
     topics = ", ".join(point["topic"] for point in points)
     title, notification = (

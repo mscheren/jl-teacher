@@ -100,7 +100,7 @@ class SettingsService:
         fields = {}
         if not settings.llm_base_url:
             fields["llm.base_url"] = "Please enter the address."
-        if needs_model and not all(getattr(settings, f"model_{name}") for name in update.llm.functions()):
+        if needs_model and not all(options.model for options in settings.models.values()):
             fields["llm.model"] = "Please enter a model."
         if fields:
             raise IncompleteSettings(fields)

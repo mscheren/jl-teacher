@@ -5,11 +5,13 @@ import json
 import re
 import wave
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
 from jl_teacher.audio import Recording
+from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.dictionary.words import WordEntry
 from jl_teacher.llm.errors import LLMError
@@ -376,6 +378,14 @@ class FakeAlerts:
     def open(self, problem: str) -> None:
         self._check()
         self.opened.append(problem)
+
+
+def with_models(settings: Settings, **functions: dict[str, Any]) -> Settings:
+    """The settings with other options for some functions, for example `chat={"model": "m"}`."""
+    models: dict[Any, ModelOptions] = dict(settings.models)
+    for name, options in functions.items():
+        models[name] = models[name]._replace(**options)
+    return replace(settings, models=models)
 
 
 class FakeShell:

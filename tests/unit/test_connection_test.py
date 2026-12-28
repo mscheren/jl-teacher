@@ -6,11 +6,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from jl_teacher.config import Settings
+from jl_teacher.config import Settings, default_models
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
 from jl_teacher.services.connection_test import IMAGE_TEXT, ConnectionTest
-from tests.fakes import UNAVAILABLE, FakeTranscriber
+from tests.fakes import UNAVAILABLE, FakeTranscriber, with_models
 
 KEY = "secret-key"
 FUNCTIONS = ("chat", "correction", "conversation", "focus", "recognition")
@@ -79,9 +79,9 @@ def memory():
 
 @pytest.fixture
 def run(base_url, memory):
-    def test(transcriber=None, **values):
-        values = {f"model_{name}": "m" for name in FUNCTIONS} | values
-        settings = Settings(llm_api_key=KEY, llm_provider="other", llm_base_url=base_url, **values)
+    def test(transcriber=None, **functions):
+        settings = Settings(llm_api_key=KEY, llm_provider="other", llm_base_url=base_url, models=default_models("m"))
+        settings = with_models(settings, **functions)
         client = OpenAICompatibleClient(llm_endpoint(settings), memory=memory)
         checks = ConnectionTest(client, transcriber, memory, settings).run()
         return {check["function"]: (check["status"], check["message"]) for check in checks}
@@ -99,13 +99,13 @@ def test_everything_works(run, provider, memory, base_url):
 
 
 def test_different_models_are_tested_separately(run, provider):
-    assert set(run(model_conversation="other").values()) == {OK}
+    assert set(run(conversation={"model": "other"}).values()) == {OK}
     assert [body["model"] for body in provider.requests] == ["m", "m", "other", "m", "m"]
 
 
 def test_nothing_else_is_tested_if_the_first_check_fails(run, provider):
     provider.reject = lambda body: "This model is not enabled."
-    checks = run(reasoning_effort_chat=None)
+    checks = run(chat={"effort": None})
     assert list(checks) == ["chat"]
     assert checks["chat"][0] == "error"
     assert KEY not in checks["chat"][1]
@@ -128,7 +128,7 @@ def test_rejected_effort_is_a_warning(run, provider, memory, base_url, message):
 
 def test_rejected_temperature_is_no_problem(run, provider, memory, base_url):
     provider.reject = lambda body: "Bad request" if "temperature" in body else None
-    assert run(reasoning_effort_correction=None, reasoning_effort_conversation=None)["correction"] == OK
+    assert run(correction={"effort": None}, conversation={"effort": None})["correction"] == OK
     assert memory.get(base_url, "m").temperature is False
 
 
@@ -186,7 +186,7 @@ def test_ignored_image_is_noticed(run, provider):
 def test_speech_is_tested_even_if_the_model_fails(run, provider, transcriber, expected):
     assert run(transcriber)["speech"] == expected
     provider.reject = lambda body: "This model is not enabled."
-    assert run(transcriber, reasoning_effort_chat=None)["speech"] == expected
+    assert run(transcriber, chat={"effort": None})["speech"] == expected
     assert transcriber.calls[0].mime == "audio/mpeg"
 
 

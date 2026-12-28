@@ -4,10 +4,10 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Literal, TypedDict, get_args
+from typing import Literal, TypedDict
 
 from jl_teacher.audio import Recording
-from jl_teacher.config import Settings
+from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.images import validate_image
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.capabilities import Capabilities, CapabilityMemory
@@ -17,6 +17,7 @@ from jl_teacher.llm.messages import system, user
 from jl_teacher.llm.prompts.connection_test import IMAGE_SYSTEM, STRUCTURED_SYSTEM, STRUCTURED_USER, TEXT_USER
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.llm.schemas.connection_test import TestAnswer
+from jl_teacher.settings_store import ModelFunction
 from jl_teacher.speech.transcription import Transcriber
 
 logger = logging.getLogger(__name__)
@@ -25,8 +26,7 @@ SAMPLES = Path(__file__).parents[1] / "samples"
 IMAGE_TEXT = "駅"  # in samples/kanji.png
 
 Status = Literal["ok", "warning", "error"]
-Function = Literal["chat", "correction", "conversation", "focus", "recognition"]
-Tested = Function | Literal["speech"]
+Tested = ModelFunction | Literal["speech"]
 
 
 class Check(TypedDict):
@@ -53,8 +53,8 @@ class ConnectionTest:
 
     def run(self) -> list[Check]:
         """The results by function. Without a text answer, the other functions of the language model are not tested."""
-        for function in get_args(Function):
-            self._memory.forget(self._settings.llm_base_url, self._model(function))
+        for options in self._settings.models.values():
+            self._memory.forget(self._settings.llm_base_url, options.model)
         checks = [self._check("chat", "error", self._text)]
         if checks[0]["status"] != "error":
             checks += self._structured_checks()
@@ -64,10 +64,10 @@ class ConnectionTest:
 
     def _structured_checks(self) -> list[Check]:
         checks: list[Check] = []
-        known: dict[tuple[str, str | None], Check] = {}  # functions with the same options need only one request
-        structured: tuple[Function, ...] = ("correction", "conversation", "focus")
+        known: dict[ModelOptions, Check] = {}  # functions with the same options need only one request
+        structured: tuple[ModelFunction, ...] = ("correction", "conversation", "focus")
         for function in structured:
-            options = self._options(function)
+            options = self._settings.models[function]
             if options not in known:
                 known[options] = self._check(function, "error", self._structured)
             checks.append({**known[options], "function": function})
@@ -85,19 +85,13 @@ class ConnectionTest:
         message = "" if is_heard else "The service did not understand the test recording."
         return {"function": "speech", "status": "ok" if is_heard else "warning", "message": message}
 
-    def _model(self, function: Function) -> str:
-        return str(getattr(self._settings, f"model_{function}"))
-
-    def _options(self, function: Function) -> tuple[str, str | None]:
-        return self._model(function), getattr(self._settings, f"reasoning_effort_{function}")
-
     def _capabilities(self, model: str) -> Capabilities:
         known = self._memory.get(self._settings.llm_base_url, model)
         return known or PROVIDERS[self._settings.llm_provider].capabilities
 
-    def _check(self, function: Function, failure: Status, send: Callable[[str, str | None], None]) -> Check:
+    def _check(self, function: ModelFunction, failure: Status, send: Callable[[str, str | None], None]) -> Check:
         """Send the request for a function. `failure` is the status if it fails."""
-        model, effort = self._options(function)
+        model, effort = self._settings.models[function]
         try:
             send(model, effort)
         except LLMError as exc:

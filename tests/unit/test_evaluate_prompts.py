@@ -2,7 +2,7 @@
 
 import pytest
 
-from jl_teacher.config import Settings
+from jl_teacher.config import DEFAULT_MODEL, Settings
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
@@ -204,9 +204,8 @@ def test_exit_code_and_table(env, capsys, monkeypatch):
 def test_options():
     assert with_options(SETTINGS, None, None) == SETTINGS
     changed = with_options(SETTINGS, "other", "off")
-    assert (changed.model_correction, changed.model_recognition, changed.model_conversation) == ("other",) * 3
-    assert changed.reasoning_effort_correction is None
-    assert with_options(SETTINGS, None, "high").reasoning_effort_conversation == "high"
+    assert set(changed.models.values()) == {("other", None)}
+    assert set(with_options(SETTINGS, None, "high").models.values()) == {(DEFAULT_MODEL, "high")}
 
 
 def test_repeat_must_be_positive():

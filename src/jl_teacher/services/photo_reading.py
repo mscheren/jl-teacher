@@ -44,12 +44,13 @@ def read_photo(conn: sqlite3.Connection, llm: LLMClient, settings: Settings, ses
     if image is None:  # deleted in the meantime
         return False
     messages = [system(PHOTO_SYSTEM), user([image])]
-    answer = llm.parse(settings.model_recognition, messages, PhotoReading, settings.reasoning_effort_recognition)
+    model, effort = settings.models["recognition"]
+    answer = llm.parse(model, messages, PhotoReading, effort)
     lines = [clean_text(line) for line in answer.lines if contains_japanese(line) or not contains_foreign_words(line)]
     text = "\n".join(filter(None, lines))[:MAX_TEXT_LENGTH]
     content = " ".join(answer.content.split())
     if not is_only_japanese(content):
-        logger.warning("The description of a photo is not in Japanese and left out (%s)", settings.model_recognition)
+        logger.warning("The description of a photo is not in Japanese and left out (%s)", model)
         content = ""
     if not text and not content:
         raise UnusableAnswerError(UNUSABLE)

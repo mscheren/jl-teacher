@@ -9,7 +9,7 @@ import httpx2
 import pytest
 
 from jl_teacher import create_app
-from jl_teacher.config import DEFAULT_MODEL, Settings
+from jl_teacher.config import DEFAULT_EFFORTS, DEFAULT_MODEL
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import LLMError
@@ -18,7 +18,7 @@ from jl_teacher.settings_store import FocusSettings, SettingsStore
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
 from jl_teacher.web.speech import SWITCHED_OFF
-from tests.fakes import WEBM
+from tests.fakes import WEBM, with_models
 
 KEY = "new-key-123"
 SECTIONS = {"llm": {}, "speech": {}, "focus": {}, "reminders": {}}
@@ -60,13 +60,13 @@ def test_nothing_stored(client):
     assert (_gemini(state)["key_source"], _gemini(state)["llm"]) == ("env", NOTHING)
     assert _gemini(state)["fallback"]["chat"] == {
         "model": {"value": DEFAULT_MODEL, "source": "default"},
-        "effort": {"value": Settings.reasoning_effort_chat, "source": "default"},
+        "effort": {"value": DEFAULT_EFFORTS["chat"], "source": "default"},
     }
     assert "test-key" not in response.get_data(as_text=True)
 
 
 def test_values_from_env_are_marked(settings):
-    client = create_app(replace(settings, model_chat="m", reasoning_effort_chat=None)).test_client()
+    client = create_app(with_models(settings, chat={"model": "m", "effort": None})).test_client()
     assert _gemini(client.get("/api/settings").get_json())["fallback"]["chat"] == {
         "model": {"value": "m", "source": "env"},
         "effort": {"value": "", "source": "env"},
@@ -81,8 +81,8 @@ def test_changes_apply_at_once_and_after_a_restart(client, used, settings):
     assert state["llm"]["chat"] == {"model": "other", "effort": ""}
     assert KEY not in response.get_data(as_text=True) + client.get("/api/settings").get_data(as_text=True)
     for result in (used(), create_app(settings).extensions[RUNTIME_KEY].current().settings):
-        assert (result.llm_api_key, result.model_chat, result.model_correction) == (KEY, "other", "all")
-        assert result.reasoning_effort_chat is None
+        assert (result.llm_api_key, result.models["correction"].model) == (KEY, "all")
+        assert result.models["chat"] == ("other", None)
 
 
 def test_key_is_kept_until_it_is_removed(client, used):
@@ -91,7 +91,7 @@ def test_key_is_kept_until_it_is_removed(client, used):
     assert used().llm_api_key == KEY
     state = _gemini(_put(client, api_key="").get_json())
     assert (state["key_source"], state["llm"]) == ("env", NOTHING)
-    assert (used().llm_api_key, used().model_chat) == ("test-key", DEFAULT_MODEL)
+    assert (used().llm_api_key, used().models["chat"].model) == ("test-key", DEFAULT_MODEL)
 
 
 @pytest.mark.parametrize(
@@ -147,11 +147,11 @@ def test_every_provider_keeps_its_values(client, used, folder):
     _put(client, api_key="g", llm={"model": "gemini-model"})
     state = _put(client, "openai", api_key="o", llm={"chat": {"model": "gpt"}}).get_json()
     assert state["provider"] == "openai"
-    assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("openai", "o", "gpt")
+    assert (used().llm_provider, used().llm_api_key, used().models["chat"].model) == ("openai", "o", "gpt")
     assert (used().speech_service, used().speech_api_key) == ("openai", "o")
     assert _gemini(state)["llm"]["model"] == "gemini-model"
     _put(client, llm=_gemini(state)["llm"])
-    assert (used().llm_provider, used().llm_api_key, used().model_chat) == ("gemini", "g", "gemini-model")
+    assert (used().llm_provider, used().llm_api_key, used().models["chat"].model) == ("gemini", "g", "gemini-model")
     assert _secrets(folder) == {"llm_api_key@generativelanguage.googleapis.com": "g", "llm_api_key@api.openai.com": "o"}
 
 
@@ -249,9 +249,9 @@ def test_invalid_reminders(client, section, values, field):
 def test_model_of_the_learning_focus(client, used):
     def options(**llm):
         _put(client, llm=llm)
-        return used().model_focus, used().reasoning_effort_focus
+        return used().models["focus"]
 
-    effort = Settings.reasoning_effort_chat
+    effort = DEFAULT_EFFORTS["chat"]
     assert options() == (DEFAULT_MODEL, effort)
     assert options(model="all") == ("all", effort)
     assert options(model="all", chat={"model": "chat", "effort": "high"}) == ("chat", "high")

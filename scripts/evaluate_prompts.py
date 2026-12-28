@@ -21,6 +21,7 @@ from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_set
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.messages import Messages
+from jl_teacher.settings_store import ModelFunction
 from scripts.evaluation_checks import (
     check_conversation,
     check_correction,
@@ -63,13 +64,13 @@ class Function(NamedTuple):
 
     Attributes:
         max_requests: The most requests that a sample takes.
-        setting: Ending of the settings with the model and the reasoning effort.
+        setting: The function whose model and reasoning effort are used.
     """
 
     samples: Sequence[Any]
     check: Callable[[LLMClient, Settings, Any], str | None]
     max_requests: int
-    setting: str
+    setting: ModelFunction
 
 
 FUNCTIONS = {
@@ -127,13 +128,12 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
 
 def with_options(settings: Settings, model: str | None, effort: str | None) -> Settings:
     """The settings with the model and the reasoning effort (NO_EFFORT for none) of the options, if given."""
-    changes: dict[str, Any] = {}
-    for function in FUNCTIONS.values():
-        if model:
-            changes[f"model_{function.setting}"] = model
+    models = {}
+    for name, options in settings.models.items():
         if effort:
-            changes[f"reasoning_effort_{function.setting}"] = None if effort == NO_EFFORT else effort
-    return dataclasses.replace(settings, **changes)
+            options = options._replace(effort=None if effort == NO_EFFORT else effort)
+        models[name] = options._replace(model=model or options.model)
+    return dataclasses.replace(settings, models=models)
 
 
 def _positive(value: str) -> int:
@@ -173,9 +173,8 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
         return 2
     functions = [args.function] if args.function else list(FUNCTIONS)
     for name in functions:
-        setting = FUNCTIONS[name].setting
-        effort = getattr(settings, f"reasoning_effort_{setting}") or NO_EFFORT
-        print(f"{name}: {getattr(settings, f'model_{setting}')}, reasoning {effort}")
+        options = settings.models[FUNCTIONS[name].setting]
+        print(f"{name}: {options.model}, reasoning {options.effort or NO_EFFORT}")
     total = args.repeat * sum(len(FUNCTIONS[name].samples) for name in functions)
     most = args.repeat * sum(len(FUNCTIONS[name].samples) * FUNCTIONS[name].max_requests for name in functions)
     print(f"{total} samples, {total} to {most} requests (more if the API is overloaded)")

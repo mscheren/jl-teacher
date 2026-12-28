@@ -81,9 +81,8 @@ def recognize_image(llm: LLMClient, dictionary: KanjiDictionary, settings: Setti
         LLMError: If the request to the model fails.
     """
     messages = [system(RECOGNITION_SYSTEM), user([image])]
-    recognition = llm.parse(
-        settings.model_recognition, messages, KanjiRecognition, settings.reasoning_effort_recognition
-    )
+    model, effort = settings.models["recognition"]
+    recognition = llm.parse(model, messages, KanjiRecognition, effort)
     result = add_dictionary_data(normalize(recognition), dictionary)
     logger.info("Recognized image %s: %s", image.sha256[:12], result["status"])
     return result

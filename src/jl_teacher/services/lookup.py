@@ -106,7 +106,7 @@ def look_up(llm: LLMClient, dictionaries: Dictionaries, settings: Settings, quer
         NotFoundError: If the description is not understandable.
         LLMError: If the request to the model fails or both answers contain no usable word.
     """
-    model, effort = settings.model_chat, settings.reasoning_effort_chat
+    model, effort = settings.models["chat"]
     check = _Check(dictionaries.words)
     messages = [system(LOOKUP_SYSTEM), user(query)]
     answer = llm.parse(model, messages, Lookup, effort)

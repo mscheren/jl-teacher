@@ -62,7 +62,7 @@ def infer_title_from_message(
         return False
     messages = [system(TITLE_SYSTEM), user(message)]
     try:
-        result = llm.parse(settings.model_chat, messages, SessionTitle, None)
+        result = llm.parse(settings.models["chat"].model, messages, SessionTitle, None)
     except LLMError:
         logger.warning("Title inference failed for session %d, keeping placeholder name", session_id)
         return False

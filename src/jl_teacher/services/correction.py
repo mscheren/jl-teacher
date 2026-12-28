@@ -78,7 +78,7 @@ def correct_text(llm: LLMClient, settings: Settings, text: str) -> CorrectionRes
     """
     if not contains_japanese(text):
         raise NotJapaneseError(NOT_JAPANESE)
-    model, effort = settings.model_correction, settings.reasoning_effort_correction
+    model, effort = settings.models["correction"]
     messages = [system(CORRECTION_SYSTEM), user(text)]
     answer = llm.parse(model, messages, Correction, effort)
     if not answer.is_japanese:

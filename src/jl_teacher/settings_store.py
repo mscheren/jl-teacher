@@ -3,7 +3,7 @@
 import logging
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter, ValidationError
 from pydantic_core import PydanticCustomError
@@ -21,6 +21,8 @@ FILE_NAME = "settings.json"
 FORMAT_VERSION = 7  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
+ModelFunction = Literal["recognition", "chat", "correction", "conversation", "focus"]  # fields of LLMSettings
+MODEL_FUNCTIONS: tuple[ModelFunction, ...] = get_args(ModelFunction)
 ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
@@ -79,9 +81,13 @@ class LLMSettings(_Section):
     conversation: FunctionSettings = FunctionSettings()
     focus: FunctionSettings = FunctionSettings()  # not set: as for the chat
 
-    def functions(self) -> dict[str, FunctionSettings]:
-        """The settings by function, named as in `Settings`, for example `chat` for `model_chat`."""
-        return {name: value for name, value in self if isinstance(value, FunctionSettings)}
+    def functions(self) -> dict[ModelFunction, FunctionSettings]:
+        """The settings by function.
+
+        Returns:
+            One entry for each of MODEL_FUNCTIONS.
+        """
+        return {name: getattr(self, name) for name in MODEL_FUNCTIONS}
 
 
 class SpeechServiceSettings(_Section):

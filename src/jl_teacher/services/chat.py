@@ -169,7 +169,7 @@ def stream_reply(
         LLMError: If the request to the model fails.
         ValueError: If sessions of this kind take no questions.
     """
-    model, effort = settings.model_chat, settings.reasoning_effort_chat
+    model, effort = settings.models["chat"]
     match kind:
         case Kind.KANJI:
             yield from llm.stream(model, kanji_messages(conn, settings, session_id), effort)

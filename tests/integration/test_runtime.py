@@ -10,7 +10,7 @@ from jl_teacher import create_app
 from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.web.common import RUNTIME_KEY
-from tests.fakes import LEARNER_TEXT, PNG, WEBM, FakeDictionary, FakeLLMClient, FakeTranscriber
+from tests.fakes import LEARNER_TEXT, PNG, WEBM, FakeDictionary, FakeLLMClient, FakeTranscriber, with_models
 
 
 class RecordingClient(FakeLLMClient):
@@ -45,13 +45,13 @@ def test_running_answer_keeps_its_settings(settings):
         clients.append(RecordingClient())
         return Runtime(current, clients[-1], FakeTranscriber(), FakeDictionary())
 
-    used = [replace(settings, model_chat="old")]
+    used = [with_models(settings, chat={"model": "old"})]
     holder = RuntimeHolder(lambda: used[-1], build)
     app.extensions[RUNTIME_KEY] = holder
 
     def change_settings():
         if len(clients) == 1:
-            used.append(replace(settings, model_chat="new"))
+            used.append(with_models(settings, chat={"model": "new"}))
             holder.replace()
 
     clients[0].on_piece = change_settings
@@ -68,13 +68,13 @@ def test_failed_replacement_keeps_the_runtime(settings):
     used = [settings]
 
     def build(current):
-        if current.model_chat == "broken":
+        if current.models["chat"].model == "broken":
             raise ValueError
         return Runtime(current, FakeLLMClient(), FakeTranscriber(), FakeDictionary())
 
     holder = RuntimeHolder(lambda: used[-1], build)
     before = holder.current()
-    used.append(replace(settings, model_chat="broken"))
+    used.append(with_models(settings, chat={"model": "broken"}))
     with pytest.raises(ValueError):
         holder.replace()
     assert holder.current() is before

@@ -33,14 +33,9 @@ def _request_turn(
     context = CURRENT_SITUATION.format(**situation) if situation else NEW_SITUATION
     earlier = message_repo.recent_messages(conn, session_id, settings.conversation_history_limit)
     messages = [system(CONVERSATION_SYSTEM.format(situation=context)), *history(earlier), user(text)]
+    model, effort = settings.models["conversation"]
     for _ in range(2):
-        turn = llm.parse(
-            settings.model_conversation,
-            messages,
-            ConversationTurn,
-            settings.reasoning_effort_conversation,
-            temperature=TEMPERATURE,
-        )
+        turn = llm.parse(model, messages, ConversationTurn, effort, temperature=TEMPERATURE)
         if not turn.understood:
             return None
         if _is_usable(turn):

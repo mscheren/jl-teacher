@@ -46,9 +46,10 @@ def test_values_from_env_file(env_file):
     settings = load_settings(env_file)
     assert settings.llm_api_key == "abc"
     assert settings.db_path == Path("/srv/kanji/x.db")
-    assert settings.reasoning_effort_chat is None
+    assert settings.models["chat"].effort is None
     assert settings.max_upload_mb == 3
-    assert settings.model_chat == "m"
+    assert settings.models["chat"].model == "m"
+    assert settings.models["focus"] == settings.models["chat"]
 
 
 def test_missing_api_key(env_file):
@@ -86,7 +87,7 @@ def test_settings_from_mapping_ignores_the_environment(monkeypatch):
     monkeypatch.setenv("LLM_MODEL_CHAT", "from-environment")
     cookie_value = "abc-123"
     settings = settings_from_mapping({"LLM_API_KEY": "key", "DB_PATH": "/data/app.db"}, access_token=cookie_value)
-    assert settings.model_chat != "from-environment"
+    assert settings.models["chat"].model != "from-environment"
     assert settings.db_path == Path("/data/app.db")
     assert settings.access_token == cookie_value
     assert cookie_value not in repr(settings)

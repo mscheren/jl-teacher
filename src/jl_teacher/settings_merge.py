@@ -1,12 +1,19 @@
 """Combines the settings from .env with the ones from the UI."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
-from jl_teacher.config import Settings
+from jl_teacher.config import ModelOptions, Settings, default_models
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
-from jl_teacher.settings_store import LLMSettings, SpeechServiceSettings, StoredSettings
+from jl_teacher.settings_store import (
+    FunctionSettings,
+    LLMSettings,
+    ModelFunction,
+    SpeechServiceSettings,
+    StoredSettings,
+)
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, SpeechServiceId, default_choice
 from jl_teacher.urls import host
 
@@ -16,11 +23,13 @@ def without_ui(settings: Settings, provider: ProviderId) -> Settings:
     if provider == settings.llm_provider:
         return settings
     preset = PROVIDERS[provider]
-    values: dict[str, Any] = {}
-    for name in LLMSettings().functions():
-        values[f"model_{name}"] = preset.model
-        values[f"reasoning_effort_{name}"] = getattr(Settings, f"reasoning_effort_{name}")
-    return replace(settings, llm_provider=provider, llm_base_url=preset.default_url, llm_api_key="", **values)
+    return replace(
+        settings,
+        llm_provider=provider,
+        llm_base_url=preset.default_url,
+        llm_api_key="",
+        models=default_models(preset.model),
+    )
 
 
 def speech_without_ui(settings: Settings, provider: ProviderId, choice: SpeechChoice | None = None) -> Settings:
@@ -89,6 +98,21 @@ def _merge_speech(settings: Settings, stored: StoredSettings, secrets: SecretSto
     )
 
 
+def _merge_options(function: FunctionSettings, fallback: ModelOptions) -> ModelOptions:
+    effort = fallback.effort if function.effort is None else function.effort or None
+    return ModelOptions(function.model or fallback.model, effort)
+
+
+def _merge_models(models: Mapping[ModelFunction, ModelOptions], llm: LLMSettings) -> dict[ModelFunction, ModelOptions]:
+    """The options with the values from the UI. The learning focus uses the ones of the chat if it has none."""
+    result: dict[ModelFunction, ModelOptions] = {
+        name: _merge_options(function, ModelOptions(llm.model or models[name].model, models[name].effort))
+        for name, function in llm.functions().items()
+        if name != "focus"
+    }
+    return {**result, "focus": _merge_options(llm.focus, result["chat"])}
+
+
 def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStore) -> Settings:
     """Replace the values that are set in the UI. The others keep the value from .env or the default.
 
@@ -111,13 +135,4 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         "reminders": stored.reminders,
         "storage": stored.storage,
     }
-    for name, function in llm.functions().items():
-        if model := function.model or llm.model:
-            changes[f"model_{name}"] = model
-        if function.effort is not None:
-            changes[f"reasoning_effort_{name}"] = function.effort or None
-    if not llm.focus.model and "model_chat" in changes:
-        changes["model_focus"] = changes["model_chat"]
-    if llm.focus.effort is None and "reasoning_effort_chat" in changes:
-        changes["reasoning_effort_focus"] = changes["reasoning_effort_chat"]
-    return replace(base, **changes)
+    return replace(base, models=_merge_models(base.models, llm), **changes)

@@ -4,12 +4,12 @@ import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, get_args
+from typing import Any, NamedTuple, get_args
 
 from dotenv import load_dotenv
 
 from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
-from jl_teacher.settings_store import Effort, FocusSettings, ReminderSettings
+from jl_teacher.settings_store import MODEL_FUNCTIONS, Effort, FocusSettings, ModelFunction, ReminderSettings
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, default_choice
 from jl_teacher.storage.connection import Connection, StorageType
 from jl_teacher.urls import host
@@ -22,8 +22,44 @@ SPEECH_CHOICES: tuple[str, ...] = get_args(SpeechChoice)
 DEFAULT_JOTOBA_URL = "https://jotoba.de"
 
 
+LIMITS = (
+    "max_upload_mb",
+    "max_recording_mb",
+    "chat_history_limit",
+    "conversation_history_limit",
+    "dictionary_timeout_seconds",
+    "dictionary_max_kanji",
+)
+DEFAULT_EFFORTS: Mapping[ModelFunction, Effort] = {
+    "recognition": "medium",
+    "chat": "low",
+    "correction": "medium",
+    "conversation": "medium",
+    "focus": "low",
+}
+
+
 class ConfigError(RuntimeError):
     """Raised when a setting is invalid."""
+
+
+class ModelOptions(NamedTuple):
+    """What a function sends to the provider."""
+
+    model: str
+    effort: str | None  # None: the parameter for the reasoning effort is not sent
+
+
+def default_models(model: str) -> dict[ModelFunction, ModelOptions]:
+    """The options without any settings.
+
+    Args:
+        model: The model of all functions.
+
+    Returns:
+        The options by function.
+    """
+    return {name: ModelOptions(model, DEFAULT_EFFORTS[name]) for name in MODEL_FUNCTIONS}
 
 
 @dataclass(frozen=True)
@@ -36,17 +72,8 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     speech_service: SpeechChoice = "gemini"
     speech_api_key: str = field(default="", repr=False)
     speech_base_url: str = SPEECH_SERVICES["gemini"].base_url
-    model_recognition: str = DEFAULT_MODEL
-    model_chat: str = DEFAULT_MODEL
-    model_correction: str = DEFAULT_MODEL
-    model_conversation: str = DEFAULT_MODEL
-    model_focus: str = DEFAULT_MODEL
+    models: Mapping[ModelFunction, ModelOptions] = field(default_factory=lambda: default_models(DEFAULT_MODEL))
     model_transcription: str = SPEECH_SERVICES["gemini"].model
-    reasoning_effort_recognition: str | None = "medium"
-    reasoning_effort_chat: str | None = "low"
-    reasoning_effort_correction: str | None = "medium"
-    reasoning_effort_conversation: str | None = "medium"
-    reasoning_effort_focus: str | None = "low"
     focus: FocusSettings = FocusSettings()
     reminders: ReminderSettings = ReminderSettings()
     has_alerts: bool = False  # the platform shows notifications while the app is closed
@@ -99,8 +126,8 @@ def _url(values: Mapping[str, str], name: str, default: str) -> str:
     return value
 
 
-def _positive_int(values: Mapping[str, str], name: str, default: str) -> int:
-    raw = values.get(name, default).strip()
+def _positive_int(values: Mapping[str, str], name: str, default: int) -> int:
+    raw = values.get(name, str(default)).strip()
     try:
         value = int(raw)
     except ValueError as exc:
@@ -108,6 +135,10 @@ def _positive_int(values: Mapping[str, str], name: str, default: str) -> int:
     if value <= 0:
         raise ConfigError(f"{name} must be positive, got {value}")
     return value
+
+
+def _limits(values: Mapping[str, str]) -> dict[str, Any]:
+    return {name: _positive_int(values, name.upper(), getattr(Settings, name)) for name in LIMITS}
 
 
 def _speech(values: Mapping[str, str], base_url: str) -> dict[str, Any]:
@@ -159,30 +190,23 @@ def settings_from_mapping(values: Mapping[str, str], access_token: str | None = 
     base_url = _url(values, "LLM_BASE_URL", DEFAULT_BASE_URL) + "/"
     provider = provider_of(base_url)
     default_model = PROVIDERS[provider].model or DEFAULT_MODEL
-    model_chat = _text(values, "LLM_MODEL_CHAT", default_model)
-    effort_chat = _effort(values, "REASONING_EFFORT_CHAT", "low")
+    models: dict[ModelFunction, ModelOptions] = {
+        name: ModelOptions(
+            _text(values, f"LLM_MODEL_{name.upper()}", default_model),
+            _effort(values, f"REASONING_EFFORT_{name.upper()}", DEFAULT_EFFORTS[name]),
+        )
+        for name in MODEL_FUNCTIONS
+        if name != "focus"
+    }
+    models["focus"] = models["chat"]  # the learning focus has no variables of its own
     return Settings(
         **_speech(values, base_url),
+        **_limits(values),
         llm_api_key=values.get("LLM_API_KEY", "").strip(),
         llm_provider=provider,
         llm_base_url=base_url,
-        model_recognition=_text(values, "LLM_MODEL_RECOGNITION", default_model),
-        model_chat=model_chat,
-        model_focus=model_chat,
-        model_correction=_text(values, "LLM_MODEL_CORRECTION", default_model),
-        model_conversation=_text(values, "LLM_MODEL_CONVERSATION", default_model),
-        reasoning_effort_recognition=_effort(values, "REASONING_EFFORT_RECOGNITION", "medium"),
-        reasoning_effort_chat=effort_chat,
-        reasoning_effort_focus=effort_chat,
-        reasoning_effort_correction=_effort(values, "REASONING_EFFORT_CORRECTION", "medium"),
-        reasoning_effort_conversation=_effort(values, "REASONING_EFFORT_CONVERSATION", "medium"),
-        db_path=_path(_text(values, "DB_PATH", "data/app.db")),
-        max_upload_mb=_positive_int(values, "MAX_UPLOAD_MB", "10"),
-        max_recording_mb=_positive_int(values, "MAX_RECORDING_MB", "5"),
-        chat_history_limit=_positive_int(values, "CHAT_HISTORY_LIMIT", "20"),
-        conversation_history_limit=_positive_int(values, "CONVERSATION_HISTORY_LIMIT", "40"),
-        jotoba_base_url=_url(values, "JOTOBA_BASE_URL", DEFAULT_JOTOBA_URL),
-        dictionary_timeout_seconds=_positive_int(values, "DICTIONARY_TIMEOUT_SECONDS", "10"),
-        dictionary_max_kanji=_positive_int(values, "DICTIONARY_MAX_KANJI", "100"),
+        models=models,
+        db_path=_path(_text(values, "DB_PATH", str(Settings.db_path))),
+        jotoba_base_url=_url(values, "JOTOBA_BASE_URL", Settings.jotoba_base_url),
         access_token=access_token,
     )
