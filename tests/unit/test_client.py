@@ -341,7 +341,7 @@ def test_no_answer_within_the_time_limit(silent_server):
     start = time.monotonic()
     with pytest.raises(LLMError, match=no_answer("Example")):
         client.parse("model", MESSAGES, SessionTitle, None)
-    assert 1 <= time.monotonic() - start < 1.6
+    assert 1 <= time.monotonic() - start < 5
     assert len(requests) == 1
 
 

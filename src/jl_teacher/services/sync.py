@@ -57,7 +57,7 @@ def sync(
     result = SyncResult()
     session_sync = SessionSync(conn, files, is_busy, result)
     uids = all_uids(conn) | state_uids(conn)
-    planned = {uid for uid in uids if session_sync.is_deletion(uid)}
+    planned = {uid for uid in sorted(uids) if session_sync.is_deletion(uid)}  # a fixed order can be repeated
     if deletions is Deletions.UNDO:
         with transaction(conn):
             for uid in planned:
