@@ -19,6 +19,7 @@ from pydantic import TypeAdapter, ValidationError
 from jl_teacher.images import ImageData, ImageError, validate_image
 from jl_teacher.repository.document_format import (
     MAX_DOCUMENT_BYTES,
+    MAX_IMAGE_BYTES,
     DocumentError,
     StoredDocument,
     Version,
@@ -29,7 +30,6 @@ from jl_teacher.storage.base import CloudStorage
 logger = logging.getLogger(__name__)
 
 NAME = re.compile(r"(session|image|deleted)\.([a-z0-9-]{1,64})\.([0-9a-f]+)(\.json)?")
-MAX_IMAGE_BYTES = 100 * 1024 * 1024  # devices can have different limits for uploads
 
 _HISTORY: TypeAdapter[list[Version]] = TypeAdapter(list[Version])
 

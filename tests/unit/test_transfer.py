@@ -222,7 +222,6 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("UPDATE sessions SET uid = '../' || id", NOT_AN_EXPORT),
         ("UPDATE sessions SET uid = 'A' || id", NOT_AN_EXPORT),
         ("UPDATE sessions SET uid = replace(uid, 'a', '') || printf('%064d', id)", NOT_AN_EXPORT),
-        ("UPDATE images SET mime = 'text/html'", NOT_AN_EXPORT),
         ("UPDATE images SET data = CAST('<script>' AS BLOB)", NOT_AN_EXPORT),
         ("UPDATE renders SET result = '{'", NOT_AN_EXPORT),
         ('UPDATE renders SET result = \'{"status": "kanji"}\'', NOT_AN_EXPORT),
@@ -243,11 +242,6 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("UPDATE messages SET content = CAST('a' AS BLOB)", NOT_AN_EXPORT),
         ("UPDATE corrections SET text = CAST('a' AS BLOB)", NOT_AN_EXPORT),
         ("UPDATE conversations SET scenario = CAST('a' AS BLOB)", NOT_AN_EXPORT),
-        # a photo for SQLite, but not for the app, which uses the last one of two equal keys
-        (
-            'UPDATE renders SET result = \'{"status": "read", "status": "unread"}\' WHERE session_id = 5',
-            NOT_AN_EXPORT,
-        ),
         ("DELETE FROM impressions", NOT_AN_EXPORT),
         ("DELETE FROM renders WHERE session_id = 5", NOT_AN_EXPORT),
         ("UPDATE sessions SET kind = 'impression' WHERE kind = 'correction'", NOT_AN_EXPORT),
@@ -255,8 +249,14 @@ def test_database_of_another_app_is_rejected(own, tmp_path):
         ("UPDATE sessions SET updated_at = 'tomorrow'", NOT_AN_EXPORT),
         ("UPDATE messages SET created_at = 5", NOT_AN_EXPORT),
         ("UPDATE messages SET session_id = 99", NOT_AN_EXPORT),
-        # valid for itself, but the id is too large for a new one
-        ("UPDATE messages SET id = 9223372036854775807 WHERE role = 'assistant'", NOT_AN_EXPORT),
+        ("UPDATE images SET data = CAST(data || 'x' AS BLOB)", NOT_AN_EXPORT),
+        ("UPDATE images SET data = 1000000000000", NOT_AN_EXPORT),
+        ("UPDATE images SET session_id = 2", NOT_AN_EXPORT),
+        ("UPDATE renders SET result = '" + "[" * 100_000 + "'", NOT_AN_EXPORT),
+        # other devices could not read these sessions
+        (f"UPDATE corrections SET result = json_set(result, '$.x', json('{'[' * 230 + ']' * 230}'))", NOT_AN_EXPORT),
+        (f"UPDATE corrections SET result = json_set(result, '$.x', json('{'[' * 400 + ']' * 400}'))", NOT_AN_EXPORT),
+        ('UPDATE corrections SET result = replace(result, \'"summary": "\', \'"summary": "\\ud800\')', NOT_AN_EXPORT),
     ],
 )
 def test_changed_files_are_rejected(own, file, change, message):
@@ -264,3 +264,78 @@ def test_changed_files_are_rejected(own, file, change, message):
         conn.execute(change)
         conn.commit()
     _reject(own, file, message)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "UPDATE images SET mime = 'text/html'",
+        # the app uses the last one of two equal keys, SQLite the first one
+        'UPDATE renders SET result = \'{"status": "read", "content": "", "status": "unread"}\' WHERE session_id = 5',
+        "UPDATE messages SET id = 9223372036854775807 WHERE role = 'assistant'",
+    ],
+    ids=["mime", "key", "id"],
+)
+def test_harmless_changes_are_repaired(own, file, change):
+    with closing(sqlite3.connect(file)) as conn:
+        conn.execute(change)
+        conn.commit()
+    import_sessions(own, file)
+    with closing(db.connect(own)) as conn:
+        assert {row[0] for row in conn.execute("SELECT DISTINCT mime FROM images")} == {"image/png", "image/jpeg"}
+        assert conn.execute("SELECT max(id) FROM messages").fetchone()[0] == 4
+        statuses = [row[0] for row in conn.execute("SELECT json_extract(result, '$.status') FROM renders ORDER BY 1")]
+        assert statuses == ["no_kanji", "no_kanji", "unread", "unread"]
+
+
+def test_existing_sessions_are_never_changed(own, tmp_path):
+    copy = shutil.copy(own, tmp_path / "copy.db")
+    before = _summary(own)
+    with closing(sqlite3.connect(copy)) as conn:
+        conn.execute("UPDATE sessions SET name = 'Other', updated_at = '2027-01-01 10:00:00'")
+        conn.execute("UPDATE corrections SET text = 'other'")
+        conn.commit()
+    assert import_sessions(own, copy) == {"added": 0, "skipped": 5}
+    assert _summary(own) == before
+
+
+def _rebuild(file, old, new):
+    """Replace a part of the definition of the table for sessions."""
+    with closing(sqlite3.connect(file)) as conn:
+        (sql,) = conn.execute("SELECT sql FROM sqlite_schema WHERE name = 'sessions'").fetchone()
+        assert old in sql
+        conn.executescript("PRAGMA legacy_alter_table = ON; ALTER TABLE sessions RENAME TO old;")
+        conn.execute(sql.replace(old, new))
+        conn.executescript("INSERT INTO sessions SELECT * FROM old; DROP TABLE old;")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "change"),
+    [
+        ("UNIQUE", "", "UPDATE sessions SET uid = 'a'"),
+        (
+            "id INTEGER PRIMARY KEY",
+            "id TEXT PRIMARY KEY",
+            "INSERT INTO sessions (id, kind, name, uid) VALUES (CAST(x'53656372657420ff' AS TEXT), 'kanji', 'a', 'a')",
+        ),
+    ],
+    ids=["repeated", "id"],
+)
+def test_changed_tables_are_rejected(own, file, caplog, old, new, change):
+    _rebuild(file, old, new)
+    with closing(sqlite3.connect(file)) as conn:
+        conn.execute(change)
+        conn.commit()
+    _reject(own, file)
+    assert "Import rejected" in caplog.text
+    assert "Secret" not in caplog.text
+
+
+@pytest.mark.parametrize("value", ["CAST(x'53656372657420ff' AS TEXT)", "CAST('Secret' AS BLOB)"])
+def test_log_contains_no_content(own, file, caplog, value):
+    with closing(sqlite3.connect(file)) as conn:
+        conn.execute(f"UPDATE messages SET content = {value}")  # noqa: S608
+        conn.commit()
+    _reject(own, file)
+    assert "Import rejected" in caplog.text
+    assert "Secret" not in caplog.text

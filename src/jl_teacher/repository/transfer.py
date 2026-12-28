@@ -2,95 +2,23 @@
 
 import logging
 import sqlite3
-from contextlib import closing
+from collections.abc import Container, Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import TypedDict
 
-from jl_teacher.db import MigrationError, connect, init_db, latest_version
-from jl_teacher.repository.sessions import Kind
-from jl_teacher.repository.validation import add_functions
+from jl_teacher.db import MigrationError, connect, init_db, latest_version, transaction
+from jl_teacher.images import ImageData, validate_image
+from jl_teacher.repository.document_format import MAX_IMAGE_BYTES, DocumentError, SessionDocument
+from jl_teacher.repository.documents import all_uids, read_document, read_image, write_document
 
 logger = logging.getLogger(__name__)
 
 NOT_AN_EXPORT = "The file is damaged or not an export of JL Teacher. Nothing was imported."
 NEWER_VERSION = "The file was created by a newer version of the app. Please update the app first."
 
-# Every row that the app could not show or that would be unsafe, for example an image that is served as HTML
-INVALID_ROWS = f"""
-    SELECT 1 FROM sessions WHERE kind NOT IN ({", ".join("?" * len(Kind))}) OR NOT is_uid(uid)
-    OR NOT is_text(name) OR name = '' OR NOT is_time(created_at) OR NOT is_time(updated_at)
-    UNION ALL SELECT 1 FROM images WHERE image_type(substr(data, 1, 16)) IS NOT mime
-    UNION ALL SELECT 1 FROM renders WHERE NOT is_render(result) OR NOT is_time(created_at)
-    OR render_status(result) IS NOT json_extract(result, '$.status')
-    UNION ALL SELECT 1 FROM corrections WHERE NOT is_text(text) OR NOT is_correction(result) OR NOT is_time(created_at)
-    UNION ALL SELECT 1 FROM lookups WHERE NOT is_text(query) OR NOT is_lookup(result) OR NOT is_time(created_at)
-    UNION ALL SELECT 1 FROM conversations
-    WHERE NOT is_text(scenario) OR NOT is_text(learner_role) OR NOT is_text(partner_role)
-    UNION ALL SELECT 1 FROM impressions WHERE NOT is_text(text) OR NOT is_text(note) OR NOT is_time(created_at)
-    OR (text = '' AND source <> 'photo') OR typeof(revision) <> 'integer' OR revision >= 2147483648
-    UNION ALL SELECT 1 FROM sessions AS s LEFT JOIN impressions AS i ON i.session_id = s.id
-    LEFT JOIN renders AS r ON r.session_id = s.id WHERE (s.kind = 'impression') <> (i.session_id IS NOT NULL)
-    OR coalesce(i.source = 'photo', 0) <> coalesce(json_extract(r.result, '$.status') IN ('unread', 'read'), 0)
-    OR (i.source <> 'photo' AND r.session_id IS NOT NULL)
-    UNION ALL SELECT 1 FROM messages WHERE NOT is_text(content) OR NOT is_time(created_at)
-    LIMIT 1
-"""  # noqa: S608  # nosec B608  # contains only placeholders
-
-# session_map: id in the file -> new id. A session that exists already has the same uid.
-COPY = (
-    """
-    INSERT INTO temp.session_map
-    SELECT id, (SELECT coalesce(max(id), 0) FROM main.session_ids) + row_number() OVER (ORDER BY id)
-    FROM source.sessions AS new WHERE uid NOT IN (SELECT uid FROM main.sessions)
-    """,
-    "INSERT INTO main.session_ids SELECT new FROM temp.session_map",
-    """
-    INSERT INTO main.sessions (id, kind, name, name_source, created_at, updated_at, uid)
-    SELECT m.new, s.kind, s.name, s.name_source, s.created_at, s.updated_at, s.uid
-    FROM source.sessions AS s JOIN temp.session_map AS m ON m.old = s.id
-    """,
-    """
-    INSERT INTO main.images (id, session_id, sha256, mime, data, created_at)
-    SELECT i.id + :image, m.new, i.sha256, i.mime, i.data, i.created_at
-    FROM source.images AS i JOIN temp.session_map AS m ON m.old = i.session_id
-    """,
-    """
-    INSERT INTO main.renders (session_id, image_id, result, created_at)
-    SELECT m.new, r.image_id + :image, r.result, r.created_at
-    FROM source.renders AS r JOIN temp.session_map AS m ON m.old = r.session_id
-    """,
-    """
-    INSERT INTO main.messages (id, session_id, role, content, created_at)
-    SELECT t.id + :message, m.new, t.role, t.content, t.created_at
-    FROM source.messages AS t JOIN temp.session_map AS m ON m.old = t.session_id
-    """,
-    """
-    INSERT INTO main.message_images (message_id, image_id, position)
-    SELECT a.message_id + :message, a.image_id + :image, a.position
-    FROM source.message_images AS a JOIN source.messages AS t ON t.id = a.message_id
-    JOIN temp.session_map AS m ON m.old = t.session_id
-    """,
-    """
-    INSERT INTO main.corrections (session_id, text, result, created_at)
-    SELECT m.new, c.text, c.result, c.created_at
-    FROM source.corrections AS c JOIN temp.session_map AS m ON m.old = c.session_id
-    """,
-    """
-    INSERT INTO main.lookups (session_id, query, result, created_at)
-    SELECT m.new, l.query, l.result, l.created_at
-    FROM source.lookups AS l JOIN temp.session_map AS m ON m.old = l.session_id
-    """,
-    """
-    INSERT INTO main.impressions (session_id, source, text, note, revision, created_at)
-    SELECT m.new, i.source, i.text, i.note, i.revision, i.created_at
-    FROM source.impressions AS i JOIN temp.session_map AS m ON m.old = i.session_id
-    """,
-    """
-    INSERT INTO main.conversations (session_id, scenario, learner_role, partner_role)
-    SELECT m.new, c.scenario, c.learner_role, c.partner_role
-    FROM source.conversations AS c JOIN temp.session_map AS m ON m.old = c.session_id
-    """,
-)
+# Checked in SQL, because bytes() of a number allocates as much memory
+INVALID_IMAGES = "SELECT 1 FROM images WHERE typeof(data) <> 'blob' OR length(data) > ? LIMIT 1"
 
 
 class TransferError(ValueError):
@@ -121,38 +49,69 @@ def import_sessions(db_path: Path, file: Path) -> ImportResult:
         db_path: The database of the app.
         file: The export. It is updated to the current structure of the database.
 
+    Returns:
+        How many sessions were added and skipped.
+
     Raises:
         TransferError: If the file is not a valid export or belongs to a newer version of the app.
     """
     with closing(connect(db_path)) as conn:
         _prepare(file, _columns(conn))
-        conn.autocommit = True  # ATTACH does not work within a transaction
-        conn.execute("PRAGMA trusted_schema = OFF")
-        conn.execute("ATTACH ? AS source", (str(file),))
-        conn.execute("CREATE TEMP TABLE session_map (old INTEGER PRIMARY KEY, new INTEGER NOT NULL)")
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            result = _copy(conn)
-            conn.execute("COMMIT")
-        except sqlite3.IntegrityError as exc:
-            logger.warning("Import rejected: %s", exc)
-            raise TransferError(NOT_AN_EXPORT) from exc
-        finally:
-            if conn.in_transaction:
-                conn.execute("ROLLBACK")
+        with closing(connect(file)) as source, transaction(conn):
+            source.execute("PRAGMA trusted_schema = OFF")
+            result = _copy(source, conn)
     logger.info("Sessions imported: %d added, %d skipped", result["added"], result["skipped"])
     return result
 
 
-def _copy(conn: sqlite3.Connection) -> ImportResult:
-    offsets = conn.execute(
-        "SELECT (SELECT coalesce(max(id), 0) FROM main.images) AS image, "
-        "(SELECT coalesce(max(id), 0) FROM main.messages) AS message"
-    ).fetchone()
-    for statement in COPY:
-        conn.execute(statement, dict(offsets))
-    added = conn.execute("SELECT COUNT(*) FROM temp.session_map").fetchone()[0]
-    return {"added": added, "skipped": conn.execute("SELECT COUNT(*) FROM source.sessions").fetchone()[0] - added}
+@contextmanager
+def _untrusted() -> Iterator[None]:
+    """Report every error of the block as a TransferError. The log contains no content of the file."""
+    try:
+        yield
+    except TransferError:
+        raise
+    except (sqlite3.Error, MigrationError, ValueError, TypeError, RecursionError) as exc:
+        logger.warning("Import rejected: %s", exc if isinstance(exc, DocumentError) else type(exc).__name__)
+        raise TransferError(NOT_AN_EXPORT) from exc
+
+
+def _copy(source: sqlite3.Connection, target: sqlite3.Connection) -> ImportResult:
+    """Copy one session after the other, because all images together can be larger than the memory."""
+    result: ImportResult = {"added": 0, "skipped": 0}
+    existing, seen = all_uids(target), set[str]()
+    with _untrusted():
+        session_ids = [row["id"] for row in source.execute("SELECT id FROM sessions ORDER BY id")]
+    for session_id in session_ids:
+        with _untrusted():
+            document, images = _read(source, session_id, existing)
+            if document.uid in seen:
+                raise DocumentError("A session exists twice.")
+        seen.add(document.uid)
+        if document.uid in existing:
+            result["skipped"] += 1
+            continue
+        write_document(target, document, images)
+        result["added"] += 1
+    return result
+
+
+def _read(
+    source: sqlite3.Connection, session_id: int, existing: Container[str]
+) -> tuple[SessionDocument, dict[str, ImageData]]:
+    """A checked session, with its images if it does not exist yet. Raises a ValueError if something is not valid."""
+    document = read_document(source, session_id)
+    if document is None:
+        raise DocumentError("A session is missing.")
+    # Rejects what other devices could not read, for example JSON that is nested too deeply
+    SessionDocument.model_validate_json(document.model_dump_json())
+    images: dict[str, ImageData] = {}
+    for sha256 in document.images() if document.uid not in existing else ():
+        image = validate_image(read_image(source, document.uid, sha256) or b"", MAX_IMAGE_BYTES)
+        if image.sha256 != sha256:
+            raise DocumentError("An image is damaged.")
+        images[sha256] = image
+    return document, images
 
 
 def _columns(conn: sqlite3.Connection) -> set[tuple[str, str]]:
@@ -169,7 +128,7 @@ def _prepare(file: Path, columns: set[tuple[str, str]]) -> None:
     Args:
         columns: The columns that the file must have after the migrations.
     """
-    try:
+    with _untrusted():
         with closing(connect(file)) as conn:
             conn.execute("PRAGMA trusted_schema = OFF")
             types = {row["name"]: row["type"] for row in conn.execute("SELECT name, type FROM sqlite_schema")}
@@ -180,15 +139,11 @@ def _prepare(file: Path, columns: set[tuple[str, str]]) -> None:
         init_db(file)
         with closing(connect(file)) as conn:
             conn.execute("PRAGMA trusted_schema = OFF")
-            add_functions(conn)
             is_valid = (
                 conn.execute("PRAGMA quick_check").fetchone()[0] == "ok"
                 and conn.execute("PRAGMA foreign_key_check").fetchone() is None
                 and columns <= _columns(conn)
-                and conn.execute(INVALID_ROWS, tuple(Kind)).fetchone() is None
+                and conn.execute(INVALID_IMAGES, (MAX_IMAGE_BYTES,)).fetchone() is None
             )
-    except (sqlite3.Error, MigrationError) as exc:
-        logger.warning("Import rejected: %s", exc)
-        raise TransferError(NOT_AN_EXPORT) from exc
     if not is_valid:
         raise TransferError(NOT_AN_EXPORT)

@@ -50,7 +50,7 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
             }
         )
     except ValidationError as exc:
-        raise DocumentError(f"Session {session_id} cannot be synchronized: {exc.errors()[0]['loc']}") from exc
+        raise DocumentError(f"Session {session_id} is not valid: {exc.errors()[0]['loc']}") from exc
 
 
 def missing_images(conn: sqlite3.Connection, document: SessionDocument) -> set[str]:

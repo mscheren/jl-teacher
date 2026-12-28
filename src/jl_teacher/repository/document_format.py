@@ -1,6 +1,6 @@
 """Format of sessions as documents: independent of the database, no local ids, images only by their hash.
 
-Documents come from a cloud storage and are untrusted input.
+Documents come from a cloud storage or an imported file and are untrusted input.
 """
 
 import hashlib
@@ -15,6 +15,7 @@ from jl_teacher.repository.validation import TIME, UID, check_correction, check_
 
 FORMAT: Literal[1] = 1
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
+MAX_IMAGE_BYTES = 100 * 1024 * 1024  # devices can have different limits for uploads
 
 Version = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
 Sha256 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
