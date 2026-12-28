@@ -113,8 +113,9 @@ A mistake that the service corrects silently does not show up in the text correc
 - **Running requests**: you can open another session or function while an image, a text or a question is processed. The
   result is there when you return. If the request fails, a message appears, and a text that was not stored is back in
   the input when you return. Reloading or closing the page can lose a running request and a returned text.
-- **Cancel**: every running request has a Cancel button. Text and images that were not stored return to the input. A
-  question that is already in the chat stays there without an answer. The request can still count towards the quota.
+- **Cancel**: every running request has a Cancel button, except the reading of a photo for the learning focus. Text and
+  images that were not stored return to the input. A question that is already in the chat stays there without an answer.
+  The request can still count towards the quota.
 - **Try again**: if the last question of a chat has no answer, for example after an error, this button requests the
   answer again. The question is not stored a second time. Each repetition counts towards the quota.
 - **Length**: a text for correction can have up to 2000 characters, a question 4000, a message in a conversation 1000, a
@@ -124,11 +125,11 @@ A mistake that the service corrects silently does not show up in the text correc
   is kept in the browser, and switching back to the system theme follows the system again.
 - **Sidebar width**: drag the right edge of the sidebar (200 px to 520 px, at most half the window), or focus it
   with Tab and use the arrow keys. A double click restores the default width. The width is kept in the browser.
-- **Export and import**: "Export sessions" on the start page saves all sessions with images and chats as one file, for
-  example as a backup or for another device. The file is not encrypted. It contains neither the API key nor settings.
-  "Import sessions" adds the sessions of such a file, also from an older version of the app. Nothing is replaced or
-  deleted. Sessions that already exist are skipped, even if they were continued on the other device. They are recognized
-  by an id that a session keeps on all devices.
+- **Export and import**: "Export sessions" on the start page saves all sessions with images and chats, and the
+  impressions, as one file, for example as a backup or for another device. The file is not encrypted. It contains
+  neither the API key nor settings. "Import sessions" adds the sessions of such a file, also from an older version of
+  the app. Nothing is replaced or deleted. Sessions that already exist are skipped, even if they were continued on the
+  other device. They are recognized by an id that a session keeps on all devices.
 - **Phones and touch screens**: narrow windows show the sidebar in a drawer (menu button) and everything in one column.
 
 ### Kanji Renderer
@@ -223,9 +224,9 @@ want to learn.
   photo or text and stores it after "Add". Photos in the format HEIC are not supported.
 - **Text and note**: open an impression to correct its text or to add a note about the situation, for example "waiter in
   a ramen shop". The note helps the model to work out what was said if the text was misheard.
-- **Use**: "Create now" and the schedule turn waiting impressions into points, which are always in Japanese. An
-  impression is used once. "Practise again" or a changed text or note lets it wait again. It is marked as "Not used" and
-  no longer offered after three summaries that used none of their impressions.
+- **Use**: "Create now" and the schedule turn waiting impressions into points, which are always in Japanese. One point
+  is reserved for them. An impression is used once. "Practise again" or a changed text or note lets it wait again. It is
+  marked as "Not used" and no longer offered after three summaries that used none of their impressions.
 - **Privacy**: photos are sent to the provider of the language model, recordings to the service for speech recognition.
   Ask before you photograph or record other people. In some countries recording a conversation without consent is an
   offence. To add something you heard, repeat it yourself.
@@ -242,8 +243,8 @@ The summary:
   word in another language, the app shows the stored correction and entry instead.
 - **Options** ("Settings", "Details of the summary"): period (default 7 days with at most 20 sessions), functions,
   number of points, language and your learning goal. The model and the effort are part of "Advanced".
-- **Without the model**: if the request fails, the app shows the most frequent corrections, then the latest sessions
-  and words instead. "Create now" replaces them later.
+- **Without the model**: if the request fails, the app shows the most frequent corrections, waiting impressions and the
+  latest sessions and words instead. The impressions keep waiting. "Create now" replaces them later.
 - **History**: earlier results stay available. They contain quotes from your sessions, also after a session was deleted.
   The export contains them, the import ignores them.
 - **Schedule**: "Create a summary automatically" in the settings, off by default. Every run sends one request to the
@@ -388,7 +389,8 @@ uv run python -m scripts.evaluate_prompts --function correction --model gemini-3
    Synchronization and export need the tables in `documents.py`, `document_format.py`, `transfer.py` and `validation.py`
    of `repository/`.
 3. Add its content to `SessionPayload` and `session_payload()` in `web/payloads.py`, and what the learning focus should
-   know about it to `repository/learning.py`.
+   know about it to `repository/learning.py`. Add it to the stored functions of the learning focus in `_upgraded()` in
+   `settings_store.py` and increase `FORMAT_VERSION`.
 4. Set how its sessions take questions in `_check_kind()` in `web/chat.py` and `stream_reply()` in `services/chat.py`.
    `uv run mypy src` reports the places of steps 3 and 4 that lack the new kind.
 5. Describe it in `static/js/features.js` with the kind as `id`. A kind that is no function, like the impressions, is
@@ -476,7 +478,7 @@ next build, without changes in `android/`.
 | `src/jl_teacher/static/js/sync-state.js` | State of the synchronization in the sidebar, sessions that it changed |
 | `src/jl_teacher/static/js/running.js` | State of running and failed requests per session, shared by all views |
 | `src/jl_teacher/static/js/player.js`, `voices.js` | Playback of spoken text, choice of the voice |
-| `src/jl_teacher/static/js/api.js`, `http.js` | Functions of the JSON API, requests and their errors |
+| `src/jl_teacher/static/js/api.js`, `api-impressions.js`, `http.js` | Functions of the JSON API, requests and their errors |
 | `src/jl_teacher/static/js/text-form.js` | Input of a text by keyboard or voice |
 | `src/jl_teacher/static/js/voice-bar.js`, `recorder.js` | Voice input, used by `text-form.js` and the conversation |
 | `src/jl_teacher/repository/transfer.py`, `web/transfer.py` | Export and import of all sessions |
