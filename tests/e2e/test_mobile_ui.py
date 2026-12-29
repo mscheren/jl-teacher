@@ -258,7 +258,8 @@ def test_answer_assistant_on_the_phone(talking: Page, small):
     expect(sheet.locator("textarea")).not_to_be_focused()
     boxes = [button.bounding_box() for button in sheet.locator("button:visible").all()]
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in boxes)
-    assert sheet.evaluate("(node) => node.scrollWidth - node.clientWidth") <= 0
+    sheet.locator("[type=submit]").evaluate("(node) => { node.textContent = 'A very long label in any language'; }")
+    assert sheet.locator(".answer-assistant").evaluate("(node) => node.scrollWidth - node.clientWidth") <= 0
     assert _overflow(talking) <= 0
     assert _back(talking)
     expect(sheet).to_be_hidden()

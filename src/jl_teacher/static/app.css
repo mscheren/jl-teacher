@@ -485,7 +485,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .conversation-end:empty { display: none; }
 .conversation-actions { align-self: stretch; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
 #conversation-start .conversation-actions { margin-top: 12px; }
-.answer-assistant { display: grid; gap: 14px; }
+.answer-assistant { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .answer-assistant h2 { margin: 0; padding-right: 44px; font-size: 1.3rem; }
 .answer-assistant h3 { margin: 0 0 10px; font-size: 1rem; outline: none; }
 .partner-line { margin: 0; padding: 8px 12px; border-radius: var(--radius); background: var(--bg); }
