@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from typing import Literal, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 
 class FocusPoint(TypedDict):
@@ -12,6 +12,7 @@ class FocusPoint(TypedDict):
     reason: str
     example: str
     exercise: str
+    solution: NotRequired[str]  # of the exercise
     sessions: list[int]  # the source, some may have been deleted since
 
 

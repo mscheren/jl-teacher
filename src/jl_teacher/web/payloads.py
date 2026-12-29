@@ -10,7 +10,7 @@ from jl_teacher.repository.conversations import Situation
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.impressions import Impression
 from jl_teacher.repository.lookups import StoredLookup
-from jl_teacher.repository.messages import Message
+from jl_teacher.repository.messages import Message, MessageHelp
 from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto, UnreadPhoto
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.repository.summaries import SummaryResult
@@ -56,6 +56,7 @@ class MessagePayload(TypedDict):
     content: str
     created_at: str
     images: list[str]
+    help: MessageHelp | None
 
 
 class SessionPayload(TypedDict):
@@ -150,6 +151,7 @@ def message_payload(session_id: int, message: Message) -> MessagePayload:
         "content": message["content"],
         "created_at": message["created_at"],
         "images": [image_url(session_id, image_id) for image_id in message["image_ids"]],
+        "help": message["help"],
     }
 
 

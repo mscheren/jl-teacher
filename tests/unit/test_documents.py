@@ -21,6 +21,7 @@ from jl_teacher.repository import (
 from jl_teacher.repository.content_tables import TABLES
 from jl_teacher.repository.corrections import CorrectionResult, EditSegment
 from jl_teacher.repository.document_format import (
+    FORMAT,
     MAX_DOCUMENT_BYTES,
     DocumentError,
     NewerFormatError,
@@ -35,6 +36,7 @@ from jl_teacher.repository.documents import (
     read_image,
     write_document,
 )
+from jl_teacher.repository.messages import MessageHelp
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.impressions import add_photo, add_text
@@ -57,6 +59,7 @@ RESULT: CorrectionResult = {
     "summary": "助詞",
     "intended_meaning": "行った",
 }
+HELP: MessageHelp = {"translation": "Yes.", "replies": ["いいえ。"]}
 TIME = "2026-01-01 10:00:00"
 PNG_IMAGE, JPEG_IMAGE = ImageData(PNG, "image/png"), ImageData(JPEG, "image/jpeg")
 
@@ -78,7 +81,9 @@ def conn(tmp_path):
         corrections.add_correction(conn, CORRECTION, "昨日学校", RESULT)
         sessions.rename_session(conn, CORRECTION, 'Mine "1" 名前')
         conversations.set_situation(conn, CONVERSATION, "カフェ", "客", "店員")
-        last = messages.add_message(conn, CONVERSATION, "user", "駅に会う")
+        messages.add_message(conn, CONVERSATION, "user", "駅に会う")
+        last = messages.add_message(conn, CONVERSATION, "assistant", "はい。")
+        messages.set_help(conn, last, HELP)
         assert summaries.add_summary(conn, CONVERSATION, SUMMARY_RESULT, last)
         lookups.add_lookup(conn, DICTIONARY, "a bar", LOOKUP_RESULT)
         add_text(conn, "お先に", "voice", "office")
@@ -112,7 +117,7 @@ def _image(conn, uid, sha):
 def _move(source, target, session_id):
     """Write a session of `source` to `target` as another device does. Returns the local id there."""
     document = _document(source, session_id)
-    stored = parse_document(StoredDocument(format=2, history=[], session=document).to_bytes()).session
+    stored = parse_document(StoredDocument(format=FORMAT, history=[], session=document).to_bytes()).session
     images = {sha: _image(source, stored.uid, sha) for sha in missing_images(target, stored)}
     return write_document(target, stored, images)
 
@@ -128,7 +133,12 @@ def _rows(conn, session_id):
         "lookup": lookups.get_lookup(conn, session_id),
         "impression": impressions.get_impression(conn, session_id),
         "messages": [
-            (row["role"], row["content"], [renders.get_image(conn, session_id, image) for image in row["image_ids"]])
+            (
+                row["role"],
+                row["content"],
+                row["help"],
+                [renders.get_image(conn, session_id, image) for image in row["image_ids"]],
+            )
             for row in messages.list_messages(conn, session_id)
         ],
     }
@@ -153,6 +163,7 @@ def test_model_has_all_columns(conn, name):
         (DICTIONARY, "UPDATE lookups SET query = 'other'"),
         (DICTIONARY, "DELETE FROM lookups"),
         (IMPRESSION, "UPDATE impressions SET note = 'other', revision = 2"),
+        (CONVERSATION, "UPDATE messages SET help = NULL"),
     ],
 )
 def test_changed_content_is_replaced(conn, other, session_id, change):
@@ -244,7 +255,7 @@ def test_invalid_content_of_the_database_is_an_error(conn):
 
 
 def _stored(conn, session_id=KANJI):
-    return json.loads(StoredDocument(format=2, history=["0" * 32], session=_document(conn, session_id)).to_bytes())
+    return json.loads(StoredDocument(format=FORMAT, history=["0" * 32], session=_document(conn, session_id)).to_bytes())
 
 
 @pytest.mark.parametrize(
@@ -265,6 +276,7 @@ def _stored(conn, session_id=KANJI):
         (("session", "messages", 0, "role"), "system"),
         (("session", "messages", 0, "content"), "\ud800"),
         (("session", "messages", 0, "images"), ["x"]),
+        (("session", "messages", 0, "help"), {"replies": "x"}),
         (("session", "render", "image"), "x"),
         (("session", "render", "result"), {"status": "kanji"}),
         (("session", "render", "result", "lines"), "x"),
@@ -302,9 +314,15 @@ def test_document_of_the_first_format_is_readable(conn):
     assert parse_document(json.dumps(content).encode()).session == _document(conn, CORRECTION)
 
 
+def test_help_is_only_part_of_messages_that_have_it(conn):
+    without, with_help = _document(conn, CONVERSATION).model_dump(mode="json")["messages"]
+    assert "help" not in without
+    assert with_help["help"] == HELP
+
+
 def test_newer_format_is_recognized():
     with pytest.raises(NewerFormatError):
-        parse_document(b'{"format": 3, "anything": "new"}')
+        parse_document(json.dumps({"format": FORMAT + 1, "anything": "new"}).encode())
 
 
 @pytest.mark.parametrize(

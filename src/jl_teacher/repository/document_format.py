@@ -26,12 +26,13 @@ from jl_teacher.repository.validation import (
     TIME,
     UID,
     check_correction,
+    check_help,
     check_lookup,
     check_render,
     check_summary,
 )
 
-FORMAT: Literal[2] = 2  # format 1 has no summaries of conversations
+FORMAT: Literal[3] = 3  # format 1 has no summaries of conversations, format 2 no help for the learner
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 MAX_IMAGE_BYTES = 100 * 1024 * 1024  # devices can have different limits for uploads
 
@@ -60,6 +61,15 @@ class MessagePart(_Part):
     content: str
     created_at: Time
     images: list[Sha256]
+    help: Annotated[dict[str, Any], AfterValidator(check_help)] | None = None  # missing in older documents
+
+    @model_serializer(mode="wrap")
+    def _without_empty_help(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave missing help out, see `SessionDocument._without_empty_summary`."""
+        content: dict[str, Any] = handler(self)
+        if self.help is None:
+            del content["help"]
+        return content
 
 
 class RenderPart(_Part):
@@ -189,7 +199,7 @@ class SessionDocument(_Part):
 class StoredDocument(_Part):
     """A version of a session as it is stored in the cloud."""
 
-    format: Literal[1, 2]
+    format: Literal[1, 2, 3]
     history: list[Version]  # ids of all versions before this one
     session: SessionDocument
 

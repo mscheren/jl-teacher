@@ -7,6 +7,7 @@ from pydantic import TypeAdapter
 
 from jl_teacher.repository.corrections import CorrectionResult
 from jl_teacher.repository.lookups import LookupResult
+from jl_teacher.repository.messages import MessageHelp
 from jl_teacher.repository.renders import PhotoResult, RenderResult
 from jl_teacher.repository.summaries import SummaryResult
 
@@ -17,6 +18,7 @@ _RENDER: TypeAdapter[RenderResult | PhotoResult] = TypeAdapter(RenderResult | Ph
 _CORRECTION: TypeAdapter[CorrectionResult] = TypeAdapter(CorrectionResult)
 _LOOKUP: TypeAdapter[LookupResult] = TypeAdapter(LookupResult)
 _SUMMARY: TypeAdapter[SummaryResult] = TypeAdapter(SummaryResult)
+_HELP: TypeAdapter[MessageHelp] = TypeAdapter(MessageHelp)
 
 
 def check_render(value: dict[str, Any]) -> dict[str, Any]:
@@ -80,4 +82,20 @@ def check_summary(value: dict[str, Any]) -> dict[str, Any]:
         ValueError: If the app could not show it.
     """
     _SUMMARY.validate_python(value, strict=True)
+    return value
+
+
+def check_help(value: dict[str, Any]) -> dict[str, Any]:
+    """Check that the app can show the help for a message.
+
+    Args:
+        value: The help from a document.
+
+    Returns:
+        The unchanged help.
+
+    Raises:
+        ValueError: If the app could not show it.
+    """
+    _HELP.validate_python(value, strict=True)
     return value

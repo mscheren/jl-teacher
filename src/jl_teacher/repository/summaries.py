@@ -19,10 +19,11 @@ class SummaryExpression(TypedDict):
 
     phrase: str
     usage: str
+    translation: NotRequired[str]
 
 
 class SummaryResult(TypedDict):
-    """What the UI shows for a closed conversation, everything in Japanese."""
+    """What the UI shows for a closed conversation."""
 
     overview: str
     corrections: list[SummaryCorrection]

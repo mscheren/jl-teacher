@@ -22,6 +22,7 @@ TABLES = (
     "corrections",
     "conversations",
 )
+NEW_COLUMNS = ("uid", "help")
 LATEST = len(list(db.MIGRATIONS_DIR.glob("*.sql")))
 
 
@@ -60,10 +61,13 @@ def migrations(tmp_path, monkeypatch):
 
 
 def _content(path):
-    """All rows of the tables of version 1.0.0 without the uids, which that version did not have."""
+    """All rows of the tables of version 1.0.0 without the columns that it did not have."""
     with closing(db.connect(path)) as conn:
         rows = {table: conn.execute(f"SELECT * FROM {table}").fetchall() for table in TABLES}  # noqa: S608
-    return {table: [{key: row[key] for key in row.keys() if key != "uid"} for row in rows[table]] for table in rows}
+    return {
+        table: [{key: row[key] for key in row.keys() if key not in NEW_COLUMNS} for row in rows[table]]
+        for table in rows
+    }
 
 
 def _schema(path):

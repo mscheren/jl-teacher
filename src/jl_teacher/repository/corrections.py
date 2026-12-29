@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 
 class UnchangedSegment(TypedDict):
@@ -37,6 +37,7 @@ class CorrectionResult(TypedDict):
     segments: list[Segment]
     summary: str
     intended_meaning: str
+    translation: NotRequired[str]  # of the corrected text
 
 
 class StoredCorrection(TypedDict):
