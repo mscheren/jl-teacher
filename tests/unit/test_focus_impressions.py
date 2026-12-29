@@ -7,7 +7,14 @@ import pytest
 
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.schemas.focus import ImpressionPoint, LearningFocus, LearningPoint
+from jl_teacher.llm.schemas.focus import (
+    ImpressionPoint,
+    LearningFocus,
+    LearningPoint,
+    SolvedFocus,
+    SolvedImpression,
+    SolvedPoint,
+)
 from jl_teacher.repository import impressions, messages, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.focus_request import IMPRESSIONS, MAX_IMPRESSIONS
@@ -285,3 +292,44 @@ def test_full_width_letters_of_the_impression(conn, create):
     number = _text(conn, "本日ＯＰＥＮ")
     [point] = create(_llm(*_points(number, reason="「OPEN」は店が開くことです。")))["result"]["points"]
     assert point["reason"] == "「OPEN」は店が開くことです。"
+
+
+@pytest.mark.level("N5")
+def test_impression_is_explained_in_the_language_of_the_interface(conn, settings):
+    number = _text(conn, "おじかんです")
+    values = {"topic": "おじかんです", "reason": "A polite way to say that time is up.", "example": "おじかんです。"}
+    point = SolvedImpression(**values, exercise="Say it in a shop.", sessions=[number], solution="おじかんです。")
+    answer = SolvedFocus(title="t", notification="n", points=[], words=[], impressions=[point])
+    llm = FakeLLMClient({SolvedFocus: lambda: answer})
+    [shown] = create_focus(conn, Assistant(llm, settings))["result"]["points"]
+    assert (shown["reason"], shown["solution"]) == (values["reason"], "おじかんです。")
+    assert len(llm.calls) == 1
+
+
+def _solved(kind, **values):
+    fields = {"topic": "に", "reason": "に is missing.", "example": "ここにいます。", "exercise": "Say it."}
+    return kind(**(fields | values), solution="に")
+
+
+@pytest.mark.level("N5")
+def test_impressions_count_more_than_other_points(conn, settings):
+    number = _text(conn, "おじかんです")
+    unreadable = _solved(SolvedImpression, sessions=[number], example="議論の時間です。")
+    others = [_solved(SolvedPoint, sessions=[])] * 2
+    answers = iter(
+        SolvedFocus(title="t", notification="n", points=others, words=[], impressions=chosen)
+        for chosen in ([unreadable], [])
+    )
+    llm = FakeLLMClient({SolvedFocus: answers.__next__})
+    points = create_focus(conn, Assistant(llm, settings))["result"]["points"]
+    assert len(llm.calls) == 2
+    assert [number] in [point["sessions"] for point in points]
+
+
+def test_photo_without_text_and_a_foreign_description_keeps_its_name(conn, create):
+    number = add_photo(conn, ImageData(PNG, "image/png"), "")
+    impressions.set_reading(conn, number, "", "A bicycle.")
+    sessions.rename_session(conn, number, "自転車")
+    llm = _llm(*_points(number))
+    create(llm)
+    assert _sent(llm)[0]["content"] == "自転車"

@@ -30,6 +30,9 @@ two different complete answers, each one a very short sentence that a beginner c
 {% set how_to_say %}
 the complete sentence.
 {% endset %}
+{% set suggested_answers %}
+one very short sentence with です or ます that a beginner can say and remember.
+{% endset %}
 {% set conversation_corrections %}
 - First mistakes that make the learner hard to understand, then wrong particles and verb forms, then others. Nothing of
   the category "unnatural".
@@ -44,6 +47,13 @@ Prefer the most common everyday word. Add a second one only if it is just as com
 the most important meaning in one short sentence{{ ", with the most usual translation" if languages.translation }}.
 {% endset %}
 {% set word_example = "one very short Japanese sentence from everyday life" %}
-{% set suggested_answers %}
-one very short sentence with です or ます that a beginner can say and remember.
+{% set kanji_answers %}
+- About a Kanji or a word: its meaning, the one reading that is needed here, and one everyday word with it. No rare
+  readings.
 {% endset %}
+{% set focus %}
+Choose basics: particles (は, が, を, に, で), polite forms, the て-form and everyday words. Leave out everything above the
+level of a beginner, also if it occurs in the sessions. If there is nothing else, choose the easiest part of it.
+{% endset %}
+{% set focus_reason = "Say what it is good for in practice, without grammar terms." %}
+{% set exercise = "The learner chooses one of two forms or fills a gap in one very short sentence." %}

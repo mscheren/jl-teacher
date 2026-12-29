@@ -10,7 +10,7 @@ from playwright.sync_api import FilePayload, Page, expect
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, SUGGESTED, conversation_summary, lookup, lookup_word
+from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, STREAMED_ANSWER, SUGGESTED, conversation_summary, lookup, lookup_word
 
 pytestmark = pytest.mark.e2e
 
@@ -154,7 +154,7 @@ def test_chat_with_photo_and_enter_for_a_new_line(rendered: Page):
     expect(text).to_have_value("Line 1\n")
     rendered.locator("#chat-send").tap()
     expect(rendered.locator(".message.user img")).to_have_count(1)
-    expect(rendered.locator(".message.assistant")).to_have_text("This is a test answer.")
+    expect(rendered.locator(".message.assistant")).to_have_text(STREAMED_ANSWER)
     expect(rendered.locator(".message.assistant")).to_be_in_viewport(ratio=1)
 
 

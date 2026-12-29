@@ -2,23 +2,32 @@
 
 import json
 from dataclasses import replace
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 from jl_teacher.catalogue import catalogue
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToReview
+from jl_teacher.llm.schemas.focus import (
+    LearningFocus,
+    LearningPoint,
+    SolvedFocus,
+    SolvedPoint,
+    SolvedWord,
+    WordToReview,
+)
 from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions, summaries
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
+from jl_teacher.repository.lookups import LookupEntry
 from jl_teacher.repository.messages import NOT_UNDERSTOOD, AskedHelp
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.correction import set_session_correction
+from jl_teacher.services.focus_answer import UNUSABLE
 from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
 from jl_teacher.services.impressions import add_text
-from jl_teacher.services.learning import UNUSABLE, create_focus
+from jl_teacher.services.learning import create_focus
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.settings_store import FocusSettings
 from tests.fakes import (
@@ -74,6 +83,7 @@ def test_facts_of_a_dictionary_session(conn):
         "term": "居酒屋",
         "reading": "いざかや",
         "definitions": "酒を飲ませる店。 第二の意味。",
+        "explanation": "",
         "example": "友達と居酒屋で飲みました。",
     }
     assert facts["questions"] == ["酒場と違いますか。"]
@@ -433,7 +443,7 @@ def test_unusable_answer_gives_a_summary(conn, create, field):
     llm = FakeLLMClient({LearningFocus: lambda: answer})
     report = create(llm)
     assert (report["source"], report["result"]["problem"]) == ("local", str(UNUSABLE))
-    assert len(llm.calls) == 1
+    assert len(llm.calls) == 2
 
 
 def test_missing_title_and_long_notification(conn, create):
@@ -607,3 +617,93 @@ def test_summary_without_the_model_shows_the_definition(conn, create):
     _lookup(conn)
     [point] = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
     assert (point["topic"], point["reason"]) == ("居酒屋", "酒を飲ませる店。 第二の意味。")
+
+
+def _solved(solution="に", **values) -> SolvedPoint:
+    fields: dict[str, Any] = {"topic": "Particle に", "reason": "You forgot に.", "example": "学校に行きます。"}
+    fields |= {"exercise": "Fill the gap: 学校_行きます。", "sessions": []}
+    return SolvedPoint(**(fields | values), solution=solution)
+
+
+def _solved_focus(*points, words=()) -> SolvedFocus:
+    return SolvedFocus(title="に", notification="Practise に.", points=list(points), words=list(words), impressions=[])
+
+
+def _answers(*answers) -> FakeLLMClient:
+    return FakeLLMClient(dict.fromkeys((LearningFocus, SolvedFocus), iter(answers).__next__))
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"solution": " "},
+        {"example": "図書館で難しい議論をします。"},
+        {"reason": "「に」がありません。"},
+    ],
+)
+def test_point_that_does_not_fit_the_level_is_requested_again(conn, create, values):
+    _conversation(conn, "学校行きます。")
+    llm = _answers(_solved_focus(_solved(**values)), _solved_focus(_solved()))
+    [point] = create(llm)["result"]["points"]
+    assert (point["solution"], point["reason"], point["example"]) == ("に", "You forgot に.", "学校に行きます。")
+    assert len(llm.calls) == 2
+
+
+@pytest.mark.level("N5")
+def test_points_count_more_than_the_level(conn, create):
+    _conversation(conn, "学校行きます。")
+    first = _solved_focus(_solved(), _solved(solution="", topic="Particle で"))
+    assert len(create(_answers(first, _solved_focus(_solved())))["result"]["points"]) == 2
+
+
+@pytest.mark.level("N5")
+def test_kanji_of_the_sessions_are_known(conn, create):
+    _conversation(conn, "図書館で難しい議論をします。")
+    llm = _answers(_solved_focus(_solved(example="図書館で議論をします。")))
+    create(llm)
+    assert len(llm.calls) == 1
+
+
+def _explained_word(conn, explanation) -> int:
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    entry: LookupEntry = {**LOOKUP_RESULT["entries"][0], "explanation": explanation}
+    lookups.add_lookup(conn, session_id, "a bar", {"entries": [entry]})
+    return session_id
+
+
+@pytest.mark.level("N5")
+def test_word_with_the_explanation_and_a_solution(conn, create):
+    number = _explained_word(conn, "A bar that serves food.")
+    word = SolvedWord(session=number, exercise="How do you say pub?", solution="いざかや")
+    [point] = create(_answers(_solved_focus(words=[word])))["result"]["points"]
+    assert (point["reason"], point["exercise"], point["solution"]) == (
+        "A bar that serves food.",
+        "How do you say pub?",
+        "いざかや",
+    )
+
+
+@pytest.mark.parametrize(("explanation", "is_shown"), [("A bar.", False), ("お酒を飲む店です。", True)])
+def test_stored_explanation_of_a_word_if_explanations_are_japanese(conn, create, explanation, is_shown):
+    number = _explained_word(conn, explanation)
+    llm = _answer(words=[(number, "文を作ってください。")])
+    [point] = create(llm)["result"]["points"]
+    assert (explanation in point["reason"], explanation in str(_sent(llm))) == (is_shown, is_shown)
+
+
+@pytest.mark.level("N3")
+def test_japanese_solution_can_contain_a_looked_up_word(conn, create):
+    number = _conversation(conn, "学校行きます。")
+    _search(conn, "学校", "がっこう")
+    solved = _solved("学校に行きます。", exercise="Write it again.", sessions=[number])
+    [point] = create(_answers(_solved_focus(solved)))["result"]["points"]
+    assert (point["topic"], point["solution"]) == ("Particle に", "学校に行きます。")
+
+
+@pytest.mark.level("N5")
+def test_kanji_of_solutions_are_checked(conn, create):
+    _conversation(conn, "はい。")
+    llm = _answers(_solved_focus(_solved("図書館で議論をします。")), _solved_focus(_solved()))
+    create(llm)
+    assert len(llm.calls) == 2

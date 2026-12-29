@@ -31,6 +31,9 @@ two or three keywords that help with an answer: single words or short phrases, n
 {% set how_to_say %}
 only the words that are needed, separated by 、, so that the learner can build the sentence.
 {% endset %}
+{% set suggested_answers %}
+one or two short sentences with basic grammar, polite unless the roles are friends or family.
+{% endset %}
 {% set conversation_corrections %}
 - Of the category "unnatural" at most the clearest one.
 {% endset %}
@@ -45,6 +48,13 @@ meaning and typical use in one or two short sentences, with {# one line #}
 {{ "the usual translation and " if languages.translation }}the particle that goes with it.
 {% endset %}
 {% set word_example = "one short Japanese sentence from everyday life" %}
-{% set suggested_answers %}
-one or two short sentences with basic grammar, polite unless the roles are friends or family.
+{% set kanji_answers %}
+- About a Kanji: its meaning, its most common on and kun reading with one everyday word each, and when
+  which one is used.
 {% endset %}
+{% set focus %}
+Prefer the plain, potential and passive form, conditionals, giving and receiving, joining sentences and counters. At
+most one point is about something that is new for the learner.
+{% endset %}
+{% set focus_reason = "State the rule in one sentence." %}
+{% set exercise = "The learner changes a form, puts words in order or completes a sentence." %}

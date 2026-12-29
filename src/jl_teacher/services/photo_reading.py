@@ -8,6 +8,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError, QuotaError, UnusableAnswerError
+from jl_teacher.llm.language import JAPANESE
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.repository import impressions, renders, sessions
@@ -53,9 +54,10 @@ def read_photo(conn: sqlite3.Connection, assistant: Assistant, session_id: int) 
     lines = [clean_text(line) for line in answer.lines if contains_japanese(line) or not contains_foreign_words(line)]
     text = "\n".join(filter(None, lines))[:MAX_TEXT_LENGTH]
     content = " ".join(answer.content.split())
-    if not is_only_japanese(content):
+    language = assistant.languages.explanation
+    if not (is_only_japanese(content) if language == JAPANESE else language.accepts(content)):
         model = assistant.settings.models[READ.function].model
-        logger.warning("The description of a photo is not in Japanese and left out (%s)", model)
+        logger.warning("The description of a photo is not in %s and left out (%s)", language.name, model)
         content = ""
     if not text and not content:
         raise UnusableAnswerError(UNUSABLE)

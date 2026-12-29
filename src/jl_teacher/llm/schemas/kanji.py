@@ -56,6 +56,12 @@ class KanjiRecognition(StrictSchema):
     )
 
 
+class TranslatedRecognition(KanjiRecognition):
+    """See KanjiRecognition, with a translation."""
+
+    translation: str = Field(description="Translation of the whole text. Empty if no Kanji.")
+
+
 class SessionTitle(StrictSchema):
     """A short name for a Kanji session."""
 

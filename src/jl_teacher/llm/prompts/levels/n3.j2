@@ -28,6 +28,9 @@ two short sentences: the most important pattern of the mistakes and how to avoid
 {% endset %}
 {% set replies = "" %}
 {% set how_to_say = "" %}
+{% set suggested_answers %}
+one or two sentences in everyday language. Prefer how people really say it to a literal translation.
+{% endset %}
 {% set conversation_corrections %}
 - Of the category "unnatural" only phrases that a native speaker would clearly say in another way.
 {% endset %}
@@ -42,6 +45,13 @@ well.
 meaning and use in one or two short sentences, easier than a dictionary for native speakers.
 {% endset %}
 {% set word_example = "one short, natural Japanese sentence from everyday life or work that shows the meaning and" %}
-{% set suggested_answers %}
-one or two sentences in everyday language. Prefer how people really say it to a literal translation.
+{% set kanji_answers %}
+- About a Kanji: its meaning in easy words, common compounds, and similar Kanji that are easily confused with it.
 {% endset %}
+{% set focus %}
+Among these, prefer mistakes that occur repeatedly, similar grammar that is easily confused (ように and ために, たら and
+ば), pairs of transitive and intransitive verbs, Kanji of everyday life and the first polite language (敬語). A point can
+be slightly above what the learner uses already.
+{% endset %}
+{% set focus_reason = "Explain the difference between two forms or words." %}
+{% set exercise = "The learner rewrites a sentence or writes an own one with the pattern." %}

@@ -87,7 +87,8 @@ def test_question_about_the_correction(client, session_id, llm):
     assert llm.kinds() == ["parse:Correction", "stream"]
 
 
-def test_answer_in_another_language_is_an_error(client, session_id):
+def test_answer_in_another_language_is_an_error(client, llm, session_id):
+    llm.stream_text = "This is an answer."
     _correct(client, session_id)
     _, events = _ask(client, session_id)
     assert [e["type"] for e in events] == ["user", "error"]

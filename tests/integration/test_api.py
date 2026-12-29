@@ -14,7 +14,7 @@ from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
 from jl_teacher.web.responses import SESSION_NOT_FOUND
 from jl_teacher.web.sessions import UNKNOWN_KIND
-from tests.fakes import JPEG, PNG, UNAVAILABLE, no_kanji_recognition
+from tests.fakes import JPEG, PNG, STREAMED_ANSWER, UNAVAILABLE, no_kanji_recognition
 
 
 def _create(client, kind="kanji") -> int:
@@ -182,7 +182,7 @@ def test_chat_streams_answer_and_infers_name(client, llm):
     assert events[0]["type"] == "user"
     assert events[0]["message"]["content"] == "What does 駅 mean?"
     assert len(events[0]["message"]["images"]) == 1
-    assert "".join(e["text"] for e in events if e["type"] == "delta") == "This is a test answer."
+    assert "".join(e["text"] for e in events if e["type"] == "delta") == STREAMED_ANSWER
     done = events[-1]
     assert done["type"] == "done"
     assert done["message"]["role"] == "assistant"
@@ -272,7 +272,7 @@ def test_session_deleted_during_the_answer(client, llm, conn, monkeypatch, momen
     def stream(*_args):
         if moment == "answer":
             delete()
-        yield "Answer"
+        yield STREAMED_ANSWER
 
     def infer():
         delete()

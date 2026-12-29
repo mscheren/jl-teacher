@@ -8,7 +8,7 @@ import { actionNodes, redraw, statusNode } from "./impression-state.js";
 import { limits } from "./limits.js";
 import { onPhotoChange } from "./photo-reader.js";
 import { routeTo } from "./router.js";
-import { t } from "./texts.js";
+import { languageOf, t } from "./texts.js";
 
 let openId = null;  // null while another page is open
 let item = null;  // the shown session, see SessionPayload in web/payloads.py
@@ -25,7 +25,9 @@ function show(changed) {
   const image = $("impression-image");
   image.hidden = !render;
   if (render && image.getAttribute("src") !== render.image_url) image.src = render.image_url;
-  $("impression-content").textContent = render?.content ?? "";
+  const content = render?.content ?? "";
+  $("impression-content").textContent = content;
+  $("impression-content").lang = languageOf(content);
   for (const name of ["text", "note"]) {
     const field = $(`impression-${name}`);
     if (!previous || field.value === previous[name]) field.value = impression[name];

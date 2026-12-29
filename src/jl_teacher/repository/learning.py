@@ -29,11 +29,12 @@ class Mistake(TypedDict):
 
 
 class WordFacts(TypedDict):
-    """A word of the dictionary, everything in Japanese."""
+    """A word of the dictionary. Term, definitions and example are in Japanese."""
 
     term: str
     reading: str
     definitions: str  # the first ones
+    explanation: str  # of the model, can be empty or in the language of the interface
     example: str
 
 
@@ -42,7 +43,7 @@ class ImpressionFacts(TypedDict):
 
     source: Source
     text: str  # of a photo without text: empty
-    content: str  # description of a photo in Japanese, can be empty
+    content: str  # description of a photo, can be empty or in the language of the interface
     note: str
 
 
@@ -158,7 +159,13 @@ def _word(conn: sqlite3.Connection, session_id: int) -> WordFacts | None:
         return None
     entry = lookup["result"]["entries"][0]
     definitions = " ".join(entry["definitions"][:MAX_DEFINITIONS])
-    return {"term": entry["term"], "reading": entry["reading"], "definitions": definitions, "example": entry["example"]}
+    return {
+        "term": entry["term"],
+        "reading": entry["reading"],
+        "definitions": definitions,
+        "explanation": entry.get("explanation", ""),
+        "example": entry["example"],
+    }
 
 
 def _impression(conn: sqlite3.Connection, session_id: int) -> ImpressionFacts | None:

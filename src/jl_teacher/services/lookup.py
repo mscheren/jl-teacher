@@ -9,7 +9,7 @@ from jl_teacher.catalogue import Text, UserError
 from jl_teacher.dictionary.client import DictionaryError, WordDictionary
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
-from jl_teacher.kana import contains_foreign_words, contains_japanese, is_japanese_text, is_kana, is_only_japanese
+from jl_teacher.kana import contains_foreign_words, contains_japanese, is_kana, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy
@@ -80,7 +80,7 @@ def _add_help(entry: LookupEntry, word: Word, languages: LanguagePolicy) -> None
     if isinstance(word, ExplainedWord):
         explanation, language = word.explanation.strip(), languages.explanation
         # A short Japanese text is accepted as a quote, but it is no explanation in another language
-        is_wrong = contains_foreign_words if language == JAPANESE else is_japanese_text
+        is_wrong = contains_foreign_words if language == JAPANESE else is_only_japanese
         if language.accepts(explanation) and not is_wrong(explanation):
             entry["explanation"] = explanation
     if isinstance(word, TranslatedWord) and entry["example"]:
@@ -155,7 +155,7 @@ def visible_entries(lookup: StoredLookup, languages: LanguagePolicy) -> list[Loo
     if languages.explanation == JAPANESE:
         for entry in entries:
             entry.pop("example_translation", None)
-            if not is_japanese_text(entry.get("explanation", "")):
+            if not is_only_japanese(entry.get("explanation", "")):
                 entry.pop("explanation", None)
     return entries
 

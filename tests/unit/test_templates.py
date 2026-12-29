@@ -1,6 +1,7 @@
 import pytest
 from jinja2 import DictLoader, UndefinedError
 
+from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm import templates
 from jl_teacher.llm.language import LanguagePolicy
 from jl_teacher.llm.templates import render_prompt
@@ -37,7 +38,7 @@ def test_tags_leave_no_empty_lines(prompts):
 
 def _focus(**changes) -> str:
     values = {"points": 3, "goal": "", "has_words": False, "has_impressions": False}
-    return render_prompt("focus/report", languages=LanguagePolicy(), **values | changes)
+    return render_prompt("focus/report", level=PROFILES[DEFAULT_LEVEL], languages=LanguagePolicy(), **values | changes)
 
 
 @pytest.mark.parametrize(

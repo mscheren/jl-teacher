@@ -8,12 +8,13 @@ from jl_teacher.images import validate_image
 from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy, interface_language
 from jl_teacher.llm.providers import PROVIDERS
 from jl_teacher.repository import lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, RENDER_IMAGE_LABEL, stream_reply
 from jl_teacher.services.correction import set_session_correction
-from jl_teacher.services.questions import LANGUAGE_CHECK_CHARS, check_all, check_start
+from jl_teacher.services.questions import LANGUAGE_CHECK_CHARS, QUESTIONS, check_all, check_start
 from tests.errors import raises
 from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, LOOKUP_RESULT, PNG, FakeLLMClient
 
@@ -153,8 +154,8 @@ def test_history_window_starts_with_user_turn(conn, settings):
 def test_stream_reply_streams_from_llm(conn, settings):
     session_id = _session_with_render(conn)
     messages.add_message(conn, session_id, "user", "Hi")
-    llm = FakeLLMClient(stream_text="Hello there")
-    assert "".join(stream_reply(conn, Assistant(llm, settings), session_id, Kind.KANJI)) == "Hello there"
+    llm = FakeLLMClient(stream_text=JAPANESE_ANSWER)
+    assert "".join(stream_reply(conn, Assistant(llm, settings), session_id, Kind.KANJI)) == JAPANESE_ANSWER
     assert llm.kinds() == ["stream"]
 
 
@@ -238,3 +239,22 @@ def test_answer_is_streamed_after_the_check():
     stream = check_start(lambda: pieces, is_japanese_text)
     assert len(next(stream)) == LANGUAGE_CHECK_CHARS
     assert next(stream) == (JAPANESE_ANSWER * 4)[LANGUAGE_CHECK_CHARS]
+
+
+ENGLISH = interface_language()
+
+
+def _kanji_answer(text, explanation):
+    return list(QUESTIONS[Kind.KANJI].deliver(lambda: iter([text]), LanguagePolicy(explanation=explanation)))
+
+
+@pytest.mark.parametrize("answer", ["駅", "「駅」", "入口、出口", "12画", "8"])
+def test_short_answers_about_kanji(answer):
+    assert _kanji_answer(answer, JAPANESE) == [answer]
+
+
+@pytest.mark.parametrize("answer", ["Station", "Twelve strokes, the first one is horizontal."])
+def test_answers_about_kanji_have_the_language_for_the_level(answer):
+    assert _kanji_answer(answer, ENGLISH) == [answer]
+    with raises(LLMError, "model.wrong_language"):
+        _kanji_answer(answer, JAPANESE)

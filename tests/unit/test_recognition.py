@@ -1,6 +1,8 @@
+import pytest
+
 from jl_teacher.images import validate_image
 from jl_teacher.llm.assistant import Assistant
-from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment
+from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, TranslatedRecognition
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.recognition import normalize, recognize_image, set_session_render
@@ -115,3 +117,49 @@ def test_normalize_drops_malformed_readings():
     )
     info = normalize(recognition)["kanji"]["日"]
     assert info == {"meanings": ["day"], "onyomi": ["ニチ", "ジツ"], "kunyomi": ["ひ", "-び", "か"], "nanori": ["あき"]}
+
+
+def _recognize(settings, *translations):
+    fields = kanji_recognition().model_dump()
+    answers = iter([TranslatedRecognition(**fields, translation=text) for text in translations])
+    llm = FakeLLMClient({TranslatedRecognition: answers.__next__})
+    image = validate_image(PNG, settings.max_upload_bytes)
+    return recognize_image(Assistant(llm, settings), FakeDictionary(), image), llm
+
+
+@pytest.mark.level("N5")
+def test_text_is_translated(settings):
+    result, llm = _recognize(settings, " I study Japanese. ")
+    assert result["translation"] == "I study Japanese."
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.level("N5")
+def test_unusable_translation_is_requested_again(settings):
+    result, llm = _recognize(settings, "日本語を勉強します。", "I study Japanese.")
+    assert result["translation"] == "I study Japanese."
+    assert len(llm.calls) == 2
+
+
+@pytest.mark.level("N5")
+def test_text_is_shown_without_a_translation(settings):
+    result, _ = _recognize(settings, "", "")
+    assert result["status"] == "kanji"
+    assert "translation" not in result
+
+
+@pytest.mark.level("N5")
+def test_image_without_kanji_needs_no_translation(settings):
+    answer = TranslatedRecognition(**no_kanji_recognition().model_dump(), translation="")
+    llm = FakeLLMClient({TranslatedRecognition: lambda: answer})
+    recognize_image(Assistant(llm, settings), FakeDictionary(), validate_image(PNG, settings.max_upload_bytes))
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.level("N5")
+def test_recognized_text_counts_more_than_an_answer_without_text(settings):
+    without = TranslatedRecognition(**no_kanji_recognition().model_dump(), translation="")
+    answers = iter([TranslatedRecognition(**kanji_recognition().model_dump(), translation=""), without])
+    llm = FakeLLMClient({TranslatedRecognition: answers.__next__})
+    image = validate_image(PNG, settings.max_upload_bytes)
+    assert recognize_image(Assistant(llm, settings), FakeDictionary(), image)["status"] == "kanji"

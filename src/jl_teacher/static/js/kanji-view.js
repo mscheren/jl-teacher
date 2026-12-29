@@ -40,7 +40,7 @@ function drawArea() {
   const failure = uploads.takeFailure(app.currentId());
   if (failure?.message) showError(failure.message);
   if (uploads.running(app.currentId())) drawLoading($("render-area"), uploads.cancel);
-  else drawRender($("render-area"), app.current().render, handlers);
+  else drawRender($("render-area"), app.current(), handlers);
 }
 
 export const kanjiView = {

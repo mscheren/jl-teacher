@@ -139,3 +139,8 @@ def test_report_does_not_wait_for_another_photo(conn, settings, photo):
     with READING_LOCK:
         read_before_focus(conn, Assistant(llm, settings))
     assert llm.calls == []
+
+
+@pytest.mark.level("N5")
+def test_description_in_the_language_of_the_interface(conn, settings, photo):
+    assert _read(conn, settings, photo, content="A summer festival.")[1] == "A summer festival."

@@ -6,12 +6,10 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.conftest import RENDERED
-from tests.fakes import LEARNER_TEXT, PARTNER_REPLY, UNAVAILABLE
+from tests.fakes import FIRST_PIECE, LEARNER_TEXT, PARTNER_REPLY, STREAMED_ANSWER, UNAVAILABLE
 
 pytestmark = pytest.mark.e2e
 
-ANSWER = "This is a test answer."
-FIRST_WORD = "This "  # shown while the answer is held back
 QUESTION = "What does 駅 mean?"
 SESSION = ".session-item"
 
@@ -50,14 +48,14 @@ def _drop_image(page: Page, dispatch_files) -> None:
 def test_answer_continues_after_returning(chat: Page, hold):
     release = hold()
     _ask(chat)
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     _leave(chat)
     _open(chat)
     expect(chat.locator(".message.user")).to_have_text([QUESTION])
-    expect(chat.locator(".message.assistant")).to_have_text([FIRST_WORD.strip()])
+    expect(chat.locator(".message.assistant")).to_have_text([FIRST_PIECE])
     expect(chat.locator("#chat-send")).to_be_hidden()
     release.set()
-    expect(chat.locator(".message.assistant")).to_have_text([ANSWER])
+    expect(chat.locator(".message.assistant")).to_have_text([STREAMED_ANSWER])
     expect(chat.locator(".message.user")).to_have_text([QUESTION])
     expect(chat.locator("#chat-send")).to_be_enabled()
 
@@ -65,38 +63,38 @@ def test_answer_continues_after_returning(chat: Page, hold):
 def test_question_in_another_session_during_an_answer(chat: Page, hold):
     release = hold()
     _ask(chat, "First")
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     chat.click("#new-session")
     expect(chat.locator(SESSION)).to_have_count(2)
     expect(chat.locator(".message")).to_have_count(0)
     _ask(chat, "Second")
-    expect(chat.locator(".message")).to_have_text(["Second", ANSWER])
+    expect(chat.locator(".message")).to_have_text(["Second", STREAMED_ANSWER])
     release.set()
     # the first session is named in the background, the open one is not changed
     expect(chat.locator(f"{SESSION} .name")).to_have_text(["Kanji questions", "Kanji questions"])
-    expect(chat.locator(".message")).to_have_text(["Second", ANSWER])
+    expect(chat.locator(".message")).to_have_text(["Second", STREAMED_ANSWER])
     chat.locator(f"{SESSION}:not(.active)").click()  # a step back of the clock changes the order
-    expect(chat.locator(".message")).to_have_text(["First", ANSWER])
+    expect(chat.locator(".message")).to_have_text(["First", STREAMED_ANSWER])
 
 
 def test_answer_is_shown_once_while_the_session_is_named(chat: Page, hold):
     answer, name = hold(), hold()
     _ask(chat)
     answer.set()
-    expect(chat.locator(".message.assistant")).to_have_text(ANSWER)
+    expect(chat.locator(".message.assistant")).to_have_text(STREAMED_ANSWER)
     _leave(chat)
     _open(chat)
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
     expect(chat.locator("#session-title")).to_have_text("New analysis")
     name.set()
     expect(chat.locator("#session-title")).to_have_text("Kanji questions")
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
 
 
 def test_answer_that_ends_while_the_session_is_loaded(chat: Page, hold):
     release = hold()
     _ask(chat)
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     _leave(chat)
     outdated = []
     chat.route("**/api/sessions/1", lambda route: outdated.append((route, route.fetch())), times=1)
@@ -108,13 +106,13 @@ def test_answer_that_ends_while_the_session_is_loaded(chat: Page, hold):
     route, response = outdated[0]
     assert len(response.json()["messages"]) == 1
     route.fulfill(response=response)
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
 
 
 def test_failed_answer_in_the_background(chat: Page, llm, hold):
     release = hold()
     _ask(chat)
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     _leave(chat)
     llm.fail.add("stream")
     release.set()
@@ -124,7 +122,7 @@ def test_failed_answer_in_the_background(chat: Page, llm, hold):
     expect(chat.locator("#chat-input")).to_have_value("")
     llm.fail.clear()
     _ask(chat, "Again")
-    expect(chat.locator(".message").last).to_have_text(ANSWER)
+    expect(chat.locator(".message").last).to_have_text(STREAMED_ANSWER)
 
 
 @pytest.mark.parametrize("leave", [False, True], ids=["open", "in the background"])
@@ -149,7 +147,7 @@ def test_question_that_is_not_accepted_returns_to_the_input(chat: Page, dispatch
     expect(chat.locator(".message")).to_have_count(0)
     expect(chat.locator(".attachment")).to_have_count(1)
     chat.locator("#chat-send").click()
-    expect(chat.locator(".message.assistant")).to_have_text(ANSWER)
+    expect(chat.locator(".message.assistant")).to_have_text(STREAMED_ANSWER)
     expect(chat.locator(".message.user img")).to_have_js_property("complete", True)
 
 
@@ -157,10 +155,10 @@ def test_text_typed_during_the_answer_is_kept(chat: Page, hold):
     release = hold()
     _ask(chat)
     chat.fill("#chat-input", "Next question")
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     chat.keyboard.press("Enter")  # not sent before the answer
     release.set()
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
     expect(chat.locator("#chat-input")).to_have_value("Next question")
 
 
@@ -178,12 +176,12 @@ def test_interrupted_answer_is_an_error(chat: Page):
 def test_answer_continues_after_the_image_is_replaced(chat: Page, hold, dispatch_files):
     release = hold()
     _ask(chat)
-    expect(chat.locator(".message.assistant")).to_have_text(FIRST_WORD.strip())
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     _drop_image(chat, dispatch_files)
     chat.wait_for_selector(RENDERED)
-    expect(chat.locator(".message")).to_have_text([QUESTION, FIRST_WORD.strip()])
+    expect(chat.locator(".message")).to_have_text([QUESTION, FIRST_PIECE])
     release.set()
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
 
 
 def test_leaving_and_returning_during_the_recognition(page: Page, kanji_url, hold, dispatch_files, llm):

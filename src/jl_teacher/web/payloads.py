@@ -67,6 +67,8 @@ class LevelPayload(TypedDict):
     listed_corrections: int
     has_whole_replies: bool  # the suggested answers of a conversation are sentences that can be sent
     visible_definitions: int | None  # None: all
+    reading: Literal["hiragana", "katakana"]
+    is_reading_open: bool
 
 
 class SessionPayload(TypedDict):
@@ -188,6 +190,8 @@ def _level_payload() -> LevelPayload:
         "listed_corrections": profile.listed_corrections,
         "has_whole_replies": profile.replies == "sentences",
         "visible_definitions": profile.visible_definitions,
+        "reading": profile.reading,
+        "is_reading_open": profile.is_reading_open,
     }
 
 

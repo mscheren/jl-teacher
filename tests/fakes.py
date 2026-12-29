@@ -73,6 +73,9 @@ def no_kanji_recognition() -> KanjiRecognition:
 
 
 LEARNER_TEXT = "昨日学校行かないでした。\n犬を持っています。"
+# Long enough to be shown at once
+FIRST_PIECE = "この「駅」という漢字は、電車やバスに乗ったり、おりたりする場所を表すときに使われる漢字です。"
+STREAMED_ANSWER = f"{FIRST_PIECE} とても よく 使います。"
 JAPANESE_ANSWER = "移動の目的地には「に」を使います。"
 
 
@@ -246,7 +249,7 @@ class FakeLLMClient:
     def __init__(
         self,
         responses: dict[type[BaseModel], Callable[[], BaseModel]] | None = None,
-        stream_text: str = "This is a test answer.",
+        stream_text: str = STREAMED_ANSWER,
         fail: set[str] | None = None,
     ):
         self.responses: dict[type[BaseModel], Callable[[], BaseModel]] = {

@@ -26,6 +26,10 @@ improvement.
 {% endset %}
 {% set replies = "" %}
 {% set how_to_say = "" %}
+{% set suggested_answers %}
+one to three sentences as a native speaker would say them in this role, with the right register, 敬語 where it fits, and
+idiomatic or indirect phrases. They differ in nuance, and the note names this difference.
+{% endset %}
 {% set conversation_corrections %}
 - Pay special attention to register, 敬語, collocations and phrases that sound too direct. Order the corrections by their
   effect on the listener.
@@ -42,7 +46,13 @@ nuance, register and typical collocations in one or two sentences, and the diffe
 repeat the definition.
 {% endset %}
 {% set word_example = "one authentic Japanese sentence, as in a newspaper, a novel or a business mail," %}
-{% set suggested_answers %}
-one to three sentences as a native speaker would say them in this role, with the right register, 敬語 where it fits, and
-idiomatic or indirect phrases. They differ in nuance, and the note names this difference.
+{% set kanji_answers %}
+- About a Kanji: also its origin, rare readings, homophones, and the choice between several Kanji for the same word, as
+  far as the question touches them.
 {% endset %}
+{% set focus %}
+Among these, prefer register, 敬語, collocations, nuances between similar expressions and written style. A phrase that is
+correct but plain is also a reason for a point.
+{% endset %}
+{% set focus_reason = "Describe the effect on the reader or listener." %}
+{% set exercise = "The learner says the same in another register, summarizes, or explains a nuance." %}

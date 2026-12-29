@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from jl_teacher.catalogue import Text
-from jl_teacher.kana import is_only_japanese
+from jl_teacher.kana import contains_foreign_letters, is_only_japanese
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy
 from jl_teacher.repository import corrections, lookups, renders
@@ -139,6 +139,15 @@ def _lookup_context(conn: sqlite3.Connection, session_id: int, languages: Langua
     return {"lookup": _json(context)}
 
 
+def _is_short_answer(text: str) -> bool:
+    """Whether a text consists only of Kanji, numbers or a few Japanese words, for example 駅 or 12画."""
+    return len(text) < LANGUAGE_CHECK_CHARS and not contains_foreign_letters(text)
+
+
+def _deliver_about_kanji(request: Request, languages: LanguagePolicy) -> Iterator[str]:
+    return check_start(request, lambda text: languages.explanation.accepts(text) or _is_short_answer(text))
+
+
 def _deliver_about_words(request: Request, languages: LanguagePolicy) -> Iterator[str]:
     """Check the whole answer if it has to be Japanese, because it must not contain a translation of the word."""
     if languages.explanation == JAPANESE:
@@ -151,7 +160,7 @@ QUESTIONS: Mapping[Kind, Question] = {
     Kind.KANJI: Question(
         prompt="kanji/question",
         context=_kanji_context,
-        deliver=lambda request, _languages: request(),
+        deliver=_deliver_about_kanji,
         with_images=True,
     ),
     Kind.CORRECTION: Question(
