@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy, interface_language, is_plausible
@@ -63,7 +64,10 @@ def _deliver(kind: Kind) -> list[str]:
 def test_answers_about_a_correction_follow_the_policy():
     assert _deliver(Kind.CORRECTION) == [ENGLISH_ANSWER]
     prompt = render_prompt(
-        QUESTIONS[Kind.CORRECTION].prompt, correction="{}", languages=LanguagePolicy(explanation=ENGLISH)
+        QUESTIONS[Kind.CORRECTION].prompt,
+        correction="{}",
+        level=PROFILES[DEFAULT_LEVEL],
+        languages=LanguagePolicy(explanation=ENGLISH),
     )
     assert "Answer only in English" in prompt
     assert "Use simple English." in prompt

@@ -12,5 +12,5 @@ export const correctionView = createTextView({
   maxLength: limits.text,
   loading: t("correction.checking"),
   send: correctText,
-  draw: ({ correction }) => correction && correctionNode(correction),
+  draw: ({ correction, level }) => correction && correctionNode(correction, level),
 });

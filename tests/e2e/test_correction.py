@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.correction import Correction
+from jl_teacher.llm.schemas.correction import Correction, TranslatedCorrection
 from jl_teacher.services.correction import NOT_JAPANESE
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, clean_correction, correction, not_japanese
 
@@ -159,3 +159,16 @@ def test_functions_have_separate_lists(corrected: Page):
     expect(corrected.locator("#kanji-dropzone")).to_be_visible()
     corrected.locator(".feature-item", has_text="Text Correction").click()
     expect(corrected.locator(".session-item")).to_have_count(1)
+
+
+@pytest.mark.level("N5")
+def test_beginners_see_translation_and_explanations_at_once(start: Page, llm):
+    edits = [edit.model_copy(update={"explanation": "Use another word here."}) for edit in correction().edits]
+    llm.responses[TranslatedCorrection] = lambda: TranslatedCorrection(
+        **{**correction().model_dump(), "edits": edits, "summary": "Well done."}, translation="I have a dog at home."
+    )
+    start.fill(START, LEARNER_TEXT)
+    start.keyboard.press("Enter")
+    expect(start.locator(".help p")).to_have_text("I have a dog at home.")
+    expect(start.locator(".help p")).to_be_visible()
+    expect(start.locator(".listed-corrections li").first).to_contain_text("学校 → 学校に")

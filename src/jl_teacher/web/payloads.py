@@ -17,7 +17,7 @@ from jl_teacher.repository.summaries import SummaryResult
 from jl_teacher.services.impressions import FocusState, focus_state
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import db
+from jl_teacher.web.common import db, settings
 from jl_teacher.web.responses import json_error, require_session, translated
 
 
@@ -59,10 +59,18 @@ class MessagePayload(TypedDict):
     help: MessageHelp | None
 
 
+class LevelPayload(TypedDict):
+    """How the page presents the content at the level of the learner, see LevelProfile."""
+
+    is_help_open: bool
+    listed_corrections: int
+
+
 class SessionPayload(TypedDict):
     """Everything the UI shows for one session. The content of its kind is None until it exists."""
 
     session: Session
+    level: LevelPayload
     messages: list[MessagePayload]
     render: NotRequired[RenderPayload | None]
     correction: NotRequired[CorrectionResult | None]
@@ -169,6 +177,11 @@ def named(session: Session) -> Session:
     return {**session, "name": translated(PLACEHOLDER_NAMES[Kind(session["kind"])])}
 
 
+def _level_payload() -> LevelPayload:
+    profile = settings().profile
+    return {"is_help_open": profile.is_help_open, "listed_corrections": profile.listed_corrections}
+
+
 def session_payload(session_id: int) -> SessionPayload:
     """The session with its messages and the content of its kind.
 
@@ -182,6 +195,7 @@ def session_payload(session_id: int) -> SessionPayload:
     messages = message_repo.list_messages(db(), session_id)
     payload: SessionPayload = {
         "session": named(session),
+        "level": _level_payload(),
         "messages": [message_payload(session_id, m) for m in messages],
     }
     match kind := Kind(session["kind"]):

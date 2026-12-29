@@ -5,7 +5,7 @@ import re
 import sys
 import tomllib
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ from jl_teacher import level_kanji
 from jl_teacher.catalogue import LOCALES_DIR
 from jl_teacher.config import PROJECT_ROOT, settings_from_mapping
 from jl_teacher.dictionary.definitions import DEFINITIONS_PATH
+from jl_teacher.levels import PROFILES
 from jl_teacher.llm.templates import PROMPTS_DIR, SUFFIX
 from scripts.catalogue_checks import catalogue_problems
 from scripts.check_android import android_problems
@@ -23,6 +24,7 @@ from scripts.export_android_requirements import OVERRIDES, TARGET
 
 _PROMPT = re.compile(r'(?:render_prompt\(\s*|\bprompt=|\bretry=)"([^"]+)"')
 _PART = re.compile(r'{% (?:extends|include) "([^"]+)" %}')
+_SECTION = re.compile(r"{% set (\w+)")
 
 
 class _Recorder(dict[str, str]):
@@ -85,18 +87,20 @@ def requirement_problems(lock: dict[str, Any], requirements: str) -> Iterator[st
         yield f"android/requirements.txt lacks {name}"
 
 
-def prompt_problems(folder: Path, code: Path) -> Iterator[str]:
+def prompt_problems(folder: Path, code: Path, imported: Collection[str] = ()) -> Iterator[str]:
     """Differences between the templates of the prompts and the ones that are used.
 
     Args:
         folder: The folder with the templates.
         code: The folder with the Python code, which contains the names as text.
+        imported: Files of the templates whose names are not in the code.
 
     Yields:
         One line per template.
     """
     files = {path.relative_to(folder).with_suffix("").as_posix(): path for path in folder.rglob(f"*{SUFFIX}")}
     used = {name for path in code.rglob("*.py") for name in _PROMPT.findall(path.read_text(encoding="utf-8"))}
+    used |= {name.removesuffix(SUFFIX) for name in imported}
     for path in files.values():
         used |= {name.removesuffix(SUFFIX) for name in _PART.findall(path.read_text(encoding="utf-8"))}
     yield from (f"The prompt {name} does not exist" for name in sorted(used - files.keys()))
@@ -106,10 +110,15 @@ def prompt_problems(folder: Path, code: Path) -> Iterator[str]:
 def _levels() -> Iterator[str]:
     kanji = Counter(level_kanji.N5 + level_kanji.N4 + level_kanji.N3)
     yield from (f"The Kanji {char} has several levels" for char, count in kanji.items() if count > 1)
+    templates = [PROMPTS_DIR / profile.template for profile in PROFILES.values()]
+    sections = {path: set(_SECTION.findall(path.read_text(encoding="utf-8"))) for path in templates}
+    for path, names in sections.items():
+        if missing := set().union(*sections.values()) - names:
+            yield f"{path.name} lacks {', '.join(sorted(missing))}"
 
 
 def _prompts() -> Iterator[str]:
-    return prompt_problems(PROMPTS_DIR, PROMPTS_DIR.parents[1])
+    return prompt_problems(PROMPTS_DIR, PROMPTS_DIR.parents[1], [profile.template for profile in PROFILES.values()])
 
 
 def _env_example() -> Iterator[str]:

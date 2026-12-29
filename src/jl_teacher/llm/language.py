@@ -22,13 +22,15 @@ class OutputLanguage:
     Attributes:
         name: The English name, as used in the prompts.
         accepts: Whether a text can be in this language. Languages with Latin letters are not told apart.
+        has_kanji: Whether texts contain the characters without quoting Japanese. True for Chinese and Japanese.
     """
 
     name: str
     accepts: Callable[[str], bool]
+    has_kanji: bool = False
 
 
-JAPANESE = OutputLanguage("Japanese", is_japanese_text)
+JAPANESE = OutputLanguage("Japanese", is_japanese_text, has_kanji=True)
 
 
 def is_plausible(code: str, text: str) -> bool:
@@ -61,7 +63,9 @@ def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     """
     if code == "ja":
         return JAPANESE
-    return OutputLanguage(catalogue(code).render(Text("language.prompt_name")), partial(is_plausible, code))
+    return OutputLanguage(
+        catalogue(code).render(Text("language.prompt_name")), partial(is_plausible, code), code == "zh"
+    )
 
 
 @dataclass(frozen=True)
@@ -72,11 +76,13 @@ class LanguagePolicy:
         japanese: What the learner studies: definitions, examples and conversations.
         explanation: Explanations of mistakes and answers to questions about them.
         interface: Titles and the learning focus, in the language of the interface.
+        translation: Translations of Japanese sentences, None if the learner gets none.
     """
 
     japanese: OutputLanguage = JAPANESE
     explanation: OutputLanguage = JAPANESE
     interface: OutputLanguage = interface_language()
+    translation: OutputLanguage | None = None
 
 
 def language_policy(level: LevelProfile, code: str) -> LanguagePolicy:
@@ -90,4 +96,8 @@ def language_policy(level: LevelProfile, code: str) -> LanguagePolicy:
         The policy, whose explanations are in Japanese only if the learner can read them.
     """
     interface = interface_language(code)
-    return LanguagePolicy(explanation=JAPANESE if level.explains_in_japanese else interface, interface=interface)
+    return LanguagePolicy(
+        explanation=JAPANESE if level.explains_in_japanese else interface,
+        interface=interface,
+        translation=interface if level.help == "translation" and interface != JAPANESE else None,
+    )

@@ -17,7 +17,7 @@ class Edit(StrictSchema):
     )
     corrected: str = Field(description="Replacement for original. Empty only if original is superfluous.")
     kind: Literal["error", "suggestion"]
-    explanation: str = Field(description="Explanation in Japanese.")
+    explanation: str = Field(description="What is wrong and why corrected is right.")
 
 
 class Correction(StrictSchema):
@@ -30,3 +30,9 @@ class Correction(StrictSchema):
     corrected_text: str = Field(description="The whole text with all edits applied.")
     edits: list[Edit]
     summary: str
+
+
+class TranslatedCorrection(Correction):
+    """See Correction, for levels at which the learner gets a translation."""
+
+    translation: str = Field(description="Translation of corrected_text.")

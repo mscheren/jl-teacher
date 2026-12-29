@@ -5,7 +5,7 @@ import pytest
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.correction import Correction, Edit
+from jl_teacher.llm.schemas.correction import Correction, Edit, TranslatedCorrection
 from jl_teacher.repository import corrections, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import (
@@ -180,3 +180,58 @@ def test_correction_is_deleted_with_its_session(conn, settings):
     set_session_correction(conn, Assistant(_llm(correction()), settings), session_id, LEARNER_TEXT)
     sessions.delete_session(conn, session_id)
     assert corrections.get_correction(conn, session_id) is None
+
+
+def _translated(translation="I did not go to school yesterday. I have a dog.", **values):
+    edits = [
+        edit.model_copy(update={"explanation": "Use に for the place that you go to."}) for edit in correction().edits
+    ]
+    fields = {**correction().model_dump(), "edits": edits, "summary": "You use polite forms well.", **values}
+    return TranslatedCorrection(**fields, translation=translation)
+
+
+def _requested(settings, *answers):
+    remaining = iter(answers)
+    llm = FakeLLMClient(responses={TranslatedCorrection: lambda: next(remaining)})
+    return correct_text(Assistant(llm, settings), LEARNER_TEXT), len(llm.calls)
+
+
+@pytest.mark.level("N5")
+def test_translation_in_the_language_of_the_interface(settings):
+    result, requests = _requested(settings, _translated())
+    assert result["translation"] == "I did not go to school yesterday. I have a dog."
+    assert requests == 1
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize("translation", ["", "昨日は学校に行きませんでした。犬を飼っています。", "犬がいます。"])
+def test_correction_is_used_without_a_usable_translation(settings, translation):
+    result, requests = _requested(settings, *[_translated(translation)] * 2)
+    assert "translation" not in result
+    assert requests == 2
+
+
+@pytest.mark.level("N5")
+def test_japanese_explanations_are_not_used_at_a_level_that_cannot_read_them(settings):
+    answer = _translated(summary="助詞の使い方と動詞の過去の形を直しました。とてもよく書けています。")
+    with raises(LLMError, "correction.not_usable"):
+        _requested(settings, answer, answer)
+
+
+@pytest.mark.level("N5")
+def test_explanation_can_quote_a_japanese_example(settings):
+    summary = "Say 「行きませんでした」 for the past. Example: 「きのう、学校に行きませんでした。」"
+    assert _requested(settings, _translated(summary=summary)) == (
+        {**_requested(settings, _translated())[0], "summary": summary},
+        1,
+    )
+
+
+@pytest.mark.level("N3")
+def test_answer_that_the_learner_can_read_is_preferred(settings):
+    hard = _changed(summary="述語の活用と助詞の欠落を是正し、推敲しました。")
+    results = [
+        correct_text(Assistant(_llm(*answers), settings), LEARNER_TEXT)["summary"]
+        for answers in ([hard, correction()], [hard, _changed(summary="")])
+    ]
+    assert results == [correction().summary, hard.summary]

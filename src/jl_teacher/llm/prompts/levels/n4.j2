@@ -1,0 +1,21 @@
+{# Guidance for a learner at N4: basic everyday language. Every level has the same sections. #}
+{% set simple = "simple " %}
+{% set japanese %}
+The learner has basic knowledge (JLPT N4). All Japanese that you write for the learner has to be understood at this
+level:
+- Only common words of everyday life. Paraphrase everything else.
+- Grammar up to N4: plain and polite form, potential form, たら, ば, と, passive, giving and receiving, でしょう, ために.
+- At most two clauses per sentence, at most 40 characters.
+- Use only these Kanji. Write every word that needs another one completely in Kana: {{ level.kanji.known }}
+{% endset %}
+{% set explanation %}
+Explain for a learner with basic knowledge: the rule in one sentence, then a short Japanese example. Name the form or
+the grammar point with its Japanese term (てけい, じょし, じどうし), so that the learner gets to know the terms.
+{% endset %}
+{% set suggestions %}
+only for phrases that are easily misunderstood or sound impolite. Everything else that is correct stays as it is, because
+the learner has basic knowledge.
+{% endset %}
+{% set correction_summary %}
+one or two short sentences: the one pattern behind the mistakes that is worth remembering.
+{% endset %}

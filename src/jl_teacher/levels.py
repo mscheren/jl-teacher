@@ -94,6 +94,11 @@ class LevelProfile:  # pylint: disable=too-many-instance-attributes  # one per d
     is_reading_open: bool = True
     has_solutions: bool = False
 
+    @property
+    def template(self) -> str:
+        """The template with the guidance for the model."""
+        return f"levels/{self.name.lower()}.j2"
+
 
 PROFILES: Mapping[Level, LevelProfile] = {
     "N5": LevelProfile(

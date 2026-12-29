@@ -93,4 +93,5 @@ addopts = "--cov=jl_teacher --cov-branch --cov-report=term-missing -m 'not e2e'"
 markers = [
     "live: tests against the real Gemini API (only with RUN_LIVE_TESTS=1)",
     "e2e: browser tests with Playwright and Chromium (run with -m e2e)",
+    "level(name): level of the learner in the fixture `settings` (default: N2)",
 ]
