@@ -11,9 +11,38 @@ What the page does not say about the functions: which data goes where, how resul
 - **Access**: the settings page and the cloud storage can only be used on the computer that runs the app, also with
   `--host`.
 - **Android**: the keys are encrypted with the Android Keystore. The app starts with the language of the phone.
-- **Language**: new titles of images and new learning focuses have the language of the app. Existing ones do not change,
-  and Japanese content stays Japanese.
+- **Language**: new titles of images and new learning focuses have the language of the app, at N5 and N4 also
+  explanations and translations. Existing ones do not change, and Japanese content stays Japanese. The meanings of Kanji
+  are always in English.
+- **Learner level**: see [Learner Level](#learner-level).
 - **Fields of the files**: `settings.json` is described by the models in `src/jl_teacher/settings_store.py`.
+
+## Learner Level
+
+The levels are the ones of the [JLPT](https://www.jlpt.jp/e/about/levelsummary.html). A change applies to new content,
+stored sessions stay as they are.
+
+| Level | Explanations and answers in chats | Kanji in new texts | Help for Japanese sentences |
+| --- | --- | --- | --- |
+| N5 | Language of the app, one point at a time | N5 | Translation |
+| N4 | Language of the app, with Japanese grammar terms | Up to N4 | Translation after a tap |
+| N3 | Easy Japanese | Up to N3 | Easier wording after a tap |
+| N2 | Japanese | All | None |
+| N1 | Demanding Japanese, with nuance and register | All | None |
+
+- **Text Correction**: at N5 the first three corrections are open, errors before suggestions, and the others follow
+  after a tap. Unnatural phrases are a topic from N4 on, style and nuance at N1.
+- **Conversation Partner**: sentences get longer and questions more open with each level. The partner speaks more slowly
+  up to N3 and faster at N1. At N5 there are complete answers to choose from, at N4 keywords.
+- **Dictionary**: at N5 and N4 the entry has an explanation in the language of the app, at N3 one in easy Japanese, at
+  N1 one about nuance, in addition to the definition. At N2 there is only the definition.
+- **Kanji Renderer**: readings are in Hiragana at N5 and N4, and hidden until a tap at N1.
+- **Learning Focus**: the level decides what goes first and how the exercises look. Up to N3 they have a solution. The
+  focus itself is in the language of the app at every level.
+- **Translations** are left out if the app is in Japanese.
+- **Kanji above the level** are written in Kana. The app checks this and requests an answer once more if it fails. A few
+  can remain, for example in names. Answers in chats, definitions from the Wiktionary, words and grammar are not
+  checked.
 
 ## Providers
 
@@ -86,14 +115,14 @@ A mistake that the service corrects silently does not show up in the text correc
   mistakes. Text without Japanese characters is rejected without a request.
 - **Conversation Partner**: the model infers the situation from the first sentence and takes the matching role. It does
   not correct mistakes during the conversation.
-  - "Wrap Up Conversation" closes it with a summary in Japanese: mistakes in words and grammar, unnatural phrases and
+  - "Wrap Up Conversation" closes it with a summary: mistakes in words and grammar, unnatural phrases and
     expressions that you could use in your role. Differences that nobody hears, for example another Kanji with the same
     sound, are left out. Of a very long conversation only the last part is analysed.
   - "Resume Conversation" deletes the summary and continues after the last message.
 - **Dictionary**: the model only finds the word. Definitions come from the Japanese Wiktionary, which is part of the
   app. If it has none, the model writes one, and the entry says so. For a few words the Wiktionary does not tell which
-  meaning belongs to which spelling. Answers to questions appear as a whole, because the app checks that they contain
-  only Japanese.
+  meaning belongs to which spelling. From N3 on, answers to questions appear as a whole, because the app checks that
+  they contain only Japanese.
 
 ## Learning Focus
 
@@ -101,9 +130,9 @@ A mistake that the service corrects silently does not show up in the text correc
   summaries of conversations, what you said in conversations without a summary, recognized text, your questions,
   looked-up words and waiting impressions. The newest ones come first until the limit of the request is reached. Up to
   two photos that were not read yet are read before.
-- **No request** is sent if the sessions, the language, the goal and the number of points are the same as for the last
-  learning focus, no impression waits and the model created the last one.
-- **Words and impressions** are only explained in Japanese, whatever the language of the app is.
+- **No request** is sent if the sessions, the language, the level, the goal and the number of points are the same as for
+  the last learning focus, no impression waits and the model created the last one.
+- **Words and impressions** are only explained in Japanese from N3 on, whatever the language of the app is.
 - **Impressions** are used once. A changed text or note, or "Practise again", lets them wait again. After three
   summaries that used none of their impressions they are no longer offered. Every device remembers this for itself. A
   note about the situation helps the model to work out what was said if the text was misheard.

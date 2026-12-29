@@ -29,6 +29,9 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 - **Prompts** are templates in `llm/prompts/<function>/`, never strings in the code. Common parts are in `shared/`.
 - **Languages of answers** come from `LanguagePolicy` (`languages` in the templates of system prompts). Do not write the
   name of a language into a prompt if it depends on the learner.
+- **Levels of learners**: differences are fields of `LevelProfile` in `levels.py` (`Assistant.level`) and sections of
+  `llm/prompts/levels/<level>.j2`, never comparisons with the name of a level. All five templates contain the same
+  sections. Structured answers are checked with `services/level_check.py`.
 - **Texts for users** are in `locales/`, in Python as `Text("area.name", value=...)`, in templates and JavaScript as
   `t("area.name")`. In Python only `web/` and the learning focus render them. Log messages are English. Errors for users
   are a `UserError`.
@@ -47,9 +50,10 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 
 ## Prohibitions
 
-- **Definitions of the dictionary are always Japanese.** Without one in the Wiktionary, the model writes it. If the level
-  explains in Japanese (`explains_in_japanese` in `levels.py`), entries, new answers in the chat and the words
-  in the learning focus never contain another language. Otherwise the model adds an explanation in the language of the interface.
+- **Definitions of the dictionary are always Japanese.** Without one in the Wiktionary, the model writes it. If the
+  level explains in Japanese (`explains_in_japanese` in `levels.py`), entries, new answers in the chat and the words in
+  the learning focus never contain another language. Otherwise the model adds an explanation in the language of the
+  interface.
 - **Kanji meanings** stay English in every interface language. Labels of Japanese content are texts of the interface.
 - **Never change, rename or delete a migration** that is in use.
 - **Never log** API keys, passwords, tokens or addresses that contain them.
@@ -83,7 +87,8 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 
 Copy `locales/en.json` to `locales/<code>.json` and translate it, including `language.name` (its own name) and
 `language.prompt_name` (its English name). The app offers every file in this folder. The texts outside of the page are
-in `android/app/src/main/res/values-<code>/strings.xml`.
+in `android/app/src/main/res/values-<code>/strings.xml`. A language without plural forms or with letters of its own is
+added to `WITHOUT_PLURAL` in `catalogue.py` and `SCRIPTS` in `llm/language.py`, and its fonts to `static/app.css`.
 
 ## Changing the Database
 
