@@ -21,8 +21,9 @@ NO_SPEECH = Text("recording.no_speech")
 def _speech(text: str, voice: str) -> Response | tuple[Response, int]:
     if voice not in {known.id for known in VOICES}:
         reject(400, Text("voice.unknown"))
+    rate = settings().profile.speaking_rate
     try:
-        return revalidated(f"{voice}\n{text}", AUDIO_MIME, lambda: synthesizer().synthesize(text, voice))
+        return revalidated(f"{voice}\n{rate}\n{text}", AUDIO_MIME, lambda: synthesizer().synthesize(text, voice, rate))
     except SpeechError as exc:
         return json_error(502, exc.text)
 

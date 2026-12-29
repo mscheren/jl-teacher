@@ -5,7 +5,7 @@ import pytest
 from jl_teacher.db import connect
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.conversation import ConversationTurn
+from jl_teacher.llm.schemas.conversation import ConversationTurn, ParaphrasedTurn, TranslatedTurn
 from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, ConversationClosedError, take_turn
@@ -127,3 +127,84 @@ def test_conversation_is_closed_directly_before_the_turn_is_stored(conn, setting
     monkeypatch.setattr(messages, "add_message", close_first)
     with raises(ConversationClosedError, "conversation.closed"):
         take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "はい。")
+
+
+EASY = "おちゃですか、みずですか。"
+
+
+def _translated_turn(**values):
+    fields = {**conversation_turn(reply=EASY).model_dump(), "replies": ["みずをください。"], "how_to_say": ""}
+    return TranslatedTurn(**(fields | {"translation": "Tea or water?"} | values))
+
+
+def _help(conn, settings, session_id, schema, *turns, text="こんにちは。"):
+    """The help for the answer and the number of requests."""
+    remaining = iter(turns)
+    llm = FakeLLMClient(responses={schema: lambda: next(remaining)})
+    take_turn(conn, Assistant(llm, settings), session_id, text)
+    return messages.list_messages(conn, session_id)[-1]["help"], len(llm.calls)
+
+
+@pytest.mark.level("N5")
+def test_help_for_beginners(conn, settings, session_id):
+    turn = _translated_turn(replies=[" みずをください。", "Tea, please."])
+    found = _help(conn, settings, session_id, TranslatedTurn, turn)
+    assert found == ({"translation": "Tea or water?", "replies": ["みずをください。"]}, 1)
+
+
+@pytest.mark.level("N5")
+def test_message_in_another_language_is_answered_with_how_to_say_it(conn, settings, session_id):
+    turn = _translated_turn(understood=False, scenario="", reply="", how_to_say="みずをください。")
+    found = _help(conn, settings, session_id, TranslatedTurn, turn, text="Water, please")
+    assert found == ({"how_to_say": "みずをください。"}, 1)
+    assert _contents(conn, session_id)[-1] == ("assistant", NOT_UNDERSTOOD)
+    assert conversations.get_situation(conn, session_id) is None
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize("values", [{"reply": "御飯は如何ですか。"}, {"translation": "おちゃですか。"}])
+def test_answer_that_does_not_fit_the_level_is_requested_again(conn, settings, session_id, values):
+    _, requests = _help(conn, settings, session_id, TranslatedTurn, _translated_turn(**values), _translated_turn())
+    assert _contents(conn, session_id)[-1] == ("assistant", EASY)
+    assert requests == 2
+
+
+@pytest.mark.level("N5")
+def test_message_in_another_language_is_never_understood(conn, settings, session_id):
+    turn = _translated_turn(how_to_say="みずをください。")
+    found = _help(conn, settings, session_id, TranslatedTurn, turn, text="Water, please")
+    assert found == ({"how_to_say": "みずをください。"}, 1)
+    assert _contents(conn, session_id)[-1] == ("assistant", NOT_UNDERSTOOD)
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize("how_to_say", ["", "御飯を御願い致します。"])
+def test_how_to_say_it_has_to_be_readable(conn, settings, session_id, how_to_say):
+    turns = [_translated_turn(understood=False, how_to_say=text) for text in (how_to_say, "みずをください。")]
+    found = _help(conn, settings, session_id, TranslatedTurn, *turns, text="Water, please")
+    assert found == ({"how_to_say": "みずをください。"}, 2)
+
+
+@pytest.mark.level("N4")
+def test_keywords_can_consist_of_kanji(conn, settings, session_id):
+    found, _ = _help(conn, settings, session_id, TranslatedTurn, _translated_turn(replies=["明日", "九時"]))
+    assert found["replies"] == ["明日", "九時"]
+
+
+@pytest.mark.level("N5")
+def test_usable_answer_is_not_replaced_by_one_without_a_reply(conn, settings, session_id):
+    turns = _translated_turn(translation=""), _translated_turn(understood=False)
+    found, _ = _help(conn, settings, session_id, TranslatedTurn, *turns)
+    assert found == {"replies": ["みずをください。"]}
+
+
+@pytest.mark.level("N5")
+def test_kanji_of_the_learner_can_be_used(conn, settings, session_id):
+    turn = _translated_turn(reply="御飯ですか。")
+    assert _help(conn, settings, session_id, TranslatedTurn, turn, text="御飯をください。")[1] == 1
+
+
+@pytest.mark.level("N3")
+def test_paraphrase(conn, settings, session_id):
+    turn = ParaphrasedTurn(**conversation_turn().model_dump(), paraphrase="はい、何を食べますか。")
+    assert _help(conn, settings, session_id, ParaphrasedTurn, turn) == ({"paraphrase": "はい、何を食べますか。"}, 1)

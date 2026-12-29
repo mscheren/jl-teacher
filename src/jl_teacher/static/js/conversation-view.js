@@ -9,6 +9,7 @@ import {
 } from "./conversation-input.js";
 import { summaryNode } from "./conversation-summary.js";
 import { $, el, loadingNode, showError } from "./dom.js";
+import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
@@ -29,6 +30,19 @@ function messageNode(sessionId, message) {
     el("span", { className: "message-text", text: message.content, attrs: { lang: "ja" } }),
     playButton(audioKey(message), t("voice.play"), () => speechUrl(sessionId, message)),
   ]);
+}
+
+/** What helps the learner with a message. Suggested answers are only shown for the last one. */
+function helpNodes({ help }, level, isLast) {
+  if (!help) return [];
+  const isOpen = level.is_help_open;
+  const nodes = [
+    helpNode(t("help.translation"), help.translation, isOpen),
+    helpNode(t("help.paraphrase"), help.paraphrase, isOpen),
+    helpNode(t("help.how_to_say"), help.how_to_say, true),
+    isLast ? helpNode(t("help.replies"), help.replies, isOpen) : null,
+  ].filter(Boolean);
+  return nodes.length > 0 ? [el("div", { className: "message-help" }, nodes)] : [];
 }
 
 function waitingNodes(text) {
@@ -66,14 +80,18 @@ function endNodes({ situation, summary }, text) {
 }
 
 function draw(data) {
-  const { session, situation, summary, messages } = data;
+  const { session, level, situation, summary, messages } = data;
   const text = turns.running(session.id);
   const failure = turns.takeFailure(session.id);
   $("conversation-role").replaceChildren(...(situation ? [
     `${t("conversation.partner")} `, el("span", { text: situation.partner_role, attrs: { lang: "ja" } }),
   ] : []));
+  const last = summary || text !== undefined ? null : messages.at(-1);
   $("conversation-messages").replaceChildren(
-    ...messages.map((message) => messageNode(session.id, message)), ...(text ? waitingNodes(text) : []),
+    ...messages.flatMap((message) => [
+      messageNode(session.id, message), ...helpNodes(message, level, message === last),
+    ]),
+    ...(text ? waitingNodes(text) : []),
   );
   markAudio();
   $("conversation-end").replaceChildren(...endNodes(data, text));

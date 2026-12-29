@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import Collection, Iterable, Iterator
 from typing import TypedDict, assert_never
 
+from jl_teacher.kana import contains_japanese
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
 from jl_teacher.repository.impressions import Source, get_impression
@@ -145,7 +146,8 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             if summary := get_summary(conn, session_id):
                 facts["mistakes"] = _summary_mistakes(summary)  # replace the sentences that they were found in
             else:
-                facts["texts"] = messages
+                # Without messages in another language, which the partner did not understand
+                facts["texts"] = [text for text in messages if contains_japanese(text)]
         case Kind.DICTIONARY:
             facts["word"], facts["questions"] = _word(conn, session_id), messages
         case Kind.IMPRESSION:

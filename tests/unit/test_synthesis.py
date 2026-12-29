@@ -21,8 +21,8 @@ def edge(monkeypatch):
         requests = []
 
         class Client:
-            def __init__(self, text, voice):
-                requests.append((text, voice))
+            def __init__(self, text, voice, *, rate):
+                requests.append((text, voice, rate))
 
             def stream(self):
                 return stream()
@@ -41,7 +41,8 @@ def test_audio_chunks_are_joined(edge):
 
     requests = edge(stream)
     assert EdgeSynthesizer().synthesize("はい。", VOICE) == b"abc"
-    assert requests == [("はい。", VOICE)]
+    EdgeSynthesizer().synthesize("はい。", VOICE, -5)
+    assert requests == [("はい。", VOICE, "+0%"), ("はい。", VOICE, "-5%")]
 
 
 @pytest.mark.parametrize("error", [NoAudioReceived("none"), aiohttp.ClientConnectionError("offline"), OSError("dns")])
