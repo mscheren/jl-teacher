@@ -40,7 +40,8 @@ class DriveLogins:
         self._open_browser = open_browser
         self._lock = threading.Lock()
         self._attempt: tuple[Attempt, str, float] | None = None  # with the page and the end of its validity
-        self._is_finishing = False
+        self._answer: tuple[Attempt, str] | None = None  # with the code
+        self._is_completing = False
         self._done: DriveLogin | None = None
         self._error: Text | None = None
 
@@ -62,7 +63,7 @@ class DriveLogins:
         attempt = Attempt(client_id, client_secret, redirect_uri)
         with self._lock:
             self._attempt = attempt, page, time.monotonic() + LOGIN_SECONDS
-            self._done = self._error = None
+            self._answer = self._done = self._error = None
         if self._open_browser:
             try:
                 self._open_browser(attempt.url)
@@ -71,8 +72,8 @@ class DriveLogins:
                 raise
         return attempt.url
 
-    def finish(self, state: str, code: str | None) -> str:
-        """Take over the answer of Google. If the login fails, `error` contains the reason.
+    def accept(self, state: str, code: str | None) -> str:
+        """Take over the answer of Google for `complete`. Without a code, `error` contains the reason.
 
         Args:
             state: From the answer. It is only valid once.
@@ -90,19 +91,29 @@ class DriveLogins:
             (attempt, page, deadline), self._attempt = self._attempt, None
             if time.monotonic() > deadline:
                 raise UnknownLogin
-            self._is_finishing = True
+            if code:
+                self._answer = attempt, code
+            else:
+                self._error = CANCELLED
+        return page
+
+    def complete(self) -> None:
+        """Get the account for the accepted answer, if there is one. If this fails, `error` contains the reason."""
+        with self._lock:
+            if self._answer is None:
+                return
+            (attempt, code), self._answer = self._answer, None
+            self._is_completing = True
         done: DriveLogin | None = None
         error: Text | None = None
         try:
-            done = self._log_in(attempt, code) if code else None
-            error = None if done else CANCELLED
+            done = self._log_in(attempt, code)
         except StorageError as exc:
             error = exc.text
         with self._lock:
-            self._is_finishing = False
+            self._is_completing = False
             if self._attempt is None:  # otherwise a new login was started
                 self._done, self._error = done, error
-        return page
 
     @staticmethod
     def _log_in(attempt: Attempt, code: str) -> DriveLogin:
@@ -127,7 +138,9 @@ class DriveLogins:
     def is_waiting(self) -> bool:
         """True from the start of a login until its result or its time limit."""
         with self._lock:
-            return self._is_finishing or (self._attempt is not None and time.monotonic() <= self._attempt[2])
+            if self._is_completing or self._answer is not None:
+                return True
+            return self._attempt is not None and time.monotonic() <= self._attempt[2]
 
     @property
     def done(self) -> DriveLogin | None:
@@ -148,5 +161,5 @@ class DriveLogins:
             error: The reason, shown to the user.
         """
         with self._lock:
-            self._attempt = self._done = None
+            self._attempt = self._answer = self._done = None
             self._error = error

@@ -79,7 +79,8 @@ def _finish(state: str, code: str | None) -> str:
     Returns the page of the app to which the user returns. Raises UnknownLogin if the state is not valid.
     """
     logins = drive_logins()
-    page = logins.finish(state, code)
+    page = logins.accept(state, code)
+    logins.complete()
     connection = settings().storage
     if (login := logins.done) and isinstance(connection, DriveConnection):
         if (login.connection.client_id, login.connection.account_id) == (connection.client_id, connection.account_id):
