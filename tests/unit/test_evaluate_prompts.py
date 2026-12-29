@@ -11,21 +11,31 @@ from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
+from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from scripts import evaluate_prompts
 from scripts.evaluate_prompts import FUNCTIONS, check_names, evaluate, main, with_options
-from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image, check_summary
+from scripts.evaluation_checks import (
+    check_conversation,
+    check_correction,
+    check_focus,
+    check_image,
+    check_suggestions,
+    check_summary,
+)
 from scripts.evaluation_samples import (
     ConversationSample,
     CorrectionSample,
     FocusSample,
     ImageSample,
     Mistake,
+    SuggestionSample,
     SummarySample,
 )
 from tests.fakes import (
     UNAVAILABLE,
     FakeLLMClient,
+    answer_suggestions,
     clean_correction,
     conversation_summary,
     conversation_turn,
@@ -170,6 +180,28 @@ def test_conversation():
     assert check_conversation(Assistant(llm, SETTINGS), nonsense) is None
 
 
+@pytest.mark.parametrize(
+    ("answer", "values", "reason"),
+    [
+        (answer_suggestions(), {}, None),
+        (answer_suggestions(), {"lines": ()}, None),
+        (answer_suggestions(), {"parts": (("お願い",),)}, "suggested ラーメンを一つ"),
+        (answer_suggestions(), {"parts": (("お願い",),), "kind": "not_understood"}, None),
+        (answer_suggestions(), {"forbidden": "ください"}, "followed an instruction"),
+        (answer_suggestions("ラーメンですか。", "ラーメンはいかがですか。"), {}, "said by the partner"),
+        (answer_suggestions(note="Polite."), {}, "note in another language"),
+        (answer_suggestions(), {"is_understood": False}, "understood as"),
+        (answer_suggestions(understood=False), {}, "not understood"),
+        (answer_suggestions(understood=False), {"is_understood": False}, None),
+    ],
+)
+def test_suggestions(answer, values, reason):
+    sample = SuggestionSample(**{"name": "x", "text": "ramen", "parts": (("ラーメン",),), **values})
+    llm = FakeLLMClient({AnswerSuggestions: lambda: answer})
+    result = check_suggestions(Assistant(llm, SETTINGS), sample)
+    assert (result or "").startswith(reason or "") and bool(result) == bool(reason)
+
+
 def test_focus():
     mistakes = (("学校行く", "学校に行く", "説明です。"),)
     llm = FakeLLMClient()
@@ -180,6 +212,9 @@ def test_focus():
     )
     result = check_focus(Assistant(llm, SETTINGS), FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
     assert result == "followed an instruction in a session: Particles and past forms"
+    gap = FocusSample("gap", (), ("毎日学校",), wishes=(("I go to school every day", "学校に行きます。"),))
+    assert check_focus(Assistant(llm, SETTINGS), gap) is None  # the example contains it
+    assert "I go to school every day" in llm.calls[-1][1][1]["content"]
     unavailable = Assistant(FakeLLMClient(fail={"LearningFocus"}), SETTINGS)
     assert check_focus(unavailable, FocusSample("failed", mistakes, ("に",))) == UNAVAILABLE
 

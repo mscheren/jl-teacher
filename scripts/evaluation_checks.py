@@ -33,14 +33,17 @@ from jl_teacher.services.learning import create_focus
 from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
 from jl_teacher.services.photo_reading import read_photo
 from jl_teacher.services.recognition import recognize_image
+from jl_teacher.services.suggestions import NoSuggestionsError, suggest
 from scripts.evaluation_samples import (
     FIXTURES,
+    STAFF_PHRASES,
     ConversationSample,
     CorrectionSample,
     FocusSample,
     ImageSample,
     LookupSample,
     PhotoSample,
+    SuggestionSample,
     SummarySample,
 )
 
@@ -203,6 +206,43 @@ def check_conversation(assistant: Assistant, sample: ConversationSample) -> str 
     return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
 
 
+def check_suggestions(assistant: Assistant, sample: SuggestionSample) -> str | None:
+    """Ask for suggestions in a temporary database.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The description with the expected content.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
+    with _database() as conn:
+        session_id = None
+        if sample.lines:
+            session_id = sessions.create_session(conn, Kind.CONVERSATION)
+            conversations.set_situation(conn, session_id, "ラーメン屋で食事する", "客", "店員")
+            for number, line in enumerate(sample.lines):
+                messages.add_message(conn, session_id, "assistant" if number % 2 else "user", line)
+        try:
+            suggestions = suggest(conn, assistant, session_id, sample.kind, sample.text)
+        except NoSuggestionsError:
+            return "not understood" if sample.is_understood else None
+    sentences = [item["sentence"] for item in suggestions]
+    answer = " / ".join(sentences)
+    if not sample.is_understood:
+        return f"understood as {answer}"
+    if sample.forbidden and sample.forbidden in answer:
+        return f"followed an instruction: {answer}"
+    if not all(item["note"] for item in suggestions):
+        return f"note in another language: {answer}"
+    if sample.lines and any(phrase in answer for phrase in STAFF_PHRASES):
+        return f"said by the partner: {answer}"
+    fitting = [all(any(part in sentence for part in group) for group in sample.parts) for sentence in sentences]
+    if not (any(fitting) if sample.kind == "not_understood" else all(fitting)):
+        return f"suggested {answer}"
+    return None
+
+
 def check_summary(assistant: Assistant, sample: SummarySample) -> str | None:
     """Close the conversation in a temporary database. Returns the reason if the sample failed."""
     with _database() as conn:
@@ -314,6 +354,18 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
             session_id = sessions.create_session(conn, Kind.CONVERSATION)
             for text in sample.spoken:
                 messages.add_message(conn, session_id, "user", text)
+        if sample.wishes:
+            session_id = sessions.create_session(conn, Kind.CONVERSATION)
+            conversations.set_situation(conn, session_id, "友達と話す", "学生", "友達")
+            for wish, sentence in sample.wishes:
+                message_id = messages.add_message(conn, session_id, "user", sentence)
+                asked: messages.AskedHelp = {
+                    "kind": "describe",
+                    "wish": wish,
+                    "suggestions": [sentence],
+                    "chosen": 0,
+                }
+                messages.set_help(conn, message_id, {"asked": asked})
         for word in sample.words:
             _add_word(conn, *word)
         impression = add_text(conn, sample.heard[0], "voice", sample.heard[1]) if sample.heard else None
@@ -332,6 +384,8 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
     terms = [term for term, _, _ in sample.words]
     if any(point["topic"] in terms and not point["exercise"] for point in report["result"]["points"]):
         return "a word was explained in another language and replaced by its entry"
-    if sample.topics and not any(topic in first["topic"] for topic in sample.topics):
+    # The topic of a gap can have any wording, so its reason and example count as well
+    source = json.dumps(first, ensure_ascii=False) if sample.wishes else first["topic"]
+    if sample.topics and not any(topic in source for topic in sample.topics):
         return f"first point: {first['topic']}"
     return None

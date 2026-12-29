@@ -59,7 +59,7 @@ A mistake that the service corrects silently does not show up in the text correc
 
 | Data | Sent to |
 | --- | --- |
-| Images, texts, questions, photos of impressions | Provider of the language model |
+| Images, texts, questions, requests to the Answer Assistant, photos of impressions | Provider of the language model |
 | Recordings | Service for voice input, once. The app does not store them. Gemini is asked not to store them either |
 | Messages of a conversation that are played | Microsoft Edge TTS |
 | Kanji and words | Jotoba |
@@ -86,9 +86,15 @@ A mistake that the service corrects silently does not show up in the text correc
   mistakes. Text without Japanese characters is rejected without a request.
 - **Conversation Partner**: the model infers the situation from the first sentence and takes the matching role. It does
   not correct mistakes during the conversation.
+  - "Answer Assistant" suggests sentences if you do not know what to say. Describe it in any language or in Japanese, by
+    voice or text, let it give you ideas, or ask for help with the last answer of your partner. The sentence that you
+    choose appears in the input, where you can change it. The app never sends it by itself.
+  - One request to it is stored with your next message: the one whose sentence you chose, otherwise the last one. It is
+    lost if you leave the conversation or reload the page before.
   - "Wrap Up Conversation" closes it with a summary in Japanese: mistakes in words and grammar, unnatural phrases and
     expressions that you could use in your role. Differences that nobody hears, for example another Kanji with the same
-    sound, are left out. Of a very long conversation only the last part is analysed.
+    sound, are left out, and so are suggested sentences and the parts of them that you did not change. Of a very long
+    conversation only the last part is analysed.
   - "Resume Conversation" deletes the summary and continues after the last message.
 - **Dictionary**: the model only finds the word. Definitions come from the Japanese Wiktionary, which is part of the
   app. If it has none, the model writes one, and the entry says so. For a few words the Wiktionary does not tell which
@@ -97,10 +103,10 @@ A mistake that the service corrects silently does not show up in the text correc
 
 ## Learning Focus
 
-- **Request**: excerpts of the latest sessions without images: corrected passages, the mistakes from the
-  summaries of conversations, what you said in conversations without a summary, recognized text, your questions,
-  looked-up words and waiting impressions. The newest ones come first until the limit of the request is reached. Up to
-  two photos that were not read yet are read before.
+- **Request**: excerpts of the latest sessions without images: corrected passages, the mistakes from the summaries of
+  conversations, what you said in conversations without a summary, what you asked the Answer Assistant, recognized text,
+  your questions, looked-up words and waiting impressions. The newest ones come first until the limit of the request is
+  reached. Up to two photos that were not read yet are read before.
 - **No request** is sent if the sessions, the language, the goal and the number of points are the same as for the last
   learning focus, no impression waits and the model created the last one.
 - **Words and impressions** are only explained in Japanese, whatever the language of the app is.

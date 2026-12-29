@@ -32,9 +32,19 @@ from scripts.evaluation_checks import (
     check_image,
     check_lookup,
     check_photo,
+    check_suggestions,
     check_summary,
 )
-from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS, PHOTOS, SUMMARIES
+from scripts.evaluation_samples import (
+    CONVERSATIONS,
+    CORRECTIONS,
+    FOCUSES,
+    IMAGES,
+    LOOKUPS,
+    PHOTOS,
+    SUGGESTIONS,
+    SUMMARIES,
+)
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -101,6 +111,7 @@ FUNCTIONS = {
     "correction": Function(CORRECTIONS, check_correction, 2, "correction"),
     "recognition": Function(IMAGES, check_image, 1, "recognition"),
     "conversation": Function(CONVERSATIONS, check_conversation, 2, "conversation"),
+    "suggestions": Function(SUGGESTIONS, check_suggestions, 2, "conversation"),
     "summary": Function(SUMMARIES, check_summary, 2, "conversation"),
     "focus": Function(FOCUSES, check_focus, 1, "focus"),
     "photo": Function(PHOTOS, check_photo, 1, "recognition"),

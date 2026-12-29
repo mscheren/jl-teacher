@@ -7,7 +7,7 @@ phones.
 | --- | --- |
 | Kanji Renderer | Renders the Kanji of an image with readings and meanings, plus a chat about it |
 | Text Correction | Checks a Japanese text and explains every mistake |
-| Conversation Partner | Role play in Japanese by voice or text with spoken answers |
+| Conversation Partner | Role play in Japanese by voice or text with spoken answers, and suggestions for what you could say |
 | Dictionary | Finds a word by its description, with a definition in Japanese, plus a chat about it |
 | Learning Focus | Says what to practise next, based on recent sessions and on photos, texts and sentences of the day |
 
