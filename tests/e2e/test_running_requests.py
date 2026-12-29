@@ -130,7 +130,8 @@ def test_question_that_is_not_accepted_returns_to_the_input(chat: Page, dispatch
     held = []
     chat.route("**/messages", held.append, times=1)
     dispatch_files("#chat-input", "paste")
-    _ask(chat)
+    with chat.expect_request("**/messages"):  # sent after the image is decoded
+        _ask(chat)
     expect(chat.locator(".message.user")).to_have_text(QUESTION)
     expect(chat.locator(".message.user img")).to_have_count(1)
     expect(chat.locator("#chat-input")).to_have_value("")
