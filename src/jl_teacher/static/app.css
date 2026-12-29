@@ -98,6 +98,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .sidebar-pages .button { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .sync-state { font-size: 0.85rem; color: var(--muted); text-align: center; text-decoration: none; }
+.app-version { margin: 0; font-size: 0.75rem; color: var(--muted); text-align: center; }
 .sync-state.problem { color: var(--accent-text); }
 .badge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.75rem; }
 .badge { background: var(--accent); color: #fff; }

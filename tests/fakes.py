@@ -456,6 +456,9 @@ class FakeShell:
     def language(self) -> str:
         return self.phone_language
 
+    def version(self) -> str:
+        return "9.8.7"
+
     def browse(self, url: str) -> None:
         self.pages.append(url)
 

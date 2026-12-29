@@ -1,3 +1,4 @@
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -53,7 +54,7 @@ def test_values_from_env_file(env_file):
 
 
 def test_missing_api_key(env_file):
-    assert load_settings(env_file) == Settings()
+    assert load_settings(env_file) == Settings(version=version("jl-teacher"))
 
 
 @pytest.mark.parametrize(

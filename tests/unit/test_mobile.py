@@ -75,6 +75,12 @@ def test_interface_has_the_language_of_the_phone(start, shell, phone, page):
         assert f'<html lang="{page}"' in client.get(f"http://127.0.0.1:{info['port']}/").text
 
 
+def test_page_shows_the_version_of_the_installed_app(start, shell):
+    info = start()
+    with httpx2.Client(cookies={ACCESS_COOKIE: str(info["token"])}, trust_env=False, verify=False) as client:  # noqa: S501 - plain http
+        assert f">v{shell.version()}<" in client.get(f"http://127.0.0.1:{info['port']}/").text
+
+
 def test_chosen_language_replaces_the_one_of_the_phone(start, shell, tmp_path):
     SettingsStore(tmp_path).save(StoredSettings(language="en"))
     shell.phone_language = "de"

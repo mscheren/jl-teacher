@@ -72,7 +72,10 @@ def _create_app(data_dir: str, ca_bundle: str, shell: Shell, token: str | None) 
     os.environ["SSL_CERT_FILE"] = ca_bundle
     settings = settings_from_mapping({"DB_PATH": str(Path(data_dir) / DB_NAME)}, access_token=token)
     settings = replace(
-        settings, storage_types=("google_drive", "webdav"), language=supported_language(shell.language())
+        settings,
+        storage_types=("google_drive", "webdav"),
+        language=supported_language(shell.language()),
+        version=shell.version(),  # the Android app contains no package metadata
     )
     secret_store = ShellSecretStore(shell.vault)
     browser = partial(open_browser, shell)

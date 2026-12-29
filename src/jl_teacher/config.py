@@ -2,7 +2,8 @@
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, NamedTuple, get_args
 
@@ -83,6 +84,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     storage_types: tuple[StorageType, ...] = ("folder", "google_drive", "webdav")  # the ones that the platform supports
     language: str = DEFAULT_LANGUAGE  # of the interface, see catalogue.py
     level: Level | None = None  # None: the learner has not chosen one yet
+    version: str = ""  # of the installed app, only shown
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
     max_recording_mb: int = 5
@@ -186,7 +188,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
         ConfigError: If a value is invalid. The message names the variable.
     """
     load_dotenv(env_file or PROJECT_ROOT / ".env")
-    return settings_from_mapping(os.environ)
+    return replace(settings_from_mapping(os.environ), version=version("jl-teacher"))
 
 
 def settings_from_mapping(values: Mapping[str, str], access_token: str | None = None) -> Settings:

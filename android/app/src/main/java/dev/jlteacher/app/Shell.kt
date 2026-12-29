@@ -12,6 +12,9 @@ class Shell(private val context: Context) {
     /** The language of the phone as a code, for example "de". */
     fun language(): String = context.resources.configuration.locales[0].language
 
+    /** The version of the installed app, for example "1.2.3". */
+    fun version(): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+
     /** Open the login page of Google in the browser, because Google does not allow it in a WebView. */
     fun browse(url: String) {
         require(url.startsWith("https://accounts.google.com/")) { "Not a login page" }

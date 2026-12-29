@@ -103,6 +103,12 @@ def test_function_from_the_drawer(page: Page, app_url):
     assert _overflow(page) <= 0
 
 
+def test_version_in_the_drawer(rendered: Page):
+    rendered.locator("#drawer-toggle").tap()
+    expect(rendered.locator("#app-version")).to_have_text("v1.2.3")
+    expect(rendered.locator("#app-version")).to_be_in_viewport(ratio=1)
+
+
 def test_new_session_from_the_drawer(rendered: Page):
     rendered.locator("#drawer-toggle").tap()
     rendered.locator("#new-session").tap()

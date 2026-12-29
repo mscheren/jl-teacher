@@ -57,6 +57,9 @@ class Shell(Protocol):
     def language(self) -> str:
         """The language of the phone as a code, for example "de"."""
 
+    def version(self) -> str:
+        """The version of the installed app, for example "1.2.3"."""
+
     def browse(self, url: str) -> None:
         """Open the login page of Google in the browser of the phone.
 

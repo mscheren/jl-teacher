@@ -31,6 +31,7 @@ def settings(tmp_path: Path, request: pytest.FixtureRequest) -> Settings:
         level=marker.args[0] if marker else "N2",
         llm_api_key="test-key",
         speech_api_key="test-key",
+        version="1.2.3",
         db_path=tmp_path / "app.db",
         max_upload_mb=1,
         max_recording_mb=1,

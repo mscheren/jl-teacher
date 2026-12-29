@@ -39,4 +39,5 @@ def index() -> str:
         voices=VOICES,
         limits=limits,
         level=settings.profile,
+        version=settings.version,
     )

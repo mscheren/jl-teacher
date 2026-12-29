@@ -43,6 +43,7 @@
       <a href="#/focus" class="button" data-page-link="focus">{{ t("focus.title") }}
         <span id="focus-badge" class="badge" hidden>{{ t("focus.new_badge") }}</span></a>
       <a href="#/settings" class="button" data-page-link="settings">{{ t("settings.title") }}</a>
+      {% if version %}<p id="app-version" class="app-version">v{{ version }}</p>{% endif %}
     </nav>
   </aside>
   <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-orientation="vertical"
