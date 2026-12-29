@@ -10,6 +10,7 @@
 import * as api from "./api.js";
 import { createCaptureBar } from "./capture-bar.js";
 import { initChat } from "./chat.js";
+import { initConfirm, isAsking } from "./confirm.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
 import { dictionaryView } from "./dictionary-view.js";
@@ -212,11 +213,11 @@ async function reloadList() {
   }
 }
 
-/** True while a new drawing would disturb the user: an input that it would remove, unless it is hidden, or a sheet. */
+/** True while a new drawing would disturb the user: an input that it would remove, unless it is hidden, or a dialog. */
 function isInUse() {
   const inputs = /** @type {NodeListOf<HTMLInputElement>} */ (all("textarea, input[type='text']", $("session-view")));
   const isFilled = (input) => input.value !== "" && !input.closest("[hidden]");
-  return isRunning(currentId()) || isSheetOpen() || Array.from(inputs).some(isFilled) ||
+  return isRunning(currentId()) || isSheetOpen() || isAsking() || Array.from(inputs).some(isFilled) ||
     all(".attachment, .recording-time:not([hidden])", $("session-view")).length > 0;
 }
 
@@ -290,6 +291,7 @@ function init() {
   // Dropping outside a drop target must not open the file in the browser tab
   window.addEventListener("dragover", (event) => event.preventDefault());
   window.addEventListener("drop", (event) => event.preventDefault());
+  initConfirm();  // before openRoute, so that a question is closed before the page is drawn
   window.addEventListener("hashchange", openRoute);
   const app = {
     current: () => state.current, currentId, isActive: (id) => state.feature?.id === id, openForInput, update,

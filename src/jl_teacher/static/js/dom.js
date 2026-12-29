@@ -69,6 +69,15 @@ export function showError(message) {
 }
 
 /**
+ * Keep the error message visible after its dialog was closed.
+ * @param {HTMLElement} dialog - The closed dialog.
+ */
+export function freeToast(dialog) {
+  const toast = $("toast");
+  if (dialog.contains(toast)) document.body.append(toast);
+}
+
+/**
  * Replace the content of an element with an inline text input; resolves with the new value or null (cancelled). Enter
  * and Escape return the focus to the element that had it before.
  * @param {HTMLElement} target - Element whose text is edited (hidden while editing).

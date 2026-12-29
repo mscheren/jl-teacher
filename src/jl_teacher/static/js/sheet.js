@@ -1,7 +1,7 @@
 // Pop-up window, on touch devices a bottom sheet. A native modal <dialog>: focus stays inside, Escape and a click
 // outside close it.
 
-import { $ } from "./dom.js";
+import { $, freeToast } from "./dom.js";
 
 const sheet = () => $("sheet");
 let onClosed = null;  // of the present content
@@ -16,7 +16,7 @@ export const isSheetOpen = () => sheet().open;
 function reportClosed() {
   const report = onClosed;
   onClosed = null;
-  if (!isSheetOpen() && sheet().contains($("toast"))) document.body.append($("toast"));  // see showError()
+  if (!isSheetOpen()) freeToast(sheet());
   report?.();
 }
 
