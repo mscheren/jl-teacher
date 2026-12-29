@@ -4,6 +4,8 @@ import json
 import sqlite3
 from typing import Literal, TypedDict
 
+from jl_teacher.kana import spoken_form
+
 # What the learner asked for: words for a description, an idea, or a way to ask about the partner's last line
 type HelpKind = Literal["describe", "ideas", "not_understood"]
 
@@ -36,6 +38,35 @@ class Message(TypedDict):
     created_at: str
     help: MessageHelp | None
     image_ids: list[int]
+
+
+def used_suggestions(message: Message) -> list[str]:
+    """The suggestions of the Answer Assistant that the learner used in a message.
+
+    Args:
+        message: The message.
+
+    Returns:
+        The sentences that it contains, and the one that the learner chose and changed, in the form of `spoken_form`.
+    """
+    asked = (message["help"] or {}).get("asked")
+    if not asked:
+        return []
+    text = spoken_form(message["content"])
+    sentences = map(spoken_form, asked["suggestions"])
+    return [sentence for index, sentence in enumerate(sentences) if index == asked["chosen"] or sentence in text]
+
+
+def is_suggested(message: Message) -> bool:
+    """Whether the learner said a suggested sentence without a change.
+
+    Args:
+        message: The message.
+
+    Returns:
+        True if nobody hears a difference to one of the suggestions.
+    """
+    return spoken_form(message["content"]) in used_suggestions(message)
 
 
 def add_message(

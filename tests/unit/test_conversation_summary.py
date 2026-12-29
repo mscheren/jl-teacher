@@ -8,6 +8,7 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.repository import conversations, messages, sessions, summaries
+from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services import conversation_summary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
@@ -72,6 +73,61 @@ def test_summary_is_requested_and_stored(conn, settings, session_id):
         {"speaker": "learner", "text": MEET},
         {"speaker": "partner", "text": PARTNER_REPLY},
     ]
+
+
+def _help(conn, session_id, text, *suggestions, chosen=None):
+    """Store that these sentences were suggested for the message."""
+    [message] = [item for item in messages.list_messages(conn, session_id) if item["content"] == text]
+    asked: AskedHelp = {"kind": "ideas", "wish": "", "suggestions": list(suggestions), "chosen": chosen}
+    messages.set_help(conn, message["id"], {"asked": asked})
+
+
+def test_suggested_lines_are_marked_in_the_request(conn, settings, session_id):
+    _help(conn, session_id, ORDER, "はい。", "注文お願いします")
+    _help(conn, session_id, MEET, "友達と会う予定です。")
+    llm = _llm(summary())
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    lines = json.loads(llm.calls[0][1][1]["content"])
+    assert [line.get("suggested", False) for line in lines] == [True, False, False, False]
+
+
+@pytest.mark.parametrize(
+    ("suggestion", "chosen", "quotes"),
+    [
+        (MEET, None, []),
+        ("駅に会う。", None, []),  # a part of the message
+        ("友達と駅に会うんです。", 0, []),  # the learner changed another part
+        ("友達と駅に会うんです。", None, ["駅に会う"]),  # not used, although it contains the same words
+        ("駅前で会う。", 0, ["駅に会う"]),  # the learner changed this part
+        ("友達と", None, ["駅に会う"]),
+    ],
+)
+def test_suggested_phrases_are_no_mistakes(conn, settings, session_id, suggestion, chosen, quotes):
+    _help(conn, session_id, MEET, suggestion, chosen=chosen)
+    result, _ = _result(conn, settings, session_id, summary())
+    assert (_quotes(result), result["is_flawless"]) == (quotes, not quotes)
+
+
+def test_correction_of_a_suggested_phrase_causes_no_second_request(conn, settings, session_id):
+    _help(conn, session_id, MEET, MEET)
+    result, requests = _result(conn, settings, session_id, summary(corrections=[wrong(better="")]))
+    assert (result["corrections"], requests) == ([], 1)
+
+
+def test_mistake_next_to_a_suggested_sentence_with_the_same_words(conn, settings, session_id):
+    text = "駅に会う。いつも駅に会う。"
+    messages.add_message(conn, session_id, "user", text)
+    messages.add_message(conn, session_id, "assistant", PARTNER_REPLY)
+    _help(conn, session_id, MEET, MEET)
+    _help(conn, session_id, text, "いつも駅に会う。")
+    assert _quotes(_result(conn, settings, session_id, summary())[0]) == ["駅に会う"]
+
+
+def test_suggested_phrase_that_was_also_said_without_help(conn, settings, session_id):
+    _help(conn, session_id, MEET, MEET)
+    messages.add_message(conn, session_id, "user", "駅に会う。")
+    messages.add_message(conn, session_id, "assistant", PARTNER_REPLY)
+    assert _quotes(_result(conn, settings, session_id, summary())[0]) == ["駅に会う"]
 
 
 def test_closed_conversation_is_not_requested_again(conn, settings, session_id):
