@@ -24,7 +24,7 @@ from jl_teacher.web.speech import SWITCHED_OFF
 from tests.fakes import WEBM, with_models
 
 KEY = "new-key-123"
-SECTIONS = {"language": None, "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+SECTIONS = {"language": None, "level": "N2", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
 UNSET = {"model": None, "effort": None}
 NOTHING = {
     "base_url": None,
@@ -434,3 +434,59 @@ def test_language_of_the_interface(client):
 def test_unknown_language_is_rejected(client, language):
     response = _put(client, language=language)
     assert (response.status_code, response.get_json()["fields"]) == (400, {"language": "Please select a language."})
+
+
+@pytest.fixture
+def new_client(settings):
+    """The app before the first start: without a level."""
+    return create_app(replace(settings, level=None)).test_client()
+
+
+def _asks_for_a_level(client, **options) -> bool:
+    return 'id="profile-dialog"' in client.get("/", **options).get_data(as_text=True)
+
+
+def _choose(client, level: str | None = "N4", language="en"):
+    return client.put("/api/settings/profile", json={"language": language, "level": level})
+
+
+def test_page_asks_for_the_level_until_there_is_one(new_client, client):
+    assert not _asks_for_a_level(client)
+    assert _asks_for_a_level(new_client)
+    assert not _asks_for_a_level(new_client, environ_base={"REMOTE_ADDR": "192.168.1.7"})
+    state = _choose(new_client).get_json()
+    assert state["level"] == {"used": "N4", "is_chosen": True}
+    assert not _asks_for_a_level(new_client)
+    assert new_client.post("/api/settings/reset").get_json()["level"]["is_chosen"] is False
+    assert _asks_for_a_level(new_client)
+
+
+def test_language_can_be_chosen_before_the_level(new_client):
+    assert _choose(new_client, level=None, language="de").get_json()["language"]["used"] == "de"
+    assert _asks_for_a_level(new_client)
+
+
+def test_choice_keeps_the_other_settings(client, folder):
+    _put(client, "openai", llm={"model": "m"}, api_key=KEY)
+    _choose(client)
+    stored = SettingsStore(folder).load()
+    assert (stored.level, stored.provider, stored.providers["openai"].model) == ("N4", "openai", "m")
+    assert client.get("/api/settings").get_json()["providers"]["openai"]["key_source"] == "ui"
+
+
+@pytest.mark.parametrize("values", [{"level": "N6"}, {"language": "xx"}, {"level": ""}])
+def test_unknown_choice_is_rejected(new_client, values):
+    assert _choose(new_client, **values).status_code == 400
+    assert _asks_for_a_level(new_client)
+
+
+def test_damaged_settings_are_repaired_before_the_choice(new_client, folder):
+    (folder / "settings.json").write_text("{", encoding="utf-8")
+    assert not _asks_for_a_level(new_client)
+    new_client.post("/api/settings/discard")
+    assert _asks_for_a_level(new_client)
+
+
+def test_level_applies_to_the_next_request(client, used):
+    _put(client, level="N5")
+    assert used().profile.name == "N5"

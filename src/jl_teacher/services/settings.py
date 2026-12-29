@@ -10,6 +10,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict
 from jl_teacher.catalogue import InvalidValueError, Text
 from jl_teacher.config import Settings
 from jl_teacher.files import StoreError
+from jl_teacher.levels import Level
 from jl_teacher.llm.providers import ProviderId
 from jl_teacher.secret_store import SecretStore, llm_key_name
 from jl_teacher.services.settings_state import SettingsState, settings_state
@@ -56,6 +57,7 @@ class SettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     language: Language | None  # None: the one without a choice
+    level: Level
     provider: ProviderId
     llm: LLMSettings
     speech: SpeechSettings
@@ -63,6 +65,15 @@ class SettingsUpdate(BaseModel):
     reminders: ReminderSettings
     api_key: ApiKey | None = None  # for the address of the provider. None: keep the stored key, empty: remove it
     speech_api_key: ApiKey | None = None  # for the address of the speech service
+
+
+class ProfileUpdate(BaseModel):
+    """What the user chooses at the first start."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    language: Language
+    level: Level | None  # None: not chosen yet
 
 
 def _entered_keys(update: SettingsUpdate, settings: Settings) -> dict[str, str]:
@@ -129,6 +140,7 @@ class SettingsService:
         providers = {**stored.providers, update.provider: update.llm}
         return StoredSettings(
             language=update.language,
+            level=update.level,
             provider=update.provider,
             providers=providers,
             speech=update.speech,
@@ -165,6 +177,30 @@ class SettingsService:
         new = self._changed(stored, update)
         keys = dict.fromkeys(key_names(self._base, stored) - key_names(self._base, new), "")
         self._save(new, keys | _entered_keys(update, settings))
+
+    def needs_profile(self) -> bool:
+        """Whether the user has to choose a level.
+
+        Returns:
+            False also if the stored values cannot be read, because the settings page has to repair them first.
+        """
+        try:
+            return self._base.level is None and self._store.load().level is None
+        except StoreError:
+            return False
+
+    def set_profile(self, profile: ProfileUpdate) -> None:
+        """Store language and level. All other values stay.
+
+        Args:
+            profile: The choice of the user.
+
+        Raises:
+            StoreError: If the stored values cannot be read or written.
+        """
+        language = None if profile.language == self._base.language else profile.language
+        changes = {"language": language, "level": profile.level}
+        self._save(self._store.load().model_copy(update=changes), {})
 
     def set_storage(self, connection: Connection | None, secrets: dict[str, str] | None = None) -> None:
         """Store the connection to a cloud storage and its secrets by name. The previous ones are removed.

@@ -17,7 +17,8 @@
   <script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
 </head>
 <body data-limits='{{ limits | tojson }}'
-      data-voice-input="{{ 'on' if has_voice_input else 'off' }}"{% if needs_setup %} data-needs-setup{% endif %}>
+      data-voice-input="{{ 'on' if has_voice_input else 'off' }}"{% if needs_setup %} data-needs-setup{% endif %}
+      data-level="{{ level.name }}">
   <header class="topbar">
     <button type="button" id="drawer-toggle" class="icon-button" {{ label("menu.open") }}
             aria-controls="sidebar" aria-expanded="false" data-icon="menu"></button>
@@ -256,6 +257,7 @@
               data-icon="close"></button>
     </div>
   </dialog>
+  {% if needs_profile %}{% include "profile.html" %}{% endif %}
   <div id="toast" class="toast" role="alert" hidden></div>
 </body>
 </html>

@@ -90,6 +90,7 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
         assert "data-needs-setup" in client.get("/").text
         body = {
             "language": None,
+            "level": "N4",
             "provider": "gemini",
             "llm": {"model": "m"},
             "speech": {},

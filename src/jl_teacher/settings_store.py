@@ -9,6 +9,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 
 from jl_teacher.catalogue import InvalidValueError, Text, languages
 from jl_teacher.files import StoreError, read_private, set_aside, write_private
+from jl_teacher.levels import Level
 from jl_teacher.llm.providers import ProviderId
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.speech.services import SpeechChoice, SpeechServiceId
@@ -18,7 +19,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 9  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 10  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelFunction = Literal["recognition", "chat", "correction", "conversation", "focus"]  # fields of LLMSettings
@@ -149,6 +150,7 @@ class StoredSettings(_Section):
 
     version: int = Field(default=FORMAT_VERSION, description="Format of the file.")
     language: Language | None = Field(default=None, description="Language of the interface. None: see `Settings`.")
+    level: Level | None = Field(default=None, description="Level of the learner. None: not chosen yet.")
     provider: ProviderId | None = Field(default=None, description="The one in use. None: the one of .env.")
     providers: dict[ProviderId, LLMSettings] = Field(default={}, description="Values per provider.")
     speech: SpeechSettings = Field(default=SpeechSettings(), description="Speech to text.")

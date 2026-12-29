@@ -24,6 +24,7 @@ import { initSidebarResize } from "./resize.js";
 import { parseRoute, routeTo } from "./router.js";
 import { finishedRequests, isRunning } from "./running.js";
 import { initAlertProblems } from "./settings-alerts.js";
+import { initProfileDialog } from "./profile-dialog.js";
 import { settingsPage } from "./settings-page.js";
 import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
@@ -303,6 +304,7 @@ function init() {
   initSidebarResize();
   initDrawer();
   initSheet();
+  initProfileDialog();
   initTransfer(reloadList);
   initSyncState(sessionsChanged);
   setInterval(() => { if (isOutdated) reloadCurrent(); }, 5000);

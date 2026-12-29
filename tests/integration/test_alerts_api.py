@@ -17,7 +17,15 @@ def client(settings, llm, dictionary, synthesizer, transcriber, platform):
 
 
 def _save(client, **reminders):
-    body = {"language": None, "provider": "gemini", "llm": {}, "speech": {}, "focus": {}, "reminders": reminders}
+    body = {
+        "language": None,
+        "level": "N2",
+        "provider": "gemini",
+        "llm": {},
+        "speech": {},
+        "focus": {},
+        "reminders": reminders,
+    }
     response = client.put("/api/settings", json=body)
     assert response.status_code == 200
     return response.get_json()

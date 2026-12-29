@@ -179,6 +179,7 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
     base_url = llm.base_url or base.llm_base_url
     changes: dict[str, Any] = {
         "language": stored.language or settings.language,
+        "level": stored.level or settings.level,
         "llm_base_url": base_url,
         "llm_api_key": secrets.get(llm_key_name(base_url)) or env_key(settings, base_url),
         "speech_service": speech.speech_service,

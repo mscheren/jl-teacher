@@ -77,6 +77,16 @@ export async function saveSettings(update) {
 }
 
 /**
+ * Store language and level of the learner, and nothing else.
+ * @param {string} language - The code of the language of the app.
+ * @param {string|null} level - For example N5. Null: not chosen yet.
+ * @returns {Promise<Object>} The new state as in `getSettings`.
+ */
+export async function saveProfile(language, level) {
+  return (await request("PUT", "/api/settings/profile", { language, level })).json();
+}
+
+/**
  * Remove all settings and keys.
  * @returns {Promise<Object>} The new state as in `getSettings`.
  */
