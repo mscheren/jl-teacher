@@ -25,7 +25,7 @@ import { parseRoute, routeTo } from "./router.js";
 import { finishedRequests, isRunning } from "./running.js";
 import { initAlertProblems } from "./settings-alerts.js";
 import { settingsPage } from "./settings-page.js";
-import { initSheet } from "./sheet.js";
+import { initSheet, isSheetOpen } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
 import { initSyncState } from "./sync-state.js";
@@ -211,11 +211,11 @@ async function reloadList() {
   }
 }
 
-/** True while the open session has an input that a new drawing would remove. A hidden one stays as it is. */
+/** True while a new drawing would disturb the user: an input that it would remove, unless it is hidden, or a sheet. */
 function isInUse() {
   const inputs = /** @type {NodeListOf<HTMLInputElement>} */ (all("textarea, input[type='text']", $("session-view")));
   const isFilled = (input) => input.value !== "" && !input.closest("[hidden]");
-  return isRunning(currentId()) || Array.from(inputs).some(isFilled) ||
+  return isRunning(currentId()) || isSheetOpen() || Array.from(inputs).some(isFilled) ||
     all(".attachment, .recording-time:not([hidden])", $("session-view")).length > 0;
 }
 

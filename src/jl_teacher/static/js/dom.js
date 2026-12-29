@@ -55,11 +55,13 @@ export function loadingNode(text, onCancel) {
 let toastTimer = null;
 
 /**
- * Show an error message for a few seconds.
+ * Show an error message for a few seconds. An open dialog contains it, because everything else is behind the dialog.
  * @param {string} message - The text.
  */
 export function showError(message) {
   const toast = document.getElementById("toast");
+  const parent = document.querySelector("dialog[open]") ?? document.body;
+  if (toast.parentElement !== parent) parent.append(toast);
   toast.textContent = message;
   toast.hidden = false;
   clearTimeout(toastTimer);

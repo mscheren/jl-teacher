@@ -21,7 +21,7 @@
 .source-buttons { display: flex; flex-direction: column; gap: 12px; }
 .source-buttons .button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; }
 
-/* Bottom sheet */
+/* Pop-up window, with touch input a bottom sheet */
 .sheet {
   width: 100%;
   max-width: 560px;
@@ -32,6 +32,9 @@
   border-radius: 16px 16px 0 0;
   background: var(--panel);
   color: var(--text);
+}
+@media (pointer: fine) {
+  .sheet { margin: auto; border-radius: var(--radius); }
 }
 .sheet::backdrop { background: rgba(0, 0, 0, 0.45); }
 .sheet-panel { position: relative; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }

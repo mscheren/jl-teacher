@@ -10,6 +10,11 @@ pytestmark = pytest.mark.e2e
 
 SHEET = "#sheet"
 IMAGE = "/shared/image"
+IS_TOAST_ON_TOP = """() => {
+  const toast = document.getElementById("toast");
+  const { left, top, width, height } = toast.getBoundingClientRect();
+  return document.elementFromPoint(left + width / 2, top + height / 2) === toast;
+}"""
 
 
 @pytest.fixture
@@ -75,9 +80,18 @@ def test_text_that_is_too_long_can_be_shortened(opened: Page):
     _share(opened, text="あ" * (MAX_TEXT_LENGTH + 1))
     opened.locator(SHEET).get_by_role("button", name="Add").click()
     expect(opened.locator("#toast")).to_contain_text(f"must not be longer than {MAX_TEXT_LENGTH} characters")
+    assert opened.evaluate(IS_TOAST_ON_TOP)
     opened.locator(f"{SHEET} textarea").fill("短い")
     opened.locator(SHEET).get_by_role("button", name="Add").click()
     expect(opened.locator(SHEET)).to_contain_text("Added to your learning focus.")
+
+
+def test_error_stays_visible_after_the_sheet_was_closed(opened: Page):
+    _share(opened, text="あ" * (MAX_TEXT_LENGTH + 1))
+    opened.locator(SHEET).get_by_role("button", name="Add").click()
+    opened.keyboard.press("Escape")
+    expect(opened.locator(SHEET)).to_be_hidden()
+    expect(opened.locator("#toast")).to_be_visible()
 
 
 @pytest.mark.parametrize(
