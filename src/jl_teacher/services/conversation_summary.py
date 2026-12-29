@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from jl_teacher.catalogue import Text, UserError
-from jl_teacher.kana import contains_japanese, is_only_japanese, to_katakana
+from jl_teacher.kana import contains_japanese, is_only_japanese, spoken_form
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import OutputLanguage
@@ -16,8 +16,7 @@ from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection
 from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.messages import Message
 from jl_teacher.repository.summaries import SummaryCorrection, SummaryExpression, SummaryResult
-from jl_teacher.services.conversation import NOT_UNDERSTOOD
-from jl_teacher.services.edits import comparable
+from jl_teacher.services.transcript import as_material, understood_lines
 
 SUMMARY = Task(
     prompt="conversation/summary",
@@ -45,13 +44,7 @@ class _Transcript(NamedTuple):
 
 def _transcript(history: Sequence[Message]) -> _Transcript:
     """The understood messages, without the oldest ones if they are too long."""
-    lines: list[Message] = []
-    for message in history:
-        if message["role"] == "assistant" and message["content"] == NOT_UNDERSTOOD:
-            if lines and lines[-1]["role"] == "user":
-                lines.pop()
-        else:
-            lines.append(message)
+    lines = understood_lines(history)
     start, length = len(lines), 0
     while start and length + len(lines[start - 1]["content"]) <= MAX_CHARACTERS:
         start -= 1
@@ -59,14 +52,9 @@ def _transcript(history: Sequence[Message]) -> _Transcript:
     return _Transcript(lines[start:], start > 0)
 
 
-def _spoken(text: str) -> str:
-    """The text without differences that nobody hears: punctuation, spaces, width, Hiragana or Katakana."""
-    return "".join(filter(str.isalnum, to_katakana(comparable(text))))
-
-
 def _is_said(phrase: str, said: Sequence[str]) -> bool:
-    """True if one of the messages, in the form of `_spoken`, contains the phrase."""
-    spoken = _spoken(phrase)
+    """True if one of the messages, in the form of `spoken_form`, contains the phrase."""
+    spoken = spoken_form(phrase)
     return bool(spoken) and any(spoken in message for message in said)
 
 
@@ -85,7 +73,7 @@ def _corrections(checked: Sequence[PhraseCorrection]) -> list[SummaryCorrection]
     chosen: dict[tuple[str, str], SummaryCorrection] = {}
     counts: Counter[str] = Counter()
     for item in checked:
-        key = _spoken(item.quote), _spoken(item.better)
+        key = spoken_form(item.quote), spoken_form(item.better)
         if key in chosen or counts[item.category] == MAX_CORRECTIONS:
             continue
         counts[item.category] += 1
@@ -105,13 +93,17 @@ def _expressions(answer: Sequence[UsefulExpression], said: Sequence[str]) -> lis
         if item.said_by == "partner_role":
             continue
         if is_only_japanese(item.phrase) and is_only_japanese(item.usage) and not _is_said(item.phrase, said):
-            chosen.setdefault(_spoken(item.phrase), {"phrase": item.phrase.strip(), "usage": item.usage.strip()})
+            chosen.setdefault(spoken_form(item.phrase), {"phrase": item.phrase.strip(), "usage": item.usage.strip()})
     return list(chosen.values())[:MAX_EXPRESSIONS]
 
 
 def _audible(answer: ConversationSummary) -> list[PhraseCorrection]:
     """The corrections that change what is heard."""
-    return [item for item in answer.corrections if not item.sounds_same and _spoken(item.quote) != _spoken(item.better)]
+    return [
+        item
+        for item in answer.corrections
+        if not item.sounds_same and spoken_form(item.quote) != spoken_form(item.better)
+    ]
 
 
 def _has_errors(answer: ConversationSummary) -> bool:
@@ -120,7 +112,7 @@ def _has_errors(answer: ConversationSummary) -> bool:
 
 def _review(transcript: _Transcript, language: OutputLanguage, answer: ConversationSummary) -> Review[SummaryResult]:
     """Check an answer against the conversation. Entries that are not usable are left out."""
-    said = [_spoken(line["content"]) for line in transcript.lines if line["role"] == "user"]
+    said = [spoken_form(line["content"]) for line in transcript.lines if line["role"] == "user"]
     audible = _audible(answer)
     unusable_score = min(len(audible), 1)  # a second answer without corrections must not replace unusable ones
     if not language.accepts(answer.overview):
@@ -170,11 +162,7 @@ def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> 
     transcript = _transcript(history)
     if situation is None or not any(line["role"] == "user" for line in transcript.lines):
         raise NothingToSummarizeError(Text("conversation.nothing_to_summarize"))
-    lines = [
-        {"speaker": "learner" if line["role"] == "user" else "partner", "text": line["content"]}
-        for line in transcript.lines
-    ]
-    request = [user(json.dumps(lines, ensure_ascii=False))]
+    request = [user(json.dumps(as_material(transcript.lines), ensure_ascii=False))]
     values = {"situation": situation, "corrections": MAX_CORRECTIONS, "expressions": MAX_EXPRESSIONS}
     answer = assistant.ask(SUMMARY, request, **values)
     answers: list[ConversationSummary] = []

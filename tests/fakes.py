@@ -23,6 +23,7 @@ from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segment, SessionTitle
 from jl_teacher.llm.schemas.lookup import Lookup, Word
+from jl_teacher.llm.schemas.suggestions import AnswerSuggestions, SuggestedAnswer
 from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
 from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.repository.summaries import SummaryResult
@@ -122,6 +123,15 @@ def conversation_turn(**values: Any) -> ConversationTurn:
         "reply": PARTNER_REPLY,
     }
     return ConversationTurn(**(fields | values))
+
+
+SUGGESTED = ["ラーメンを一つお願いします。", "ラーメンを一つください。", "ラーメンにします。"]
+
+
+def answer_suggestions(*sentences: str, note: str = "丁寧な言い方です。", understood: bool = True) -> AnswerSuggestions:
+    """The given sentences, by default SUGGESTED."""
+    items = [SuggestedAnswer(sentence=sentence, note=note) for sentence in sentences or SUGGESTED]
+    return AnswerSuggestions(understood=understood, suggestions=items if understood else [])
 
 
 def lookup_word(**values: Any) -> Word:
@@ -244,6 +254,7 @@ class FakeLLMClient:
             Lookup: lookup,
             ConversationSummary: conversation_summary,
             PhotoReading: photo_reading,
+            AnswerSuggestions: answer_suggestions,
             SessionTitle: lambda: SessionTitle(title='"Kanji questions"'),
         }
         self.responses.update(responses or {})

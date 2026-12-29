@@ -135,6 +135,22 @@ def to_katakana(text: str) -> str:
     )
 
 
+def spoken_form(text: str) -> str:
+    """The text without differences that nobody hears: punctuation, spaces, width, Hiragana or Katakana.
+
+    Args:
+        text: The text.
+
+    Returns:
+        Its letters and digits, for comparisons.
+
+    Example:
+        >>> spoken_form("はい、 どうぞ！") == spoken_form("ハイどうぞ。")
+        True
+    """
+    return "".join(filter(str.isalnum, to_katakana(unicodedata.normalize("NFKC", text))))
+
+
 def is_katakana_reading(text: str) -> bool:
     """Whether a text is an on'yomi in Katakana.
 

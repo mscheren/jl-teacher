@@ -28,7 +28,16 @@ class ConversationClosedError(UserError):
     """The conversation has a summary, so nothing can be said."""
 
 
-def _check_open(conn: sqlite3.Connection, session_id: int) -> None:
+def check_open(conn: sqlite3.Connection, session_id: int) -> None:
+    """Make sure that the conversation can be continued.
+
+    Args:
+        conn: The database connection.
+        session_id: The conversation.
+
+    Raises:
+        ConversationClosedError: If it has a summary.
+    """
     if summaries.get_summary(conn, session_id):
         raise ConversationClosedError(Text("conversation.closed"))
 
@@ -71,10 +80,10 @@ def take_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: int, t
             rolls back.
         LLMError: If the request to the model fails or gives no usable answer. Nothing is stored.
     """
-    _check_open(conn, session_id)
+    check_open(conn, session_id)
     turn = _request_turn(conn, assistant, session_id, text) if contains_japanese(text) else None
     message_repo.add_message(conn, session_id, "user", text)
-    _check_open(conn, session_id)  # again, because no other connection can write after the first change
+    check_open(conn, session_id)  # again, because no other connection can write after the first change
     message_repo.add_message(conn, session_id, "assistant", turn.reply.strip() if turn else NOT_UNDERSTOOD)
     if turn:
         conversations.set_situation(

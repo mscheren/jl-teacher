@@ -34,6 +34,7 @@ from jl_teacher.web import (
     responses,
     sessions,
     speech,
+    suggestions,
     transfer,
 )
 from jl_teacher.web import settings as settings_api
@@ -116,6 +117,7 @@ def create_app(  # pylint: disable=too-many-arguments,too-many-positional-argume
         render,
         correction,
         conversation,
+        suggestions,
         lookup,
         impressions,
         speech,
