@@ -13,7 +13,7 @@ from jl_teacher.repository import lookups, messages, renders, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, RENDER_IMAGE_LABEL, stream_reply
 from jl_teacher.services.correction import set_session_correction
-from jl_teacher.services.questions import check_all, check_start
+from jl_teacher.services.questions import LANGUAGE_CHECK_CHARS, check_all, check_start
 from tests.errors import raises
 from tests.fakes import JAPANESE_ANSWER, JPEG, LEARNER_TEXT, LOOKUP_RESULT, PNG, FakeLLMClient
 
@@ -234,7 +234,7 @@ def test_second_answer_with_foreign_words_is_an_error():
 
 
 def test_answer_is_streamed_after_the_check():
-    pieces = iter(JAPANESE_ANSWER * 2)
+    pieces = iter(JAPANESE_ANSWER * 4)
     stream = check_start(lambda: pieces, is_japanese_text)
-    assert len(next(stream)) == 20
-    assert next(stream) == (JAPANESE_ANSWER * 2)[20]
+    assert len(next(stream)) == LANGUAGE_CHECK_CHARS
+    assert next(stream) == (JAPANESE_ANSWER * 4)[LANGUAGE_CHECK_CHARS]

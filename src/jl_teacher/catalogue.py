@@ -14,6 +14,8 @@ logger = logging.getLogger(__name__)
 LOCALES_DIR = Path(__file__).with_name("locales")
 DEFAULT_LANGUAGE = "en"
 PLACEHOLDER = re.compile(r"\{(\w+)\}", re.ASCII)  # like \w in JavaScript
+WITHOUT_PLURAL = frozenset({"ja", "ko", "zh"})  # languages with the same text for every number
+ZERO_IS_ONE = frozenset({"fr", "pt"})  # languages that use the form `one` for 0
 
 # A text, or its plural forms `one` and `other`. Two "|" enclose a part that is marked up, for example as a link.
 type Entry = str | Mapping[str, str]
@@ -102,7 +104,8 @@ class Catalogue:
             logger.warning("The language %s lacks the text %s", self.language, key)
             entry = self._fallback[key]
         if not isinstance(entry, str):
-            entry = entry["one" if values["count"] == 1 else "other"]
+            is_one = values["count"] == 1 or (values["count"] == 0 and self.language in ZERO_IS_ONE)
+            entry = entry["one" if is_one else "other"]
         return PLACEHOLDER.sub(lambda match: str(values[match[1]]), entry)
 
     def render(self, text: UserText) -> str:

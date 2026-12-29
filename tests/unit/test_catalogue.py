@@ -13,6 +13,11 @@ def test_plural_forms(count, text):
     assert Catalogue("en", ENGLISH, ENGLISH).text("days", count=count) == text
 
 
+def test_zero_is_singular_in_french():
+    french = Catalogue("fr", {"days": {"one": "{count} jour", "other": "{count} jours"}}, ENGLISH)
+    assert [french.text("days", count=count) for count in (0, 1, 2)] == ["0 jour", "1 jour", "2 jours"]
+
+
 def test_values_are_not_interpreted():
     assert Catalogue("en", ENGLISH, ENGLISH).text("greeting", name="{name} {0}") == "Hello {name} {0}"
 

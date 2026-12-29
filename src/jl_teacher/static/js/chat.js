@@ -10,7 +10,7 @@ import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
-import { t } from "./texts.js";
+import { languageOf, t } from "./texts.js";
 import { pastedImages, setupDropTarget } from "./upload.js";
 
 
@@ -24,7 +24,9 @@ function messageNode(message) {
     ? el("div", { className: "message-images" },
       message.images.map((src) => el("img", { attrs: { src, alt: t("chat.image") } })))
     : null;
-  return el("div", { className: `message ${message.role}` }, [images, message.content || null]);
+  return el("div", { className: `message ${message.role}`, attrs: { lang: languageOf(message.content) } }, [
+    images, message.content || null,
+  ]);
 }
 
 /**
@@ -168,6 +170,7 @@ async function receive(sessionId, question, send) {
     } else if (event.type === "delta") {
       question.answer += event.text;
       question.node.append(event.text);
+      question.node.lang = languageOf(question.answer);
       if (isOpen()) followMessages($("chat-messages"));
     }
   });

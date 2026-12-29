@@ -6,12 +6,16 @@ const { lang } = document.documentElement;
 const entries = JSON.parse(document.getElementById("texts").textContent);
 const plural = new Intl.PluralRules(lang);
 
+const KANA = /[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]/g;
+const MIN_KANA_SHARE = 0.15;  // of Kana and Kanji, less is Chinese. See kana.py
+
 /** For dates and times. American English would write the month first. */
 export const LOCALE = lang === "en" ? "en-GB" : lang;
 
 function entry(key, values) {
   const found = entries[key];
-  return typeof found === "string" ? found : found[plural.select(values.count)];
+  // Spanish, French, Italian and Portuguese have a form for millions, which the catalogue does not contain
+  return typeof found === "string" ? found : found[plural.select(values.count)] ?? found.other;
 }
 
 // with a function, because replace() interprets a "$" in a string
@@ -37,3 +41,16 @@ export const t = (key, values = {}) => fill(entry(key, values), values);
  * @throws {Error} If a value is missing.
  */
 export const parts = (key, values = {}) => entry(key, values).split("|").map((part) => fill(part, values));
+
+/**
+ * The language of a text that can be Japanese or in the language of the interface, for its `lang` attribute: Japanese,
+ * Chinese and Korean fonts draw the same character differently.
+ * @param {string} text - The text.
+ * @returns {string} `ja` or the language of the interface.
+ */
+export function languageOf(text) {
+  const count = (pattern) => text.match(pattern)?.length ?? 0;
+  const [kana, kanji, letters] = [KANA, /\p{Script=Han}/gu, /\p{L}/gu].map(count);
+  if (kana + kanji === 0 || kana + kanji < letters / 2) return lang;
+  return lang === "zh" && kana < MIN_KANA_SHARE * (kana + kanji) ? lang : "ja";
+}

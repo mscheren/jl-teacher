@@ -6,7 +6,7 @@ import pytest
 
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import JAPANESE, LanguagePolicy, interface_language
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy, interface_language, is_plausible
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.repository.sessions import Kind
@@ -17,6 +17,25 @@ from tests.fakes import LEARNER_TEXT, FakeLLMClient, correction
 
 ENGLISH = interface_language()
 ENGLISH_ANSWER = "Because it is a destination."
+
+
+@pytest.mark.parametrize(
+    ("code", "text", "is_accepted"),
+    [
+        ("en", ENGLISH_ANSWER, True),
+        ("en", "「に」 marks the destination of a movement.", True),
+        ("en", "いきます。", True),
+        ("en", "「に」は移動の目的地を表す助詞なので、ここで使います。", False),
+        ("en", " ", False),
+        ("zh", "“食べる”的意思是吃，是日语中非常常用的动词。", True),
+        ("zh", "区别助词は和が的用法，は表示主题，が表示主语。", True),
+        ("zh", ENGLISH_ANSWER, False),
+        ("ko", "'に'는 이동의 목적지를 나타내는 조사입니다.", True),
+        ("ko", ENGLISH_ANSWER, False),
+    ],
+)
+def test_obviously_wrong_language_is_recognized(code, text, is_accepted):
+    assert is_plausible(code, text) is is_accepted
 
 
 def _in_english() -> Correction:

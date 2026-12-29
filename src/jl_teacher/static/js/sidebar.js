@@ -2,7 +2,7 @@
 
 import { $, all, el, inlineEdit } from "./dom.js";
 import { icon } from "./icons.js";
-import { t } from "./texts.js";
+import { languageOf, t } from "./texts.js";
 
 let editedId = null;  // the session that is being renamed
 let drawLater = null;  // draws the list that arrived during the renaming
@@ -16,7 +16,9 @@ function actionButton(iconName, title, label, onClick) {
 }
 
 function sessionNode(session, active, handlers) {
-  const name = el("span", { className: "name", text: session.name, attrs: { title: session.name } });
+  const name = el("span", {
+    className: "name", text: session.name, attrs: { title: session.name, lang: languageOf(session.name) },
+  });
   const rename = async () => {
     editedId = session.id;
     const value = await inlineEdit(name, session.name);

@@ -8,7 +8,7 @@ import { initFocusHint, markSeen } from "./focus-hint.js";
 import { initList, loadList, openList } from "./impression-list.js";
 import { routeTo } from "./router.js";
 import { createRequests } from "./running.js";
-import { LOCALE, t } from "./texts.js";
+import { LOCALE, languageOf, t } from "./texts.js";
 
 const PAGE = "focus";
 const TIME = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
@@ -31,15 +31,18 @@ const localTime = (value) => TIME.format(new Date(`${value.replace(" ", "T")}Z`)
 
 function sourceNode({ id, kind, name }) {
   if (kind === null) return el("li", { text: t("focus.deleted_session") });
-  return el("li", {}, [el("a", { text: name, attrs: { href: routeTo(kind, id) } })]);
+  return el("li", {}, [el("a", { text: name, attrs: { href: routeTo(kind, id), lang: languageOf(name) } })]);
 }
 
 function pointNode({ topic, reason, example, exercise, sessions }, sources) {
   return el("li", {}, [
-    el("h3", { text: topic }),
-    reason ? el("p", { text: reason }) : null,
+    el("h3", { text: topic, attrs: { lang: languageOf(topic) } }),
+    reason ? el("p", { text: reason, attrs: { lang: languageOf(reason) } }) : null,
     example ? el("p", { className: "focus-example", text: example, attrs: { lang: "ja" } }) : null,
-    exercise ? el("p", {}, [el("strong", { text: t("focus.exercise") }), " ", exercise]) : null,
+    exercise ? el("p", {}, [
+      el("strong", { text: t("focus.exercise") }), " ",
+      el("span", { text: exercise, attrs: { lang: languageOf(exercise) } }),
+    ]) : null,
     sessions.length ? el("ul", { className: "focus-sources", attrs: { "aria-label": t("focus.sessions") } },
       sources.filter(({ id }) => sessions.includes(id)).map(sourceNode)) : null,
   ]);
@@ -47,7 +50,7 @@ function pointNode({ topic, reason, example, exercise, sessions }, sources) {
 
 function reportNode({ title, created_at: time, result: { points, problem } }, sources) {
   return el("article", { className: "card focus-report" }, [
-    el("h2", { text: title }),
+    el("h2", { text: title, attrs: { lang: languageOf(title) } }),
     el("p", { className: "hint", text: localTime(time) }),
     problem ? el("p", { className: "hint", text: t("focus.without_model", { problem }) }) : null,
     el("ol", {}, points.map((point) => pointNode(point, sources))),
@@ -58,7 +61,9 @@ function historyNode({ reports, report }) {
   return el("nav", { className: "focus-history", attrs: { "aria-label": t("focus.earlier") } }, [
     el("h2", { text: t("menu.history") }),
     el("ul", {}, reports.map(({ id, title, created_at: time }) => el("li", {}, [
-      el("a", { text: title, attrs: { href: routeTo(PAGE, id), "aria-current": id === report.id ? "page" : "false" } }),
+      el("a", { text: title, attrs: {
+        href: routeTo(PAGE, id), lang: languageOf(title), "aria-current": id === report.id ? "page" : "false",
+      } }),
       el("span", { className: "hint", text: localTime(time) }),
     ]))),
   ]);

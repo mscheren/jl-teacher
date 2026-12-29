@@ -4,7 +4,7 @@ import { findWord } from "./api.js";
 import { el } from "./dom.js";
 import { limits } from "./limits.js";
 import { createTextView } from "./text-view.js";
-import { parts, t } from "./texts.js";
+import { languageOf, parts, t } from "./texts.js";
 
 const VISIBLE_DEFINITIONS = 3;
 const CHECKS = {
@@ -62,7 +62,7 @@ function otherNode(others) {
 
 function lookupNode({ query, result: { entries: [best, ...others] } }) {
   return el("div", { className: "lookup" }, [
-    el("p", { className: "lookup-query", text: query }),
+    el("p", { className: "lookup-query", text: query, attrs: { lang: languageOf(query) } }),
     entryNode(best, "h2"),
     others.length > 0 ? otherNode(others) : null,
   ]);

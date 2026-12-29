@@ -25,6 +25,11 @@
   --font-jp: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", "MS Gothic", sans-serif;
 }
 
+/* The same character has other shapes in Chinese and Korean fonts */
+:root:lang(zh) { --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; }
+:root:lang(ko) { --font: "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif; }
+:root [lang="ja"] { font-family: var(--font-jp); }  /* also for inputs that inherit their font */
+
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 

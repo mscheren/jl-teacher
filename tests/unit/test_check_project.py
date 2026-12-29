@@ -113,6 +113,13 @@ def test_languages_have_the_same_texts():
     assert list(language_problems("de", {}, {"a": "A"})) == ["de.json lacks a"]
 
 
+def test_languages_without_plural_have_one_text():
+    default: dict[str, Entry] = {"a": {"one": "a day", "other": "{count} days"}}
+    assert not list(language_problems("ja", {"a": "{count}日"}, default))
+    assert list(language_problems("ja", {"a": "日"}, default)) == ["ja.json has other placeholders for a"]
+    assert list(form_problems("ja", default)) == ["ja.json has wrong plural forms for a"]
+
+
 def test_unusable_texts():
     entries: dict[str, Entry] = {"a": " ", "b": "a |link", "c": {"other": "days"}, "d": "a |link| and |b|"}
     assert list(form_problems("en", entries)) == [

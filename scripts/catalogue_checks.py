@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
-from jl_teacher.catalogue import DEFAULT_LANGUAGE, PLACEHOLDER, Entry, read_entries
+from jl_teacher.catalogue import DEFAULT_LANGUAGE, PLACEHOLDER, WITHOUT_PLURAL, Entry, read_entries
 
 _LITERAL = re.compile(r"""(["'])([a-z]+\.[a-z_]+)\1""")
 _USE = re.compile(r"""\b(?:t|label)\((["'])([^"']+)\1""")
@@ -27,7 +27,7 @@ def form_problems(language: str, entries: Mapping[str, Entry]) -> Iterator[str]:
         One line per text.
     """
     for key, entry in sorted(entries.items()):
-        if not isinstance(entry, str) and entry.keys() != {"one", "other"}:
+        if not isinstance(entry, str) and (language in WITHOUT_PLURAL or entry.keys() != {"one", "other"}):
             yield f"{language}.json has wrong plural forms for {key}"
         for text in _forms(entry).values():
             if not text.strip():
@@ -50,7 +50,10 @@ def language_problems(language: str, entries: Mapping[str, Entry], default: Mapp
     yield from (f"{language}.json lacks {key}" for key in sorted(default.keys() - entries.keys()))
     yield from (f"{language}.json contains the unknown key {key}" for key in sorted(entries.keys() - default.keys()))
     for key in sorted(entries.keys() & default.keys()):
-        forms, expected = _forms(entries[key]), _forms(default[key])
+        entry = default[key]
+        if language in WITHOUT_PLURAL and not isinstance(entry, str):
+            entry = entry["other"]
+        forms, expected = _forms(entries[key]), _forms(entry)
         if forms.keys() != expected.keys():
             yield f"{language}.json has other plural forms for {key}"
             continue

@@ -20,7 +20,9 @@ FOREIGN_WORDS = re.compile(
     r"|[\u0370-\u03ff]{3}|[\u0400-\u1fff\uac00-\ud7af]{2}"  # Greek (αβ線), then Cyrillic, Thai, Hangul and others
 )
 LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
-MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be quoted words of other languages
+QUOTED = re.compile(r"「[^「」]*」|『[^『』]*』|“[^“”]*”|„[^„“]*“|«[^«»]*»|\"[^\"]*\"")
+MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be words of other languages
+MIN_KANA_SHARE = 0.15  # of Kana and Kanji, less is Chinese
 
 
 def is_kanji(char: str) -> bool:
@@ -80,14 +82,28 @@ def contains_japanese(text: str) -> bool:
     return any(is_kana(char) or is_kanji(char) for char in text)
 
 
-def is_japanese_text(text: str) -> bool:
+def without_quotes(text: str) -> str:
+    """Remove the passages in quotation marks, which can be in another language than the text.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The rest. The unchanged text if the rest contains no letters.
+    """
+    rest = QUOTED.sub(" ", text)
+    return rest if any(map(str.isalpha, rest)) else text
+
+
+def is_japanese_text(text: str, min_kana_share: float = MIN_KANA_SHARE) -> bool:
     """Whether a text is written in Japanese.
 
     Args:
         text: The text to check.
+        min_kana_share: The least share of Kana in Kana and Kanji.
 
     Returns:
-        True if it contains Kana and enough of its letters are Kana or Kanji.
+        True if enough of its letters outside of quotation marks are Kana, or Kana and Kanji.
 
     Example:
         >>> is_japanese_text("「station」は駅という意味です。")
@@ -95,9 +111,10 @@ def is_japanese_text(text: str) -> bool:
         >>> is_japanese_text("The particle は marks the topic.")
         False
     """
-    letters = [char for char in text if char.isalpha()]
-    japanese = sum(is_kana(char) or is_kanji(char) for char in letters)
-    return any(is_kana(char) for char in letters) and japanese >= MIN_JAPANESE_SHARE * len(letters)
+    letters = [char for char in without_quotes(text) if char.isalpha()]
+    kana = sum(map(is_kana, letters))
+    japanese = kana + sum(map(is_kanji, letters))
+    return kana > 0 and kana >= min_kana_share * japanese and japanese >= MIN_JAPANESE_SHARE * len(letters)
 
 
 def to_katakana(text: str) -> str:

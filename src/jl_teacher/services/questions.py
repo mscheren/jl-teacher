@@ -14,7 +14,7 @@ from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository.sessions import Kind
 
 NOT_JAPANESE = Text("model.not_japanese")
-LANGUAGE_CHECK_CHARS = 20  # an answer is shown as soon as its start of this length is accepted
+LANGUAGE_CHECK_CHARS = 40  # an answer is shown as soon as its start of this length is accepted
 
 type Request = Callable[[], Iterator[str]]
 

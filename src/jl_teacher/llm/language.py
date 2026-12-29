@@ -1,10 +1,17 @@
 """The languages in which the model writes."""
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache, partial
 
 from jl_teacher.catalogue import DEFAULT_LANGUAGE, Text, catalogue
-from jl_teacher.kana import is_japanese_text
+from jl_teacher.kana import is_japanese_text, without_quotes
+
+# Languages whose texts contain characters of their own. An answer in English is recognized by their absence.
+SCRIPTS = {"ko": re.compile(r"[\uac00-\ud7af]"), "zh": re.compile(r"[\u4e00-\u9fff]")}
+CLEAR_KANA_SHARE = 0.3  # a Chinese explanation can quote particles without quotation marks
+MIN_LETTERS = 15  # shorter texts can be a Japanese word or sentence that was asked for
 
 
 @dataclass(frozen=True)
@@ -13,20 +20,35 @@ class OutputLanguage:
 
     Attributes:
         name: The English name, as used in the prompts.
-        accepts: Whether a text can be in this language. Only Japanese is recognized, other languages accept any text.
+        accepts: Whether a text can be in this language. Languages with Latin letters are not told apart.
     """
 
     name: str
     accepts: Callable[[str], bool]
 
 
-def _has_text(text: str) -> bool:
-    return bool(text.strip())
-
-
 JAPANESE = OutputLanguage("Japanese", is_japanese_text)
 
 
+def is_plausible(code: str, text: str) -> bool:
+    """Whether a text can be in a language other than Japanese.
+
+    Args:
+        code: The code of the language.
+        text: The text of the model.
+
+    Returns:
+        False if it is empty or obviously in another language.
+    """
+    rest = without_quotes(text)
+    if sum(map(str.isalpha, rest)) < MIN_LETTERS:
+        return bool(text.strip())
+    return not is_japanese_text(rest, CLEAR_KANA_SHARE) and (
+        code not in SCRIPTS or SCRIPTS[code].search(rest) is not None
+    )
+
+
+@cache
 def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     """A language of the interface for texts of the model.
 
@@ -36,7 +58,9 @@ def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     Returns:
         The language with its name for prompts.
     """
-    return OutputLanguage(catalogue(code).render(Text("language.prompt_name")), _has_text)
+    if code == "ja":
+        return JAPANESE
+    return OutputLanguage(catalogue(code).render(Text("language.prompt_name")), partial(is_plausible, code))
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ import { initSheet } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
 import { initSyncState } from "./sync-state.js";
-import { t } from "./texts.js";
+import { languageOf, t } from "./texts.js";
 import { initTransfer } from "./transfer.js";
 
 const APP_NAME = "JL Teacher";
@@ -67,6 +67,7 @@ function drawSidebar() {
 function drawTitle() {
   const name = state.current?.session.name ?? state.feature?.title ?? pages[state.page]?.title;
   $("session-title").textContent = state.current?.session.name ?? "";
+  $("session-title").lang = languageOf($("session-title").textContent);
   document.title = name ? `${name} - ${APP_NAME}` : APP_NAME;
 }
 
