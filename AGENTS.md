@@ -43,6 +43,7 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 - **Requests in the page** to a model use `createRequests()` from `static/js/running.js`, so that the user can leave the
   session and cancel. Exceptions are the connection test and the reading of photos. The JavaScript modules have no build
   step.
+- **Questions to confirm** in the page use `askConfirm()` from `static/js/confirm.js`, never the native `confirm()`.
 - **Desktop and Android** share `src/`. `android/` contains only what the browser does on the desktop. Python reaches
   Android through the protocols in `shell.py` and `alerts.py`. Android calls the functions in `static/js/shell.js`.
 - **Differences between devices** depend on capabilities (`static/js/device.js`, media queries in `static/mobile.css`),

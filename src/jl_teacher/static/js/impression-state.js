@@ -2,6 +2,7 @@
 
 import { deleteSession } from "./api.js";
 import { practiseAgain } from "./api-impressions.js";
+import { askConfirm } from "./confirm.js";
 import { all, el, showError } from "./dom.js";
 import { dropPhoto, isReading, readingError, readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
@@ -71,7 +72,7 @@ export function actionNodes({ session: { id, name }, focus: { status } }, { onCh
     }
   };
   const remove = run(async () => {
-    if (!confirm(t("impression.delete_question", { name }))) return;
+    if (!(await askConfirm(t("impression.delete_question", { name }), t("action.delete")))) return;
     await deleteSession(id);
     dropPhoto(id);
     onDelete();

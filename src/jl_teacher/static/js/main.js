@@ -10,7 +10,7 @@
 import * as api from "./api.js";
 import { createCaptureBar } from "./capture-bar.js";
 import { initChat } from "./chat.js";
-import { initConfirm, isAsking } from "./confirm.js";
+import { askConfirm, initConfirm, isAsking } from "./confirm.js";
 import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
 import { dictionaryView } from "./dictionary-view.js";
@@ -259,7 +259,7 @@ async function rename(id, name) {
 }
 
 async function remove(session) {
-  if (!confirm(state.feature.deleteQuestion(session.name))) return;
+  if (!(await askConfirm(state.feature.deleteQuestion(session.name), t("action.delete")))) return;
   try {
     await api.deleteSession(session.id);
     state.sessions = state.sessions.filter((item) => item.id !== session.id);

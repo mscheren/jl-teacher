@@ -2,6 +2,7 @@
 
 import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
+import { askConfirm } from "./confirm.js";
 import { $, showError } from "./dom.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
 import { hidePopover } from "./popover.js";
@@ -29,7 +30,12 @@ async function uploadRender(files) {
     showError(t("kanji.running"));
     return;
   }
-  if (app.current()?.render && !confirm(t("kanji.replace_question"))) return;
+  if (app.current()?.render) {
+    const id = app.currentId();
+    const isConfirmed = await askConfirm(t("kanji.replace_question"), t("kanji.replace"));
+    // A session that was still loading can open behind the question
+    if (!isConfirmed || app.currentId() !== id || uploads.running(id)) return;
+  }
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   const data = await uploads.run(sessionId, true, (options) => api.uploadRender(sessionId, files[0], options));

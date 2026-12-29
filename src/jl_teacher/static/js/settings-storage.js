@@ -1,6 +1,7 @@
 // Cloud storage on the settings page. It is saved with its own buttons, because connecting starts a synchronization.
 
 import * as api from "./api.js";
+import { askConfirm, isAsking } from "./confirm.js";
 import { $, el } from "./dom.js";
 import { field, select, textInput } from "./form.js";
 import { driveFields } from "./settings-drive.js";
@@ -84,7 +85,10 @@ function signIn(client) {
 
 function connect(connection) {
   run(t("storage.checking"), async () => {
-    if (!confirm(question(await api.previewStorage(connection)))) return null;
+    const text = question(await api.previewStorage(connection));
+    // The user can have opened another question or page while the storage was checked
+    if (isAsking() || $("storage-area").offsetParent === null) return null;
+    if (!(await askConfirm(text, t("storage.connect")))) return null;
     return api.connectStorage(connection);
   });
 }
@@ -137,13 +141,13 @@ function signedInNode(account) {
   ]);
 }
 
-function disconnect() {
-  if (!confirm(t("storage.disconnect_question"))) return;
+async function disconnect() {
+  if (!(await askConfirm(t("storage.disconnect_question"), t("storage.disconnect")))) return;
   run(t("storage.disconnecting"), api.disconnectStorage);
 }
 
-function deleteFiles() {
-  if (!confirm(t("storage.delete_question"))) return;
+async function deleteFiles() {
+  if (!(await askConfirm(t("storage.delete_question"), t("storage.delete")))) return;
   run(t("storage.deleting"), api.deleteStorageFiles);
 }
 

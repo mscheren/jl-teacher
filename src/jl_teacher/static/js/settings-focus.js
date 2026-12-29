@@ -1,5 +1,6 @@
 // Fields for the learning focus and its schedule on the settings page.
 
+import { askConfirm } from "./confirm.js";
 import { el } from "./dom.js";
 import { FEATURES } from "./features.js";
 import { checkbox, checkboxGroup, field, textInput } from "./form.js";
@@ -85,8 +86,8 @@ export function focusFields({ focus, reminders, has_alerts: hasAlerts }, isOpen)
   const input = toggle.querySelector("input");
   const schedule = scheduleFields(reminders, hasAlerts);
   schedule.hidden = !reminders.is_on;
-  input.addEventListener("change", () => {
-    if (input.checked && !confirm(t("reminder.question"))) input.checked = false;
+  input.addEventListener("change", async () => {
+    if (input.checked && !(await askConfirm(t("reminder.question"), t("action.switch_on")))) input.checked = false;
     schedule.hidden = !input.checked;
   });
   return el("fieldset", { className: "settings-section" }, [

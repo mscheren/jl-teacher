@@ -1,6 +1,7 @@
 // Settings page. Empty fields use the value from .env or the default.
 
 import * as api from "./api.js";
+import { askConfirm } from "./confirm.js";
 import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
 import { cancelAll, isAnyRunning } from "./running.js";
@@ -40,9 +41,9 @@ const isShown = (language, level) =>
   language === document.documentElement.lang && level === document.body.dataset.level;
 
 /** Whether to use a language and a level. The page has to be loaded again for other ones, which can lose work. */
-function canUse(language, level) {
+async function canUse(language, level) {
   const isSafe = isShown(language, level) || !(isAnyRunning() || hasInput());
-  return isSafe || confirm(t("settings.reload_question"));
+  return isSafe || askConfirm(t("settings.reload_question"), t("action.continue"));
 }
 
 /** Load the page again and show a message there. */
@@ -80,8 +81,9 @@ async function change(root, send, done) {
   }
 }
 
-function reset(form, language) {
-  if (!confirm(t("settings.reset_question")) || !canUse(language, null)) return;
+async function reset(form, language) {
+  if (!(await askConfirm(t("settings.reset_question"), t("settings.reset")))) return;
+  if (!(await canUse(language, null))) return;
   change(form, api.resetSettings, () => {
     refreshSyncState();
     return ["settings.reset_done"];
@@ -152,10 +154,10 @@ function draw(state) {
     report("");
   });
   form = el("form", { className: "card settings-form", attrs: { novalidate: "" }, on: {
-    submit: (event) => {
+    submit: async (event) => {
       event.preventDefault();
       const update = read();
-      if (!canUse(languages.value, levels.value)) return;
+      if (!(await canUse(languages.value, levels.value))) return;
       change(form, () => api.saveSettings(update), (saved) => savedText(update.llm.base_url, saved));
     },
   } }, [
