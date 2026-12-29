@@ -260,6 +260,15 @@
               data-icon="close"></button>
     </div>
   </dialog>
+  <dialog id="confirm" class="sheet confirm" role="alertdialog" aria-labelledby="confirm-question">
+    <div class="sheet-panel">
+      <p id="confirm-question"></p>
+      <div class="confirm-buttons">
+        <button type="button" id="confirm-cancel" class="button">{{ t("action.cancel") }}</button>
+        <button type="button" id="confirm-accept" class="button primary"></button>
+      </div>
+    </div>
+  </dialog>
   {% if needs_profile %}{% include "profile.html" %}{% endif %}
   <div id="toast" class="toast" role="alert" hidden></div>
 </body>

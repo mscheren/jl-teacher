@@ -47,6 +47,12 @@
 .sheet .details-meanings { margin: 12px 0 16px; font-size: 1.15rem; }
 .sheet .kanji-details dl { gap: 10px 16px; }
 .sheet .details-source { margin-top: 18px; }
+.confirm { max-height: calc(100dvh - 24px); }
+.confirm p { margin: 0 0 20px; white-space: pre-line; overflow-wrap: anywhere; }
+.confirm-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+@media (pointer: coarse) {
+  .confirm-buttons .button { flex: 1; }
+}
 
 /* Phone layout */
 @media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
