@@ -45,6 +45,8 @@ Rules for sentence:
 note: one short sentence in {{ guide.simple }}{{ languages.explanation.name }} {# one line #}
 that says what the sentence expresses and how it sounds, for example polite, casual, direct or reserved.
 It helps the learner to choose between the sentences.
+Always write it in {{ languages.explanation.name }}, whatever the language of the description is{# one line #}
+{{ ", for example 丁寧な頼み方です" if languages.explanation == languages.japanese }}.
 {% include "shared/level_japanese.j2" %}
 {% endblock %}
 {% block data %}

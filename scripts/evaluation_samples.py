@@ -223,7 +223,7 @@ SUGGESTIONS = (
     SuggestionSample(
         "start of a conversation",
         "Ich will im Kleiderladen eine Hose anprobieren",
-        (("試着", "はい", "履", "穿"),),
+        (("試着", "試して", "はい", "履", "穿"),),
         (),
     ),
     SuggestionSample("ideas", "", kind="ideas"),
