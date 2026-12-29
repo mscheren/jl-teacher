@@ -2,6 +2,7 @@
 
 import { addPhoto, addText } from "./api-impressions.js";
 import { checkLength } from "./composer.js";
+import { cancelQuestion } from "./confirm.js";
 import { el, showError } from "./dom.js";
 import { request } from "./http.js";
 import { limits } from "./limits.js";
@@ -110,6 +111,7 @@ async function askForImage(path) {
  */
 export function share({ image, text, subject }) {
   count += 1;
+  cancelQuestion();  // the sheet would cover it
   if (image) askForImage(image);
   else if (text || subject) askForText(sharedText({ text, subject }));
   else showError(t("capture.not_possible"));

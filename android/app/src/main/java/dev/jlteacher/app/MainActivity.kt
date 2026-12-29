@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
         container.addView(view, FrameLayout.LayoutParams(size, size, Gravity.CENTER))
     }
 
-    /** The page closes its sheet, drawer or session (static/js/shell.js); with nothing left the app closes. */
+    /** The page goes one step back (static/js/shell.js); with nothing left the app closes. */
     private fun goBack() {
         web.evaluateJavascript("window.jlTeacher ? window.jlTeacher.back() : false") { handled ->
             if (handled != "true") finish()
