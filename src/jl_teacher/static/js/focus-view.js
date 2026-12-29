@@ -5,6 +5,7 @@ import * as api from "./api.js";
 import { createCaptureBar } from "./capture-bar.js";
 import { $, el, loadingNode, showError } from "./dom.js";
 import { initFocusHint, markSeen } from "./focus-hint.js";
+import { helpNode } from "./help.js";
 import { initList, loadList, openList } from "./impression-list.js";
 import { routeTo } from "./router.js";
 import { createRequests } from "./running.js";
@@ -34,7 +35,7 @@ function sourceNode({ id, kind, name }) {
   return el("li", {}, [el("a", { text: name, attrs: { href: routeTo(kind, id), lang: languageOf(name) } })]);
 }
 
-function pointNode({ topic, reason, example, exercise, sessions }, sources) {
+function pointNode({ topic, reason, example, exercise, solution, sessions }, sources) {
   return el("li", {}, [
     el("h3", { text: topic, attrs: { lang: languageOf(topic) } }),
     reason ? el("p", { text: reason, attrs: { lang: languageOf(reason) } }) : null,
@@ -43,6 +44,7 @@ function pointNode({ topic, reason, example, exercise, sessions }, sources) {
       el("strong", { text: t("focus.exercise") }), " ",
       el("span", { text: exercise, attrs: { lang: languageOf(exercise) } }),
     ]) : null,
+    helpNode(t("focus.solution"), solution, false),
     sessions.length ? el("ul", { className: "focus-sources", attrs: { "aria-label": t("focus.sessions") } },
       sources.filter(({ id }) => sessions.includes(id)).map(sourceNode)) : null,
   ]);

@@ -1,3 +1,6 @@
+{% import level.template as guide with context %}
+{% set in_japanese = languages.explanation == languages.japanese %}
+{% set explanation = languages.explanation.name %}
 {% set amount = "one point" if points == 1 else points ~ " points" %}
 You are an experienced teacher of Japanese. Decide what a learner should practise next, based on the
 learner's recent sessions in a learning app.
@@ -17,14 +20,17 @@ Choose {{ amount }}, the most useful one first. {# one line #}
 Prefer mistakes that occur repeatedly, then single mistakes, then grammar,
 words and Kanji that the learner asked about or read. Choose fewer points if the sessions do not contain
 more. Never invent mistakes.
-
+{{ guide.focus }}
 Fields:
 - title: the focus as a short phrase of at most 60 characters.
 - notification: one sentence of at most 150 characters that says what to practise today.
 - topic: what to practise, in a few words.
-- reason: one or two sentences that quote what the learner wrote, read or asked.
+- reason: one or two sentences that quote what the learner wrote, read or asked. {{ guide.focus_reason }}
 - example: one correct Japanese sentence that shows the point.
-- exercise: one short task that the learner can do right away, without the solution.
+- exercise: one short task that the learner can do right away, without the solution. {{ guide.exercise }}
+{% if level.has_solutions %}
+- solution: the solution of the exercise, or a possible one, as short as possible.
+{% endif %}
 - sessions: the numbers (session) of the sessions that show this.
 
 Write title, notification and points in {{ languages.interface.name }}, except example and Japanese quotes.
@@ -35,8 +41,12 @@ Looked-up words (function "dictionary") are never part of points, title or notif
 most useful one first. If a quote in a point contains such a word, quote only the wrong part without it. Points and
 words together are at most {{ amount }}.
 - session: the number of the session with the word. The app shows its entry, so do not explain or translate the word.
-- exercise: one short task with this word for the learner, only in Japanese and without Latin letters. If the learner
+- exercise: one short task with this word for the learner, {# one line #}
+{{ "only in Japanese and without Latin letters" if in_japanese else "in " ~ explanation }}. If the learner
   asked something about the word, the task is about that.
+{% if level.has_solutions %}
+- solution: the solution of this task, or a possible one{{ ", only in Japanese" if in_japanese }}.
+{% endif %}
 {% endif %}
 {% if has_impressions %}
 
@@ -46,16 +56,29 @@ somebody said, or the recognition misheard it) or "text". note: the situation in
 They are never part of points, title or notification. Put them only into impressions, with at least one entry. Join
 impressions that belong together. All entries of points, words and impressions together are at most {{ amount }}.
 - topic: the word, expression or grammar that is most useful for the learner.
-- reason: what it means and when it is used, in one to three simple Japanese sentences. For "voice", first compare the
+- reason: what it means and when it is used, in one to three sentences in {# one line #}
+{{ guide.simple }}{{ explanation }}. For "voice", first compare the
   text with what is usually said in the situation of the note. If a similar sentence is more likely, topic and reason
-  are about the likely sentence. Then reason starts with this sentence in 「」, followed by と言ったと思われます。
+  are about the likely sentence. Then reason starts with this sentence in 「」{# one line #}
+{{ ", followed by と言ったと思われます。" if in_japanese else " and says that this is what was probably said." }}
 - example: another correct Japanese sentence with it, not the text of the impression.
-- exercise: one short task in Japanese.
+- exercise: one short task in {{ explanation }}.
+{% if level.has_solutions %}
+- solution: the solution of this task, or a possible one.
+{% endif %}
 - sessions: the numbers of the impressions that this is about.
+{% if in_japanese %}
 Write all of these fields only in Japanese, without words in Latin letters and without a translation, whatever the
 language of the other points and of the note is.
+{% else %}
+Write topic and example only in Japanese, the other fields in {{ explanation }}.
+{% endif %}
 {% endif %}
 {% if goal %}
 
 The learner's own goal, which is more important than the order above: {{ goal }}
+{% endif %}
+{% include "shared/level_japanese.j2" %}
+{% if level.kanji %}
+- The Kanji in quotes from the sessions are also allowed.
 {% endif %}

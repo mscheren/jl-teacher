@@ -1,6 +1,6 @@
 """The points of a learning focus, made of stored content or by the model.
 
-A word of the dictionary is only explained by its stored entry, because the model could translate it.
+If explanations are Japanese, a word is only explained by its stored entry, because the model could translate it.
 """
 
 import re
@@ -15,7 +15,8 @@ from jl_teacher.kana import (
     is_only_japanese,
     to_katakana,
 )
-from jl_teacher.llm.schemas.focus import WordToReview
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy
+from jl_teacher.llm.schemas.focus import SolvedWord, WordToReview
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import Mistake, SessionFacts, WordFacts
 from jl_teacher.services.focus_impressions import impressions_of, is_quoted, stored_point
@@ -45,9 +46,11 @@ def word_point(session: int, word: WordFacts) -> FocusPoint:
     Returns:
         The point without an exercise.
     """
+    explanation = word["explanation"]
+    reason = " ".join(filter(None, [word["definitions"], explanation]))
     return {
         "topic": word["term"],
-        "reason": word["definitions"],
+        "reason": explanation if explanation and not is_only_japanese(explanation) else reason,
         "example": word["example"],
         "exercise": "",
         "sessions": [session],
@@ -106,7 +109,13 @@ def _names(text: str, word: WordFacts) -> bool:
     return False
 
 
-def _word_points(chosen: Sequence[WordToReview], words: Words) -> list[FocusPoint]:
+def _is_usable(text: str, languages: LanguagePolicy) -> bool:
+    if languages.explanation == JAPANESE:
+        return is_japanese_text(text) and not contains_foreign_letters(text)
+    return languages.explanation.accepts(text)
+
+
+def _word_points(chosen: Sequence[WordToReview], words: Words, languages: LanguagePolicy) -> list[FocusPoint]:
     """One point for each chosen word, also if it was looked up several times."""
     points: dict[tuple[str, str], FocusPoint] = {}
     for choice in chosen:
@@ -115,8 +124,11 @@ def _word_points(chosen: Sequence[WordToReview], words: Words) -> list[FocusPoin
             if choice.session not in point["sessions"]:
                 point["sessions"].append(choice.session)
             exercise = choice.exercise.strip()
-            if not point["exercise"] and is_japanese_text(exercise) and not contains_foreign_letters(exercise):
+            if not point["exercise"] and _is_usable(exercise, languages):
                 point["exercise"] = exercise
+                solution = choice.solution.strip() if isinstance(choice, SolvedWord) else ""
+                if solution and (languages.explanation != JAPANESE or not contains_foreign_letters(solution)):
+                    point["solution"] = solution
     return list(points.values())
 
 
@@ -136,38 +148,53 @@ def _correction(point: FocusPoint, facts: Sequence[SessionFacts], used: Sequence
     return next((new for new in points if new not in used), None)
 
 
+def _text(point: FocusPoint, explained: set[int]) -> str:
+    """The parts of a point that could translate a word. `explained` are the sessions with words and impressions."""
+    texts = [point["topic"], point["reason"], point["exercise"]]
+    has_no_other_source = explained.issuperset(point["sessions"])
+    # Other Japanese examples and solutions use words by chance
+    texts += [
+        text
+        for text in (point["example"], point.get("solution", ""))
+        if has_no_other_source or not is_only_japanese(text)
+    ]
+    return "\n".join(texts)
+
+
 def checked_points(
-    points: Sequence[FocusPoint], chosen: Sequence[WordToReview], facts: Sequence[SessionFacts]
+    points: Sequence[FocusPoint],
+    chosen: Sequence[WordToReview],
+    facts: Sequence[SessionFacts],
+    languages: LanguagePolicy,
 ) -> list[FocusPoint]:
     """The points of the model, then the chosen words.
 
-    A point that could explain a word or an impression in another language is replaced by the stored content.
+    If explanations are Japanese, a point that could explain a word or an impression in another language is replaced by
+    the stored content.
 
     Args:
         points: The points of the model.
         chosen: The words that the model chose.
         facts: What the learner did, by session.
+        languages: The languages for the learner.
 
     Returns:
         The points for the report.
     """
     words, impressions = words_of(facts), impressions_of(facts)
+    if languages.explanation != JAPANESE:
+        return [*points, *_word_points(chosen, words, languages)]
     checked: list[FocusPoint] = []
     replaced: list[WordToReview] = []
     for point in points:
-        texts = [point["topic"], point["reason"], point["exercise"]]
-        has_no_other_source = all(session in words or session in impressions for session in point["sessions"])
-        if has_no_other_source or not is_only_japanese(point["example"]):  # other examples use words by chance
-            texts.append(point["example"])
-        about = [
-            session for session, word in words.items() if session in point["sessions"] or _names("\n".join(texts), word)
-        ]
-        is_japanese = is_only_japanese(point["reason"]) and not contains_foreign_letters("\n".join(texts))
+        text = _text(point, {*words, *impressions})
+        about = [session for session, word in words.items() if session in point["sessions"] or _names(text, word)]
+        is_japanese = is_only_japanese(point["reason"]) and not contains_foreign_letters(text)
         shown = [
             stored_point(session, impression)
             for number, session in impressions.items()
             if (impression := session["impression"])
-            and (number in point["sessions"] or is_quoted("\n".join(texts), point["topic"], impression))
+            and (number in point["sessions"] or is_quoted(text, point["topic"], impression))
         ]
         if is_japanese or not (about or shown):
             checked.append(point)
@@ -176,7 +203,7 @@ def checked_points(
             checked.append(correction)
         checked += [new for new in shown if new not in checked]
         replaced += [WordToReview(session=session, exercise="") for session in about]
-    return checked + _word_points([*chosen, *replaced], words)
+    return checked + _word_points([*chosen, *replaced], words, languages)
 
 
 def is_safe_summary(text: str, points: Sequence[FocusPoint], facts: Sequence[SessionFacts]) -> bool:

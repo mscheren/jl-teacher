@@ -11,64 +11,17 @@ from datetime import UTC, datetime, timedelta
 from jl_teacher.catalogue import Catalogue, Text, catalogue
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.focus import LearningFocus
 from jl_teacher.repository.focus import FocusPoint, FocusReport, NewReport, get_report, latest_report, save_report
 from jl_teacher.repository.learning import Mistake, SessionFacts
-from jl_teacher.services.focus_impressions import impression_points, impressions_of, stored_point
-from jl_teacher.services.focus_points import checked_points, is_safe_summary, mistake_point, named_point, word_point
-from jl_teacher.services.focus_request import REPORT, FocusRequest, cut, focus_request
-from jl_teacher.services.titles import clean_title
+from jl_teacher.services.focus_answer import MAX_NOTIFICATION_LENGTH, model_report, selected
+from jl_teacher.services.focus_impressions import stored_point
+from jl_teacher.services.focus_points import mistake_point, named_point, word_point
+from jl_teacher.services.focus_request import cut, focus_request
 from jl_teacher.settings_store import FocusSettings
 
 logger = logging.getLogger(__name__)
 
-MAX_NOTIFICATION_LENGTH = 200
 CREATION_LOCK = threading.Lock()  # held until the commit, so that nothing is requested twice at the same time
-UNUSABLE = Text("focus.not_usable")
-
-
-def _points(answer: LearningFocus, facts: Sequence[SessionFacts]) -> list[FocusPoint]:
-    """The complete points of an answer with the sessions that exist."""
-    known = {session["session"] for session in facts}
-    points: list[FocusPoint] = [
-        {
-            "topic": point.topic.strip(),
-            "reason": point.reason.strip(),
-            "example": point.example.strip(),
-            "exercise": point.exercise.strip(),
-            "sessions": [number for number in dict.fromkeys(point.sessions) if number in known],
-        }
-        for point in answer.points
-        if point.topic.strip() and point.reason.strip()
-    ]
-    return checked_points(points, answer.words, facts)
-
-
-def _selected(points: Sequence[FocusPoint], impressions: Sequence[FocusPoint], limit: int) -> list[FocusPoint]:
-    """As many points as wanted. One place is reserved for the impressions."""
-    others = points[: limit - 1] if impressions else points[:limit]
-    return [*others, *impressions[: limit - len(others)]]
-
-
-def _model_report(assistant: Assistant, request: FocusRequest, limit: int) -> tuple[str, str, list[FocusPoint]]:
-    """Title, notification and points from the model. Raises LLMError if there is no usable answer."""
-    facts = request.facts
-    answer = assistant.ask(REPORT, request.messages, **request.values)
-    others, impressions = _points(answer, facts), impression_points(answer.impressions, impressions_of(facts))
-    points = _selected(others, impressions, limit)
-    if not points:
-        logger.error("The learning focus contains no usable points (%s)", assistant.settings.models["focus"].model)
-        raise LLMError(UNUSABLE)
-    topics = ", ".join(point["topic"] for point in points)
-    title, notification = (
-        text if is_safe_summary(text, [*others, *impressions], facts) else ""
-        for text in (answer.title, answer.notification)
-    )
-    return (
-        clean_title(title) or clean_title(topics) or topics,
-        cut(notification or topics, MAX_NOTIFICATION_LENGTH),
-        points,
-    )
 
 
 def _local_title(texts: Catalogue, sessions: int, impressions: int, days: int) -> str:
@@ -96,7 +49,7 @@ def _local_report(
             sources.setdefault(key, []).append(session["session"])
     points = [mistake_point(examples[key], sources[key]) for key, _ in counts.most_common(options.points)]
     impressions = [stored_point(item, item["impression"]) for item in facts if item["impression"]]
-    points = _selected(points, impressions, options.points)
+    points = selected(points, impressions, options.points)
     others = [session for session in facts if not session["mistakes"] and not session["impression"]]
     for session in others[: options.points - len(points)]:
         points.append(word_point(session["session"], session["word"]) if session["word"] else named_point(session))
@@ -143,7 +96,7 @@ def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport 
         "offered": request.offered,
     }
     try:
-        title, notification, points = _model_report(assistant, request, options.points)
+        title, notification, points = model_report(assistant, request, options.points)
     except LLMError as exc:
         logger.warning("Learning focus without the model: %s", exc)
         title, notification, points = _local_report(texts, facts, options)

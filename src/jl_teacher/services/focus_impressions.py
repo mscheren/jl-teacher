@@ -1,11 +1,12 @@
-"""The points of a learning focus about impressions. They are completely in Japanese."""
+"""The points of a learning focus about impressions. Topic and example are always in Japanese."""
 
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 
-from jl_teacher.kana import contains_foreign_letters, contains_japanese, contains_kanji, is_japanese_text
-from jl_teacher.llm.schemas.focus import ImpressionPoint
+from jl_teacher.kana import contains_foreign_letters, contains_japanese, contains_kanji
+from jl_teacher.llm.language import JAPANESE, OutputLanguage
+from jl_teacher.llm.schemas.focus import ImpressionPoint, SolvedImpression
 from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import ImpressionFacts, SessionFacts
 
@@ -84,14 +85,24 @@ def _japanese(text: str, sources: Sequence[ImpressionFacts]) -> str:
     return text.strip() if contains_japanese(rest) and not contains_foreign_letters(rest) else ""
 
 
-def impression_points(answer: Sequence[ImpressionPoint], impressions: Impressions) -> list[FocusPoint]:
-    """The points of the model. Everything that is not in Japanese is replaced by the stored content or left out.
+def _explained(text: str, sources: Sequence[ImpressionFacts], language: OutputLanguage) -> str:
+    """The text, empty if it is in the wrong language."""
+    if language == JAPANESE:
+        return _japanese(text, sources)
+    return text.strip() if language.accepts(text) else ""
+
+
+def impression_points(
+    answer: Sequence[ImpressionPoint], impressions: Impressions, language: OutputLanguage
+) -> list[FocusPoint]:
+    """The points of the model. Texts in the wrong language are replaced by the stored content or left out.
 
     A point that explains nothing is dropped, so that the impression is offered again.
 
     Args:
         answer: The points of the model.
         impressions: The impressions by session.
+        language: The language of reasons and exercises.
 
     Returns:
         The points in the same order.
@@ -103,14 +114,17 @@ def impression_points(answer: Sequence[ImpressionPoint], impressions: Impression
         if not sources:
             continue
         stored = stored_point(impressions[used[0]], sources[0])
-        reason = _japanese(point.reason, sources)
+        reason = _explained(point.reason, sources, language)
         checked: FocusPoint = {
             "topic": _japanese(point.topic, sources) or stored["topic"],
-            "reason": reason if is_japanese_text(reason) else stored["reason"],
+            "reason": reason if language.accepts(reason) else stored["reason"],
             "example": _japanese(point.example, sources),
-            "exercise": _japanese(point.exercise, sources),
+            "exercise": _explained(point.exercise, sources, language),
             "sessions": used,
         }
+        solution = _explained(point.solution, sources, language) if isinstance(point, SolvedImpression) else ""
+        if solution and checked["exercise"]:
+            checked["solution"] = solution
         if checked["reason"] or checked["example"] or checked["exercise"]:
             points.append(checked)
     return points

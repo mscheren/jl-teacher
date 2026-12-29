@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from jl_teacher.kana import is_japanese_text
+from jl_teacher.kana import is_only_japanese
 from jl_teacher.levels import LevelProfile
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy, OutputLanguage
 
@@ -41,6 +41,6 @@ def usable_translation(languages: LanguagePolicy, text: str) -> str:
     """
     language = languages.translation
     # Short Japanese texts are accepted as quotes in explanations, but they are no translation
-    if language is None or not language.accepts(text) or is_japanese_text(text):
+    if language is None or not language.accepts(text) or is_only_japanese(text):
         return ""
     return text.strip()

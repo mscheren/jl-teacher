@@ -51,7 +51,7 @@ class ReadPhoto(TypedDict):
     """The photo of an impression. Its text is part of the impression, because the user can change it."""
 
     status: Literal["read"]
-    content: str  # what the photo shows, one sentence in Japanese, can be empty
+    content: str  # what the photo shows, one sentence, can be empty
 
 
 RenderResult = KanjiResult | NoKanjiResult

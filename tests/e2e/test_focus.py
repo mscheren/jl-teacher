@@ -3,8 +3,9 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.focus import LearningFocus
-from tests.fakes import LEARNER_TEXT, UNAVAILABLE, learning_focus
+from jl_teacher.llm.schemas.correction import TranslatedCorrection
+from jl_teacher.llm.schemas.focus import LearningFocus, SolvedFocus, SolvedPoint
+from tests.fakes import LEARNER_TEXT, UNAVAILABLE, correction, learning_focus
 
 pytestmark = pytest.mark.e2e
 
@@ -180,3 +181,18 @@ def test_hint_at_a_new_focus(corrected, client, page: Page, app_url, llm):
     look()
     expect(page.locator(REPORT).get_by_role("heading", level=2)).to_have_text("Second focus")
     expect(badge).to_be_hidden()
+
+
+@pytest.mark.level("N5")
+def test_solution_of_an_exercise(client, opened: Page, llm):
+    translated = TranslatedCorrection(**correction().model_dump(), translation="I did not go to school yesterday.")
+    llm.responses[TranslatedCorrection] = lambda: translated
+    _correct(client)
+    fields = learning_focus().points[0].model_dump()
+    point = SolvedPoint(**(fields | {"exercise": "Fill the gap: 学校_行く。"}), solution="学校に行く。")
+    answer = SolvedFocus(title="に", notification="に", points=[point], words=[], impressions=[])
+    llm.responses[SolvedFocus] = lambda: answer
+    _create(opened)
+    expect(opened.get_by_text("学校に行く。")).to_be_hidden()
+    opened.locator(REPORT).get_by_text("Solution").click()
+    expect(opened.get_by_text("学校に行く。")).to_be_visible()

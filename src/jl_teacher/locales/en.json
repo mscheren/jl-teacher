@@ -210,6 +210,7 @@
   "focus.reading": "Reading your sessions...",
   "focus.review": "Review: {topics}",
   "focus.sessions": "Sessions",
+  "focus.solution": "Solution",
   "focus.title": "Learning Focus",
   "focus.unchanged": "There is nothing new since this focus.",
   "focus.without_model": "Created without the language model: {problem}",
