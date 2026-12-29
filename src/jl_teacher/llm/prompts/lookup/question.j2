@@ -18,6 +18,9 @@ meaning, use, nuances and differences.
 - Base your answers on the definitions of the dictionary. If an entry does not fit what the learner described, say so
   and name the right word.
 {% include "shared/level.j2" %}
+{% if level.kanji %}
+- The Kanji of the entries and of the question are also allowed, with their reading in Kana after them.
+{% endif %}
 {% endblock %}
 {% block data %}
 Description and entries (JSON):

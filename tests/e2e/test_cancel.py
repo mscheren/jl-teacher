@@ -4,11 +4,10 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.conftest import RENDERED
-from tests.fakes import LEARNER_TEXT, PARTNER_REPLY
+from tests.fakes import FIRST_PIECE, LEARNER_TEXT, PARTNER_REPLY, STREAMED_ANSWER
 
 pytestmark = pytest.mark.e2e
 
-ANSWER = "This is a test answer."
 QUESTION = "What does 駅 mean?"
 ORDER = "注文お願いします。"
 
@@ -34,7 +33,7 @@ def _cancel(page: Page) -> None:
 def test_cancel_an_answer(chat: Page, hold, llm):
     release = hold()
     _ask(chat)
-    expect(chat.locator(".message.assistant")).to_have_text("This")
+    expect(chat.locator(".message.assistant")).to_have_text(FIRST_PIECE)
     _cancel(chat)
     expect(chat.locator(".message")).to_have_text([QUESTION, "The answer was cancelled."])
     expect(chat.locator("#chat-input")).to_be_focused()
@@ -42,9 +41,9 @@ def test_cancel_an_answer(chat: Page, hold, llm):
     expect(chat.locator("#chat-cancel")).to_be_hidden()
     release.set()
     _ask(chat)
-    expect(chat.locator(".message").last).to_have_text(ANSWER)
+    expect(chat.locator(".message").last).to_have_text(STREAMED_ANSWER)
     chat.reload()
-    expect(chat.locator(".message")).to_have_text([QUESTION, QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, QUESTION, STREAMED_ANSWER])
 
 
 def test_cancel_a_question_before_it_is_stored(chat: Page, dispatch_files):
@@ -63,14 +62,14 @@ def test_complete_answer_is_not_cancelled(chat: Page, app_url, hold):
     answer, name = hold(), hold()
     _ask(chat)
     answer.set()
-    expect(chat.locator(".message.assistant")).to_have_text(ANSWER)
+    expect(chat.locator(".message.assistant")).to_have_text(STREAMED_ANSWER)
     while len(chat.request.get(f"{app_url}/api/sessions/1").json()["messages"]) < 2:
         chat.wait_for_timeout(20)  # until the answer is stored, then the session is being named
     _cancel(chat)
     expect(chat.locator("#toast")).to_have_text("The answer is already complete.")
     name.set()
     expect(chat.locator("#session-title")).to_have_text("Kanji questions")
-    expect(chat.locator(".message")).to_have_text([QUESTION, ANSWER])
+    expect(chat.locator(".message")).to_have_text([QUESTION, STREAMED_ANSWER])
 
 
 def test_cancel_the_recognition(page: Page, kanji_url, hold, dispatch_files):

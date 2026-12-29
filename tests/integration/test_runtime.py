@@ -17,7 +17,7 @@ class RecordingClient(FakeLLMClient):
     """Remembers the models it was called with."""
 
     def __init__(self) -> None:
-        super().__init__(stream_text="One two three")
+        super().__init__(stream_text="一つ 二つ 三つ")
         self.models: list[str] = []
         self.on_piece: Callable[[], None] = lambda: None
 

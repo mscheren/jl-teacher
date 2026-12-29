@@ -3,21 +3,25 @@
 import logging
 import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
+from functools import partial
 
 from jl_teacher.dictionary.client import KanjiDictionary
 from jl_teacher.images import ImageData
 from jl_teacher.kana import contains_kanji, is_hiragana_reading, is_kanji, is_katakana_reading, to_katakana
-from jl_teacher.llm.assistant import Assistant, Task
+from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.messages import user
-from jl_teacher.llm.schemas.kanji import KanjiRecognition
+from jl_teacher.llm.schemas.kanji import KanjiRecognition, TranslatedRecognition
 from jl_teacher.repository import renders, sessions
 from jl_teacher.repository.renders import KanjiDetails, RenderResult, Word
 from jl_teacher.services.kanji_info import add_dictionary_data
+from jl_teacher.services.level_check import usable_translation
 from jl_teacher.services.titles import apply_title, text_title
 
 logger = logging.getLogger(__name__)
 
-RECOGNIZE = Task(prompt="kanji/recognize", function="recognition", schema=KanjiRecognition)
+RECOGNIZE = Task(prompt="kanji/recognize", function="recognition", schema=KanjiRecognition, retry="kanji/retry")
+RECOGNIZE_AND_TRANSLATE = replace(RECOGNIZE, schema=TranslatedRecognition)
 
 
 def _clean_list(values: list[str]) -> list[str]:
@@ -75,6 +79,17 @@ def normalize(recognition: KanjiRecognition) -> RenderResult:
     return {"status": "kanji", "title": text_title(lines), "lines": lines, "kanji": kanji}
 
 
+def _review(assistant: Assistant, answer: KanjiRecognition) -> Review[RenderResult]:
+    """The result with the translation if the level needs one. Its absence is the only problem."""
+    result, language = normalize(answer), assistant.languages.translation
+    if language is None or result["status"] != "kanji":
+        return Review(result)  # with the lowest score, so that it never replaces a transcribed text
+    text = answer.translation if isinstance(answer, TranslatedRecognition) else ""
+    if translation := usable_translation(assistant.languages, text):
+        return Review({**result, "translation": translation}, score=2)
+    return Review(result, f"translation must be written in {language.name}.", 1)
+
+
 def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: ImageData) -> RenderResult:
     """Recognize the text of an image.
 
@@ -89,8 +104,13 @@ def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: Im
     Raises:
         LLMError: If the request to the model fails.
     """
-    recognition = assistant.ask(RECOGNIZE, [user([image])])
-    result = add_dictionary_data(normalize(recognition), dictionary)
+    messages = [user([image])]
+    task: Task[KanjiRecognition] = RECOGNIZE
+    if assistant.languages.translation:
+        task = RECOGNIZE_AND_TRANSLATE
+    answer = assistant.ask(task, messages)
+    recognized = assistant.checked(task, messages, answer, partial(_review, assistant)) or normalize(answer)
+    result = add_dictionary_data(recognized, dictionary)
     logger.info("Recognized image %s: %s", image.sha256[:12], result["status"])
     return result
 

@@ -14,7 +14,7 @@ from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.llm.transport import Endpoint
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
-from tests.fakes import LEARNER_TEXT, PNG, conversation_summary
+from tests.fakes import FIRST_PIECE, LEARNER_TEXT, PNG, conversation_summary
 
 HEADERS = {REQUEST_ID_HEADER: "request-1"}
 
@@ -112,7 +112,7 @@ def test_cancelled_answer_stops_and_is_not_stored(client, llm, cancel, monkeypat
     received = []
 
     def stream(*_args):
-        for piece in ("One ", "two ", "three"):
+        for piece in (FIRST_PIECE, "二つ ", "三つ"):
             if received:
                 cancel()
             received.append(piece)
@@ -122,7 +122,7 @@ def test_cancelled_answer_stops_and_is_not_stored(client, llm, cancel, monkeypat
     events = _ask(client, session, headers=HEADERS)
     assert [event["type"] for event in events] == ["user", "delta", "error"]
     assert events[-1]["message"] == str(CANCELLED)
-    assert received == ["One ", "two "]
+    assert received == [FIRST_PIECE, "二つ "]
     assert [message["role"] for message in client.get(session).get_json()["messages"]] == ["user"]
 
 

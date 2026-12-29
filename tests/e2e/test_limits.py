@@ -8,7 +8,7 @@ from jl_teacher.web.chat import MAX_MESSAGE_LENGTH
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.correction import MAX_TEXT_LENGTH
 from jl_teacher.web.lookup import MAX_QUERY_LENGTH
-from tests.fakes import FakeTranscriber
+from tests.fakes import STREAMED_ANSWER, FakeTranscriber
 
 pytestmark = pytest.mark.e2e
 
@@ -59,7 +59,7 @@ def test_question(page: Page, kanji_url, llm):
     assert llm.calls == []
     question.fill("x" * MAX_MESSAGE_LENGTH)
     question.press("Enter")
-    expect(page.locator(".message.assistant")).to_have_text("This is a test answer.")
+    expect(page.locator(".message.assistant")).to_have_text(STREAMED_ANSWER)
 
 
 def test_turn(page: Page, app_url, llm):

@@ -51,7 +51,7 @@ def during_the_answer(llm, monkeypatch):
             monkeypatch.setattr(llm, "stream", stream)
             with ThreadPoolExecutor() as pool:
                 pool.submit(send).result(timeout=10)
-            yield "Late answer"
+            yield "遅い答えです。"
 
         monkeypatch.setattr(llm, "stream", interrupted)
 
@@ -124,5 +124,5 @@ def test_answers_to_two_questions_are_stored(app, client, llm, session, during_t
         ("user", "First"),
         ("user", "Second"),
         ("assistant", llm.stream_text),
-        ("assistant", "Late answer"),
+        ("assistant", "遅い答えです。"),
     ]

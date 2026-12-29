@@ -66,6 +66,8 @@ class LevelPayload(TypedDict):
     is_help_open: bool
     listed_corrections: int
     visible_definitions: int | None  # None: all
+    reading: Literal["hiragana", "katakana"]
+    is_reading_open: bool
 
 
 class SessionPayload(TypedDict):
@@ -185,6 +187,8 @@ def _level_payload() -> LevelPayload:
         "is_help_open": profile.is_help_open,
         "listed_corrections": profile.listed_corrections,
         "visible_definitions": profile.visible_definitions,
+        "reading": profile.reading,
+        "is_reading_open": profile.is_reading_open,
     }
 
 

@@ -3,9 +3,9 @@
 import pytest
 from playwright.sync_api import Dialog, Page, expect
 
-from jl_teacher.llm.schemas.kanji import KanjiRecognition
+from jl_teacher.llm.schemas.kanji import KanjiRecognition, TranslatedRecognition
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import no_kanji_recognition
+from tests.fakes import kanji_recognition, no_kanji_recognition
 
 pytestmark = pytest.mark.e2e
 
@@ -19,6 +19,31 @@ def test_upload_renders_kanji_with_katakana_readings(page: Page, kanji_url, uplo
     expect(page.locator("#session-title")).to_have_text("日本語を勉強します。")
     expect(page.locator(".session-item .name")).to_have_text(["日本語を勉強します。"])
     assert page.url.endswith("#/kanji/1")
+
+
+@pytest.mark.level("N5")
+def test_help_for_beginners(page: Page, kanji_url, upload, llm):
+    fields = kanji_recognition().model_dump()
+    fields["lines"][0]["segments"].append({"text": "生ビール", "reading": "ナマビール"})
+    answer = TranslatedRecognition(**fields, translation="I study Japanese.")
+    llm.responses[TranslatedRecognition] = lambda: answer
+    page.goto(kanji_url)
+    upload()
+    expect(page.locator(".segment-reading").first).to_have_text("にほんご")
+    expect(page.locator(".segment-reading", has_text="ビール")).to_have_text("なまビール")
+    expect(page.get_by_text("I study Japanese.")).to_be_visible()
+
+
+@pytest.mark.level("N1")
+def test_readings_after_a_click(page: Page, kanji_url, upload):
+    page.goto(kanji_url)
+    upload()
+    reading = page.locator(".segment-reading").first
+    expect(reading).to_be_hidden()
+    page.get_by_role("button", name="Show readings").click()
+    expect(reading).to_be_visible()
+    page.get_by_role("button", name="Hide readings").click()
+    expect(reading).to_be_hidden()
 
 
 @pytest.mark.parametrize("kind", ["paste", "drop"])

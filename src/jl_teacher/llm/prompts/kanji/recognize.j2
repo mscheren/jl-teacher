@@ -16,3 +16,7 @@ Transcription rules:
 Always return a short {{ languages.interface.name }} title {# one line #}
 naming the specific content of the image (e.g. "Red bicycle on a street",
 "Chinese menu board"). Never use generic phrases such as "Image with Japanese text".
+{% if languages.translation %}
+
+translation: a natural translation of the whole text into {{ languages.translation.name }}, empty without Kanji.
+{% endif %}

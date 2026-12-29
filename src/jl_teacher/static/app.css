@@ -317,6 +317,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .segment { display: flex; flex-direction: column; align-items: center; }
 .segment-text { font-size: 2.2rem; line-height: 1.2; }
 .segment-reading { font-size: 0.9rem; color: var(--muted); min-height: 1.2em; letter-spacing: 0.05em; }
+.without-readings .segment-reading { visibility: hidden; }
 .kanji { cursor: help; border-radius: 4px; outline: none; }
 .kanji:hover, .kanji:focus { background: var(--accent-soft); color: var(--accent-text); }
 .no-kanji { font-size: 1.2rem; color: var(--muted); align-self: center; margin: auto; }
