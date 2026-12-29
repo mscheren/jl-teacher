@@ -1,6 +1,7 @@
 import pytest
 
 from jl_teacher.kana import (
+    contains_chinese,
     contains_foreign_words,
     contains_japanese,
     contains_kanji,
@@ -10,6 +11,7 @@ from jl_teacher.kana import (
     is_kanji,
     is_katakana_reading,
     to_katakana,
+    without_quotes,
 )
 
 
@@ -54,6 +56,9 @@ def test_contains_japanese(text, found):
         ("今天天气很好，我们去公园吧。", False),
         ("“食べる”的意思是吃，例如「ご飯を食べる」。", False),
         ("助词は表示主题。", False),
+        ("请用もったいない造一个句子。", False),
+        ("中国語の「时」は日本語では「時」と書きます。", True),
+        ("‘학교で行きます’가 아니라 ‘학교に行きます’라고 해야 합니다.", False),
         ("「I am going to the station」と言います。", True),
         ("「いきます」", True),
         ("123!", False),
@@ -111,3 +116,22 @@ def test_is_hiragana_reading(text, valid):
 )
 def test_contains_foreign_words(text, expected):
     assert contains_foreign_words(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [("请注意安全。", True), ("安全に注意。", False), ("頰を叱られ、紙を剝がす。𠮟る", False), ("", False)],
+)
+def test_contains_chinese(text, found):
+    assert contains_chinese(text) is found
+
+
+@pytest.mark.parametrize(
+    ("text", "rest"),
+    [
+        ("‘学校で’가 아니라 '学校に'라고 합니다.", " 가 아니라  라고 합니다."),
+        ("L'exemple est は, pas l'autre.", "L'exemple est は, pas l'autre."),
+    ],
+)
+def test_single_quotes_are_removed_unless_they_are_apostrophes(text, rest):
+    assert without_quotes(text) == rest

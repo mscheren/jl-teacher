@@ -20,7 +20,11 @@ FOREIGN_WORDS = re.compile(
     r"|[\u0370-\u03ff]{3}|[\u0400-\u1fff\uac00-\ud7af]{2}"  # Greek (αβ線), then Cyrillic, Thai, Hangul and others
 )
 LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
-QUOTED = re.compile(r"「[^「」]*」|『[^『』]*』|“[^“”]*”|„[^„“]*“|«[^«»]*»|\"[^\"]*\"")
+QUOTED = re.compile(
+    r"「[^「」]*」|『[^『』]*』|“[^“”]*”|„[^„“]*“|«[^«»]*»|\"[^\"]*\"|‘[^‘’]*’"
+    r"|(?<!\w)'(?=[ぁ-ゖァ-ヺ\u4e00-\u9fff])[^']*'"  # only before Japanese, because it is also an apostrophe
+)
+JAPANESE_CHARSET = "euc_jis_2004"  # JIS X 0213, contains all Kanji in common use
 MIN_JAPANESE_SHARE = 0.3  # of all letters; the rest can be words of other languages
 MIN_KANA_SHARE = 0.15  # of Kana and Kanji, less is Chinese
 
@@ -82,6 +86,35 @@ def contains_japanese(text: str) -> bool:
     return any(is_kana(char) or is_kanji(char) for char in text)
 
 
+def contains_chinese(text: str) -> bool:
+    """Whether a text contains characters that only Chinese uses.
+
+    Args:
+        text: The text to check.
+
+    Returns:
+        True for at least one, for example a simplified character. Chinese texts without one are not recognized.
+
+    Example:
+        >>> contains_chinese("请注意安全。"), contains_chinese("安全に注意。")
+        (True, False)
+    """
+    kanji = "".join(filter(is_kanji, text))
+    return kanji.encode(JAPANESE_CHARSET, "ignore").decode(JAPANESE_CHARSET) != kanji
+
+
+def quoted_japanese(text: str) -> str:
+    """The part of a text that can quote Japanese words written in Kanji.
+
+    Args:
+        text: The text.
+
+    Returns:
+        The passages in quotation marks for a Chinese text, whose own words can look the same. Otherwise the whole text.
+    """
+    return "\n".join(QUOTED.findall(text)) if contains_chinese(text) else text
+
+
 def without_quotes(text: str) -> str:
     """Remove the passages in quotation marks, which can be in another language than the text.
 
@@ -111,10 +144,12 @@ def is_japanese_text(text: str, min_kana_share: float = MIN_KANA_SHARE) -> bool:
         >>> is_japanese_text("The particle は marks the topic.")
         False
     """
-    letters = [char for char in without_quotes(text) if char.isalpha()]
+    rest = without_quotes(text)
+    letters = [char for char in rest if char.isalpha()]
     kana = sum(map(is_kana, letters))
     japanese = kana + sum(map(is_kanji, letters))
-    return kana > 0 and kana >= min_kana_share * japanese and japanese >= MIN_JAPANESE_SHARE * len(letters)
+    has_enough = kana > 0 and kana >= min_kana_share * japanese and japanese >= MIN_JAPANESE_SHARE * len(letters)
+    return has_enough and not contains_chinese(rest)
 
 
 def to_katakana(text: str) -> str:

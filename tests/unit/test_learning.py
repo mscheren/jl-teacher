@@ -464,6 +464,9 @@ def test_point_that_could_translate_a_word_is_replaced(conn, create, values):
         ("食べる", "たべる", "You read 食事.", False),
         ("木", "き", "You read 木曜日 and ときどき.", False),
         ("に", "に", "You forgot に.", False),
+        ("使用", "しよう", "这里应该使用「に」。", False),
+        ("使用", "しよう", "你查了「使用」，意思是用。", True),
+        ("勿体無い", "もったいない", "你查了もったいない，意思是可惜。", True),
     ],
 )
 def test_forms_of_a_word(conn, create, term, reading, reason, is_replaced):

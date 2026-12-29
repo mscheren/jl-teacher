@@ -4,7 +4,14 @@ import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 
-from jl_teacher.kana import contains_foreign_letters, contains_japanese, contains_kanji
+from jl_teacher.kana import (
+    contains_chinese,
+    contains_foreign_letters,
+    contains_japanese,
+    contains_kanji,
+    is_kana,
+    quoted_japanese,
+)
 from jl_teacher.llm.language import JAPANESE, OutputLanguage
 from jl_teacher.llm.schemas.focus import ImpressionPoint, SolvedImpression
 from jl_teacher.repository.focus import FocusPoint
@@ -65,14 +72,16 @@ def is_quoted(text: str, topic: str, impression: ImpressionFacts) -> bool:
     source = unicodedata.normalize("NFKC", impression["text"])
     text, topic = (unicodedata.normalize("NFKC", value) for value in (text, topic))
     phrases = (phrase for phrase in PUNCTUATION.split(source) if contains_japanese(phrase))
+    japanese = quoted_japanese(text)
     if any(
-        phrase in text and (len(phrase) >= MIN_QUOTE_LENGTH or contains_kanji(phrase) or KATAKANA_WORD.search(phrase))
+        phrase in (text if any(map(is_kana, phrase)) else japanese)
+        and (len(phrase) >= MIN_QUOTE_LENGTH or contains_kanji(phrase) or KATAKANA_WORD.search(phrase))
         for phrase in phrases
     ):
         return True
     return any(
         run in source and ((len(run) >= 2 and contains_kanji(run)) or KATAKANA_WORD.search(run) is not None)
-        for run in JAPANESE_RUN.findall(topic)
+        for run in JAPANESE_RUN.findall(quoted_japanese(topic))
     )
 
 
@@ -82,7 +91,8 @@ def _japanese(text: str, sources: Sequence[ImpressionFacts]) -> str:
     known = set(LATIN_WORDS.findall(stored))
     normalized = unicodedata.normalize("NFKC", text)
     rest = LATIN_WORDS.sub(lambda match: "" if match[0] in known else match[0], normalized)
-    return text.strip() if contains_japanese(rest) and not contains_foreign_letters(rest) else ""
+    is_japanese = contains_japanese(rest) and not contains_foreign_letters(rest) and not contains_chinese(rest)
+    return text.strip() if is_japanese else ""
 
 
 def _explained(text: str, sources: Sequence[ImpressionFacts], language: OutputLanguage) -> str:

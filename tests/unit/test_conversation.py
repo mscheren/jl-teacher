@@ -178,6 +178,19 @@ def test_how_to_say_it_has_to_be_readable(conn, settings, session_id, how_to_say
     assert found == ({"how_to_say": "みずをください。"}, 2)
 
 
+@pytest.mark.level("N5")
+def test_chinese_is_no_way_to_say_it(conn, settings, session_id):
+    turns = [_translated_turn(understood=False, how_to_say=text) for text in ("请给我水。", "", "みずをください。")]
+    for first in turns[:2]:
+        found = _help(conn, settings, session_id, TranslatedTurn, first, turns[2], text="我想喝咖啡")
+        assert found == ({"how_to_say": "みずをください。"}, 2)
+
+
+def test_message_with_a_mistyped_character_is_answered(conn, settings, session_id):
+    take_turn(conn, Assistant(FakeLLMClient(), settings), session_id, "明日の时间は何时ですか。")
+    assert conversations.get_situation(conn, session_id)
+
+
 @pytest.mark.level("N4")
 def test_keywords_can_consist_of_kanji(conn, settings, session_id):
     found, _ = _help(conn, settings, session_id, TranslatedTurn, _translated_turn(replies=["明日", "九時"]))

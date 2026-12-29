@@ -41,7 +41,11 @@ the complete sentence.
 Prefer the most common everyday word. Add a second one only if it is just as common.
 {% endset %}
 {% set word_explanation %}
-the most important meaning in one short sentence{{ ", with the most usual translation" if languages.translation }}.
+{% if languages.translation %}
+the most important meaning in one short sentence, with the most usual translation.
+{% else %}
+in one very short sentence when the word is used, and with which particle. Do not repeat the definition.
+{% endif %}
 {% endset %}
 {% set word_example = "one very short Japanese sentence from everyday life" %}
 {% set kanji_answers %}

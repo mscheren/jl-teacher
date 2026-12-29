@@ -13,6 +13,7 @@ from jl_teacher.kana import (
     is_kana,
     is_kanji,
     is_only_japanese,
+    quoted_japanese,
     to_katakana,
 )
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy
@@ -91,18 +92,20 @@ def named_point(facts: SessionFacts) -> FocusPoint:
 def _names(text: str, word: WordFacts) -> bool:
     """True if a text contains a word, also inflected or in Kana. A single Kana is not enough, it can be a particle."""
     text = to_katakana(text)
+    japanese = quoted_japanese(text)
     has_ending = is_kana(word["term"][-1])  # that can change
     for name in map(to_katakana, (word["term"], word["reading"])):
         ending = "".join(filter(is_kana, name))
         stem = name.rstrip(ending) if contains_kanji(name) else name[:-1] if has_ending else name
-        if len(name) > 2 and name in text:
+        if len(name) > 2 and name in (text if any(map(is_kana, name)) else japanese):
             return True
         for part, can_continue in ((name, False), (stem, has_ending and not contains_kanji(name))):
             if len(part) < 2 and not contains_kanji(part):
                 continue
             is_same_script = is_kana if is_kana(part[-1]) else is_kanji  # 々 is neither
-            for match in re.finditer(re.escape(part), text):
-                before, after = text[: match.start()][-1:], text[match.end() :][:1]
+            searched = text if any(map(is_kana, part)) else japanese
+            for match in re.finditer(re.escape(part), searched):
+                before, after = searched[: match.start()][-1:], searched[match.end() :][:1]
                 is_start = contains_kanji(part) or not is_kana(before)
                 if is_start and (can_continue or len(part) > 2 or not is_same_script(after)):
                     return True

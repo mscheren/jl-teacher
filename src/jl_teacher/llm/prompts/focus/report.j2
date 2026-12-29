@@ -35,6 +35,9 @@ Fields:
 
 Write title, notification and points in {{ languages.interface.name }}, except example and Japanese quotes.
 Use plain text without Markdown formatting.
+{% if in_japanese and languages.interface != languages.japanese %}
+Put every Japanese word and passage that you quote in them into 「」.
+{% endif %}
 {% if has_words %}
 
 Looked-up words (function "dictionary") are never part of points, title or notification. Put them only into words, the

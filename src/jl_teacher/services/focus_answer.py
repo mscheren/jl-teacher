@@ -72,7 +72,8 @@ def selected(points: Sequence[FocusPoint], impressions: Sequence[FocusPoint], li
 
 
 def _texts(answer: LearningFocus, languages: LanguagePolicy) -> Iterator[tuple[list[str], OutputLanguage]]:
-    """The texts of each entry with their language."""
+    """The texts of the report and of each entry with their language."""
+    yield [answer.title, answer.notification], languages.interface
     entries: list[tuple[LearningPoint | ImpressionPoint, OutputLanguage]] = [
         *((point, languages.interface) for point in answer.points),
         *((point, languages.explanation) for point in answer.impressions),

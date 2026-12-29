@@ -6,7 +6,7 @@ from functools import partial
 from typing import NamedTuple
 
 from jl_teacher.catalogue import Text, UserError
-from jl_teacher.kana import contains_foreign_words, contains_japanese, is_japanese_text
+from jl_teacher.kana import contains_chinese, contains_foreign_words, contains_japanese, is_japanese_text, is_kana
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import LanguagePolicy
@@ -58,9 +58,14 @@ def _task(assistant: Assistant) -> Task[ConversationTurn]:
     return replace(TURN, schema=schema)
 
 
+def _is_japanese(message: str) -> bool:
+    """Whether a message of the learner is Japanese. With Kana it can contain a mistyped Chinese character."""
+    return any(map(is_kana, message)) or (contains_japanese(message) and not contains_chinese(message))
+
+
 def _is_phrase(text: str) -> bool:
     """Whether a text is Japanese. Also true for single words without Kana."""
-    return contains_japanese(text) and not contains_foreign_words(text)
+    return contains_japanese(text) and not contains_foreign_words(text) and not contains_chinese(text)
 
 
 def _not_understood(assistant: Assistant, text: str, turn: ConversationTurn) -> Review[_Answer]:
@@ -73,7 +78,7 @@ def _not_understood(assistant: Assistant, text: str, turn: ConversationTurn) -> 
         problem = kanji_problem(assistant.level, [how_to_say])
     else:
         found = {}
-        if not contains_japanese(text) and any(map(str.isalpha, text)):
+        if not any(map(is_kana, text)) and any(map(str.isalpha, text)):  # without Kana it can be Chinese
             problem = "how_to_say must contain the learner's message in Japanese."
     return Review(_Answer(None, found), problem, -1 if problem else 0)
 
@@ -93,7 +98,7 @@ def _help(turn: ConversationTurn, languages: LanguagePolicy) -> MessageHelp:
 
 def _review(assistant: Assistant, text: str, said: str, turn: ConversationTurn) -> Review[_Answer]:
     """Check the answer to `text`. `said` contains everything from the learner, who knows these Kanji."""
-    if not turn.understood or not contains_japanese(text):
+    if not turn.understood or not _is_japanese(text):
         return _not_understood(assistant, text, turn)
     situation = (turn.scenario, turn.learner_role, turn.partner_role)
     if not is_japanese_text(turn.reply) or not all(map(contains_japanese, situation)):

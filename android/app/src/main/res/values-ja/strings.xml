@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">カメラアプリが見つかりません。</string>
+    <string name="no_browser">ブラウザが見つかりません。</string>
+    <string name="export_saved">セッションをエクスポートしました。</string>
+    <string name="export_failed">セッションをエクスポートできませんでした。</string>
+    <string name="focus_channel">学習プラン</string>
+    <string name="focus_hidden">新しい学習プラン</string>
+    <string name="work_channel">学習プランの準備</string>
+    <string name="start_failed">アプリを起動できませんでした。\n\n%1$s</string>
+</resources>
