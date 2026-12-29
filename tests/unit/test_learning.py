@@ -559,6 +559,7 @@ def _answers(*answers) -> FakeLLMClient:
     [
         {"solution": " "},
         {"example": "図書館で難しい議論をします。"},
+        {"example": "I go to school."},
         {"reason": "「に」がありません。"},
     ],
 )
@@ -568,6 +569,13 @@ def test_point_that_does_not_fit_the_level_is_requested_again(conn, create, valu
     [point] = create(llm)["result"]["points"]
     assert (point["solution"], point["reason"], point["example"]) == ("に", "You forgot に.", "学校に行きます。")
     assert len(llm.calls) == 2
+
+
+@pytest.mark.parametrize(("example", "shown"), [("「駅に着く。」", "駅に着く。"), ("I go to school.", "")])
+def test_only_japanese_examples_are_shown(conn, create, example, shown):
+    _conversation(conn, "学校行きます。")
+    [point] = create(_answer(_point(topic="Particle に", example=example)))["result"]["points"]
+    assert point["example"] == shown
 
 
 @pytest.mark.level("N5")
