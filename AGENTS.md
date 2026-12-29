@@ -47,8 +47,9 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 
 ## Prohibitions
 
-- **The dictionary never shows definitions in English**, also not in chats and in the learning focus. Without a
-  definition in the Wiktionary, the model writes a Japanese one.
+- **Definitions of the dictionary are always Japanese.** Without one in the Wiktionary, the model writes it. If the level
+  explains in Japanese (`explains_in_japanese` in `levels.py`), entries, new answers in the chat and the words
+  in the learning focus never contain another language. Otherwise the model adds an explanation in the language of the interface.
 - **Kanji meanings** stay English in every interface language. Labels of Japanese content are texts of the interface.
 - **Never change, rename or delete a migration** that is in use.
 - **Never log** API keys, passwords, tokens or addresses that contain them.

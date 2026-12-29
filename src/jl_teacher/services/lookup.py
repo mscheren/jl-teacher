@@ -2,26 +2,28 @@
 
 import logging
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from jl_teacher.catalogue import Text, UserError
 from jl_teacher.dictionary.client import DictionaryError, WordDictionary
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
-from jl_teacher.kana import contains_foreign_words, contains_japanese, is_kana, is_only_japanese
+from jl_teacher.kana import contains_foreign_words, contains_japanese, is_japanese_text, is_kana, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy
 from jl_teacher.llm.messages import user
-from jl_teacher.llm.schemas.lookup import Lookup, Word
+from jl_teacher.llm.schemas.lookup import ExplainedLookup, ExplainedWord, Lookup, TranslatedLookup, TranslatedWord, Word
 from jl_teacher.repository import lookups, sessions
-from jl_teacher.repository.lookups import LookupEntry, LookupResult
+from jl_teacher.repository.lookups import LookupEntry, LookupResult, StoredLookup
+from jl_teacher.services.level_check import kanji_problem, usable_translation
 from jl_teacher.services.titles import apply_title, shorten
 
 logger = logging.getLogger(__name__)
 
 SEARCH = Task(prompt="lookup/search", function="chat", schema=Lookup, retry="lookup/retry")
-MAX_ENTRIES = 3
+MAX_PROBLEMS = 3  # see _level_problems
 NOT_FOUND = Text("dictionary.not_found")
 UNUSABLE = Text("dictionary.not_usable")
 PROBLEM = (
@@ -73,6 +75,19 @@ def _is_reading(text: str) -> bool:
     return bool(text) and all(is_kana(char) or char.isspace() for char in text)
 
 
+def _add_help(entry: LookupEntry, word: Word, languages: LanguagePolicy) -> None:
+    """Add the usable explanation and translation of the model."""
+    if isinstance(word, ExplainedWord):
+        explanation, language = word.explanation.strip(), languages.explanation
+        # A short Japanese text is accepted as a quote, but it is no explanation in another language
+        is_wrong = contains_foreign_words if language == JAPANESE else is_japanese_text
+        if language.accepts(explanation) and not is_wrong(explanation):
+            entry["explanation"] = explanation
+    if isinstance(word, TranslatedWord) and entry["example"]:
+        if translation := usable_translation(languages, word.example_translation):
+            entry["example_translation"] = translation
+
+
 def _entry(word: Word, check: _Check, definitions: DefinitionDictionary) -> LookupEntry | None:
     """The entry for a word of the model. None if it is not usable, for example without a Japanese definition."""
     term, reading, definition = word.term.strip(), word.reading.strip(), word.definition.strip()
@@ -95,13 +110,62 @@ def _entry(word: Word, check: _Check, definitions: DefinitionDictionary) -> Look
     }
 
 
-def _entries(answer: Lookup, check: _Check, definitions: DefinitionDictionary) -> tuple[list[LookupEntry], bool]:
+def _entries(
+    answer: Lookup, check: _Check, definitions: DefinitionDictionary, assistant: Assistant
+) -> tuple[list[LookupEntry], bool]:
     """The usable entries of an answer without repetitions, and whether the best one is among them."""
-    entries = [_entry(word, check, definitions) for word in answer.entries[:MAX_ENTRIES]]
+    words = answer.entries[: assistant.level.max_words]
+    entries = [_entry(word, check, definitions) for word in words]
     usable: dict[tuple[str, str], LookupEntry] = {}
-    for entry in filter(None, entries):
-        usable.setdefault((entry["term"], entry["reading"]), entry)
+    for word, entry in zip(words, entries, strict=True):
+        if entry:
+            _add_help(entry, word, assistant.languages)
+            usable.setdefault((entry["term"], entry["reading"]), entry)
     return list(usable.values()), bool(entries) and entries[0] is not None
+
+
+def _level_problems(assistant: Assistant, entries: list[LookupEntry], query: str) -> list[str]:
+    """What is missing for the level, or cannot be read. The definitions of the dictionary cannot be changed."""
+    languages, problems = assistant.languages, []
+    if assistant.level.explains_words and any("explanation" not in entry for entry in entries):
+        problems.append(f"every entry needs an explanation in {languages.explanation.name}.")
+    if languages.translation and any(entry["example"] and "example_translation" not in entry for entry in entries):
+        problems.append(f"example_translation must be written in {languages.translation.name}.")
+    seen = query + "".join(entry["term"] for entry in entries)
+    japanese = [entry["example"] for entry in entries]
+    japanese += [text for entry in entries if entry["source"] == "model" for text in entry["definitions"]]
+    explanations = [entry.get("explanation", "") for entry in entries]
+    unreadable = kanji_problem(assistant.level, japanese, seen) or kanji_problem(
+        assistant.level, explanations, seen, languages.explanation
+    )
+    return [*problems, unreadable] if unreadable else problems
+
+
+def visible_entries(lookup: StoredLookup, languages: LanguagePolicy) -> list[LookupEntry]:
+    """The entries without stored help in another language if explanations are Japanese.
+
+    Args:
+        lookup: The search.
+        languages: The languages for the learner.
+
+    Returns:
+        New entries.
+    """
+    entries = [entry.copy() for entry in lookup["result"]["entries"]]
+    if languages.explanation == JAPANESE:
+        for entry in entries:
+            entry.pop("example_translation", None)
+            if not is_japanese_text(entry.get("explanation", "")):
+                entry.pop("explanation", None)
+    return entries
+
+
+def _task(assistant: Assistant) -> Task[Lookup]:
+    """The request with the help that the level needs."""
+    schema: type[Lookup] = Lookup
+    if assistant.level.explains_words:
+        schema = TranslatedLookup if assistant.languages.translation else ExplainedLookup
+    return replace(SEARCH, schema=schema)
 
 
 def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> LookupResult:
@@ -122,14 +186,20 @@ def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> Loo
     check = _Check(dictionaries.words)
 
     def _review(answer: Lookup) -> Review[list[LookupEntry]]:
-        entries, is_complete = _entries(answer, check, dictionaries.definitions)
-        return Review(entries or None, None if is_complete else PROBLEM)
+        entries, is_complete = _entries(answer, check, dictionaries.definitions, assistant)
+        if not entries:
+            return Review(None, PROBLEM, -MAX_PROBLEMS)
+        problems = _level_problems(assistant, entries, query)
+        # The best word counts more than all problems with the level
+        score = (MAX_PROBLEMS + 1) * is_complete - len(problems)
+        return Review(entries, " ".join([*([] if is_complete else [PROBLEM]), *problems]) or None, score)
 
     messages = [user(query)]
-    answer = assistant.ask(SEARCH, messages)
+    task = _task(assistant)
+    answer = assistant.ask(task, messages)
     if not answer.is_understood:
         raise NotFoundError(NOT_FOUND)
-    entries = assistant.checked(SEARCH, messages, answer, _review)
+    entries = assistant.checked(task, messages, answer, _review)
     if entries is None:
         raise LLMError(UNUSABLE)
     return {"entries": entries}

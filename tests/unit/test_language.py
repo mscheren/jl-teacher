@@ -73,9 +73,10 @@ def test_answers_about_a_correction_follow_the_policy():
     assert "Use simple English." in prompt
 
 
-def test_words_are_explained_in_japanese_whatever_the_policy_is():
+def test_answers_about_a_word_follow_the_policy():
+    assert _deliver(Kind.DICTIONARY) == [ENGLISH_ANSWER]
     with raises(LLMError, "model.wrong_language"):
-        _deliver(Kind.DICTIONARY)
+        list(QUESTIONS[Kind.DICTIONARY].deliver(lambda: iter(["酒場です。", ENGLISH_ANSWER]), LanguagePolicy()))
 
 
 @pytest.mark.parametrize("name", ["kanji/recognize", "kanji/title"])

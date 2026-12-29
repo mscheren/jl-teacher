@@ -37,3 +37,11 @@ only the words that are needed, separated by 、, so that the learner can build 
 {% set expressions %}
 - Useful phrases of everyday life that also work in other situations.
 {% endset %}
+{% set words %}
+Prefer common words of everyday life. Add a second one only if it is common and fits the description as well.
+{% endset %}
+{% set word_explanation %}
+meaning and typical use in one or two short sentences, with {# one line #}
+{{ "the usual translation and " if languages.translation }}the particle that goes with it.
+{% endset %}
+{% set word_example = "one short Japanese sentence from everyday life" %}

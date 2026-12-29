@@ -1,12 +1,14 @@
 """Search for a word: the model answers from the fakes, the definitions come from the shipped dictionary."""
 
+from dataclasses import replace
+
 import pytest
 
 from jl_teacher.catalogue import Text
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.lookup import Lookup
+from jl_teacher.llm.schemas.lookup import ExplainedLookup, ExplainedWord, Lookup, TranslatedLookup, TranslatedWord
 from jl_teacher.repository import sessions
 from jl_teacher.repository.lookups import get_lookup
 from jl_teacher.repository.sessions import Kind
@@ -15,6 +17,7 @@ from tests.errors import raises
 from tests.fakes import LOOKUP_RESULT, FakeDictionary, FakeLLMClient, lookup, lookup_word
 
 ENGLISH = "A bar that serves food."
+ENGLISH_HELP = "A bar that also serves food."
 
 
 @pytest.fixture
@@ -27,7 +30,7 @@ def search(settings, words):
     """Searches with the given answers of the model, one per request."""
 
     def run(*answers):
-        llm = FakeLLMClient({Lookup: iter(answers).__next__})
+        llm = FakeLLMClient(dict.fromkeys((Lookup, ExplainedLookup, TranslatedLookup), iter(answers).__next__))
         return look_up(Assistant(llm, settings), Dictionaries(words, DefinitionDictionary()), "a bar")["entries"], llm
 
     return run
@@ -61,7 +64,7 @@ def test_online_dictionary_is_asked_once_if_it_is_not_reachable(search, words):
     assert words.searched == ["居酒屋"]
 
 
-def test_repeated_words_and_more_than_three_are_left_out(search):
+def test_repeated_words_and_more_than_the_level_wants_are_left_out(search):
     entries, _ = search(lookup(lookup_word(), lookup_word(term="酒場", reading="さかば"), lookup_word()))
     assert [entry["term"] for entry in entries] == ["居酒屋", "酒場"]
     others = [lookup_word(term=term, reading="ア", definition="説明です。") for term in ("甲乙", "丙丁", "戊己")]
@@ -139,3 +142,58 @@ def test_only_the_first_search_of_a_session_is_stored(conn):
     assert get_lookup(conn, session_id) == {"query": "a bar", "result": LOOKUP_RESULT}
     session = sessions.get_session(conn, session_id)
     assert session is not None and (session["name"], session["name_source"]) == ("居酒屋", "inferred")
+
+
+def _translated(**values):
+    fields = {"explanation": "A bar that also serves food.", "example_translation": "I had a drink with friends."}
+    word = lookup_word(term="店", reading="みせ", definition="ものを うる ところ。", example="店に行きました。")
+    return TranslatedLookup(is_understood=True, entries=[TranslatedWord(**(word.model_dump() | fields | values))])
+
+
+def _explained(explanation):
+    word = ExplainedWord(**lookup_word(example="").model_dump(), explanation=explanation)
+    return ExplainedLookup(is_understood=True, entries=[word])
+
+
+@pytest.mark.level("N5")
+def test_word_with_help_in_the_language_of_the_interface(search):
+    [entry], llm = search(_translated())
+    assert (entry["explanation"], entry["example_translation"]) == (ENGLISH_HELP, "I had a drink with friends.")
+    assert llm.kinds() == ["parse:TranslatedLookup"]
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize(
+    "values",
+    [{"explanation": "食べ物も出す店です。"}, {"example_translation": "店に行きました。"}, {"example": "酒場へ行く。"}],
+)
+def test_word_that_does_not_fit_the_level_is_requested_again(search, values):
+    [entry], llm = search(_translated(**values), _translated())
+    assert (entry["explanation"], entry["example"]) == (ENGLISH_HELP, "店に行きました。")
+    assert len(llm.calls) == 2
+
+
+@pytest.mark.level("N5")
+def test_best_word_counts_more_than_the_help(search):
+    without_help = _translated(explanation="", example_translation="")
+    unusable = _translated(term="shop")
+    further = TranslatedLookup(is_understood=True, entries=[*unusable.entries, *_translated().entries])
+    [entry], _ = search(without_help, further)
+    assert "explanation" not in entry
+
+
+@pytest.mark.level("N3")
+def test_japanese_explanation(search):
+    [entry], llm = search(_explained(ENGLISH_HELP), _explained("お酒を飲む店です。"))
+    assert entry["explanation"] == "お酒を飲む店です。"
+    assert "example_translation" not in entry
+    assert llm.kinds() == ["parse:ExplainedLookup"] * 2
+
+
+@pytest.mark.level("N5")
+def test_explanation_with_japanese_as_the_language_of_the_interface(settings, words):
+    llm = FakeLLMClient({ExplainedLookup: lambda: _explained("おさけを のむ みせです。")})
+    assistant = Assistant(llm, replace(settings, language="ja"))
+    [entry] = look_up(assistant, Dictionaries(words, DefinitionDictionary()), "a bar")["entries"]
+    assert entry["explanation"] == "おさけを のむ みせです。"
+    assert "translation" not in llm.calls[0][1][0]["content"].split("- explanation")[1].split("\n")[0]

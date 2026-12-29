@@ -85,7 +85,7 @@ def stream_reply(conn: sqlite3.Connection, assistant: Assistant, session_id: int
     question = QUESTIONS.get(kind)
     if question is None:
         raise ValueError(f"Session {session_id} takes no questions")
-    values = question.context(conn, session_id)
+    values = question.context(conn, session_id, assistant.languages)
     if values is None:
         raise ValueError(f"Session {session_id} has no content yet")
     settings = assistant.settings

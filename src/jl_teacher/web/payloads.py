@@ -15,9 +15,10 @@ from jl_teacher.repository.renders import KanjiResult, NoKanjiResult, ReadPhoto,
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.repository.summaries import SummaryResult
 from jl_teacher.services.impressions import FocusState, focus_state
+from jl_teacher.services.lookup import visible_entries
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.web.cancellation import CANCELLED, keep_result
-from jl_teacher.web.common import db, settings
+from jl_teacher.web.common import assistant, db, settings
 from jl_teacher.web.responses import json_error, require_session, translated
 
 
@@ -64,6 +65,7 @@ class LevelPayload(TypedDict):
 
     is_help_open: bool
     listed_corrections: int
+    visible_definitions: int | None  # None: all
 
 
 class SessionPayload(TypedDict):
@@ -179,7 +181,18 @@ def named(session: Session) -> Session:
 
 def _level_payload() -> LevelPayload:
     profile = settings().profile
-    return {"is_help_open": profile.is_help_open, "listed_corrections": profile.listed_corrections}
+    return {
+        "is_help_open": profile.is_help_open,
+        "listed_corrections": profile.listed_corrections,
+        "visible_definitions": profile.visible_definitions,
+    }
+
+
+def _lookup_payload(session_id: int) -> StoredLookup | None:
+    lookup = lookups.get_lookup(db(), session_id)
+    if lookup:
+        lookup["result"]["entries"] = visible_entries(lookup, assistant().languages)
+    return lookup
 
 
 def session_payload(session_id: int) -> SessionPayload:
@@ -208,7 +221,7 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["situation"] = conversations.get_situation(db(), session_id)
             payload["summary"] = summaries.get_summary(db(), session_id)
         case Kind.DICTIONARY:
-            payload["lookup"] = lookups.get_lookup(db(), session_id)
+            payload["lookup"] = _lookup_payload(session_id)
         case Kind.IMPRESSION:
             impression = impressions.get_impression(db(), session_id)
             payload["impression"] = impression
