@@ -15,6 +15,7 @@ from jl_teacher.llm.schemas.connection_test import TestAnswer
 from jl_teacher.services.connection_test import IMAGE_TEXT
 from jl_teacher.settings_store import ReminderSettings
 from jl_teacher.web.common import RUNTIME_KEY
+from tests.e2e.conftest import answer_question
 from tests.fakes import FakeAlerts
 
 pytestmark = pytest.mark.e2e
@@ -83,8 +84,8 @@ def test_save_and_reset(opened: Page, used):
     expect(opened.get_by_label("API key", exact=True)).to_have_value("")
     expect(opened.locator(FORM)).to_contain_text("Stored.")
 
-    opened.once("dialog", lambda dialog: dialog.accept())
     opened.get_by_role("button", name="Reset").click()
+    answer_question(opened)
     _status(opened, "The stored settings were removed.")
     assert (used().llm_api_key, used().models["chat"].model) == ("test-key", DEFAULT_MODEL)
 
@@ -186,18 +187,11 @@ def test_reminders_on_the_desktop(opened: Page, used):
     section = _section(opened)
     toggle = section.get_by_label("Create a summary automatically")
     expect(section.get_by_label("Time of the summary")).to_be_hidden()
-    messages = []
-
-    def dismiss(dialog):
-        messages.append(dialog.message)
-        dialog.dismiss()
-
-    opened.once("dialog", dismiss)
     toggle.click()
+    assert "Every run costs one request." in answer_question(opened, is_confirmed=False)
     expect(toggle).not_to_be_checked()
-    assert "Every run costs one request." in messages[0]
-    opened.once("dialog", lambda dialog: dialog.accept())
     toggle.click()
+    answer_question(opened)
     expect(section).to_contain_text("The summary is created when the app is started after this time.")
     section.get_by_label("Time of the summary").fill("05:30")
     section.get_by_label("Sun").uncheck()
@@ -221,8 +215,8 @@ def test_reminders_on_the_desktop(opened: Page, used):
 
 def test_errors_of_the_reminders(opened: Page):
     section = _section(opened)
-    opened.once("dialog", lambda dialog: dialog.accept())
     section.get_by_label("Create a summary automatically").click()
+    answer_question(opened)
     section.get_by_label("Time of the summary").fill("")
     section.get_by_text("Details of the summary").click()
     for name in ("Kanji Renderer", "Text Correction", "Conversation Partner", "Dictionary"):
@@ -253,8 +247,8 @@ def platform(monkeypatch) -> FakeAlerts:
 
 def test_problems_with_alerts(platform, opened: Page):
     section = _section(opened)
-    opened.once("dialog", lambda dialog: dialog.accept())
     section.get_by_label("Create a summary automatically").click()
+    answer_question(opened)
     expect(section.locator(".alert-problems")).to_have_count(0)
     _save(opened)
     allow = section.get_by_role("button", name="Allow notifications")
@@ -274,8 +268,8 @@ def test_problems_with_alerts(platform, opened: Page):
 
 def test_alerts_on_android(platform, opened: Page, used):
     section = _section(opened)
-    opened.once("dialog", lambda dialog: dialog.accept())
     section.get_by_label("Create a summary automatically").click()
+    answer_question(opened)
     expect(section.get_by_label("Alert", exact=True)).to_have_value(ReminderSettings().alert_times[0])
     section.get_by_role("button", name="Add alert").click()
     expect(section.get_by_label("Alert 2", exact=True)).to_be_focused()

@@ -34,6 +34,14 @@ DISPATCH_FILES = """([selector, kind, data]) => {
 }"""
 
 
+def answer_question(page: Page, is_confirmed: bool = True) -> str:
+    """Answer the open question (confirm.js) and return its text."""
+    expect(page.locator("#confirm")).to_be_visible()
+    text = page.locator("#confirm-question").inner_text()
+    page.click("#confirm-accept" if is_confirmed else "#confirm-cancel")
+    return text
+
+
 @pytest.fixture(scope="session")
 def browser_type_launch_args(browser_type_launch_args: dict) -> dict:
     """Chromium with a fake microphone that beeps and is always allowed (headless Chromium cannot ask)."""

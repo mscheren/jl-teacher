@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.conftest import answer_question
 from tests.fakes import LEARNER_TEXT
 
 pytestmark = pytest.mark.e2e
@@ -59,8 +60,8 @@ def test_long_heading_fits_on_a_small_phone(german, page: Page, app_url):
 
 def test_reset_returns_to_the_default_language(german, page: Page, app_url):
     page.goto(f"{app_url}/#/settings")
-    page.on("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Zurücksetzen").click()
+    answer_question(page)
     expect(page.locator("#settings-status")).to_have_text("The stored settings were removed.")
 
 
@@ -68,16 +69,9 @@ def test_text_that_was_not_sent_needs_a_confirmation(page: Page, app_url):
     page.goto(app_url)
     page.locator("#start-capture textarea").fill("駅")
     page.get_by_role("link", name="Settings").click()
-    questions = []
-
-    def accept(dialog):
-        questions.append(dialog.message)
-        dialog.accept()
-
-    page.on("dialog", accept)
     _choose(page, "Language of the app", "Deutsch", "Save")
+    answer_question(page)
     expect(page.locator("html")).to_have_attribute("lang", "de")
-    assert len(questions) == 1
 
 
 def test_running_request_is_cancelled_after_a_confirmation(page: Page, app_url, client, hold):
@@ -87,18 +81,11 @@ def test_running_request_is_cancelled_after_a_confirmation(page: Page, app_url, 
     page.get_by_role("button", name="Check").click()
     expect(page.locator("#correction-area")).to_contain_text("Checking text...")
     page.get_by_role("link", name="Settings").click()
-    questions = []
-
-    def refuse(dialog):
-        questions.append(dialog.message)
-        dialog.dismiss()
-
-    page.once("dialog", refuse)
     _choose(page, "Language of the app", "Deutsch", "Save")
-    assert "running requests" in questions[0]
+    assert "running requests" in answer_question(page, is_confirmed=False)
     expect(page.locator("html")).to_have_attribute("lang", "en")
-    page.once("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Save", exact=True).click()
+    answer_question(page)
     expect(page.locator("html")).to_have_attribute("lang", "de")
     release.set()
     page.get_by_role("link", name="Textkorrektur").click()

@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import expect
 
 from jl_teacher import create_app
+from tests.e2e.conftest import answer_question
 from tests.fake_drive import CLIENT_ID, CLIENT_SECRET, EMAIL
 
 pytestmark = pytest.mark.e2e
@@ -47,11 +48,11 @@ def _sign_in(page, form):
 
 
 def test_login_and_connection(page, form, google):
-    page.on("dialog", lambda dialog: dialog.accept())
     _sign_in(page, form)
     expect(page.locator("#storage-section")).to_be_in_viewport()
     assert google.files == {}
     _press(page, "Connect")
+    answer_question(page)
     expect(form).to_contain_text(f"Google Drive: {EMAIL}")
     expect(page.locator("#sync-state")).to_have_text("Synchronized")
     google.revoke()

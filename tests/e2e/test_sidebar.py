@@ -1,11 +1,12 @@
 """Session list (sidebar.js, main.js): create, rename, delete, order, keyboard."""
 
 import pytest
-from playwright.sync_api import Dialog, Page, expect
+from playwright.sync_api import Page, expect
 
 from jl_teacher.repository import sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
+from tests.e2e.conftest import answer_question
 
 pytestmark = pytest.mark.e2e
 
@@ -39,19 +40,12 @@ def test_rename_in_header_and_sidebar(page: Page, kanji_url):
 def test_delete_after_confirmation(page: Page, kanji_url):
     page.goto(kanji_url)
     page.click("#new-session")
-    messages = []
-
-    def accept(dialog: Dialog) -> None:
-        messages.append(dialog.message)
-        dialog.accept()
-
-    page.once("dialog", accept)
     item = page.locator(".session-item")
     item.hover()
     item.get_by_role("button", name=f"Delete {DEFAULT_NAME}").click()
+    assert answer_question(page) == f'Delete the analysis "{DEFAULT_NAME}" with its image and chat?'
     expect(item).to_have_count(0)
     expect(page.locator("[data-start=kanji]")).to_be_visible()
-    assert messages == [f'Delete the analysis "{DEFAULT_NAME}" with its image and chat?']
 
 
 @pytest.fixture
@@ -129,7 +123,9 @@ def test_rename_and_delete_by_keyboard(page: Page, kanji_url, three_sessions):
     expect(page.locator(".session-item .name")).to_have_text(["signs", "new", "old"])
     expect(page.get_by_role("button", name="Rename signs", exact=True)).to_be_focused()
     assert page.url == kanji_url  # the session was not opened
-    page.once("dialog", lambda dialog: dialog.accept())
+    page.keyboard.press("Tab")
+    page.keyboard.press("Enter")
+    expect(page.locator("#confirm-cancel")).to_be_focused()
     page.keyboard.press("Tab")
     page.keyboard.press("Enter")
     expect(page.locator(".session-item .name")).to_have_text(["new", "old"])

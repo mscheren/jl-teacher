@@ -12,6 +12,7 @@ from jl_teacher.db import connect
 from jl_teacher.repository import messages, sessions
 from jl_teacher.services.impressions import add_text
 from jl_teacher.web.storage import synchronizer
+from tests.e2e.conftest import answer_question
 from tests.fake_webdav import PASSWORD, URL, USER
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, FakeDictionary, FakeLLMClient
 
@@ -49,27 +50,24 @@ def other(settings, tmp_path, folder):
 
 
 @pytest.fixture
-def dialogs(page):
-    """Accept all dialogs and record their texts."""
-    texts = []
-    page.on("dialog", lambda dialog: (texts.append(dialog.message), dialog.accept()))
-    return texts
+def connected(page, app_url, folder):
+    """Connect the folder on the settings page and return the question that was confirmed."""
 
-
-@pytest.fixture
-def connected(page, app_url, folder, dialogs):
-    """Connect the folder on the settings page."""
-
-    def run(path=folder):
-        page.goto(f"{app_url}/#/settings")
-        page.get_by_label("Folder", exact=True).fill(str(path))
-        _press(page, "Connect")
+    def run():
+        _enter_folder(page, app_url, folder)
+        return answer_question(page)
 
     return run
 
 
 def _press(page, name):
     page.get_by_role("button", name=name, exact=True).click()
+
+
+def _enter_folder(page, app_url, path):
+    page.goto(f"{app_url}/#/settings")
+    page.get_by_label("Folder", exact=True).fill(str(path))
+    _press(page, "Connect")
 
 
 def _correct(page, app_url):
@@ -84,37 +82,49 @@ def _synchronize(page):
     page.request.post(page.url.split("#")[0] + "api/storage/sync", data={"deletions": "ask"})
 
 
-def test_connect_and_disconnect(page, connected, dialogs, folder, other):
+def test_connect_and_disconnect(page, connected, folder, other):
     state = page.locator("#sync-state")
     other.change(lambda conn: sessions.create_session(conn, sessions.Kind.KANJI))
-    connected()
+    question = connected()
     expect(page.locator("#storage-area")).to_contain_text("Last synchronization")
-    assert "This device has 0 sessions, the storage 1 session." in dialogs[0]
-    assert "not encrypted" in dialogs[0]
+    assert "This device has 0 sessions, the storage 1 session." in question
+    assert "not encrypted" in question
     expect(state).to_have_text("Synchronized")
     page.click(".feature-menu >> text=Kanji Renderer")
     expect(page.locator(".session-item")).to_have_count(1)
     state.click()
     _press(page, "Disconnect")
+    answer_question(page)
     expect(page.get_by_role("button", name="Connect", exact=True)).to_be_visible()
     expect(state).to_be_hidden()
     assert len(list(folder.iterdir())) == 1
 
 
 def test_declined_question_connects_nothing(page, app_url, folder):
-    page.on("dialog", lambda dialog: dialog.dismiss())
-    page.goto(f"{app_url}/#/settings")
-    page.get_by_label("Folder", exact=True).fill(str(folder))
-    _press(page, "Connect")
+    _enter_folder(page, app_url, folder)
+    answer_question(page, is_confirmed=False)
     expect(page.locator("#storage-status")).to_have_text("")
     expect(page.get_by_label("Folder", exact=True)).to_have_value(str(folder))
     assert page.request.get(f"{app_url}/api/storage").json()["connection"] is None
 
 
-def test_errors(page, connected, folder, dialogs):
-    connected(folder / "missing")
+def test_late_question_is_not_shown_on_another_page(page, app_url, folder):
+    held = []
+    page.route("**/api/storage/preview", held.append)
+    _enter_folder(page, app_url, folder)
+    expect(page.locator("#storage-status")).to_have_text("Checking the storage...")
+    page.get_by_role("link", name="Learning Focus").click()
+    expect(page.locator("#storage-area")).to_be_hidden()
+    with page.expect_response("**/api/storage/preview"):
+        held[0].continue_()
+    page.wait_for_timeout(200)
+    expect(page.locator("#confirm")).to_be_hidden()
+
+
+def test_errors(page, app_url, connected, folder):
+    _enter_folder(page, app_url, folder / "missing")
     expect(page.locator("#storage-status")).to_contain_text("does not exist")
-    assert dialogs == []
+    expect(page.locator("#confirm")).to_be_hidden()
     connected()
     expect(page.locator("#sync-state")).to_have_text("Synchronized")
     folder.rename(folder.with_name("moved"))
@@ -139,6 +149,7 @@ def test_reset_disconnects(page, connected):
     connected()
     expect(page.locator("#sync-state")).to_have_text("Synchronized")
     _press(page, "Reset")
+    answer_question(page)
     expect(page.locator("#sync-state")).to_be_hidden()
     expect(page.get_by_role("button", name="Connect", exact=True)).to_be_visible()
 
@@ -148,6 +159,7 @@ def test_delete_cloud_data(page, app_url, connected, folder):
     connected()
     expect(page.locator("#sync-state")).to_have_text("Synchronized")
     _press(page, "Delete cloud data")
+    answer_question(page)
     expect(page.get_by_role("button", name="Connect", exact=True)).to_be_visible()
     assert list(folder.iterdir()) == []
 
@@ -258,6 +270,7 @@ def test_late_answer_does_not_replace_a_newer_state(page, connected):
     page.wait_for_timeout(300)
     assert late
     _press(page, "Disconnect")
+    answer_question(page)
     expect(page.locator("#sync-state")).to_be_hidden()
     for route, response in late:
         route.fulfill(response=response)
@@ -272,7 +285,7 @@ def test_late_answer_does_not_replace_a_newer_state(page, connected):
         ("webdav", "Address of the folder", URL),
     ],
 )
-def test_webdav(page, app_url, dialogs, webdav_server, storage, label, address):
+def test_webdav(page, app_url, webdav_server, storage, label, address):
     page.goto(f"{app_url}/#/settings")
     page.get_by_label("Storage", exact=True).select_option(storage)
     page.get_by_label(label).fill(address)
@@ -282,6 +295,6 @@ def test_webdav(page, app_url, dialogs, webdav_server, storage, label, address):
     expect(page.locator("#storage-status")).to_contain_text("server rejects the login")
     page.locator("[name='storage.password']").fill(PASSWORD)
     _press(page, "Connect")
+    answer_question(page)
     expect(page.locator("#storage-area")).to_contain_text(f"WebDAV: {USER}, {URL}")
     expect(page.locator("#sync-state")).to_have_text("Synchronized")
-    assert len(dialogs) == 1

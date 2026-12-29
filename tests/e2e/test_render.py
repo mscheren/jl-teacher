@@ -1,10 +1,10 @@
 """Render upload (kanji-view.js, upload.js, render.js) and the Kanji hover box (popover.js)."""
 
 import pytest
-from playwright.sync_api import Dialog, Page, expect
+from playwright.sync_api import Page, expect
 
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, TranslatedRecognition
-from tests.e2e.conftest import KANJI_IMAGE, RENDERED
+from tests.e2e.conftest import KANJI_IMAGE, RENDERED, answer_question
 from tests.fakes import kanji_recognition, no_kanji_recognition
 
 pytestmark = pytest.mark.e2e
@@ -75,22 +75,25 @@ def test_hover_box_shows_meanings_readings_and_source(page: Page, kanji_url, upl
     expect(popover).to_be_hidden()
 
 
-def test_replacing_the_image_asks_first(page: Page, kanji_url, upload, llm):
+def test_replacing_the_image_asks_first(page: Page, kanji_url, upload):
+    uploads = []
+    page.on("request", lambda request: uploads.append(request) if request.url.endswith("/render") else None)
     page.goto(kanji_url)
     upload()
-    messages = []
-
-    def dismiss(dialog: Dialog) -> None:
-        messages.append(dialog.message)
-        dialog.dismiss()
-
-    page.once("dialog", dismiss)
     with page.expect_file_chooser() as chooser:
         page.click("text=Replace image")
     chooser.value.set_files(KANJI_IMAGE)
+    question = answer_question(page, is_confirmed=False)
+    assert question == "Replace the current image? Each analysis holds exactly one render."
     expect(page.locator(".kanji-box")).to_be_visible()
-    assert messages == ["Replace the current image? Each analysis holds exactly one render."]
-    assert llm.kinds() == ["parse:KanjiRecognition"]  # dismissed: no second recognition
+    with page.expect_file_chooser() as chooser:
+        page.click("text=Replace image")
+    chooser.value.set_files(KANJI_IMAGE)
+    with page.expect_response("**/render") as response:
+        answer_question(page)
+    assert response.value.ok
+    assert len(uploads) == 2  # none for the declined question
+    expect(page.locator(".kanji-box")).to_be_visible()
 
 
 def test_desktop_has_no_touch_controls(page: Page, kanji_url, upload):

@@ -7,6 +7,7 @@ from jl_teacher.llm.schemas.focus import ImpressionPoint, LearningFocus
 from jl_teacher.llm.schemas.impression import PhotoReading
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
 from tests.conftest import FIXTURES
+from tests.e2e.conftest import answer_question
 from tests.fakes import SPOKEN_TEXT, UNAVAILABLE, learning_focus, photo_reading
 
 pytestmark = pytest.mark.e2e
@@ -174,11 +175,12 @@ def test_delete(client, page: Page, app_url):
     number = _add(client)
     _add(client, text="空車")
     page.goto(f"{app_url}/#/impression/{number}")
-    page.on("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Delete").click()
+    answer_question(page)
     expect(_items(page)).to_have_count(1)
     assert page.url.endswith("#/focus")
     page.get_by_role("button", name="Delete: 空車").click()
+    answer_question(page)
     expect(page.locator("#impression-list")).to_have_text("No impressions are waiting.")
 
 
@@ -309,8 +311,8 @@ def test_focus_stays_on_the_impression(client, page: Page, app_url, llm):
     page.keyboard.press("Enter")
     expect(_items(page).get_by_role("link", name=PHOTO_NAME)).to_be_focused()
     expect(page.locator("#photo-status")).to_have_text("All photos were read.")
-    page.on("dialog", lambda dialog: dialog.accept())
     page.get_by_role("button", name="Delete").click()
+    answer_question(page)
     expect(page.locator("#impressions-title")).to_be_focused()
 
 

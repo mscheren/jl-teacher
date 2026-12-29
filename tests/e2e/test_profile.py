@@ -6,6 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher import create_app
+from tests.e2e.conftest import answer_question
 
 pytestmark = pytest.mark.e2e
 
@@ -91,6 +92,6 @@ def test_reset_asks_again(asked: Page, app_url):
     asked.get_by_role("button", name="Start").click()
     expect(asked.locator(DIALOG)).to_have_count(0)
     asked.goto(f"{app_url}/#/settings")
-    asked.once("dialog", lambda dialog: dialog.accept())
     asked.get_by_role("button", name="Reset").click()
+    answer_question(asked)
     expect(asked.locator(DIALOG)).to_be_visible()
