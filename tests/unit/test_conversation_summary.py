@@ -132,6 +132,31 @@ def test_mistake_next_to_a_suggested_sentence_with_the_same_words(conn, settings
     assert _quotes(_result(conn, settings, session_id, summary())[0]) == ["駅に会う"]
 
 
+@pytest.mark.parametrize(
+    ("reply", "quotes"),
+    [(MEET, []), ("駅に会う", ["駅に会う"])],  # a part can be a keyword for a sentence of the learner
+)
+def test_suggested_answers_of_the_partner(conn, settings, session_id, reply, quotes):
+    answered = messages.list_messages(conn, session_id)[1]["id"]
+    messages.set_help(conn, answered, {"replies": [reply]})
+    llm = _llm(summary())
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert _quotes(summaries.get_summary(conn, session_id)) == quotes
+    lines = json.loads(llm.calls[0][1][1]["content"])
+    assert lines[2].get("suggested", False) == (not quotes)
+
+
+@pytest.mark.parametrize(("said", "quotes"), [("駅に会う。", []), ("友達と駅に会う。", ["駅に会う"])])
+def test_sentence_that_the_app_translated(conn, settings, session_id, said, quotes):
+    messages.add_message(conn, session_id, "user", "We meet at the station")
+    answer = messages.add_message(conn, session_id, "assistant", NOT_UNDERSTOOD)
+    messages.set_help(conn, answer, {"how_to_say": "駅に会う"})
+    messages.add_message(conn, session_id, "user", said)
+    messages.add_message(conn, session_id, "assistant", PARTNER_REPLY)
+    _help(conn, session_id, MEET, MEET)
+    assert _quotes(_result(conn, settings, session_id, summary())[0]) == quotes
+
+
 def test_suggested_phrase_that_was_also_said_without_help(conn, settings, session_id):
     _help(conn, session_id, MEET, MEET)
     messages.add_message(conn, session_id, "user", "駅に会う。")

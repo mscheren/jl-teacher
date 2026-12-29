@@ -3,11 +3,12 @@
 import { checkLength } from "./composer.js";
 import { isTouch } from "./device.js";
 import { el, loadingNode } from "./dom.js";
+import { sentenceButton } from "./help.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
 import { closeSheet, openSheet } from "./sheet.js";
 import { drawTextForm } from "./text-form.js";
-import { languageOf, t } from "./texts.js";
+import { t } from "./texts.js";
 
 /** @typedef {"describe"|"ideas"|"not_understood"} HelpKind */
 
@@ -17,7 +18,7 @@ import { languageOf, t } from "./texts.js";
  * @property {*} turn - The turn that it belongs to, see `getTurn`.
  * @property {string|null} description - Null as long as the learner has not written one.
  * @property {Object[]} suggestions - The last ones.
- * @property {Object|null} asked - The last help as it is stored with the message, see AskedHelp in repository/messages.py.
+ * @property {Object|null} asked - The last help for the message, see AskedHelp in repository/messages.py.
  * @property {Object|null} adopted - The last help of which the learner chose a sentence.
  */
 
@@ -51,14 +52,9 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
     onChoose(state.suggestions[index].sentence);
   }
 
-  function suggestionNode({ sentence, note }, index) {
-    return el("li", {}, [el("button", {
-      className: "suggestion", attrs: { type: "button" }, on: { click: () => choose(index) },
-    }, [
-      el("span", { className: "suggestion-sentence", text: sentence, attrs: { lang: "ja" } }),
-      note ? el("span", { className: "hint", text: note, attrs: { lang: languageOf(note) } }) : null,
-    ])]);
-  }
+  const suggestionNode = ({ sentence, note }, index) => (
+    el("li", {}, [sentenceButton(sentence, note, () => choose(index))])
+  );
 
   function drawResults() {
     const { key, results, status, controls } = current;

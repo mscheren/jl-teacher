@@ -361,7 +361,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .help { margin-top: 10px; }
 .help summary { cursor: pointer; font-size: 0.9rem; color: var(--muted); }
 .help p { margin: 4px 0 0; line-height: 1.6; }
-.help ul { margin: 4px 0 0; padding-left: 1.4em; line-height: 1.6; }
+.help ul:not(.suggestions) { margin: 4px 0 0; padding-left: 1.4em; line-height: 1.6; }
+.help .suggestions { margin-top: 4px; }
 .message-help { align-self: flex-start; max-width: 80%; padding-left: 14px; }
 .message-help .help { margin-top: 0; }
 

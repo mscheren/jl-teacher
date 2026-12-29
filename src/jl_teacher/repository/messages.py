@@ -2,8 +2,8 @@
 
 import json
 import sqlite3
-from collections.abc import Iterable
-from typing import Literal, TypedDict
+from collections.abc import Iterable, Iterator
+from typing import Literal, NamedTuple, TypedDict
 
 from jl_teacher.kana import spoken_form
 
@@ -63,37 +63,71 @@ def understood_lines(history: Iterable[Message]) -> list[Message]:
     return lines
 
 
-def used_suggestions(message: Message) -> list[str]:
-    """The suggestions of the Answer Assistant that the learner used in a message.
+class LearnerTurn(NamedTuple):
+    """A message of the learner in a conversation.
+
+    Attributes:
+        message: The message.
+        partner: The last line of the partner before it, NOT_UNDERSTOOD left out.
+        offered: Answers that the app showed: replies to this line, and the last message in Japanese.
+    """
+
+    message: Message
+    partner: Message | None
+    offered: list[str]
+
+
+def learner_turns(history: Iterable[Message]) -> Iterator[LearnerTurn]:
+    """What the learner said and what it answers.
 
     Args:
-        message: The message.
+        history: The messages, oldest first.
+
+    Yields:
+        Every message of the learner.
+    """
+    partner, how_to_say = None, ""
+    for message in history:
+        content: MessageHelp = message["help"] or {}
+        if message["role"] == "user":
+            replies: list[str] = (partner["help"] or {}).get("replies", []) if partner else []
+            yield LearnerTurn(message, partner, [*replies, how_to_say])
+        elif message["content"] == NOT_UNDERSTOOD:
+            how_to_say = content.get("how_to_say", "")
+        else:
+            partner, how_to_say = message, ""
+
+
+def used_suggestions(turn: LearnerTurn) -> list[str]:
+    """The suggestions that the learner used in a message.
+
+    Args:
+        turn: The message with what was offered.
 
     Returns:
-        The sentences that it contains, and the one that the learner chose and changed, in the form of `spoken_form`.
+        In the form of `spoken_form`: sentences of the Answer Assistant that the message contains, the one that the
+        learner chose and changed, and an offered answer if it is the whole message. Parts of an offered answer do not
+        count, because it can be a keyword for a sentence that the learner builds.
     """
-    asked = (message["help"] or {}).get("asked")
-    if not asked:
-        return []
-    text = spoken_form(message["content"])
-    sentences = map(spoken_form, asked["suggestions"])
-    return [
-        sentence
-        for index, sentence in enumerate(sentences)
-        if sentence and (index == asked["chosen"] or sentence in text)
-    ]
+    text = spoken_form(turn.message["content"])
+    used = [text] if text and text in map(spoken_form, turn.offered) else []
+    if asked := (turn.message["help"] or {}).get("asked"):
+        chosen = "" if asked["chosen"] is None else spoken_form(asked["suggestions"][asked["chosen"]])
+        sentences = filter(None, map(spoken_form, asked["suggestions"]))
+        used += [sentence for sentence in sentences if sentence == chosen or sentence in text]
+    return used
 
 
-def is_suggested(message: Message) -> bool:
+def is_suggested(turn: LearnerTurn) -> bool:
     """Whether the learner said a suggested sentence without a change.
 
     Args:
-        message: The message.
+        turn: The message with what was offered.
 
     Returns:
         True if nobody hears a difference to one of the suggestions.
     """
-    return spoken_form(message["content"]) in used_suggestions(message)
+    return spoken_form(turn.message["content"]) in used_suggestions(turn)
 
 
 def add_message(

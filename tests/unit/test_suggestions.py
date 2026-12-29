@@ -73,6 +73,39 @@ def test_nothing_to_ask_about(conn, settings):
     assert llm.calls == []
 
 
+@pytest.mark.level("N5")
+def test_sentences_with_unknown_kanji_are_requested_again(conn, settings, session_id):
+    messages.add_message(conn, session_id, "user", "予約があります。")
+    messages.add_message(conn, session_id, "assistant", "はい。")
+    unreadable = answer_suggestions(
+        "喫煙席をお願いします。", "禁煙席をお願いします。", "窓際がいいです。", note="Polite."
+    )
+    known = answer_suggestions("予約があります。", "はい、予約です。", note="Polite.")  # said before
+    remaining = iter([unreadable, known])
+    llm = FakeLLMClient({AnswerSuggestions: lambda: next(remaining)})
+    result = suggest(conn, Assistant(llm, settings), session_id, "describe", "I have a reservation")
+    assert _sentences(result) == ["予約があります。", "はい、予約です。"]
+    assert "cannot read these Kanji" in llm.calls[1][1][-1]["content"]
+
+
+@pytest.mark.level("N5")
+def test_second_request_names_all_problems(conn, settings, session_id):
+    llm = FakeLLMClient({AnswerSuggestions: lambda: answer_suggestions("喫煙席をお願いします。", note="Polite.")})
+    suggest(conn, Assistant(llm, settings), session_id, "describe", "A seat")
+    request = llm.calls[1][1][-1]["content"]
+    assert "cannot read these Kanji" in request and "different sentences" in request
+
+
+@pytest.mark.level("N5")
+def test_more_sentences_count_more_than_unknown_kanji(conn, settings, session_id):
+    unreadable = answer_suggestions(
+        "喫煙席をお願いします。", "禁煙席をお願いします。", "窓際がいいです。", note="Polite."
+    )
+    remaining = iter([unreadable, answer_suggestions("はい。", note="Polite.")])
+    llm = FakeLLMClient({AnswerSuggestions: lambda: next(remaining)})
+    assert len(suggest(conn, Assistant(llm, settings), session_id, "describe", "A seat")) == 3
+
+
 def test_every_kind_has_its_own_prompt_and_only_a_description_is_sent(conn, settings, session_id):
     prompts = set()
     for kind in ("describe", "ideas", "not_understood"):

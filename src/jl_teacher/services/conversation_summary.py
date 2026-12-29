@@ -22,7 +22,14 @@ from jl_teacher.llm.schemas.summary import (
     UsefulExpression,
 )
 from jl_teacher.repository import conversations, messages, sessions, summaries
-from jl_teacher.repository.messages import Message, is_suggested, understood_lines, used_suggestions
+from jl_teacher.repository.messages import (
+    LearnerTurn,
+    Message,
+    is_suggested,
+    learner_turns,
+    understood_lines,
+    used_suggestions,
+)
 from jl_teacher.repository.summaries import SummaryCorrection, SummaryExpression, SummaryResult
 from jl_teacher.services.level_check import kanji_problem, usable_translation
 from jl_teacher.services.transcript import as_material
@@ -47,6 +54,7 @@ class ConversationChangedError(UserError):
 
 class _Transcript(NamedTuple):
     lines: list[Message]  # without what was not understood
+    turns: list[LearnerTurn]  # of the learner in `lines`
     is_partial: bool
 
 
@@ -57,7 +65,10 @@ def _transcript(history: Sequence[Message]) -> _Transcript:
     while start and length + len(lines[start - 1]["content"]) <= MAX_CHARACTERS:
         start -= 1
         length += len(lines[start]["content"])
-    return _Transcript(lines[start:], start > 0)
+    lines = lines[start:]
+    ids = {line["id"] for line in lines}
+    turns = [turn for turn in learner_turns(history) if turn.message["id"] in ids]
+    return _Transcript(lines, turns, start > 0)
 
 
 def _is_said(phrase: str, said: Sequence[str]) -> bool:
@@ -120,12 +131,12 @@ def _expressions(
     return list(chosen.values())
 
 
-def _is_own(phrase: str, line: Message) -> bool:
-    """Whether a phrase of a line (both in the form of `spoken_form`) comes from the learner, not from a suggestion."""
-    used = used_suggestions(line)
+def _is_own(phrase: str, turn: LearnerTurn) -> bool:
+    """Whether a phrase of a message, in the form of `spoken_form`, comes from the learner, not from a suggestion."""
+    used = used_suggestions(turn)
     if not any(phrase in sentence for sentence in used):
         return True
-    rest = text = spoken_form(line["content"])
+    rest = text = spoken_form(turn.message["content"])
     for sentence in used:
         rest = rest.replace(sentence, "\n")
     is_changed = any(phrase in sentence and sentence not in text for sentence in used)
@@ -135,8 +146,8 @@ def _is_own(phrase: str, line: Message) -> bool:
 def _is_only_suggested(phrase: str, transcript: _Transcript) -> bool:
     """True if the learner said the phrase, but always as a part of a suggestion."""
     spoken = spoken_form(phrase)
-    said = [line for line in transcript.lines if line["role"] == "user" and spoken in spoken_form(line["content"])]
-    return bool(said) and not any(_is_own(spoken, line) for line in said)
+    said = [turn for turn in transcript.turns if spoken in spoken_form(turn.message["content"])]
+    return bool(said) and not any(_is_own(spoken, turn) for turn in said)
 
 
 def _relevant(transcript: _Transcript, answer: ConversationSummary) -> list[PhraseCorrection]:
@@ -156,8 +167,9 @@ def _has_errors(transcript: _Transcript, answer: ConversationSummary) -> bool:
 
 def _material(transcript: _Transcript) -> list[dict[str, object]]:
     """The lines for the request. Suggested sentences are marked, because the model judges only the learner's own."""
+    suggested = {turn.message["id"] for turn in transcript.turns if is_suggested(turn)}
     return [
-        {**content, "suggested": True} if line["role"] == "user" and is_suggested(line) else {**content}
+        {**content, "suggested": True} if line["id"] in suggested else {**content}
         for line, content in zip(transcript.lines, as_material(transcript.lines), strict=True)
     ]
 

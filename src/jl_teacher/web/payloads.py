@@ -65,6 +65,7 @@ class LevelPayload(TypedDict):
 
     is_help_open: bool
     listed_corrections: int
+    has_whole_replies: bool  # the suggested answers of a conversation are sentences that can be sent
     visible_definitions: int | None  # None: all
 
 
@@ -185,6 +186,7 @@ def _level_payload() -> LevelPayload:
     return {
         "is_help_open": profile.is_help_open,
         "listed_corrections": profile.listed_corrections,
+        "has_whole_replies": profile.replies == "sentences",
         "visible_definitions": profile.visible_definitions,
     }
 

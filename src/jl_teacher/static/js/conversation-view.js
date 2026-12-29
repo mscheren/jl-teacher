@@ -32,15 +32,21 @@ function messageNode(sessionId, message) {
   ]);
 }
 
+/** Take over a suggested answer. Not while speech is recognized, because its text would be added. */
+function chooseReply(text) {
+  if (!isListening()) fillInput(text);
+}
+
 /** What helps the learner with a message. Suggested answers are only shown for the last one. */
 function helpNodes({ help }, level, isLast) {
   if (!help) return [];
   const isOpen = level.is_help_open;
+  const onChoose = level.has_whole_replies ? chooseReply : null;
   const nodes = [
     helpNode(t("help.translation"), help.translation, isOpen),
     helpNode(t("help.paraphrase"), help.paraphrase, isOpen),
     helpNode(t("help.how_to_say"), help.how_to_say, true),
-    isLast ? helpNode(t("help.replies"), help.replies, isOpen) : null,
+    isLast ? helpNode(t("help.replies"), help.replies, isOpen, onChoose) : null,
   ].filter(Boolean);
   return nodes.length > 0 ? [el("div", { className: "message-help" }, nodes)] : [];
 }

@@ -3,18 +3,19 @@
 import json
 import re
 import sqlite3
+from functools import partial
 from typing import TypedDict
 
 from jl_teacher.catalogue import Text, UserError
 from jl_teacher.kana import is_only_japanese, spoken_form
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import OutputLanguage
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.repository import conversations, messages
 from jl_teacher.repository.messages import HelpKind, understood_lines
 from jl_teacher.services.conversation import check_open
+from jl_teacher.services.level_check import kanji_problem
 from jl_teacher.services.transcript import as_material
 
 SUGGESTIONS = Task(
@@ -45,8 +46,9 @@ def _is_usable(sentence: str) -> bool:
     return len(sentence) <= MAX_SENTENCE_LENGTH and not NOT_SPOKEN.search(sentence) and is_only_japanese(sentence)
 
 
-def _review(language: OutputLanguage, answer: AnswerSuggestions) -> Review[list[Suggestion]]:
-    """Leave out sentences that are not usable or repeated, and notes in another language."""
+def _review(assistant: Assistant, seen: str, answer: AnswerSuggestions) -> Review[list[Suggestion]]:
+    """Leave out sentences that are not usable or repeated, and notes in another language. `seen` has known Kanji."""
+    level, language = assistant.level, assistant.languages.explanation
     chosen: dict[str, Suggestion] = {}
     for item in answer.suggestions:
         sentence, note = item.sentence.strip(), item.note.strip()
@@ -54,10 +56,17 @@ def _review(language: OutputLanguage, answer: AnswerSuggestions) -> Review[list[
             suggestion: Suggestion = {"sentence": sentence, "note": note if language.accepts(note) else ""}
             chosen.setdefault(spoken_form(sentence), suggestion)
     result = list(chosen.values())[:AMOUNT]
-    problem = None
+    unreadable = kanji_problem(level, [item["sentence"] for item in result], seen) or kanji_problem(
+        level, [item["note"] for item in result], seen, language
+    )
+    problems = [unreadable] if unreadable else []
     if len(result) < MIN_AMOUNT:
-        problem = f"it needs {AMOUNT} different sentences, each short and completely in Japanese without Latin letters."
-    return Review(result or None, problem, len(result))
+        problems.append(
+            f"it needs {AMOUNT} different sentences, each short and completely in Japanese without Latin letters."
+        )
+    # Enough sentences that the learner can read are better than more that are hard to read
+    score = 2 * min(len(result), MIN_AMOUNT) - bool(unreadable)
+    return Review(result or None, " ".join(problems) or None, score)
 
 
 def suggest(
@@ -96,8 +105,8 @@ def suggest(
     answer = assistant.ask(SUGGESTIONS, request, **values)
     if kind == "describe" and not answer.understood:
         raise NoSuggestionsError(Text("suggestion.no_intention"))
-    language = assistant.languages.explanation
-    result = assistant.checked(SUGGESTIONS, request, answer, lambda item: _review(language, item), **values)
+    seen = "".join([*(line["content"] for line in lines), description])
+    result = assistant.checked(SUGGESTIONS, request, answer, partial(_review, assistant, seen), **values)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))
     return result

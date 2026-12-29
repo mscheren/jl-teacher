@@ -209,6 +209,16 @@ def test_empty_message_is_not_sent(start: Page, llm):
     assert llm.calls == []
 
 
+@pytest.mark.level("N4")
+def test_keywords_are_no_buttons(start: Page, llm):
+    llm.responses[TranslatedTurn] = lambda: TranslatedTurn(
+        **conversation_turn(reply="おちゃですか。").model_dump(), replies=["おちゃ"], how_to_say="", translation="Tea?"
+    )
+    _say(start, "こんにちは。")
+    expect(start.locator(".message-help li")).to_have_count(1)
+    expect(start.locator(".message-help li button")).to_have_count(0)
+
+
 @pytest.mark.level("N5")
 def test_help_for_beginners(start: Page, llm):
     llm.responses[TranslatedTurn] = lambda: TranslatedTurn(
@@ -219,7 +229,11 @@ def test_help_for_beginners(start: Page, llm):
     )
     _say(start, "こんにちは。")
     expect(start.locator(".message-help p")).to_have_text("Is it tea?")
-    expect(start.locator(".message-help li")).to_have_text(["はい、おちゃです。"])
+    replies = start.locator(".message-help li button")
+    expect(replies).to_have_text(["はい、おちゃです。"])
+    replies.click()
+    expect(start.locator(INPUT)).to_have_value("はい、おちゃです。")
+    expect(start.locator(".message")).to_have_count(2)  # not sent
     _say(start, "はい。")
     expect(start.locator(".message-help p")).to_have_count(2)
     expect(start.locator(".message-help li")).to_have_count(1)  # only for the last message

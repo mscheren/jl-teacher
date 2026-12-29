@@ -10,7 +10,7 @@ from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
 from jl_teacher.repository.impressions import Source, get_impression
 from jl_teacher.repository.lookups import get_lookup
-from jl_teacher.repository.messages import AskedHelp, Message, is_suggested, list_messages, understood_lines
+from jl_teacher.repository.messages import AskedHelp, Message, is_suggested, learner_turns, list_messages
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind, get_session
 from jl_teacher.repository.summaries import SummaryResult, get_summary
@@ -124,23 +124,23 @@ def _wish(asked: AskedHelp, text: str) -> HelpFacts:
 def _helps(history: Sequence[Message]) -> list[HelpFacts]:
     """The helps that show a gap. Ideas do not."""
     helps: list[HelpFacts] = []
-    for index, message in enumerate(history):
+    for message, partner, _ in learner_turns(history):
         asked = (message["help"] or {}).get("asked")
-        if message["role"] != "user" or not asked:
+        if not asked:
             continue
         if asked["kind"] == "describe":
             helps.append(_wish(asked, message["content"]))
-        elif asked["kind"] == "not_understood" and (lines := understood_lines(history[:index])):
-            helps.append({"wish": "", "suggested": "", "use": "", "not_understood": lines[-1]["content"]})
+        elif asked["kind"] == "not_understood" and partner:
+            helps.append({"wish": "", "suggested": "", "use": "", "not_understood": partner["content"]})
     return helps
 
 
 def _own_texts(history: Sequence[Message]) -> list[str]:
     """What the learner said without a suggestion. Messages in another language were not understood by the partner."""
     return [
-        message["content"]
-        for message in history
-        if message["role"] == "user" and contains_japanese(message["content"]) and not is_suggested(message)
+        turn.message["content"]
+        for turn in learner_turns(history)
+        if contains_japanese(turn.message["content"]) and not is_suggested(turn)
     ]
 
 

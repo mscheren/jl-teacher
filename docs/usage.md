@@ -95,6 +95,8 @@ A mistake that the service corrects silently does not show up in the text correc
     expressions that you could use in your role. Differences that nobody hears, for example another Kanji with the same
     sound, are left out, and so are suggested sentences and the parts of them that you did not change. Of a very long
     conversation only the last part is analysed.
+  - At N5 the suggested answers below the last line of your partner are buttons that fill the input as well. A whole
+    answer that the app offered is not corrected in the summary.
   - "Resume Conversation" deletes the summary and continues after the last message.
 - **Dictionary**: the model only finds the word. Definitions come from the Japanese Wiktionary, which is part of the
   app. If it has none, the model writes one, and the entry says so. For a few words the Wiktionary does not tell which

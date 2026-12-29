@@ -3,19 +3,41 @@
 import { el } from "./dom.js";
 import { languageOf } from "./texts.js";
 
-const textNode = (tag, text) => el(tag, { text, attrs: { lang: languageOf(text) } });
+const textNode = (tag, text, className = "") => el(tag, { className, text, attrs: { lang: languageOf(text) } });
+
+function listNode(texts, onChoose) {
+  if (!onChoose) return el("ul", {}, texts.map((text) => textNode("li", text)));
+  return el("ul", { className: "suggestions" }, texts.map((text) => (
+    el("li", {}, [sentenceButton(text, "", () => onChoose(text))])
+  )));
+}
+
+/**
+ * A suggested sentence.
+ * @param {string} sentence - In Japanese.
+ * @param {string} note - Meaning and tone, can be empty.
+ * @param {() => void} onClick - The user chose it.
+ * @returns {HTMLButtonElement} The button.
+ */
+export function sentenceButton(sentence, note, onClick) {
+  return el("button", { className: "suggestion", attrs: { type: "button" }, on: { click: onClick } }, [
+    el("span", { className: "suggestion-sentence", text: sentence, attrs: { lang: "ja" } }),
+    note ? textNode("span", note, "hint") : null,
+  ]);
+}
 
 /**
  * Help that can be opened and closed.
  * @param {string} label - What it is.
  * @param {string|string[]|undefined} content - A text or a list. Without one, nothing is created.
  * @param {boolean} isOpen - Whether it is visible from the start.
+ * @param {((text: string) => void)|null} [onChoose] - Makes the entries of a list buttons and gets the clicked one.
  * @returns {HTMLElement|null} The element.
  */
-export function helpNode(label, content, isOpen) {
+export function helpNode(label, content, isOpen, onChoose = null) {
   if (!content?.length) return null;
   return el("details", { className: "help", attrs: isOpen ? { open: "" } : {} }, [
     el("summary", { text: label }),
-    Array.isArray(content) ? el("ul", {}, content.map((text) => textNode("li", text))) : textNode("p", content),
+    Array.isArray(content) ? listNode(content, onChoose) : textNode("p", content),
   ]);
 }

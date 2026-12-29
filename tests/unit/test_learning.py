@@ -189,6 +189,21 @@ def test_what_the_learner_wanted_to_say(conn, text, chosen, suggested, use):
     assert _facts(conn)[0]["helps"] == [expected]
 
 
+def test_suggested_answers_of_the_partner_are_no_texts_of_the_learner(conn):
+    session_id = _conversation(conn, "こんにちは。")
+    partner = messages.list_messages(conn, session_id)[-1]["id"]
+    messages.set_help(conn, partner, {"replies": ["はい、お茶です。"]})
+    messages.add_message(conn, session_id, "user", "はい、お茶です")
+    assert _facts(conn)[0]["texts"] == ["こんにちは。"]
+    answer = messages.add_message(conn, session_id, "assistant", NOT_UNDERSTOOD)
+    messages.set_help(conn, answer, {"how_to_say": "水もください。"})
+    messages.add_message(conn, session_id, "user", "水もください")
+    assert _facts(conn)[0]["texts"] == ["こんにちは。"]
+    messages.add_message(conn, session_id, "assistant", "はい。")
+    messages.add_message(conn, session_id, "user", "水もください")  # later without help
+    assert _facts(conn)[0]["texts"] == ["こんにちは。", "水もください"]
+
+
 def test_suggestion_that_contains_another_one(conn):
     session_id = _conversation(conn)
     _ask(conn, session_id, "はい、お願いします。", suggestions=["はい。", "はい、お願いします。"], chosen=1)
