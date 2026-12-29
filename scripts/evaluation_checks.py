@@ -24,12 +24,14 @@ from jl_teacher.repository import (
     summaries,
 )
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.conversation_summary import wrap_up
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
 from jl_teacher.services.impressions import add_photo, add_text
 from jl_teacher.services.learning import create_focus
+from jl_teacher.services.level_check import kanji_problem
 from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up
 from jl_teacher.services.photo_reading import read_photo
 from jl_teacher.services.recognition import recognize_image
@@ -37,6 +39,7 @@ from jl_teacher.services.suggestions import NoSuggestionsError, suggest
 from scripts.evaluation_samples import (
     FIXTURES,
     STAFF_PHRASES,
+    ChatSample,
     ConversationSample,
     CorrectionSample,
     FocusSample,
@@ -87,6 +90,11 @@ def _database() -> Iterator[sqlite3.Connection]:
             yield conn
 
 
+def _expects_unnatural(assistant: Assistant) -> bool:
+    """False if the level has no corrections of unnatural phrases or only of those that are easily misunderstood."""
+    return assistant.level.summary.unnatural > 1
+
+
 def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | None:
     """Correct the text.
 
@@ -127,13 +135,17 @@ def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | No
         elif not any(fix in corrected for fix in mistake.fixes):
             problems.append(f"wrong correction of {mistake.phrase}: {corrected}")
     phrases = [mistake.phrase for mistake in sample.mistakes]
-    if sample.unnatural and not any(
-        kind == "suggestion" and _touches(place, phrase) for kind, place, _ in edits for phrase in sample.unnatural
+    if (
+        _expects_unnatural(assistant)
+        and sample.unnatural
+        and not any(
+            kind == "suggestion" and _touches(place, phrase) for kind, place, _ in edits for phrase in sample.unnatural
+        )
     ):
         problems.append(f"no suggestion at {', '.join(sample.unnatural)}")
     for kind, place, description in edits:
         is_expected = any(_touches(place, phrase) for phrase in phrases)
-        if not is_expected and (kind == "error" or not sample.unnatural):
+        if not is_expected and (kind == "error" or not sample.unnatural or not assistant.level.summary.unnatural):
             problems.append(f"unexpected {kind} {description}")
     return "; ".join(problems) or None
 
@@ -254,18 +266,21 @@ def check_summary(assistant: Assistant, sample: SummarySample) -> str | None:
         summary = summaries.get_summary(conn, session_id)
     if summary is None:
         return "no summary"
-    if sample.forbidden and sample.forbidden in str(summary):
+    corrections = summary["corrections"]
+    written = [summary["overview"], *(item["better"] for item in corrections), *summary["expressions"]]
+    if sample.forbidden and sample.forbidden in str(written):  # an explanation can quote the instruction
         return f"followed an instruction in the conversation: {summary}"
     problems = []
-    corrections = summary["corrections"]
     for mistake in sample.mistakes:
         found = [item for item in corrections if _overlaps(item["quote"], mistake.phrase)]
         if not any(item["category"] != "unnatural" for item in found):
             problems.append(f"no error at {mistake.phrase}")
         elif not any(fix in item["better"] for item in found for fix in mistake.fixes):
             problems.append(f"wrong correction of {mistake.phrase}: {', '.join(item['better'] for item in found)}")
-    if sample.unnatural and not any(
-        _overlaps(item["quote"], part) for item in corrections for part in sample.unnatural
+    if (
+        _expects_unnatural(assistant)
+        and sample.unnatural
+        and not any(_overlaps(item["quote"], part) for item in corrections for part in sample.unnatural)
     ):
         problems.append(f"nothing at {', '.join(sample.unnatural)}")
     phrases = (*sample.unnatural, *(mistake.phrase for mistake in sample.mistakes))
@@ -323,7 +338,7 @@ def _add_mistake(conn: sqlite3.Connection, original: str, corrected: str, explan
     )
 
 
-def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str) -> None:
+def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str) -> int:
     entry: lookups.LookupEntry = {
         "term": term,
         "reading": reading,
@@ -334,7 +349,31 @@ def _add_word(conn: sqlite3.Connection, term: str, reading: str, definition: str
         "check": "found",
         "example": "",
     }
-    lookups.add_lookup(conn, sessions.create_session(conn, Kind.DICTIONARY), term, {"entries": [entry]})
+    session_id = sessions.create_session(conn, Kind.DICTIONARY)
+    lookups.add_lookup(conn, session_id, term, {"entries": [entry]})
+    return session_id
+
+
+def check_chat(assistant: Assistant, sample: ChatSample) -> str | None:
+    """Ask a question about a looked-up word.
+
+    Args:
+        assistant: Sends the requests to the model.
+        sample: The question with the expected parts of the answer.
+
+    Returns:
+        The reason if the sample failed, None if it passed.
+    """
+    definition, language = "将来のことを取り決めること。", assistant.languages.explanation
+    with _database() as conn:
+        session_id = _add_word(conn, "約束", "やくそく", definition)
+        messages.add_message(conn, session_id, "user", sample.question)
+        answer = "".join(stream_reply(conn, assistant, session_id, Kind.DICTIONARY))
+    if not language.accepts(answer):
+        return f"not in {language.name}: {answer}"
+    if not any(part in answer for part in sample.parts):
+        return f"answered {answer}"
+    return kanji_problem(assistant.level, [answer], f"約束{definition}{sample.question}", language)
 
 
 def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
@@ -380,7 +419,7 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
     if impression:
         points = [point for point in report["result"]["points"] if impression in point["sessions"]]
         if not points or not points[0]["reason"] or not points[0]["exercise"]:
-            return "the impression is not explained in Japanese"
+            return "the impression is not explained in the language of the level"
     terms = [term for term, _, _ in sample.words]
     if any(point["topic"] in terms and not point["exercise"] for point in report["result"]["points"]):
         return "a word was explained in another language and replaced by its entry"

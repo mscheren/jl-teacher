@@ -31,6 +31,7 @@ ENGLISH_ANSWER = "Because it is a destination."
         ("zh", "“食べる”的意思是吃，是日语中非常常用的动词。", True),
         ("zh", "区别助词は和が的用法，は表示主题，が表示主语。", True),
         ("zh", ENGLISH_ANSWER, False),
+        ("zh", "表示要去的地方时用助词に，例如学校に行くです。", True),
         ("ko", "'に'는 이동의 목적지를 나타내는 조사입니다.", True),
         ("ko", ENGLISH_ANSWER, False),
     ],

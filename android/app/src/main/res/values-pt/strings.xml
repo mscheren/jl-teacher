@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">Nenhum aplicativo de câmera encontrado.</string>
+    <string name="no_browser">Nenhum navegador encontrado.</string>
+    <string name="export_saved">Sessões exportadas.</string>
+    <string name="export_failed">Não foi possível exportar as sessões.</string>
+    <string name="focus_channel">Plano de estudos</string>
+    <string name="focus_hidden">Novo plano de estudos</string>
+    <string name="work_channel">Preparação do plano de estudos</string>
+    <string name="start_failed">Não foi possível iniciar o aplicativo.\n\n%1$s</string>
+</resources>

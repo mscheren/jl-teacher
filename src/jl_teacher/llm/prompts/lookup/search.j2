@@ -9,15 +9,16 @@ in Japanese, also inflected, in Latin letters, or in another language.
 is_understood: false only if the message makes no sense or describes nothing. Then leave entries empty.
 
 entries: the best word first, at most {{ level.max_words }}. {{ guide.words | trim }} {# one line #}
-Never add another spelling of the same word.
-- term: the dictionary form in its most common spelling (食べる for 食べられなかった, もったいない not
-  勿体無い). Set phrases, proverbs and colloquial words are possible. No explanation in parentheses. Only words that
-  exist.
+The first word has to fit the whole description, also if it is not common. Never add another spelling of the same
+word.
+- term: the dictionary form in its most common spelling (もったいない not 勿体無い), without negation, tense,
+  potential or passive (食べる for 食べられなかった, not 食べられない). Set phrases, proverbs and colloquial words are
+  possible. No explanation in parentheses. Only words that exist.
 - reading: the whole term in Hiragana, or in Katakana if the term is written in Katakana.
 - definition: one or two short sentences in simple Japanese{# one line #}
 {{ "" if level.kanji else ", as in a dictionary for native speakers" }}, without the term
   itself. Only the meaning that was described.
-- example: {{ guide.word_example }} that uses the term in this meaning.
+- example: {{ guide.word_example }} that uses the term in this meaning, without 「」 around the term.
 {% if level.explains_words %}
 - explanation, in {{ guide.simple }}{{ languages.explanation.name }}: {{ guide.word_explanation }}
 {%- endif %}

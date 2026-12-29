@@ -23,11 +23,13 @@ class OutputLanguage:
         name: The English name, as used in the prompts.
         accepts: Whether a text can be in this language. Languages with Latin letters are not told apart.
         has_kanji: Whether texts contain the characters without quoting Japanese. True for Chinese and Japanese.
+        script: Finds a character that every text contains, None for languages with Latin letters.
     """
 
     name: str
     accepts: Callable[[str], bool]
     has_kanji: bool = False
+    script: re.Pattern[str] | None = None
 
 
 JAPANESE = OutputLanguage("Japanese", is_japanese_text, has_kanji=True)
@@ -63,9 +65,8 @@ def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     """
     if code == "ja":
         return JAPANESE
-    return OutputLanguage(
-        catalogue(code).render(Text("language.prompt_name")), partial(is_plausible, code), code == "zh"
-    )
+    name = catalogue(code).render(Text("language.prompt_name"))
+    return OutputLanguage(name, partial(is_plausible, code), code == "zh", SCRIPTS.get(code))
 
 
 @dataclass(frozen=True)

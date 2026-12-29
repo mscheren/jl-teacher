@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">未找到相机应用。</string>
+    <string name="no_browser">未找到浏览器。</string>
+    <string name="export_saved">会话已导出。</string>
+    <string name="export_failed">无法导出会话。</string>
+    <string name="focus_channel">学习计划</string>
+    <string name="focus_hidden">新的学习计划</string>
+    <string name="work_channel">正在准备学习计划</string>
+    <string name="start_failed">应用无法启动。\n\n%1$s</string>
+</resources>

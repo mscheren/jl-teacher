@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">Nessuna app fotocamera trovata.</string>
+    <string name="no_browser">Nessun browser trovato.</string>
+    <string name="export_saved">Sessioni esportate.</string>
+    <string name="export_failed">Impossibile esportare le sessioni.</string>
+    <string name="focus_channel">Piano di studio</string>
+    <string name="focus_hidden">Nuovo piano di studio</string>
+    <string name="work_channel">Preparazione del piano di studio</string>
+    <string name="start_failed">Impossibile avviare l’app.\n\n%1$s</string>
+</resources>

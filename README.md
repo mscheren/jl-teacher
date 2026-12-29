@@ -12,8 +12,9 @@ phones.
 | Learning Focus | Says what to practise next, based on recent sessions and on photos, texts and sentences of the day |
 
 **Why:** the functions share their sessions, so the mistakes, questions and words of all of them lead to one
-recommendation. Explanations and definitions are in Japanese. The data stays on your devices, except for the requests to
-the services that you select.
+recommendation. You choose your level from N5 to N1, which decides
+[how the app writes, explains and helps](docs/usage.md#learner-level). The interface is available in nine languages. The
+data stays on your devices, except for the requests to the services that you select.
 
 ## Setup
 
@@ -26,8 +27,8 @@ uv sync
 uv run jl-teacher
 ```
 
-Open <http://127.0.0.1:5001>. The app asks for the API key at the first start. Alternatively copy `.env.example`, which
-describes all variables, to `.env` and set `LLM_API_KEY`.
+Open <http://127.0.0.1:5001>. The app asks for language, level and API key at the first start. Alternatively copy
+`.env.example`, which describes all variables, to `.env` and set `LLM_API_KEY`.
 
 For the Android app see [android/README.md](android/README.md).
 
@@ -80,6 +81,9 @@ All commands and the rules of the code are in [AGENTS.md](AGENTS.md). The app it
   `src/jl_teacher/dictionary/definitions.db` is available under the same licence. It contains a selection of the texts
   without markup and without English notes, with readings and spellings added. It is based on the dump of Wikimedia and
   on its [prepared version](https://kaikki.org/jawiktionary/rawdata.html) by kaikki.org.
+- **The Kanji of each learner level** are based on the [JLPT resources](https://www.tanos.co.uk/jlpt/) of Jonathan
+  Waller (CC BY), as contained in [kanji-data](https://github.com/davidluzgouveia/kanji-data) (MIT). There are no
+  official lists.
 - **Spoken text** comes from the Microsoft Edge voices through [edge-tts](https://github.com/rany2/edge-tts) (LGPL-3.0).
   This is not an official API of Microsoft and can change or fail at any time.
 - **The favicon and the Android icon** use a glyph outline of Noto Serif JP ([SIL Open Font License

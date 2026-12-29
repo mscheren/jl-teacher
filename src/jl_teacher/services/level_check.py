@@ -43,4 +43,6 @@ def usable_translation(languages: LanguagePolicy, text: str) -> str:
     # Short Japanese texts are accepted as quotes in explanations, but they are no translation
     if language is None or not language.accepts(text) or is_only_japanese(text):
         return ""
+    if language.script and not language.script.search(text):
+        return ""
     return text.strip()

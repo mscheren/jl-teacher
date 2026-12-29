@@ -12,6 +12,9 @@ Keep everything that is right: words, politeness level, Kanji or Kana spelling, 
 corrected_text: the whole text with all edits applied, nothing else changed.
 
 edits: every change, in the order of the text. No entry for parts that stay the same.
+{% if level.kanji %}
+Never make an edit that only writes a word in Kana instead of Kanji, also if the Kanji is above the learner's level.
+{% endif %}
 - original: the shortest complete word or phrase of the learner's text that contains the mistake, copied exactly. Never
   empty: if a word is missing, take the word before the gap (original 学校, corrected 学校に).
 - corrected: what replaces it.
