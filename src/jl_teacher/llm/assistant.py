@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from jl_teacher.config import Settings
 from jl_teacher.llm.client import LLMClient
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import LanguagePolicy, interface_language
+from jl_teacher.llm.language import language_policy
 from jl_teacher.llm.messages import Messages, model_answer, system, user
 from jl_teacher.llm.templates import render_prompt
 from jl_teacher.settings_store import ModelFunction
@@ -65,11 +65,20 @@ class Assistant:
         """
         self._llm = llm
         self.settings = settings
-        self.languages = LanguagePolicy(interface=interface_language(settings.language))
+        self.level = settings.profile
+        self.languages = language_policy(settings.profile, settings.language)
 
-    def _with_prompt(self, prompt: str, messages: Messages, values: dict[str, Any]) -> Messages:
-        """The messages after the system message with the prompt."""
-        return [system(render_prompt(prompt, languages=self.languages, **values)), *messages]
+    def render(self, prompt: str, **values: Any) -> str:
+        """The text of a prompt for the level and the languages of the learner.
+
+        Args:
+            prompt: Name of the template.
+            **values: The other values for the template.
+
+        Returns:
+            The text, see `render_prompt`.
+        """
+        return render_prompt(prompt, languages=self.languages, level=self.level, **values)
 
     def ask[T: BaseModel](self, task: Task[T], messages: Messages, **values: Any) -> T:
         """Send a request.
@@ -88,7 +97,7 @@ class Assistant:
         model, effort = self.settings.models[task.function]
         return self._llm.parse(
             model,
-            self._with_prompt(task.prompt, messages, values),
+            [system(self.render(task.prompt, **values)), *messages],
             task.schema,
             effort if task.has_effort else None,
             temperature=task.temperature,
@@ -150,4 +159,4 @@ class Assistant:
             LLMError: If the request fails, also in the middle of the answer.
         """
         model, effort = self.settings.models[function]
-        yield from self._llm.stream(model, self._with_prompt(prompt, messages, values), effort)
+        yield from self._llm.stream(model, [system(self.render(prompt, **values)), *messages], effort)

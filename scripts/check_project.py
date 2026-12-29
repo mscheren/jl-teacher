@@ -4,12 +4,14 @@ import logging
 import re
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 from dotenv import dotenv_values
 
+from jl_teacher import level_kanji
 from jl_teacher.catalogue import LOCALES_DIR
 from jl_teacher.config import PROJECT_ROOT, settings_from_mapping
 from jl_teacher.dictionary.definitions import DEFINITIONS_PATH
@@ -101,6 +103,11 @@ def prompt_problems(folder: Path, code: Path) -> Iterator[str]:
     yield from (f"The prompt {name} is not used" for name in sorted(files.keys() - used))
 
 
+def _levels() -> Iterator[str]:
+    kanji = Counter(level_kanji.N5 + level_kanji.N4 + level_kanji.N3)
+    yield from (f"The Kanji {char} has several levels" for char, count in kanji.items() if count > 1)
+
+
 def _prompts() -> Iterator[str]:
     return prompt_problems(PROMPTS_DIR, PROMPTS_DIR.parents[1])
 
@@ -126,6 +133,7 @@ def _dictionary() -> Iterator[str]:
 CHECKS: tuple[Callable[[], Iterator[str]], ...] = (
     _env_example,
     _requirements,
+    _levels,
     _prompts,
     _catalogue,
     _dictionary,

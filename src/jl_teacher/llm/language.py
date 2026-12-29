@@ -7,6 +7,7 @@ from functools import cache, partial
 
 from jl_teacher.catalogue import DEFAULT_LANGUAGE, Text, catalogue
 from jl_teacher.kana import is_japanese_text, without_quotes
+from jl_teacher.levels import LevelProfile
 
 # Languages whose texts contain characters of their own. An answer in English is recognized by their absence.
 SCRIPTS = {"ko": re.compile(r"[\uac00-\ud7af]"), "zh": re.compile(r"[\u4e00-\u9fff]")}
@@ -76,3 +77,17 @@ class LanguagePolicy:
     japanese: OutputLanguage = JAPANESE
     explanation: OutputLanguage = JAPANESE
     interface: OutputLanguage = interface_language()
+
+
+def language_policy(level: LevelProfile, code: str) -> LanguagePolicy:
+    """The languages for a learner.
+
+    Args:
+        level: The level of the learner.
+        code: The language of the interface.
+
+    Returns:
+        The policy, whose explanations are in Japanese only if the learner can read them.
+    """
+    interface = interface_language(code)
+    return LanguagePolicy(explanation=JAPANESE if level.explains_in_japanese else interface, interface=interface)
