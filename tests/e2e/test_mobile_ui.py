@@ -10,7 +10,7 @@ from playwright.sync_api import FilePayload, Page, expect
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from tests.e2e.conftest import KANJI_IMAGE, RENDERED
-from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, conversation_summary, lookup, lookup_word
+from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, SUGGESTED, conversation_summary, lookup, lookup_word
 
 pytestmark = pytest.mark.e2e
 
@@ -228,7 +228,7 @@ def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     start_boxes = [
         box.bounding_box() for box in talking.locator("[data-start=conversation] button:visible, .voice-option").all()
     ]
-    assert len(talking_boxes) == 6 and len(start_boxes) == 6
+    assert len(talking_boxes) == 7 and len(start_boxes) == 7
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
     assert _overflow(talking) <= 0
 
@@ -243,6 +243,29 @@ def test_summary_on_the_phone(talking: Page, llm):
     assert box is not None and box["height"] >= 44
     resume.tap()
     expect(talking.locator("#conversation-text")).to_be_in_viewport()
+
+
+@pytest.mark.parametrize("small", [False, True])
+def test_answer_assistant_on_the_phone(talking: Page, small):
+    if small:
+        talking.set_viewport_size({"width": 320, "height": 600})
+    talking.get_by_role("button", name="Answer Assistant").tap()
+    sheet = talking.locator("#sheet")
+    expect(sheet.locator("textarea")).not_to_be_focused()  # the keyboard would cover the window
+    sheet.locator("textarea").fill("One ramen")
+    sheet.get_by_role("button", name="Suggest").tap()
+    expect(sheet.locator(".suggestion")).to_have_count(3)
+    expect(sheet.locator("textarea")).not_to_be_focused()
+    boxes = [button.bounding_box() for button in sheet.locator("button:visible").all()]
+    assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in boxes)
+    assert sheet.evaluate("(node) => node.scrollWidth - node.clientWidth") <= 0
+    assert _overflow(talking) <= 0
+    assert _back(talking)
+    expect(sheet).to_be_hidden()
+    talking.get_by_role("button", name="Answer Assistant").tap()
+    sheet.locator(".suggestion").first.tap()
+    expect(talking.locator("#conversation-text")).to_have_value(SUGGESTED[0])
+    expect(talking.locator("#conversation-text")).not_to_be_focused()
 
 
 @pytest.mark.parametrize("small", [False, True])

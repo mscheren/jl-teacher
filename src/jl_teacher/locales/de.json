@@ -497,6 +497,10 @@
   },
   "suggestion.ask_back": "Das habe ich nicht verstanden",
   "suggestion.choose": "Wähle einen Satz. Du kannst ihn vor dem Senden ändern.",
+  "suggestion.count": {
+    "one": "{count} Vorschlag",
+    "other": "{count} Vorschläge"
+  },
   "suggestion.example": "Beschreibe in deiner Sprache oder auf Japanisch, was du sagen möchtest",
   "suggestion.example_start": "Beschreibe, wo du bist und was du sagen möchtest",
   "suggestion.ideas": "Gib mir Ideen",

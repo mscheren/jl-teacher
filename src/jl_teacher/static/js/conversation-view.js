@@ -1,10 +1,11 @@
 // Conversation Partner: the conversation as a chat with spoken messages. Input: conversation-input.js, voices.js.
 
+import { createAssistant } from "./answer-assistant.js";
 import * as api from "./api.js";
 import { followMessages } from "./chat.js";
 import { checkLength } from "./composer.js";
 import {
-  clearInput, hasInput, hideInput, initInput, placeInput, resetInput, returnText,
+  clearInput, fillInput, hasInput, hideInput, initInput, inputText, isListening, placeInput, resetInput, returnText,
 } from "./conversation-input.js";
 import { summaryNode } from "./conversation-summary.js";
 import { $, el, loadingNode, showError } from "./dom.js";
@@ -15,6 +16,7 @@ import { t } from "./texts.js";
 import { initVoices, voiceFor } from "./voices.js";
 
 let app = null;  // see main.js
+let assistant = null;  // see answer-assistant.js
 let turns = null;  // requests with the text of the learner as input, null for the summary
 
 const audioKey = (message) => `message-${message.id}`;
@@ -41,6 +43,16 @@ function endButton(text, onClick) {
   return el("button", { className: "button", text, attrs: { type: "button" }, on: { click: onClick } });
 }
 
+/** The row below the input. The assistant is only for the learner's turn. */
+function actionsNode(others = []) {
+  drawAssistantButton();
+  return el("div", { className: "conversation-actions" }, [assistant.button, ...others]);
+}
+
+function drawAssistantButton() {
+  assistant.button.disabled = isListening() || turns.running(app.currentId()) !== undefined;
+}
+
 /** What follows the messages: the summary, or a way to get one. `text` is the input of the running request. */
 function endNodes({ situation, summary }, text) {
   if (summary) return [summaryNode(summary), endButton(t("conversation.resume"), resume)];
@@ -49,7 +61,7 @@ function endNodes({ situation, summary }, text) {
     loading.setAttribute("role", "status");
     return [loading];
   }
-  return situation && text === undefined ? [endButton(t("conversation.wrap_up"), wrapUp)] : [];
+  return [actionsNode(situation && text === undefined ? [endButton(t("conversation.wrap_up"), wrapUp)] : [])];
 }
 
 function draw(data) {
@@ -64,6 +76,7 @@ function draw(data) {
   );
   markAudio();
   $("conversation-end").replaceChildren(...endNodes(data, text));
+  if (summary && assistant.close()) showError(t("conversation.closed"));  // in another window
   if (summary || text === null) hideInput();
   else placeInput($("conversation"), text !== undefined);
   if (failure) {
@@ -123,8 +136,10 @@ async function resume() {
 async function say(text) {
   if (!text.trim() || turns.running(app.currentId()) !== undefined) return;
   if (!checkLength(text, limits.turn, "composer.long_message")) return;
+  const help = assistant.state();
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
+  assistant.setState(help);  // leave() of the start page has dropped it, but it is needed again if the turn fails
   stopAudio();
   clearInput();
   const data = await turns.run(sessionId, text.trim(), (options) => (
@@ -135,19 +150,37 @@ async function say(text) {
   playAudio(audioKey(answer), speechUrl(sessionId, answer));
 }
 
+/** What the partner said last in the open conversation, null before anything was understood. */
+function lastLine() {
+  const { situation, messages } = app.current() ?? {};
+  return situation ? messages.at(-1).content : null;
+}
+
 export const conversationView = {
   init(shared) {
     app = shared;
     turns = createRequests(app, () => draw(app.current()));
-    initInput(say, turns.cancel);
+    assistant = createAssistant({
+      getTurn: () => app.current()?.messages.at(-1)?.id ?? null,
+      getDraft: inputText, getLastLine: lastLine, onChoose: fillInput,
+      suggest: (kind, text, options) => {
+        const sessionId = app.currentId();
+        const answer = api.suggestAnswers(sessionId, kind, text, options);
+        return sessionId === null ? answer : orReload(sessionId, answer);
+      },
+    });
+    initInput(say, turns.cancel, drawAssistantButton);
     initVoices();
   },
   start() {
     placeInput($("conversation-start"), false);
+    $("conversation-start-end").replaceChildren(actionsNode());
   },
   draw,
   leave() {
     stopAudio();
+    assistant.close();
+    assistant.setState(null);
     resetInput();
   },
 };

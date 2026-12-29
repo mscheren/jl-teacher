@@ -19,13 +19,16 @@ import { hasVoiceInput } from "./voice-setting.js";
  * @param {number} [options.rows] - Height of the input in lines.
  * @param {string} [options.text] - Content of the input at the start.
  * @param {string} [options.error] - Why the text was rejected.
+ * @param {string} [options.lang] - Code of the language in which the user probably writes, by default Japanese.
  * @returns {{cancel: () => void, clear: (sent: string) => void}} `clear` empties the input unless it was changed since
  *   `sent` was submitted. `cancel` drops a running recording or recognition. Call it before the form is drawn again and
  *   when the view is left.
  */
-export function drawTextForm(container, { label, placeholder, button, onSubmit, rows = 5, text = "", error = "" }) {
+export function drawTextForm(container, {
+  label, placeholder, button, onSubmit, rows = 5, text = "", error = "", lang = "ja",
+}) {
   const input = el("textarea", {
-    attrs: { rows: String(rows), lang: "ja", "aria-label": label, placeholder: inputHint(placeholder) },
+    attrs: { rows: String(rows), lang, "aria-label": label, placeholder: inputHint(placeholder) },
   });
   input.value = text;
   let isSpoken = false;

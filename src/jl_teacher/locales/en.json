@@ -497,6 +497,10 @@
   },
   "suggestion.ask_back": "I did not understand",
   "suggestion.choose": "Choose a sentence. You can change it before you send it.",
+  "suggestion.count": {
+    "one": "{count} suggestion",
+    "other": "{count} suggestions"
+  },
   "suggestion.example": "Describe in your language or in Japanese what you want to say",
   "suggestion.example_start": "Describe where you are and what you want to say",
   "suggestion.ideas": "Give me ideas",

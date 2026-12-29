@@ -193,6 +193,28 @@ def test_open_session_is_updated(page, app_url, connected, other):
     expect(page.locator("#session-title")).to_have_text("New name")
 
 
+def test_open_window_is_not_disturbed(page, app_url, connected, other):
+    page.goto(f"{app_url}/#/conversation")
+    page.get_by_role("button", name="Type instead").click()
+    page.fill("#conversation-text", "すみません。")
+    page.keyboard.press("Enter")
+    expect(page.locator(".message.assistant")).to_be_visible()
+    connected()
+    expect(page.locator("#sync-state")).to_have_text("Synchronized")
+    page.goto(f"{app_url}/#/conversation/1")
+    page.get_by_role("button", name="Answer Assistant").click()
+    page.fill("#sheet textarea", "One ramen")
+    other.change(_add_answer)
+    _synchronize(page)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(page.locator(".session-item .name")).to_have_text("New name")
+    page.wait_for_timeout(300)
+    expect(page.locator("#sheet textarea")).to_have_value("One ramen")
+    expect(page.locator("#conversation-messages")).not_to_contain_text("From the other device")
+    page.keyboard.press("Escape")
+    expect(page.locator("#session-view")).to_contain_text("From the other device", timeout=8000)
+
+
 def test_open_session_that_was_deleted(page, app_url, connected, other):
     _correct(page, app_url)
     connected()

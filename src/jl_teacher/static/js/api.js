@@ -287,6 +287,19 @@ export async function sendTurn(id, text, options) {
 }
 
 /**
+ * Sentences that the learner could say next in a conversation. Nothing is stored.
+ * @param {number|null} id - The session, null before the first message.
+ * @param {string} kind - What the learner needs, see HelpKind in services/suggestions.py.
+ * @param {string} text - Describes what the learner wants to say.
+ * @param {{id: string, signal: AbortSignal}} options - To cancel it.
+ * @returns {Promise<{sentence: string, note: string}[]>} At least one.
+ */
+export async function suggestAnswers(id, kind, text, options) {
+  return (await (await request("POST", "/api/suggestions", { session_id: id, kind, text }, options)).json())
+    .suggestions;
+}
+
+/**
  * Close a conversation with a learning summary.
  * @param {number} id - The session.
  * @param {{id: string, signal: AbortSignal}} options - To cancel it.

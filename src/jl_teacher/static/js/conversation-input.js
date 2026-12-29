@@ -58,14 +58,30 @@ function takeText(text) {
   else focusInput();
 }
 
+/** The text that was not sent. */
+export const inputText = () => $("conversation-text").value;
+
+/**
+ * Replace the text in the input, so that the user can change it. It is not sent, also with "Send automatically".
+ * @param {string} text - The text.
+ */
+export function fillInput(text) {
+  $("conversation-text").value = text;
+  draw();
+  focusInput(true);
+}
+
 /** Empty the input after its text was taken over. */
 export function clearInput() {
   $("conversation-text").value = "";
   draw();
 }
 
+/** True while speech is recorded or recognized. */
+export const isListening = () => voiceBar.state() !== "idle";
+
 /** True if there is a text or a recording that was not sent. */
-export const hasInput = () => voiceBar.state() !== "idle" || $("conversation-text").value.trim() !== "";
+export const hasInput = () => isListening() || $("conversation-text").value.trim() !== "";
 
 /** Hide the input and drop a running recording. A text stays until the input is shown again. */
 export function hideInput() {
@@ -110,12 +126,13 @@ export function placeInput(container, isBusy) {
  * Wire up the input.
  * @param {(text: string) => void} send - Takes the text and calls clearInput() if it was accepted.
  * @param {() => void} cancel - Cancel the answer that the user is waiting for.
+ * @param {() => void} onListening - `isListening` may have changed.
  */
-export function initInput(send, cancel) {
+export function initInput(send, cancel, onListening) {
   onSend = send;
   mode = loadChoice(MODE_KEY) === "text" ? "text" : "voice";
   voiceBar = createVoiceBar({
-    onState: () => { draw(); focusInput(); },
+    onState: () => { draw(); focusInput(); onListening(); },
     onText: takeText,
     onCancelBusy: cancel,
     idleStart: [$("use-text")],
