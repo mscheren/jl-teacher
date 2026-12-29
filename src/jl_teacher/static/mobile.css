@@ -84,6 +84,7 @@
     padding: 16px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
   }
   .empty-state { margin-top: 6vh; }
+  .empty-state h1 { font-size: clamp(1.4rem, 8vw, 2rem); overflow-wrap: anywhere; }
   .start-page { margin-top: 0; }
   .feature-cards { gap: 10px; margin-top: 16px; }
   .feature-card {

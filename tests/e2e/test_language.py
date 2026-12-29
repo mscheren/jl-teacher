@@ -49,6 +49,14 @@ def test_change_the_language(page: Page, app_url):
     expect(page.locator("#settings-status")).to_be_empty()
 
 
+def test_long_heading_fits_on_a_small_phone(german, page: Page, app_url):
+    page.set_viewport_size({"width": 320, "height": 600})
+    page.goto(f"{app_url}/#/conversation")
+    heading = page.locator("[data-start=conversation] h1")
+    expect(heading).to_be_visible()
+    assert heading.evaluate("node => node.scrollWidth <= node.clientWidth")
+
+
 def test_reset_returns_to_the_default_language(german, page: Page, app_url):
     page.goto(f"{app_url}/#/settings")
     page.on("dialog", lambda dialog: dialog.accept())
