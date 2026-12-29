@@ -9,6 +9,7 @@ from typing import Any, NamedTuple, get_args
 from dotenv import load_dotenv
 
 from jl_teacher.catalogue import DEFAULT_LANGUAGE
+from jl_teacher.levels import DEFAULT_LEVEL, PROFILES, Level, LevelProfile
 from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
 from jl_teacher.settings_store import MODEL_FUNCTIONS, Effort, FocusSettings, ModelFunction, ReminderSettings
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, default_choice
@@ -81,6 +82,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     storage: Connection | None = None
     storage_types: tuple[StorageType, ...] = ("folder", "google_drive", "webdav")  # the ones that the platform supports
     language: str = DEFAULT_LANGUAGE  # of the interface, see catalogue.py
+    level: Level | None = None  # None: the learner has not chosen one yet
     db_path: Path = PROJECT_ROOT / "data" / "app.db"
     max_upload_mb: int = 10
     max_recording_mb: int = 5
@@ -90,6 +92,11 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     dictionary_timeout_seconds: int = 10
     dictionary_max_kanji: int = 100  # per render; Kanji beyond this keep the model's data (Jotoba fair use)
     access_token: str | None = field(default=None, repr=False)  # if set, every request must carry it as a cookie
+
+    @property
+    def profile(self) -> LevelProfile:
+        """How the app teaches at the level of the learner."""
+        return PROFILES[self.level or DEFAULT_LEVEL]
 
     @property
     def max_upload_bytes(self) -> int:

@@ -44,10 +44,11 @@ def test_names_of_prompts(tmp_path):
     prompts.mkdir()
     (prompts / "a.j2").write_text('{% include "part.j2" %}', encoding="utf-8")
     (prompts / "old.j2").write_text("Text", encoding="utf-8")
+    (prompts / "level.j2").write_text("Text", encoding="utf-8")
     (tmp_path / "code.py").write_text(
         'render_prompt("a")\nrender_prompt(\n    "new/b", x=1)\nTask(prompt="new/c", retry="new/d")\n', encoding="utf-8"
     )
-    assert list(prompt_problems(prompts, tmp_path)) == [
+    assert list(prompt_problems(prompts, tmp_path, ["level.j2"])) == [
         "The prompt new/b does not exist",
         "The prompt new/c does not exist",
         "The prompt new/d does not exist",

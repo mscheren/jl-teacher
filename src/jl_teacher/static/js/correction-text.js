@@ -1,24 +1,38 @@
 // The corrected text: the learner's text with inline corrections, explained on hover, focus or tap, and the summary.
 
 import { el } from "./dom.js";
+import { helpNode } from "./help.js";
 import { attachDetails } from "./popover.js";
 import { languageOf, t } from "./texts.js";
 
 const LABELS = { error: t("correction.error"), suggestion: t("correction.suggestion") };
 const JAPANESE = { lang: "ja" };
 
-function details(segment) {
-  const { kind, before, removed, added, after, explanation } = segment;
+/** The change and why it is right. */
+function explanationNodes({ before, removed, added, after, explanation }) {
   const corrected = before + added + after;
-  return el("div", { className: `edit-details ${kind}` }, [
-    el("div", { className: "edit-label", text: LABELS[kind] }),
+  return [
     el("div", { className: "edit-change" }, [
       el("span", { text: before + removed + after, attrs: JAPANESE }), " → ",
       corrected ? el("strong", { text: corrected, attrs: JAPANESE })
         : el("strong", { text: `(${t("correction.superfluous")})` }),
     ]),
     el("p", { text: explanation, attrs: { lang: languageOf(explanation) } }),
+  ];
+}
+
+function details(segment) {
+  return el("div", { className: `edit-details ${segment.kind}` }, [
+    el("div", { className: "edit-label", text: LABELS[segment.kind] }), ...explanationNodes(segment),
   ]);
+}
+
+/** The first corrections with their explanations, errors before suggestions. */
+function listNode(segments, count) {
+  const edits = ["error", "suggestion"].flatMap((kind) => segments.filter((segment) => segment.kind === kind));
+  if (count === 0 || edits.length === 0) return null;
+  return el("ul", { className: "listed-corrections" },
+    edits.slice(0, count).map((segment) => el("li", {}, explanationNodes(segment))));
 }
 
 /** An edit: errors are crossed out, the wording that a suggestion improves is not. */
@@ -37,14 +51,18 @@ function editNode(segment) {
 
 /**
  * Create the text with its corrections and the summary.
- * @param {{segments: Object[], summary: string}} correction - See build_segments() in services/edits.py.
+ * @param {{segments: Object[], summary: string, translation?: string}} correction - See CorrectionResult in
+ *   repository/corrections.py.
+ * @param {{is_help_open: boolean, listed_corrections: number}} level - See LevelProfile in levels.py.
  * @returns {HTMLElement} The element.
  */
-export function correctionNode({ segments, summary }) {
+export function correctionNode({ segments, summary, translation }, level) {
   const hasErrors = segments.some(({ kind }) => kind === "error");
   return el("div", { className: "correction" }, [
     el("div", { className: "corrected-text", attrs: JAPANESE },
       segments.map((segment) => (segment.kind === "correct" ? segment.text : editNode(segment)))),
+    helpNode(t("help.translation"), translation, level.is_help_open),
+    listNode(segments, level.listed_corrections),
     el("div", { className: "summary" }, [
       hasErrors ? null : el("p", { text: t("correction.no_errors") }),
       summary ? el("p", { text: summary, attrs: { lang: languageOf(summary) } }) : null,

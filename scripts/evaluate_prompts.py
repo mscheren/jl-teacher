@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from jl_teacher.catalogue import DEFAULT_LANGUAGE, languages
 from jl_teacher.config import REASONING_EFFORTS, ConfigError, Settings, load_settings
+from jl_teacher.levels import DEFAULT_LEVEL, LEVELS, Level
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.client import LLMClient, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
@@ -138,7 +139,7 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
 
     Args:
         llm: The client for the requests.
-        settings: Contains model, reasoning effort and language.
+        settings: Contains model, reasoning effort, language and level.
         functions: Names from FUNCTIONS.
         repeat: Runs per sample.
 
@@ -160,7 +161,7 @@ def evaluate(llm: LLMClient, settings: Settings, functions: Sequence[str], repea
                     return
 
 
-def with_options(settings: Settings, model: str | None, effort: str | None, language: str) -> Settings:
+def with_options(settings: Settings, model: str | None, effort: str | None, language: str, level: Level) -> Settings:
     """The settings with the options of the command line.
 
     Args:
@@ -168,6 +169,7 @@ def with_options(settings: Settings, model: str | None, effort: str | None, lang
         model: Replaces all models. None: no change.
         effort: Replaces the reasoning effort, NO_EFFORT for none. None: no change.
         language: The language of the interface.
+        level: The level of the learner.
 
     Returns:
         The changed settings.
@@ -177,7 +179,7 @@ def with_options(settings: Settings, model: str | None, effort: str | None, lang
         if effort:
             options = options._replace(effort=None if effort == NO_EFFORT else effort)
         models[name] = options._replace(model=model or options.model)
-    return dataclasses.replace(settings, models=models, language=language)
+    return dataclasses.replace(settings, models=models, language=language, level=level)
 
 
 def _positive(value: str) -> int:
@@ -203,6 +205,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--language", choices=languages(), default=DEFAULT_LANGUAGE, help="language of titles and learning focus"
     )
+    parser.add_argument("--level", choices=LEVELS, default=DEFAULT_LEVEL, help="level of the learner")
     parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")
     parser.add_argument("--yes", action="store_true", help="send the requests")
     return parser.parse_args(argv)
@@ -221,7 +224,7 @@ def main(argv: list[str] | None = None, llm: LLMClient | None = None) -> int:
     args = parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     try:
-        settings = with_options(load_settings(), args.model, args.effort, args.language)
+        settings = with_options(load_settings(), args.model, args.effort, args.language, args.level)
     except ConfigError as exc:
         print(f"Invalid configuration: {exc}", file=sys.stderr)
         return 2

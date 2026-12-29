@@ -1,0 +1,20 @@
+{# Guidance for a learner at N5: first sentences. Every level has the same sections. #}
+{% set simple = "very simple " %}
+{% set japanese %}
+The learner is a beginner (JLPT N5). All Japanese that you write for the learner has to be understood at this level:
+- Only words that beginners learn first. Paraphrase everything else with such words.
+- Only です and ます, present and past, basic particles, the て-form (also ている, てください), たい, から and ので.
+- One clause per sentence, at most 25 characters.
+- Use only these Kanji. Write every word that needs another one completely in Kana: {{ level.kanji.known }}
+{% endset %}
+{% set explanation %}
+Explain for a beginner: one point at a time, in everyday words. Say what to write or say instead, with a very short
+Japanese example. No grammar terms except particle, verb, noun and adjective.
+{% endset %}
+{% set suggestions %}
+do not use this kind, because the learner is a beginner. What is correct stays as it is, also if a native speaker would
+say it in another way.
+{% endset %}
+{% set correction_summary %}
+one or two short sentences: first what the learner did well in this text, then the one tip that helps most.
+{% endset %}

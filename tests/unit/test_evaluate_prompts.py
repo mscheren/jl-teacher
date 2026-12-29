@@ -1,5 +1,7 @@
 """scripts/evaluate_prompts.py with a fake model."""
 
+from dataclasses import replace
+
 import pytest
 
 from jl_teacher.catalogue import Text
@@ -250,10 +252,10 @@ def test_exit_code_and_table(env, capsys, monkeypatch):
 
 
 def test_options():
-    assert with_options(SETTINGS, None, None, "en") == SETTINGS
-    changed = with_options(SETTINGS, "other", "off", "de")
-    assert (set(changed.models.values()), changed.language) == ({("other", None)}, "de")
-    assert set(with_options(SETTINGS, None, "high", "en").models.values()) == {(DEFAULT_MODEL, "high")}
+    assert with_options(SETTINGS, None, None, "en", "N2") == replace(SETTINGS, level="N2")
+    changed = with_options(SETTINGS, "other", "off", "de", "N5")
+    assert (set(changed.models.values()), changed.language, changed.level) == ({("other", None)}, "de", "N5")
+    assert set(with_options(SETTINGS, None, "high", "en", "N2").models.values()) == {(DEFAULT_MODEL, "high")}
 
 
 def test_repeat_must_be_positive():

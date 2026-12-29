@@ -5,6 +5,15 @@ import sqlite3
 from typing import Literal, TypedDict
 
 
+class MessageHelp(TypedDict, total=False):
+    """What helps the learner with a message of a conversation. Only what the level needs."""
+
+    translation: str
+    paraphrase: str  # the same in easier Japanese
+    replies: list[str]  # what the learner could answer: sentences or keywords
+    how_to_say: str  # the last words of the learner in Japanese, if they were in another language
+
+
 class Message(TypedDict):
     """A chat message with the ids of its attachments in their order."""
 
@@ -12,6 +21,7 @@ class Message(TypedDict):
     role: Literal["user", "assistant"]
     content: str
     created_at: str
+    help: MessageHelp | None
     image_ids: list[int]
 
 
@@ -46,8 +56,19 @@ def add_message(
     return message_id
 
 
+def set_help(conn: sqlite3.Connection, message_id: int, content: MessageHelp) -> None:
+    """Store what helps the learner with a message.
+
+    Args:
+        conn: The caller commits.
+        message_id: The id of the message.
+        content: The help, which replaces an earlier one.
+    """
+    conn.execute("UPDATE messages SET help = ? WHERE id = ?", (json.dumps(content, ensure_ascii=False), message_id))
+
+
 def _with_attachments(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[Message]:
-    """The messages of the rows (id, role, content, created_at)."""
+    """The messages of the rows (id, role, content, created_at, help)."""
     if not rows:
         return []
     links = conn.execute(
@@ -64,6 +85,7 @@ def _with_attachments(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list
             "role": row["role"],
             "content": row["content"],
             "created_at": row["created_at"],
+            "help": json.loads(row["help"]) if row["help"] else None,
             "image_ids": attachments.get(row["id"], []),
         }
         for row in rows
@@ -82,7 +104,8 @@ def get_message(conn: sqlite3.Connection, session_id: int, message_id: int) -> M
         The message, None if the session does not contain it.
     """
     row = conn.execute(
-        "SELECT id, role, content, created_at FROM messages WHERE id = ? AND session_id = ?", (message_id, session_id)
+        "SELECT id, role, content, created_at, help FROM messages WHERE id = ? AND session_id = ?",
+        (message_id, session_id),
     ).fetchone()
     return _with_attachments(conn, [row])[0] if row else None
 
@@ -115,7 +138,7 @@ def list_messages(conn: sqlite3.Connection, session_id: int, limit: int | None =
     Returns:
         The messages, oldest first.
     """
-    query = "SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id DESC"
+    query = "SELECT id, role, content, created_at, help FROM messages WHERE session_id = ? ORDER BY id DESC"
     params: tuple[int, ...] = (session_id,)
     if limit is not None:
         query += " LIMIT ?"

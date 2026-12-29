@@ -220,6 +220,7 @@
   "function.correction": "Text Correction",
   "function.dictionary": "Dictionary",
   "function.kanji": "Kanji Renderer",
+  "help.translation": "Translation",
   "image.add": "Add an image",
   "image.choose": "Choose image",
   "image.empty": "The file is empty.",

@@ -167,7 +167,7 @@ def _messages(conn: sqlite3.Connection, session_id: int) -> list[tuple[int, Mess
     ):
         images.setdefault(row["message_id"], []).append(row["sha256"])
     rows = conn.execute(
-        "SELECT id, role, content, created_at FROM messages WHERE session_id = ? ORDER BY id", (session_id,)
+        "SELECT id, role, content, created_at, help FROM messages WHERE session_id = ? ORDER BY id", (session_id,)
     )
     return [
         (
@@ -177,6 +177,7 @@ def _messages(conn: sqlite3.Connection, session_id: int) -> list[tuple[int, Mess
                 content=row["content"],
                 created_at=row["created_at"],
                 images=images.get(row["id"], []),
+                help=json.loads(row["help"]) if row["help"] else None,
             ),
         )
         for row in rows
@@ -194,8 +195,14 @@ def _write_messages(
     conn.executemany("DELETE FROM messages WHERE id = ?", [(message_id,) for message_id, _ in existing[equal:]])
     for message in messages[equal:]:
         message_id = conn.execute(
-            "INSERT INTO messages (session_id, role, content, created_at) VALUES (?, ?, ?, ?)",
-            (session_id, message.role, message.content, message.created_at),
+            "INSERT INTO messages (session_id, role, content, created_at, help) VALUES (?, ?, ?, ?, ?)",
+            (
+                session_id,
+                message.role,
+                message.content,
+                message.created_at,
+                json.dumps(message.help, ensure_ascii=False) if message.help is not None else None,
+            ),
         ).lastrowid
         conn.executemany(
             "INSERT INTO message_images (message_id, image_id, position) VALUES (?, ?, ?)",

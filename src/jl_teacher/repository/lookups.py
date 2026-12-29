@@ -2,13 +2,13 @@
 
 import json
 import sqlite3
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 from pydantic import Field
 
 
 class LookupEntry(TypedDict):
-    """A word in the dictionary form. Everything is in Japanese."""
+    """A word in the dictionary form. Everything except the help for the learner is in Japanese."""
 
     term: str
     reading: str
@@ -18,6 +18,8 @@ class LookupEntry(TypedDict):
     page: str  # headword of the page in the Wiktionary, empty for the source "model"
     check: Literal["found", "missing", "unreachable"]  # in the online dictionary
     example: str  # sentence by the model, can be empty
+    explanation: NotRequired[str]  # by the model, in addition to the definitions
+    example_translation: NotRequired[str]
 
 
 class LookupResult(TypedDict):

@@ -30,6 +30,7 @@ class KanjiResult(TypedDict):
     status: Literal["kanji"]
     title: str  # the start of the transcribed text
     lines: list[list[Word]]
+    translation: NotRequired[str]  # of the whole text
     kanji: dict[str, KanjiDetails]
 
 

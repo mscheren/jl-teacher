@@ -1,9 +1,12 @@
+from dataclasses import replace
+
 import pytest
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm import assistant as module
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.language import language_policy
 from jl_teacher.llm.messages import model_answer, system, user
 from jl_teacher.llm.schemas.base import StrictSchema
 from tests.errors import raises
@@ -37,8 +40,8 @@ class Client:
         yield from self.answers
 
 
-def _render(name, *, languages=None, **values):
-    del languages
+def _render(name, *, languages=None, level=None, **values):
+    del languages, level
     return f"{name} {values}"
 
 
@@ -114,6 +117,15 @@ def test_task_without_a_template_for_the_second_request(create):
     assistant, _ = create()
     with pytest.raises(ValueError, match="rules"):
         assistant.checked(Task("rules", "chat", Answer), MESSAGES, Answer(text="0 first"), _review)
+
+
+def test_prompts_get_the_level_and_the_languages(settings, monkeypatch):
+    calls = []
+    monkeypatch.setattr(module, "render_prompt", lambda name, **values: calls.append((name, values)) or "")
+    settings = replace(settings, level="N5", language="de")
+    Assistant(Client(), settings).render("rules", goal="x")
+    languages = language_policy(settings.profile, "de")
+    assert calls == [("rules", {"languages": languages, "level": settings.profile, "goal": "x"})]
 
 
 def test_stream(create):
