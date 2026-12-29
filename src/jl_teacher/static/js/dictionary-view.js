@@ -2,11 +2,11 @@
 
 import { findWord } from "./api.js";
 import { el } from "./dom.js";
+import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
 import { createTextView } from "./text-view.js";
 import { languageOf, parts, t } from "./texts.js";
 
-const VISIBLE_DEFINITIONS = 3;
 const CHECKS = {
   missing: t("dictionary.not_confirmed"),
   unreachable: t("dictionary.not_checked"),
@@ -24,22 +24,23 @@ function sourceNode({ source, page }) {
   ]);
 }
 
-/** The definitions, the ones after the first three only after a tap. */
-function definitionNodes(definitions) {
+/** The definitions, only the first `count` without a tap. `null`: all. */
+function definitionNodes(definitions, count) {
   const list = (items, start) => el("ol", { className: "definitions", attrs: { start, lang: "ja" } },
     items.map((text) => el("li", { text })));
-  const hidden = definitions.slice(VISIBLE_DEFINITIONS);
+  const visible = count ?? definitions.length;
+  const hidden = definitions.slice(visible);
   return [
-    list(definitions.slice(0, VISIBLE_DEFINITIONS), 1),
+    list(definitions.slice(0, visible), 1),
     hidden.length > 0 ? el("details", {}, [
-      el("summary", { text: t("dictionary.more", { count: hidden.length }) }), list(hidden, VISIBLE_DEFINITIONS + 1),
+      el("summary", { text: t("dictionary.more", { count: hidden.length }) }), list(hidden, visible + 1),
     ]) : null,
   ];
 }
 
-/** @param {Object} entry @param {"h2"|"h3"} heading */
-function entryNode(entry, heading) {
-  const { term, reading, parts_of_speech: classes, definitions, check, example } = entry;
+/** @param {Object} entry @param {"h2"|"h3"} heading @param {Object} level - See LevelProfile in levels.py. */
+function entryNode(entry, heading, level) {
+  const { term, reading, parts_of_speech: classes, definitions, check, example, explanation = "" } = entry;
   return el("article", { className: "entry" }, [
     el("header", { attrs: { lang: "ja" } }, [
       el(heading, { text: term }),
@@ -47,24 +48,26 @@ function entryNode(entry, heading) {
       classes.length > 0 ? el("span", { className: "entry-parts", text: classes.join("・") }) : null,
     ]),
     CHECKS[check] ? el("p", { className: "entry-check", text: CHECKS[check] }) : null,
-    ...definitionNodes(definitions),
+    explanation ? el("p", { text: explanation, attrs: { lang: languageOf(explanation) } }) : null,
+    ...definitionNodes(definitions, level.visible_definitions),
     example ? el("p", { className: "entry-example", text: example, attrs: { lang: "ja" } }) : null,
+    helpNode(t("help.translation"), entry.example_translation, level.is_help_open),
     sourceNode(entry),
   ]);
 }
 
-function otherNode(others) {
+function otherNode(others, level) {
   const title = t("dictionary.other_words");
   return el("section", { className: "other-entries", attrs: { "aria-label": title } }, [
-    el("h2", { text: title }), ...others.map((entry) => entryNode(entry, "h3")),
+    el("h2", { text: title }), ...others.map((entry) => entryNode(entry, "h3", level)),
   ]);
 }
 
-function lookupNode({ query, result: { entries: [best, ...others] } }) {
+function lookupNode({ query, result: { entries: [best, ...others] } }, level) {
   return el("div", { className: "lookup" }, [
     el("p", { className: "lookup-query", text: query, attrs: { lang: languageOf(query) } }),
-    entryNode(best, "h2"),
-    others.length > 0 ? otherNode(others) : null,
+    entryNode(best, "h2", level),
+    others.length > 0 ? otherNode(others, level) : null,
   ]);
 }
 
@@ -74,5 +77,5 @@ export const dictionaryView = createTextView({
   maxLength: limits.description,
   loading: t("dictionary.searching"),
   send: findWord,
-  draw: ({ lookup }) => lookup && lookupNode(lookup),
+  draw: ({ lookup, level }) => lookup && lookupNode(lookup, level),
 });

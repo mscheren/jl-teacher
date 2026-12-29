@@ -8,6 +8,7 @@ import pytest
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.correction import Correction
 from jl_teacher.services.correction import NOT_JAPANESE
+from jl_teacher.services.questions import WRONG_LANGUAGE
 from jl_teacher.web.correction import MAX_TEXT_LENGTH
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, PNG, UNAVAILABLE, not_japanese
 
@@ -90,7 +91,7 @@ def test_answer_in_another_language_is_an_error(client, session_id):
     _correct(client, session_id)
     _, events = _ask(client, session_id)
     assert [e["type"] for e in events] == ["user", "error"]
-    assert "Japanese" in events[-1]["message"]
+    assert events[-1]["message"] == str(WRONG_LANGUAGE)
 
 
 def test_question_needs_a_corrected_text_and_takes_no_images(client, session_id):

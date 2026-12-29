@@ -69,8 +69,8 @@ function drawAssistantButton() {
 }
 
 /** What follows the messages: the summary, or a way to get one. `text` is the input of the running request. */
-function endNodes({ situation, summary }, text) {
-  if (summary) return [summaryNode(summary), endButton(t("conversation.resume"), resume)];
+function endNodes({ level, situation, summary }, text) {
+  if (summary) return [summaryNode(summary, level), endButton(t("conversation.resume"), resume)];
   if (text === null) {
     const loading = loadingNode(t("conversation.summarizing"), turns.cancel);
     loading.setAttribute("role", "status");

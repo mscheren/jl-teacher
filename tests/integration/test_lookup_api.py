@@ -2,14 +2,17 @@
 
 import io
 import json
+from dataclasses import replace
 
 import pytest
 
+from jl_teacher import config
 from jl_teacher.catalogue import Text
-from jl_teacher.llm.schemas.lookup import Lookup
+from jl_teacher.levels import PROFILES
+from jl_teacher.llm.schemas.lookup import Lookup, TranslatedLookup, TranslatedWord
 from jl_teacher.services.lookup import NOT_FOUND
 from jl_teacher.web.lookup import MAX_QUERY_LENGTH
-from tests.fakes import JAPANESE_ANSWER, PNG
+from tests.fakes import JAPANESE_ANSWER, PNG, lookup_word
 
 
 @pytest.fixture
@@ -34,6 +37,21 @@ def test_word_is_found_and_stored(client, session_id):
     assert [entry["term"] for entry in data["lookup"]["result"]["entries"]] == ["居酒屋", "推し活"]
     assert data["session"]["name"] == "居酒屋"
     assert client.get(f"/api/sessions/{session_id}").get_json() == data
+
+
+@pytest.mark.parametrize(("explains_in_japanese", "count"), [(True, 0), (False, 2)])
+def test_stored_help_in_another_language_depends_on_the_level(
+    client, session_id, llm, monkeypatch, explains_in_japanese, count
+):
+    help_texts = {"explanation": "A bar that serves food.", "example_translation": "We had a drink."}
+    word = TranslatedWord(**lookup_word().model_dump(), **help_texts)
+    llm.responses[TranslatedLookup] = lambda: TranslatedLookup(is_understood=True, entries=[word])
+    monkeypatch.setattr(config, "PROFILES", dict.fromkeys(PROFILES, PROFILES["N5"]))
+    _search(client, session_id)
+    profile = replace(PROFILES["N5"], explains_in_japanese=explains_in_japanese)
+    monkeypatch.setattr(config, "PROFILES", dict.fromkeys(PROFILES, profile))
+    [entry] = client.get(f"/api/sessions/{session_id}").get_json()["lookup"]["result"]["entries"]
+    assert len(help_texts.keys() & entry.keys()) == count
 
 
 def test_second_search_is_rejected(client, session_id, llm):

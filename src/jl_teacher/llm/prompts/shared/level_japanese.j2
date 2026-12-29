@@ -1,0 +1,8 @@
+{# The Japanese that the learner can read, for prompts that have imported the template of the level as `guide`. #}
+{% if guide.japanese %}
+
+{{ guide.japanese }}
+{%- endif %}
+{% if languages.explanation != languages.japanese %}
+Put every Japanese word and example that you quote in an explanation into 「」.
+{% endif %}

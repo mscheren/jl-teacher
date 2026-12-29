@@ -56,7 +56,7 @@ def _check_kind(session_id: int, with_images: bool) -> Kind:
         reject(404, SESSION_NOT_FOUND)
     if with_images and not question.with_images:
         reject(400, Text("chat.no_images"))
-    if question.missing is not None and question.context(db(), session_id) is None:
+    if question.missing is not None and question.context(db(), session_id, assistant().languages) is None:
         reject(400, question.missing)
     return kind
 

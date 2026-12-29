@@ -9,12 +9,15 @@ from typing import Any
 from jl_teacher.catalogue import Text
 from jl_teacher.kana import is_only_japanese
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import LanguagePolicy
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy
 from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.services.lookup import visible_entries
 
 WRONG_LANGUAGE = Text("model.wrong_language")
 LANGUAGE_CHECK_CHARS = 40  # an answer is shown as soon as its start of this length is accepted
+# What the model gets of an entry
+LOOKUP_FACTS = ("term", "reading", "parts_of_speech", "explanation", "definitions", "example")
 
 type Request = Callable[[], Iterator[str]]
 
@@ -32,7 +35,7 @@ class Question:
     """
 
     prompt: str
-    context: Callable[[sqlite3.Connection, int], dict[str, Any] | None]
+    context: Callable[[sqlite3.Connection, int, LanguagePolicy], dict[str, Any] | None]
     deliver: Callable[[Request, LanguagePolicy], Iterator[str]]
     missing: Text | None = None
     with_images: bool = False
@@ -94,12 +97,12 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _kanji_context(conn: sqlite3.Connection, session_id: int) -> dict[str, Any]:
+def _kanji_context(conn: sqlite3.Connection, session_id: int, _languages: LanguagePolicy) -> dict[str, Any]:
     render = renders.get_render(conn, session_id)
     return {"recognition": _json(render["result"]) if render else None}
 
 
-def _correction_context(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
+def _correction_context(conn: sqlite3.Connection, session_id: int, _languages: LanguagePolicy) -> dict[str, Any] | None:
     correction = corrections.get_correction(conn, session_id)
     if correction is None:
         return None
@@ -122,18 +125,25 @@ def _correction_context(conn: sqlite3.Connection, session_id: int) -> dict[str, 
     return {"correction": _json(context)}
 
 
-def _lookup_context(conn: sqlite3.Connection, session_id: int) -> dict[str, Any] | None:
+def _lookup_context(conn: sqlite3.Connection, session_id: int, languages: LanguagePolicy) -> dict[str, Any] | None:
     lookup = lookups.get_lookup(conn, session_id)
     if lookup is None:
         return None
     context = {
         "description": lookup["query"],
         "entries": [
-            {key: value for key, value in entry.items() if key not in ("source", "page", "check")}
-            for entry in lookup["result"]["entries"]
+            {key: value for key, value in entry.items() if key in LOOKUP_FACTS}
+            for entry in visible_entries(lookup, languages)
         ],
     }
     return {"lookup": _json(context)}
+
+
+def _deliver_about_words(request: Request, languages: LanguagePolicy) -> Iterator[str]:
+    """Check the whole answer if it has to be Japanese, because it must not contain a translation of the word."""
+    if languages.explanation == JAPANESE:
+        return check_all(request, is_only_japanese)
+    return check_start(request, languages.explanation.accepts)
 
 
 # Sessions of all other kinds take no questions
@@ -153,8 +163,7 @@ QUESTIONS: Mapping[Kind, Question] = {
     Kind.DICTIONARY: Question(
         prompt="lookup/question",
         context=_lookup_context,
-        # The whole answer, because a translation of the word must never be shown
-        deliver=lambda request, _languages: check_all(request, is_only_japanese),
+        deliver=_deliver_about_words,
         missing=Text("dictionary.missing"),
     ),
 }

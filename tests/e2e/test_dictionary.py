@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.lookup import Lookup
+from jl_teacher.llm.schemas.lookup import Lookup, TranslatedLookup, TranslatedWord
 from jl_teacher.services.lookup import NOT_FOUND
 from tests.fakes import JAPANESE_ANSWER, SPOKEN_TEXT, lookup, lookup_word
 
@@ -54,6 +54,23 @@ def test_further_definitions_appear_after_a_click(start: Page, llm):
     start.locator(".entry summary").click()
     assert start.locator(".definitions li:visible").count() > 3
     expect(start.locator(".entry details ol")).to_have_attribute("start", "4")
+
+
+@pytest.mark.level("N4")
+def test_help_for_the_level(start: Page, llm):
+    word = TranslatedWord(
+        **lookup_word(term="来る", reading="くる", example="友だちが来ます。").model_dump(),
+        explanation="To come towards the speaker.",
+        example_translation="A friend is coming.",
+    )
+    llm.responses[TranslatedLookup] = lambda: TranslatedLookup(is_understood=True, entries=[word])
+    start.fill(START, "to come")
+    start.keyboard.press("Enter")
+    expect(start.locator(".entry")).to_contain_text("To come towards the speaker.")
+    expect(start.locator(".definitions li:visible")).to_have_count(2)
+    expect(start.get_by_text("A friend is coming.")).to_be_hidden()
+    start.locator(".entry summary", has_text="Translation").click()
+    expect(start.get_by_text("A friend is coming.")).to_be_visible()
 
 
 @pytest.mark.parametrize("fail", [False, True])

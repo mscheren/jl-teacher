@@ -4,18 +4,27 @@ import json
 import sqlite3
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import NamedTuple
 
 from jl_teacher.catalogue import Text, UserError
-from jl_teacher.kana import contains_japanese, is_only_japanese, spoken_form
+from jl_teacher.kana import contains_foreign_words, contains_japanese, is_only_japanese, spoken_form
+from jl_teacher.levels import SummaryLimits
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.language import OutputLanguage
+from jl_teacher.llm.language import JAPANESE, LanguagePolicy, OutputLanguage
 from jl_teacher.llm.messages import user
-from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
+from jl_teacher.llm.schemas.summary import (
+    ConversationSummary,
+    PhraseCorrection,
+    TranslatedExpression,
+    TranslatedSummary,
+    UsefulExpression,
+)
 from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.messages import Message, is_suggested, understood_lines, used_suggestions
 from jl_teacher.repository.summaries import SummaryCorrection, SummaryExpression, SummaryResult
+from jl_teacher.services.level_check import kanji_problem, usable_translation
 from jl_teacher.services.transcript import as_material
 
 SUMMARY = Task(
@@ -24,9 +33,8 @@ SUMMARY = Task(
     schema=ConversationSummary,
     retry="conversation/summary_retry",
 )
+MAX_LEVEL_PROBLEMS = 2  # see _level_problems
 MAX_CHARACTERS = 20_000  # of the messages in a request
-MAX_CORRECTIONS = 5  # per category
-MAX_EXPRESSIONS = 3
 
 
 class NothingToSummarizeError(UserError):
@@ -68,13 +76,14 @@ def _problem(correction: PhraseCorrection, said: Sequence[str], language: Output
     return None
 
 
-def _corrections(checked: Sequence[PhraseCorrection]) -> list[SummaryCorrection]:
-    """Every correction once, not too many of one category."""
+def _corrections(checked: Sequence[PhraseCorrection], limits: SummaryLimits) -> list[SummaryCorrection]:
+    """Every correction once, not more than the level allows."""
     chosen: dict[tuple[str, str], SummaryCorrection] = {}
     counts: Counter[str] = Counter()
     for item in checked:
         key = spoken_form(item.quote), spoken_form(item.better)
-        if key in chosen or counts[item.category] == MAX_CORRECTIONS:
+        limit = limits.unnatural if item.category == "unnatural" else limits.per_category
+        if key in chosen or counts[item.category] == limit:
             continue
         counts[item.category] += 1
         chosen[key] = {
@@ -83,18 +92,32 @@ def _corrections(checked: Sequence[PhraseCorrection]) -> list[SummaryCorrection]
             "better": item.better.strip(),
             "explanation": item.explanation.strip(),
         }
-    return list(chosen.values())
+    return list(chosen.values())[: limits.corrections]
 
 
-def _expressions(answer: Sequence[UsefulExpression], said: Sequence[str]) -> list[SummaryExpression]:
-    """The expressions that fit the role of the learner, are new and completely in Japanese."""
+def _is_usage(text: str, language: OutputLanguage) -> bool:
+    return language.accepts(text) and (language != JAPANESE or not contains_foreign_words(text))
+
+
+def _expressions(
+    answer: Sequence[UsefulExpression], said: Sequence[str], languages: LanguagePolicy
+) -> list[SummaryExpression]:
+    """The expressions that fit the role of the learner, are new and in the right languages."""
     chosen: dict[str, SummaryExpression] = {}
     for item in answer:
         if item.said_by == "partner_role":
             continue
-        if is_only_japanese(item.phrase) and is_only_japanese(item.usage) and not _is_said(item.phrase, said):
-            chosen.setdefault(spoken_form(item.phrase), {"phrase": item.phrase.strip(), "usage": item.usage.strip()})
-    return list(chosen.values())[:MAX_EXPRESSIONS]
+        if (
+            is_only_japanese(item.phrase)
+            and _is_usage(item.usage, languages.explanation)
+            and not _is_said(item.phrase, said)
+        ):
+            entry: SummaryExpression = {"phrase": item.phrase.strip(), "usage": item.usage.strip()}
+            translation = item.translation if isinstance(item, TranslatedExpression) else ""
+            if translation := usable_translation(languages, translation):
+                entry["translation"] = translation
+            chosen.setdefault(spoken_form(item.phrase), entry)
+    return list(chosen.values())
 
 
 def _is_own(phrase: str, line: Message) -> bool:
@@ -139,25 +162,53 @@ def _material(transcript: _Transcript) -> list[dict[str, object]]:
     ]
 
 
-def _review(transcript: _Transcript, language: OutputLanguage, answer: ConversationSummary) -> Review[SummaryResult]:
+def _level_problems(assistant: Assistant, transcript: _Transcript, result: SummaryResult) -> list[str]:
+    """What the learner cannot use. Quoted and corrected phrases are allowed, because they come from the learner."""
+    problems = []
+    if assistant.languages.translation and any("translation" not in item for item in result["expressions"]):
+        problems.append(f"every expression needs a translation in {assistant.languages.translation.name}.")
+    corrections, expressions = result["corrections"], result["expressions"]
+    texts = [result["overview"], *(item["explanation"] for item in corrections)]
+    texts += [text for item in expressions for text in (item["phrase"], item["usage"])]
+    seen = [line["content"] for line in transcript.lines if line["role"] == "user"] + [
+        item["better"] for item in corrections
+    ]
+    if problem := kanji_problem(assistant.level, texts, "".join(seen), assistant.languages.explanation):
+        problems.append(problem)
+    return problems
+
+
+def _score(limits: SummaryLimits, corrections: int, expressions: int, problems: int) -> int:
+    """One correction counts more than all expressions, one expression more than all problems with the level."""
+    weight = MAX_LEVEL_PROBLEMS + 1
+    return weight * (limits.expressions + 1) * corrections + weight * expressions - problems
+
+
+def _review(assistant: Assistant, transcript: _Transcript, answer: ConversationSummary) -> Review[SummaryResult]:
     """Check an answer against the conversation. Entries that are not usable are left out."""
     said = [spoken_form(line["content"]) for line in transcript.lines if line["role"] == "user"]
-    relevant = _relevant(transcript, answer)
-    unusable_score = min(len(relevant), 1)  # a second answer without corrections must not replace unusable ones
+    language, limits = assistant.languages.explanation, assistant.level.summary
+    relevant = [item for item in _relevant(transcript, answer) if limits.unnatural or item.category != "unnatural"]
+    # A second answer without corrections must not replace unusable ones
+    unusable_score = _score(limits, min(len(relevant), 1), 0, MAX_LEVEL_PROBLEMS)
     if not language.accepts(answer.overview):
         return Review(None, f"the overview must be written in {language.name}.", unusable_score)
     problems = [_problem(item, said, language) for item in relevant]
-    corrections = _corrections([item for item, problem in zip(relevant, problems, strict=True) if problem is None])
+    corrections = _corrections(
+        [item for item, problem in zip(relevant, problems, strict=True) if problem is None], limits
+    )
     problem = next(filter(None, problems), None)
     if problem and not corrections:
         return Review(None, problem, unusable_score)
     result: SummaryResult = {
         "overview": answer.overview.strip(),
         "corrections": corrections,
-        "expressions": _expressions(answer.expressions, said),
+        "expressions": _expressions(answer.expressions, said, assistant.languages)[: limits.expressions],
         "is_partial": transcript.is_partial,
     }
-    return Review(result, problem, len(corrections))
+    minor = _level_problems(assistant, transcript, result)
+    score = _score(limits, len(corrections), len(result["expressions"]), len(minor))
+    return Review(result, " ".join(filter(None, [problem, *minor])) or None, score)
 
 
 def resume(conn: sqlite3.Connection, session_id: int) -> None:
@@ -192,15 +243,16 @@ def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> 
     if situation is None or not any(line["role"] == "user" for line in transcript.lines):
         raise NothingToSummarizeError(Text("conversation.nothing_to_summarize"))
     request = [user(json.dumps(_material(transcript), ensure_ascii=False))]
-    values = {"situation": situation, "corrections": MAX_CORRECTIONS, "expressions": MAX_EXPRESSIONS}
-    answer = assistant.ask(SUMMARY, request, **values)
+    schema: type[ConversationSummary] = TranslatedSummary if assistant.languages.translation else ConversationSummary
+    task = replace(SUMMARY, schema=schema)
+    answer = assistant.ask(task, request, situation=situation)
     answers: list[ConversationSummary] = []
 
     def _collect(candidate: ConversationSummary) -> Review[SummaryResult]:
         answers.append(candidate)
-        return _review(transcript, assistant.languages.explanation, candidate)
+        return _review(assistant, transcript, candidate)
 
-    result = assistant.checked(SUMMARY, request, answer, _collect, **values)
+    result = assistant.checked(task, request, answer, _collect, situation=situation)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))
     # also not in an answer or a correction that is not used
