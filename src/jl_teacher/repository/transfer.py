@@ -107,8 +107,6 @@ def _read(
     document = read_document(source, session_id)
     if document is None:
         raise DocumentError("A session is missing.")
-    # Rejects what other devices could not read, for example JSON that is nested too deeply
-    SessionDocument.model_validate_json(document.model_dump_json())
     images: dict[str, ImageData] = {}
     for sha256 in document.images() if document.uid not in existing else ():
         image = validate_image(read_image(source, document.uid, sha256) or b"", MAX_IMAGE_BYTES)

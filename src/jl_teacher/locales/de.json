@@ -433,8 +433,8 @@
   "storage.checking": "Der Speicher wird geprüft...",
   "storage.connect": "Verbinden",
   "storage.damaged": {
-    "one": "{count} Sitzung konnte nicht gelesen werden.",
-    "other": "{count} Sitzungen konnten nicht gelesen werden."
+    "one": "{count} Sitzung ist beschädigt und wurde übersprungen, auf diesem Gerät oder im Speicher. Die anderen Sitzungen sind nicht betroffen.",
+    "other": "{count} Sitzungen sind beschädigt und wurden übersprungen, auf diesem Gerät oder im Speicher. Die anderen Sitzungen sind nicht betroffen."
   },
   "storage.delete": "Cloud-Daten löschen",
   "storage.delete_question": "Alle Dateien der App im Speicher löschen und ihn trennen? Die Sitzungen auf diesem Gerät bleiben.\n\nAndere verbundene Geräte laden ihre Sitzungen wieder hoch. Trenne sie deshalb zuerst.",
@@ -468,6 +468,10 @@
   "storage.sessions": {
     "one": "{count} Sitzung",
     "other": "{count} Sitzungen"
+  },
+  "storage.skipped": {
+    "one": "{count} Sitzung übersprungen",
+    "other": "{count} Sitzungen übersprungen"
   },
   "storage.title": "Cloud-Speicher",
   "storage.type_label": "Speicher",

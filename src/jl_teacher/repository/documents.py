@@ -51,7 +51,6 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
 
     Raises:
         DocumentError: If the database contains something that other devices would reject.
-        ValueError: If a stored result is no JSON.
     """
     session = conn.execute(
         "SELECT uid, kind, name, name_source, created_at, updated_at FROM sessions WHERE id = ?", (session_id,)
@@ -64,7 +63,7 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
         (session_id,),
     ).fetchone()
     try:
-        return SessionDocument.model_validate(
+        document = SessionDocument.model_validate(
             {
                 **dict(session),
                 "messages": [part for _, part in _messages(conn, session_id)],
@@ -72,8 +71,13 @@ def read_document(conn: sqlite3.Connection, session_id: int) -> SessionDocument 
                 **read_content(conn, session_id),
             }
         )
+        # Rejects what other devices could not read, for example JSON that is nested too deeply
+        SessionDocument.model_validate_json(document.model_dump_json())
     except ValidationError as exc:
         raise DocumentError(f"Session {session_id} is not valid: {exc.errors()[0]['loc']}") from exc
+    except (ValueError, RecursionError) as exc:
+        raise DocumentError(f"Session {session_id} is not readable: {type(exc).__name__}") from exc
+    return document
 
 
 def missing_images(conn: sqlite3.Connection, document: SessionDocument) -> set[str]:

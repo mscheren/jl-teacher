@@ -433,8 +433,8 @@
   "storage.checking": "Checking the storage...",
   "storage.connect": "Connect",
   "storage.damaged": {
-    "one": "{count} session could not be read.",
-    "other": "{count} sessions could not be read."
+    "one": "{count} session is damaged and was skipped, on this device or in the storage. The other sessions are not affected.",
+    "other": "{count} sessions are damaged and were skipped, on this device or in the storage. The other sessions are not affected."
   },
   "storage.delete": "Delete cloud data",
   "storage.delete_question": "Delete all files of the app in the storage and disconnect it? The sessions on this device stay.\n\nOther connected devices upload their sessions again, so disconnect them first.",
@@ -468,6 +468,10 @@
   "storage.sessions": {
     "one": "{count} session",
     "other": "{count} sessions"
+  },
+  "storage.skipped": {
+    "one": "{count} session was skipped",
+    "other": "{count} sessions were skipped"
   },
   "storage.title": "Cloud storage",
   "storage.type_label": "Storage",

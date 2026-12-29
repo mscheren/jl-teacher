@@ -19,6 +19,7 @@ from jl_teacher.services.sync_session import SyncResult
 from tests.fakes import JPEG, PNG, MemoryStorage
 
 IMAGE = ImageData(PNG, "image/png")
+CORRECTION = {"segments": [{"kind": "correct", "text": "昨日"}], "summary": "", "intended_meaning": "昨日"}
 
 
 @pytest.fixture
@@ -312,6 +313,48 @@ def test_session_that_cannot_be_read_does_not_stop_the_others(a, b, storage):
     _add(a)
     assert _counts(sync(a, storage)) == {"uploaded": 1, "damaged": 1}
     assert _counts(sync(b, storage)) == {"downloaded": 1}
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        "{",
+        "[" * 100_000,
+        json.dumps(CORRECTION | {"summary": "\ud83d"}),
+    ],
+    ids=["no JSON", "nested too deeply", "half a character"],
+)
+def test_unreadable_result_does_not_stop_the_others(a, b, synced, result):
+    sync(b, synced)
+    broken = sessions.create_session(a, Kind.CORRECTION)
+    a.execute("INSERT INTO corrections (session_id, text, result) VALUES (?, 'x', ?)", (broken, result))
+    _write(a, 1, "Next")
+    assert _counts(sync(a, synced)) == {"uploaded": 1, "damaged": 1}
+    assert _counts(sync(b, synced)) == {"downloaded": 1}
+
+
+def test_synchronized_session_that_becomes_unreadable_is_kept_everywhere(a, b, storage):
+    session_id = sessions.create_session(a, Kind.CORRECTION)
+    a.execute(
+        "INSERT INTO corrections (session_id, text, result) VALUES (?, 'x', ?)", (session_id, json.dumps(CORRECTION))
+    )
+    a.commit()
+    sync(a, storage)
+    sync(b, storage)
+    before = dict(storage.files)
+    a.execute("UPDATE corrections SET result = '{'")
+    a.commit()
+    assert _counts(sync(a, storage)) == {"damaged": 1}
+    assert storage.files == before
+    assert len(all_uids(a)) == 1
+    assert _counts(sync(b, storage)) == {}
+
+
+def test_photo_with_unreadable_result_does_not_stop_the_others(a, storage):
+    session_id = add_photo(a, IMAGE, "")
+    a.execute("UPDATE renders SET result = '{' WHERE session_id = ?", (session_id,))
+    _add(a)
+    assert _counts(sync(a, storage)) == {"uploaded": 1, "damaged": 1}
 
 
 def test_other_files_are_ignored(a, storage):
