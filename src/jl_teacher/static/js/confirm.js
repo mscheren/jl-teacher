@@ -4,6 +4,15 @@ import { $, freeToast } from "./dom.js";
 
 const dialog = () => $("confirm");
 let answer = null;  // resolves the open question
+let opener = null;  // had the focus before the question
+
+/** Return the focus if closing the dialog did not, because the controls of a session are hidden without the focus. */
+function restoreFocus() {
+  const active = document.activeElement;  // can still be a button of the closed dialog
+  if (active !== document.body && !dialog().contains(active)) return;
+  opener?.closest("[tabindex]")?.focus();
+  opener?.focus();
+}
 
 /** Close the dialog and answer the open question. Returns whether there was one. */
 function settle(isConfirmed) {
@@ -12,6 +21,7 @@ function settle(isConfirmed) {
   answer = null;
   dialog().close();
   freeToast(dialog());
+  restoreFocus();
   resolve(isConfirmed);
   return true;
 }
@@ -38,6 +48,7 @@ export function askConfirm(question, action) {
   cancelQuestion();
   $("confirm-question").textContent = question;
   $("confirm-accept").textContent = action;
+  opener = /** @type {HTMLElement|null} */ (document.activeElement);
   dialog().showModal();
   return new Promise((resolve) => { answer = resolve; });
 }
