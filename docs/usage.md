@@ -145,6 +145,8 @@ Keeps the sessions the same on several devices. Connect the same storage on ever
 - **Changes on two devices**: the newer version keeps the session, the other one becomes a session of its own.
 - **Deleted sessions** are deleted on all devices. The app asks before it deletes many at once. The images stay in the
   storage for about a day.
+- **Damaged sessions**, on the device or in the storage, are skipped and neither changed nor deleted. The menu and the
+  settings page show their number, the log their ids.
 - **Missing files** in the storage are uploaded again. They do not delete a session.
 - **"Delete cloud data"** removes the files of the app. Disconnect all other devices first, because they upload their
   sessions again.

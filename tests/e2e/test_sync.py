@@ -1,5 +1,6 @@
 """Cloud storage in the browser: connect dialog, state, changes from another device (`other`)."""
 
+import re
 from contextlib import closing
 from dataclasses import replace
 
@@ -120,6 +121,18 @@ def test_errors(page, connected, folder, dialogs):
     _press(page, "Synchronize now")
     expect(page.locator("#sync-state")).to_have_text("Synchronization failed")
     expect(page.locator("#storage-area .form-error")).to_contain_text("does not exist")
+
+
+def test_damaged_session_is_reported(page, app_url, connected, settings):
+    for _ in range(2):
+        _correct(page, app_url)
+    with closing(connect(settings.db_path)) as conn:
+        conn.execute("UPDATE corrections SET result = '{' WHERE session_id = 1")
+        conn.commit()
+    connected()
+    expect(page.locator("#sync-state")).to_have_text("1 session was skipped")
+    expect(page.locator("#sync-state")).to_have_class(re.compile("problem"))
+    expect(page.locator("#storage-area .form-error")).to_contain_text("1 session is damaged and was skipped")
 
 
 def test_reset_disconnects(page, connected):

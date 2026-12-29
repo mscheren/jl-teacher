@@ -86,10 +86,12 @@ def is_unread(conn: sqlite3.Connection, session_id: int) -> bool:
         session_id: The id of the session.
 
     Returns:
-        True for a photo that was not read yet.
+        True for a photo that was not read yet, False if its result is damaged.
     """
     row = conn.execute(
-        "SELECT json_extract(result, '$.status') AS status FROM renders WHERE session_id = ?", (session_id,)
+        "SELECT CASE WHEN json_valid(result) THEN json_extract(result, '$.status') END AS status FROM renders "
+        "WHERE session_id = ?",
+        (session_id,),
     ).fetchone()
     return row is not None and row["status"] == "unread"
 

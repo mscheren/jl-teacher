@@ -14,10 +14,11 @@ let onChange = (_changed) => {};
 /** @type {(state: Object) => void} */
 let onState = () => {};
 
-function shortText({ is_running: isRunning, error, held, synced_at: syncedAt }) {
+function shortText({ is_running: isRunning, error, held, damaged, synced_at: syncedAt }) {
   if (isRunning) return t("storage.running");
   if (error) return t("storage.failed");
   if (held) return t("storage.needs_answer");
+  if (damaged) return t("storage.skipped", { count: damaged });
   return syncedAt ? t("storage.done") : t("storage.never");
 }
 
@@ -30,7 +31,7 @@ export function applySyncState(state) {
   const link = $("sync-state");
   link.hidden = state.connection === null;
   link.textContent = shortText(state);
-  link.classList.toggle("problem", Boolean(state.error || state.held));
+  link.classList.toggle("problem", Boolean(state.error || state.held || state.damaged));
   onState(state);
   clearTimeout(timer);
   if (revision !== null && state.revision > revision) refreshSyncState();
