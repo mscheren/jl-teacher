@@ -8,7 +8,7 @@ from itertools import islice
 from typing import NamedTuple
 
 from jl_teacher.catalogue import Text
-from jl_teacher.kana import is_only_japanese
+from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.language import JAPANESE, LanguagePolicy, OutputLanguage
@@ -24,7 +24,7 @@ from jl_teacher.services.titles import clean_title
 logger = logging.getLogger(__name__)
 
 MAX_NOTIFICATION_LENGTH = 200
-MAX_PROBLEMS = 3  # see _problems
+MAX_PROBLEMS = 4  # see _problems
 UNUSABLE = Text("focus.not_usable")
 
 
@@ -34,6 +34,14 @@ class FocusContent(NamedTuple):
     title: str
     notification: str
     points: list[FocusPoint]
+
+
+def _example(text: str) -> str:
+    """An example without quotation marks around it, empty if it is not Japanese."""
+    text = text.strip()
+    if text.startswith("「") and text.find("」") == len(text) - 1:
+        text = text[1:-1]
+    return text if is_japanese_text(text) else ""
 
 
 def _points(answer: LearningFocus, facts: Sequence[SessionFacts], languages: LanguagePolicy) -> list[FocusPoint]:
@@ -46,7 +54,7 @@ def _points(answer: LearningFocus, facts: Sequence[SessionFacts], languages: Lan
         point: FocusPoint = {
             "topic": item.topic.strip(),
             "reason": item.reason.strip(),
-            "example": item.example.strip(),
+            "example": _example(item.example),
             "exercise": item.exercise.strip(),
             "sessions": [number for number in dict.fromkeys(item.sessions) if number in known],
         }
@@ -93,6 +101,8 @@ def _problems(
     # Quotes make up a large part of short reasons, so other languages are only told apart from purely Japanese texts
     if any(is_only_japanese(point.reason) != (interface == JAPANESE) for point in answer.points):
         problems.append(f"every reason in points must be written in {interface.name}.")
+    if any(point.example.strip() and not _example(point.example) for point in answer.points):
+        problems.append("every example in points must be a Japanese sentence.")
     if assistant.level.has_solutions and any(point["exercise"] and not point.get("solution") for point in points):
         problems.append("every exercise needs a usable solution.")
     source = "".join(str(message["content"]) for message in request.messages)

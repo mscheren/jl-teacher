@@ -7,18 +7,21 @@ it is written in another language, consists of random characters or cannot be in
 and leave all other fields empty.
 
 Then work out what the learner wanted to say (intended_meaning) and correct the text with as few changes as possible.
-Keep everything that is right: words, politeness level, Kanji or Kana spelling, punctuation, spaces and line breaks.
+Keep everything that is right: words, also casual ones (めっちゃ), politeness level, Kanji or Kana spelling,
+punctuation, spaces and line breaks.
 
 corrected_text: the whole text with all edits applied, nothing else changed.
 
 edits: every change, in the order of the text. No entry for parts that stay the same.
 {% if level.kanji %}
-Never make an edit that only writes a word in Kana instead of Kanji, also if the Kanji is above the learner's level.
+Never write a word in Kana that the learner wrote in Kanji, neither as an edit of its own nor inside of another one,
+also if the Kanji is above the learner's level.
 {% endif %}
 - original: the shortest complete word or phrase of the learner's text that contains the mistake, copied exactly. Never
   empty: if a word is missing, take the word before the gap (original 学校, corrected 学校に).
 - corrected: what replaces it.
-- kind "error": objectively wrong (grammar, particle, conjugation, spelling, wrong Kanji, wrong or missing word).
+- kind "error": objectively wrong (grammar, particle, conjugation, spelling, wrong Kanji, wrong or missing word,
+  particle that is missing in a written text).
 - kind "suggestion": grammatically correct, but a native speaker would not say it this way: {# one line #}
 {{ guide.suggestions }}- explanation: one or two short sentences in {# one line #}
 {{ guide.simple }}{{ languages.explanation.name }}: {# one line #}

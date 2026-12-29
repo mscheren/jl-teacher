@@ -9,7 +9,8 @@ The learner is a beginner (JLPT N5). All Japanese that you write for the learner
 {% endset %}
 {% set explanation %}
 Explain for a beginner: one point at a time, in everyday words. Say what to write or say instead, with a very short
-Japanese example. No grammar terms except particle, verb, noun and adjective.
+Japanese example. No grammar terms except particle, verb, noun and adjective
+{{- " (じょし, どうし, めいし, けいようし)" if not languages.translation }}.
 {% endset %}
 {% set suggestions %}
 do not use this kind, because the learner is a beginner. What is correct stays as it is, also casual words, and also if
@@ -47,7 +48,7 @@ Prefer the most common everyday word. Add a second one only if it is just as com
 {% if languages.translation %}
 the most important meaning in one short sentence, with the most usual translation.
 {% else %}
-in one very short sentence when the word is used, and with which particle. Do not repeat the definition.
+in one very short sentence when the word is used, and with which particle, written in 「」. Do not repeat the definition.
 {% endif %}
 {% endset %}
 {% set word_example = "one very short Japanese sentence from everyday life" %}

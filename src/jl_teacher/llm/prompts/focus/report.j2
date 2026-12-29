@@ -39,6 +39,10 @@ Fields:
 - sessions: the numbers (session) of the sessions that show this.
 
 Write title, notification and points in {{ languages.interface.name }}, except example and Japanese quotes.
+{% if languages.interface != languages.japanese %}
+In points, start every reason with a word in {{ languages.interface.name }}, not with a quote, and finish it in this
+language. There, example is a Japanese sentence and nothing else.
+{% endif %}
 Use plain text without Markdown formatting.
 {% if in_japanese and languages.interface != languages.japanese %}
 Put every Japanese word and passage that you quote in them into 「」.
@@ -67,8 +71,12 @@ impressions that belong together. All entries of points, words and impressions t
 - reason: what it means and when it is used, in one to three sentences in {# one line #}
 {{ guide.simple }}{{ explanation }}. For "voice", first compare the
   text with what is usually said in the situation of the note. If a similar sentence is more likely, topic and reason
-  are about the likely sentence. Then reason starts with this sentence in 「」{# one line #}
-{{ ", followed by と言ったと思われます。" if in_japanese else " and says that this is what was probably said." }}
+  are about the likely sentence. Then reason {# one line #}
+{% if in_japanese %}
+starts with this sentence in 「」, followed by と言ったと思われます。
+{% else %}
+first says that this sentence, quoted in 「」, was probably said.
+{% endif %}
 - example: another correct Japanese sentence with it, not the text of the impression, without 「」 around it.
 - exercise: one short task in {{ explanation }}.
 {% if level.has_solutions %}
