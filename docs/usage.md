@@ -214,8 +214,9 @@ The app has no access to Google of its own. You create an OAuth client once and 
   the [Google account](https://myaccount.google.com/connections).
 - **"Sign in again"** appears if the login was withdrawn or not used for six months.
 - **On Android** the login opens in the browser, because Google does not allow it in the app. Return to the app after
-  "You are signed in", also if the page keeps loading. If the browser shows an error, copy its address and insert it in
-  the app under "The browser shows an error". If the app was closed in the meantime, start the login again.
+  "Google has confirmed the login", within 10 minutes after the start of the login. The app only finishes the login
+  while it is visible. If the browser shows an error, copy its address and insert it in the app under "The browser shows
+  an error". If the app was closed in the meantime, start the login again.
 
 ### Nextcloud and WebDAV
 

@@ -182,6 +182,7 @@ def get_state() -> Response:
             "account": logins.done.connection.email if logins.done else None,
             "error": logins.error,
             "is_waiting": logins.is_external and logins.is_waiting,
+            "is_answered": logins.is_external and logins.is_answered,
         },
         **synchronizer().status(),
         # after the revision in the status, so that no change is missed

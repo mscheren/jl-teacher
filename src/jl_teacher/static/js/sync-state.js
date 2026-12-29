@@ -1,6 +1,6 @@
 // State of the synchronization: a short text in the sidebar, details for the settings page, changed sessions.
 
-import { getStorage } from "./api.js";
+import { completeLogin, getStorage } from "./api.js";
 import { $ } from "./dom.js";
 import { t } from "./texts.js";
 
@@ -35,7 +35,7 @@ export function applySyncState(state) {
   onState(state);
   clearTimeout(timer);
   if (revision !== null && state.revision > revision) refreshSyncState();
-  else if (state.connection || state.login.is_waiting) {
+  else if (state.connection || state.login.is_waiting || state.login.is_answered) {
     timer = setTimeout(refreshSyncState, state.is_running || state.login.is_waiting ? RUNNING_INTERVAL : INTERVAL);
   }
 }
@@ -46,7 +46,12 @@ export async function refreshSyncState() {
   if (document.hidden) return;
   const before = shown;
   try {
-    const state = await getStorage(revision);
+    let state = await getStorage(revision);
+    if (state.login.is_answered) {  // only here, because Android blocks the network of an app that is not visible
+      revision ??= state.revision;
+      await completeLogin();
+      state = await getStorage(revision);
+    }
     if (revision !== null && state.changed.length > 0) onChange(state.changed);
     revision = Math.max(revision ?? 0, state.revision);
     if (shown === before) applySyncState(state);  // otherwise an action has a newer state

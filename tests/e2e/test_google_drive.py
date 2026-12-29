@@ -117,7 +117,11 @@ class TestOtherBrowser:
         return form
 
     def test_login(self, waiting, page, drive, pages):
-        assert "return to the app" in page.request.get(drive.agree(pages[0])).text()
+        page.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true })")
+        assert "Return to the app" in page.request.get(drive.agree(pages[0])).text()
+        page.wait_for_timeout(1500)  # longer than the interval in which the state is requested
+        assert drive.requests == []
+        page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
         expect(waiting).to_contain_text(f"Signed in at Google Drive as {EMAIL}")
 
     def test_copied_address(self, waiting, page, drive, pages):

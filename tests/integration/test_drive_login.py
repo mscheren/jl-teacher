@@ -2,19 +2,22 @@
 
 import json
 import logging
+import time
 from dataclasses import replace
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from jl_teacher import create_app
 from jl_teacher.catalogue import Text
+from jl_teacher.files import StoreError
 from jl_teacher.secret_store import FileSecretStore
 from jl_teacher.services import drive_login
-from jl_teacher.services.drive_login import CANCELLED
+from jl_teacher.services.drive_login import CANCELLED, INVALID_LOGIN
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.oauth import CLIENT_REJECTED, LOGIN_AGAIN, client_secret_name, refresh_token_name
-from jl_teacher.web.drive_login import INVALID_LOGIN, OTHER_ACCOUNT
+from jl_teacher.web.drive_login import OTHER_ACCOUNT
 from jl_teacher.web.request_log import hide_query
 from jl_teacher.web.storage import INCOMPLETE
 from tests.device import Device
@@ -70,7 +73,7 @@ def test_two_devices(a, b, drive):
         "account_id": drive.account,
         "email": EMAIL,
     }
-    assert state["login"] == {"account": None, "error": None, "is_waiting": False}
+    assert state["login"] == {"account": None, "error": None, "is_waiting": False, "is_answered": False}
     b.sign_in()
     assert b.client.post("/api/storage/preview", json=DRIVE).get_json() == {"here": 0, "storage": 1, "both": 0}
     b.connect_drive()
@@ -135,7 +138,7 @@ def test_other_settings_keep_the_login(a):
 def test_state_is_valid_once(a):
     address = a.drive.agree(a.begin())
     assert a.client.get(address.replace("state=", "state=x")).status_code == 400
-    assert a.state()["login"] == {"account": None, "error": None, "is_waiting": False}
+    assert a.state()["login"] == {"account": None, "error": None, "is_waiting": False, "is_answered": False}
     assert a.client.get(address).status_code == 302
     assert a.client.get(address).status_code == 400
     assert a.state()["login"]["account"] == EMAIL
@@ -216,6 +219,19 @@ def test_login_again_with_another_account(a, drive):
     assert (state["connection"]["account_id"], a.secrets()) == ("account-1", before)
 
 
+def test_login_again_without_secret_store(a, drive, monkeypatch):
+    a.connect_drive()
+    error = Text("phone.no_secure_storage")
+
+    def fail(*_args):
+        raise StoreError(error)
+
+    url = a.begin(None)
+    monkeypatch.setattr("jl_teacher.web.drive_login.set_connection", fail)
+    assert a.client.get(drive.agree(url)).status_code == 302
+    assert a.state()["login"]["error"] == str(error)
+
+
 def test_login_with_another_client(a):
     a.connect_drive()
     url = a.begin({**CLIENT, "client_id": f"other-{CLIENT_ID}"})
@@ -223,7 +239,7 @@ def test_login_with_another_client(a):
 
 
 def test_only_from_the_same_computer(a):
-    for method, path in (("POST", "login"), ("DELETE", "login"), ("GET", "callback")):
+    for method, path in (("POST", "login"), ("POST", "login/complete"), ("DELETE", "login"), ("GET", "callback")):
         response = a.client.open(
             f"/api/storage/{path}", method=method, json=CLIENT, environ_base={"REMOTE_ADDR": "192.168.1.9"}
         )
@@ -264,15 +280,39 @@ def phone(a):
     return a
 
 
+def _answer(phone):
+    """The user agrees in the browser, but has not returned to the app."""
+    phone.begin()
+    assert phone.browser.get(phone.drive.agree(phone.pages[-1])).status_code == 200
+
+
+def _complete(phone):
+    assert phone.client.post("/api/storage/login/complete").status_code == 204
+
+
+def _during_token_request(phone, monkeypatch, action):
+    """Run the action once while the app waits for the token."""
+    original, actions = phone.drive._token, [action]
+
+    def token(values):
+        if actions:
+            actions.pop()()
+        return original(values)
+
+    monkeypatch.setattr(phone.drive, "_token", token)
+
+
 def test_login_in_another_browser(phone, drive):
     assert phone.begin() is None
-    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": True}
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": True, "is_answered": False}
     address = drive.agree(phone.pages[0])
     assert phone.browser.get(address.replace("state=", "state=x")).status_code == 400
     response = phone.browser.get(address)
-    assert (response.status_code, "return to the app" in response.text) == (200, True)
-    assert EMAIL not in response.text
-    assert phone.state()["login"] == {"account": EMAIL, "error": None, "is_waiting": False}
+    assert (response.status_code, "Return to the app" in response.text) == (200, True)
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": True, "is_answered": True}
+    assert drive.requests == []  # Android blocks the network until the user returns
+    _complete(phone)
+    assert phone.state()["login"] == {"account": EMAIL, "error": None, "is_waiting": False, "is_answered": False}
 
 
 def test_other_browser_can_only_finish_the_login(phone):
@@ -280,6 +320,7 @@ def test_other_browser_can_only_finish_the_login(phone):
         ("GET", ""),
         ("POST", "/login"),
         ("POST", "/login/answer"),
+        ("POST", "/login/complete"),
         ("POST", "/callback"),
         ("PUT", ""),
     ):
@@ -287,20 +328,98 @@ def test_other_browser_can_only_finish_the_login(phone):
     assert phone.browser.post("/api/storage/callback").status_code == 403
 
 
-def test_other_browser_shows_the_error(phone, drive):
+def test_app_shows_the_error(phone, drive):
     drive.scope = "openid"
-    phone.begin()
-    response = phone.browser.get(drive.agree(phone.pages[0]))
-    assert (response.status_code, "did not get the permission" in response.text) == (200, True)
+    _answer(phone)
+    _complete(phone)
+    assert phone.state()["login"]["error"] == str(Text("drive.no_permission"))
 
 
-def test_login_is_waiting_until_its_result(phone, drive, monkeypatch):
+def test_user_does_not_agree_in_another_browser(phone):
     phone.begin()
+    [state] = parse_qs(urlsplit(phone.pages[0]).query)["state"]
+    response = phone.browser.get(f"/api/storage/callback?state={state}&error=access_denied")
+    assert (response.status_code, str(CANCELLED) in response.text) == (200, True)
+    login = phone.state()["login"]
+    assert login == {"account": None, "error": str(CANCELLED), "is_waiting": False, "is_answered": False}
+
+
+def test_login_is_waiting_until_its_result(phone, monkeypatch):
+    _answer(phone)
     states = []
-    original = drive._token
-    monkeypatch.setattr(drive, "_token", lambda values: (states.append(phone.state()["login"]), original(values))[1])
-    phone.browser.get(drive.agree(phone.pages[0]))
-    assert states[0]["is_waiting"]
+    _during_token_request(phone, monkeypatch, lambda: states.append(phone.state()["login"]))
+    _complete(phone)
+    assert states == [{"account": None, "error": None, "is_waiting": True, "is_answered": False}]
+
+
+def test_complete_without_an_answer(phone, drive):
+    _complete(phone)
+    phone.begin()
+    _complete(phone)
+    assert phone.state()["login"]["is_waiting"]
+    assert drive.requests == []
+
+
+def test_complete_only_once(phone, drive):
+    _answer(phone)
+    _complete(phone)
+    requests = list(drive.requests)
+    _complete(phone)
+    assert drive.requests == requests
+    assert phone.state()["login"]["account"] == EMAIL
+
+
+def test_return_after_the_time_limit(phone, drive, monkeypatch):
+    monkeypatch.setattr(drive_login, "LOGIN_SECONDS", 60)
+    _answer(phone)
+    later = time.monotonic() + 61
+    monkeypatch.setattr(drive_login, "time", SimpleNamespace(monotonic=lambda: later))
+    login = phone.state()["login"]
+    assert (login["is_waiting"], login["is_answered"]) == (False, True)
+    _complete(phone)
+    login = phone.state()["login"]
+    assert login == {"account": None, "error": str(INVALID_LOGIN), "is_waiting": False, "is_answered": False}
+    assert drive.requests == []
+
+
+def test_cancel_before_the_return(phone, drive):
+    _answer(phone)
+    phone.client.delete("/api/storage/login")
+    _complete(phone)
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": False, "is_answered": False}
+    assert drive.requests == []
+
+
+def test_cancel_during_the_token_request(phone, monkeypatch):
+    _answer(phone)
+    _during_token_request(phone, monkeypatch, lambda: phone.client.delete("/api/storage/login"))
+    _complete(phone)
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": False, "is_answered": False}
+
+
+def test_new_login_during_the_token_request(phone, monkeypatch):
+    _answer(phone)
+    _during_token_request(phone, monkeypatch, lambda: _answer(phone))
+    _complete(phone)
+    assert phone.state()["login"] == {"account": None, "error": None, "is_waiting": True, "is_answered": True}
+    _complete(phone)
+    assert phone.state()["login"]["account"] == EMAIL
+
+
+def test_login_again_in_another_browser(phone, drive):
+    _answer(phone)
+    _complete(phone)
+    phone.client.put("/api/storage", json=DRIVE)
+    phone.wait()
+    drive.revoke()
+    assert phone.sync()["needs_login"]
+    phone.begin(None)
+    phone.browser.get(drive.agree(phone.pages[-1]))
+    assert phone.state()["needs_login"]
+    _complete(phone)
+    phone.wait()
+    state = phone.state()
+    assert (state["needs_login"], state["error"], state["login"]["account"]) == (False, None, None)
 
 
 def test_copied_address(phone, drive):

@@ -164,6 +164,7 @@ def test_storages_of_the_phone(start, shell, tmp_path, ca_bundle, drive):
         assert page.get(url).json()["types"] == ["google_drive", "webdav"]
         page.post(f"{url}/login", json=client)
         assert _get(info, drive.agree(shell.pages[0]).split(str(info["port"]))[1]) == 200
+        assert page.post(f"{url}/login/complete").status_code == 204
         assert page.put(url, json={"type": "google_drive"}).status_code == 200
     assert len(shell.vault.values) == 2
     assert mobile.has_storage(*paths)

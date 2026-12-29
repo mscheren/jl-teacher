@@ -8,7 +8,8 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 from werkzeug.wrappers import Response as BaseResponse
 
 from jl_teacher.catalogue import Text
-from jl_teacher.services.drive_login import UnknownLogin
+from jl_teacher.files import StoreError
+from jl_teacher.services.drive_login import INVALID_LOGIN, UnknownLogin
 from jl_teacher.storage.connection import ClientId, DriveConnection
 from jl_teacher.storage.oauth import client_secret_name
 from jl_teacher.web.common import settings, settings_service
@@ -20,8 +21,7 @@ bp = Blueprint("drive_login", __name__, url_prefix="/api/storage")
 prepare(bp)
 
 CALLBACK = "/callback"
-INVALID_LOGIN = Text("drive.invalid_login")
-RETURN = Text("drive.signed_in")
+CONFIRMED = Text("drive.confirmed")
 OTHER_ACCOUNT = Text("drive.other_account")
 
 hide_query(f"{bp.url_prefix}{CALLBACK}")
@@ -73,41 +73,54 @@ def cancel_login() -> Response:
     return get_state()
 
 
-def _finish(state: str, code: str | None) -> str:
-    """Finish the login. If it is for the connected account, the login of the connection is renewed.
-
-    Returns the page of the app to which the user returns. Raises UnknownLogin if the state is not valid.
-    """
+def _complete() -> None:
+    """Finish the accepted login. If it is for the connected account, the login of the connection is renewed."""
     logins = drive_logins()
-    page = logins.accept(state, code)
-    logins.complete()
+    login = logins.complete()
     connection = settings().storage
-    if (login := logins.done) and isinstance(connection, DriveConnection):
-        if (login.connection.client_id, login.connection.account_id) == (connection.client_id, connection.account_id):
-            set_connection(login.connection, login.secrets)
-            logins.forget()
-            synchronizer().request()
-        else:
-            logins.forget(OTHER_ACCOUNT)
-    return page
+    if login is None or not isinstance(connection, DriveConnection):
+        return
+    if (login.connection.client_id, login.connection.account_id) != (connection.client_id, connection.account_id):
+        logins.forget(OTHER_ACCOUNT)
+        return
+    try:
+        set_connection(login.connection, login.secrets)
+    except StoreError as exc:
+        logins.forget(exc.text)
+        return
+    logins.forget()
+    synchronizer().request()
 
 
 @bp.get(CALLBACK)
 def finish_login() -> BaseResponse | tuple[str, int]:
     """The browser comes back from Google. On Android this is another browser without the access token.
 
-    Therefore this function does nothing without the state of a login that was started in the app.
+    Therefore this function does nothing without the state of a login that was started in the app. On Android it only
+    accepts the answer, because the network of an app in the background is blocked. `complete_login` does the rest.
 
     Returns:
         A redirect to the app, or a page with a message: in another browser, or with status 400 for an invalid login.
     """
     try:
-        page = _finish(request.args.get("state", ""), request.args.get("code"))
+        page = drive_logins().accept(request.args.get("state", ""), request.args.get("code"))
     except UnknownLogin:
         return render_template("login.html", message=translated(INVALID_LOGIN)), 400
     if not drive_logins().is_external:
+        _complete()
         return redirect(page)
-    return render_template("login.html", message=translated(drive_logins().error or RETURN)), 200
+    return render_template("login.html", message=translated(drive_logins().error or CONFIRMED)), 200
+
+
+@bp.post("/login/complete")
+def complete_login() -> tuple[str, int]:
+    """Finish the login after the answer in another browser. The page calls it while it is visible.
+
+    Returns:
+        Status 204. The result is in the state, see `storage.get_state`.
+    """
+    _complete()
+    return "", 204
 
 
 @bp.post("/login/answer")
@@ -120,7 +133,8 @@ def enter_answer() -> Response:
     address = str(json_body().get("address", "")).strip()
     values = parse_qs(address.partition("?")[2].partition("#")[0])
     try:
-        _finish(values.get("state", [""])[0], values.get("code", [None])[0])
+        drive_logins().accept(values.get("state", [""])[0], values.get("code", [None])[0])
     except UnknownLogin:
         reject(400, INVALID_LOGIN)
+    _complete()
     return get_state()

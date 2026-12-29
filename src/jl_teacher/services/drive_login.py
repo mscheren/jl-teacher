@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 LOGIN_SECONDS = 600.0
 CANCELLED = Text("drive.login_cancelled")
+INVALID_LOGIN = Text("drive.invalid_login")
 
 
 class UnknownLogin(Exception):
@@ -40,8 +41,8 @@ class DriveLogins:
         self._open_browser = open_browser
         self._lock = threading.Lock()
         self._attempt: tuple[Attempt, str, float] | None = None  # with the page and the end of its validity
-        self._answer: tuple[Attempt, str] | None = None  # with the code
-        self._is_completing = False
+        self._answer: tuple[Attempt, str, float] | None = None  # with the code and the end of its validity
+        self._completing: Attempt | None = None  # None as well if its result is not wanted anymore
         self._done: DriveLogin | None = None
         self._error: Text | None = None
 
@@ -63,7 +64,7 @@ class DriveLogins:
         attempt = Attempt(client_id, client_secret, redirect_uri)
         with self._lock:
             self._attempt = attempt, page, time.monotonic() + LOGIN_SECONDS
-            self._answer = self._done = self._error = None
+            self._answer = self._completing = self._done = self._error = None
         if self._open_browser:
             try:
                 self._open_browser(attempt.url)
@@ -92,18 +93,25 @@ class DriveLogins:
             if time.monotonic() > deadline:
                 raise UnknownLogin
             if code:
-                self._answer = attempt, code
+                self._answer = attempt, code, deadline
             else:
                 self._error = CANCELLED
         return page
 
-    def complete(self) -> None:
-        """Get the account for the accepted answer, if there is one. If this fails, `error` contains the reason."""
+    def complete(self) -> DriveLogin | None:
+        """Get the account for the accepted answer. If this fails, `error` contains the reason.
+
+        Returns:
+            The login, None if it failed, was dropped in the meantime, or if there is no accepted answer.
+        """
         with self._lock:
             if self._answer is None:
-                return
-            (attempt, code), self._answer = self._answer, None
-            self._is_completing = True
+                return None
+            (attempt, code, deadline), self._answer = self._answer, None
+            if time.monotonic() > deadline:
+                self._error = INVALID_LOGIN
+                return None
+            self._completing = attempt
         done: DriveLogin | None = None
         error: Text | None = None
         try:
@@ -111,9 +119,11 @@ class DriveLogins:
         except StorageError as exc:
             error = exc.text
         with self._lock:
-            self._is_completing = False
-            if self._attempt is None:  # otherwise a new login was started
-                self._done, self._error = done, error
+            if self._completing is not attempt:
+                return None
+            self._completing = None
+            self._done, self._error = done, error
+        return done
 
     @staticmethod
     def _log_in(attempt: Attempt, code: str) -> DriveLogin:
@@ -138,9 +148,14 @@ class DriveLogins:
     def is_waiting(self) -> bool:
         """True from the start of a login until its result or its time limit."""
         with self._lock:
-            if self._is_completing or self._answer is not None:
-                return True
-            return self._attempt is not None and time.monotonic() <= self._attempt[2]
+            pending = self._attempt or self._answer
+            return self._completing is not None or (pending is not None and time.monotonic() <= pending[2])
+
+    @property
+    def is_answered(self) -> bool:
+        """True if `complete` has to be called, also after the time limit."""
+        with self._lock:
+            return self._answer is not None
 
     @property
     def done(self) -> DriveLogin | None:
@@ -161,5 +176,5 @@ class DriveLogins:
             error: The reason, shown to the user.
         """
         with self._lock:
-            self._attempt = self._answer = self._done = None
+            self._attempt = self._answer = self._completing = self._done = None
             self._error = error

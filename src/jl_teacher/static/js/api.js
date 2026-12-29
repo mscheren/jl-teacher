@@ -176,6 +176,13 @@ export async function sendLoginAddress(address) {
 }
 
 /**
+ * Finish the login that was confirmed in the browser of the phone. The state then contains the result.
+ */
+export async function completeLogin() {
+  await request("POST", "/api/storage/login/complete");
+}
+
+/**
  * Drop a login that is not connected.
  * @returns {Promise<Object>} The state as in `getStorage`.
  */
