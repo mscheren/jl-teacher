@@ -14,6 +14,8 @@ The description can be in any language, in several languages, or an incomplete o
 be a wish like "refuse politely", "end the conversation" or "ask what this word means". Then the sentence does this.
 - Every sentence expresses the description without inventing facts. Of a long description it expresses the main point.
   If a detail is needed that is missing, write 〇〇 for it.
+- Every sentence keeps the action that the learner wants, also if the level allows only easy words. If no easy word means
+  the same, use the usual word for it, in Kana if its Kanji are not allowed. Never replace it with another action.
 - The sentences differ in wording, politeness or directness, as far as it fits the role. The most natural one is first.
 - understood: false only if no intention can be recognized at all, for example in random letters. Leave suggestions
   empty then.
@@ -40,14 +42,20 @@ Rules for sentence:
 {% endif %}
 - Natural and correct spoken Japanese: {{ guide.suggested_answers | trim }}
 - Only Japanese, foreign names and words in Katakana. Only words that are spoken: no translation, no readings in
-  brackets, no speaker names, no Markdown.
+  brackets, no speaker names, no Markdown. 「」 only around a word that the learner asks about.
 
 note: one short sentence in {{ guide.simple }}{{ languages.explanation.name }} {# one line #}
 that says what the sentence expresses and how it sounds, for example polite, casual, direct or reserved.
 It helps the learner to choose between the sentences.
 Always write it in {{ languages.explanation.name }}, whatever the language of the description is{# one line #}
 {{ ", for example 丁寧な頼み方です" if languages.explanation == languages.japanese }}.
-{% include "shared/level_japanese.j2" %}
+{% if languages.explanation != languages.japanese %}
+It starts with a word in {{ languages.explanation.name }}. A Japanese word in it is put into 「」.
+{% endif %}
+{% if guide.japanese %}
+
+{{ guide.japanese }}
+{%- endif %}
 {% endblock %}
 {% block data %}
 {% if situation %}
