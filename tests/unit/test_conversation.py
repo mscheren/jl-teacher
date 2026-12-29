@@ -10,7 +10,7 @@ from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, ConversationClosedError, take_turn
 from tests.errors import raises
-from tests.fakes import PARTNER_REPLY, SUMMARY_RESULT, FakeLLMClient, conversation_turn
+from tests.fakes import ASKED, PARTNER_REPLY, SUMMARY_RESULT, FakeLLMClient, conversation_turn
 
 SITUATION = {"scenario": "ラーメン屋で食事する", "learner_role": "客", "partner_role": "店員"}
 
@@ -56,6 +56,13 @@ def test_later_turns_contain_situation_and_history(conn, settings, session_id):
     assert [message["content"] for message in history] == ["注文お願いします。", PARTNER_REPLY, "駅はどこですか。"]
     assert conversations.get_situation(conn, session_id)["partner_role"] == "駅員"
     assert _name(conn, session_id) == SITUATION["scenario"]  # the name stays
+
+
+def test_help_is_stored_with_the_message_of_the_learner(conn, settings, session_id):
+    take_turn(conn, Assistant(_llm(conversation_turn()), settings), session_id, "注文お願いします。", ASKED)
+    said, answer = messages.list_messages(conn, session_id)
+    assert said["help"] == {"asked": ASKED}
+    assert "asked" not in (answer["help"] or {})
 
 
 def test_name_chosen_by_the_user_is_kept(conn, settings, session_id):

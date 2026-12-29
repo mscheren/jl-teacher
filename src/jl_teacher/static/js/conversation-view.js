@@ -17,6 +17,7 @@ import { initVoices, voiceFor } from "./voices.js";
 
 let app = null;  // see main.js
 let assistant = null;  // see answer-assistant.js
+const helps = new Map();  // state of the assistant for messages that were not answered yet, by session
 let turns = null;  // requests with the text of the learner as input, null for the summary
 
 const audioKey = (message) => `message-${message.id}`;
@@ -80,7 +81,10 @@ function draw(data) {
   if (summary || text === null) hideInput();
   else placeInput($("conversation"), text !== undefined);
   if (failure) {
-    if (failure.input) returnText(failure.input);
+    if (failure.input) {
+      returnText(failure.input);
+      assistant.setState(helps.get(session.id) ?? null);  // was dropped if another session was open meanwhile
+    }
     if (failure.message) showError(failure.message);
   }
   followMessages($("conversation-messages"));
@@ -136,14 +140,14 @@ async function resume() {
 async function say(text) {
   if (!text.trim() || turns.running(app.currentId()) !== undefined) return;
   if (!checkLength(text, limits.turn, "composer.long_message")) return;
-  const help = assistant.state();
+  const [help, asked] = [assistant.state(), assistant.asked()];
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
-  assistant.setState(help);  // leave() of the start page has dropped it, but it is needed again if the turn fails
+  helps.set(sessionId, help);
   stopAudio();
   clearInput();
   const data = await turns.run(sessionId, text.trim(), (options) => (
-    orReload(sessionId, api.sendTurn(sessionId, text, options))
+    orReload(sessionId, api.sendTurn(sessionId, text, asked, options))
   ));
   if (data === null || !app.update(data)) return;
   const answer = data.messages.at(-1);

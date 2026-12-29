@@ -89,7 +89,7 @@ def check_help(value: dict[str, Any]) -> dict[str, Any]:
     """Check that the app can show the help for a message.
 
     Args:
-        value: The help from a document.
+        value: The help from a document or a request.
 
     Returns:
         The unchanged help.
@@ -97,5 +97,9 @@ def check_help(value: dict[str, Any]) -> dict[str, Any]:
     Raises:
         ValueError: If the app could not show it.
     """
-    _HELP.validate_python(value, strict=True)
+    asked = _HELP.validate_python(value, strict=True).get("asked")
+    if asked and not asked["suggestions"]:
+        raise ValueError("There are no suggestions")
+    if asked and asked["chosen"] is not None and not 0 <= asked["chosen"] < len(asked["suggestions"]):
+        raise ValueError("The chosen suggestion does not exist")
     return value

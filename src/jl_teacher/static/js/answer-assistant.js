@@ -17,6 +17,8 @@ import { languageOf, t } from "./texts.js";
  * @property {*} turn - The turn that it belongs to, see `getTurn`.
  * @property {string|null} description - Null as long as the learner has not written one.
  * @property {Object[]} suggestions - The last ones.
+ * @property {Object|null} asked - The last help as it is stored with the message, see AskedHelp in repository/messages.py.
+ * @property {Object|null} adopted - The last help of which the learner chose a sentence.
  */
 
 let openings = 0;  // each one has its own key in createRequests(), so that a late answer is ignored
@@ -36,21 +38,22 @@ const button = (text, onClick) => el("button", {
  * @returns {Object} The button that opens the window, and functions to control it.
  */
 export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onChoose }) {
-  const emptyState = () => ({ turn: getTurn(), description: null, suggestions: [] });
+  const emptyState = () => ({ turn: getTurn(), description: null, suggestions: [], asked: null, adopted: null });
   /** @type {State|null} */
   let state = null;
   let current = null;  // the open window: {key, form, input, start, controls, status, results}
   const requests = createRequests({ currentId: () => current?.key ?? null }, drawResults);
   const openButton = button(t("suggestion.title"), open);
 
-  function choose(sentence) {
+  function choose(index) {
+    state.adopted = { ...state.asked, chosen: index };
     closeSheet();
-    onChoose(sentence);
+    onChoose(state.suggestions[index].sentence);
   }
 
-  function suggestionNode({ sentence, note }) {
+  function suggestionNode({ sentence, note }, index) {
     return el("li", {}, [el("button", {
-      className: "suggestion", attrs: { type: "button" }, on: { click: () => choose(sentence) },
+      className: "suggestion", attrs: { type: "button" }, on: { click: () => choose(index) },
     }, [
       el("span", { className: "suggestion-sentence", text: sentence, attrs: { lang: "ja" } }),
       note ? el("span", { className: "hint", text: note, attrs: { lang: languageOf(note) } }) : null,
@@ -91,6 +94,10 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
       return;
     }
     state.suggestions = suggestions;
+    state.asked = {
+      kind, wish: kind === "describe" ? text.trim() : "", suggestions: suggestions.map(({ sentence }) => sentence),
+      chosen: null,
+    };
     drawResults();
     // Read by screen readers, and closes the on-screen keyboard. Not while the next description is being written.
     if (input().value === text) current.results.querySelector("h3").focus();
@@ -135,6 +142,8 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
     button: openButton,
     /** Close the window. Returns false if it was not open. */
     close: () => current !== null && closeSheet(),
+    /** The help to store with the message of this turn: the one that was used, otherwise the last one, or null. */
+    asked: () => (state?.turn === getTurn() ? state.adopted ?? state.asked : null),
     /** Description and suggestions, for `setState`. */
     state: () => state,
     /** @param {State|null} value - Null forgets description and suggestions. */

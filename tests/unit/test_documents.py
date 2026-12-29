@@ -40,7 +40,7 @@ from jl_teacher.repository.messages import MessageHelp
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.impressions import add_photo, add_text
-from tests.fakes import JPEG, LOOKUP_RESULT, PNG, SUMMARY_RESULT
+from tests.fakes import ASKED, JPEG, LOOKUP_RESULT, PNG, SUMMARY_RESULT
 
 KANJI, CORRECTION, CONVERSATION, DICTIONARY, IMPRESSION, PHOTO = 1, 2, 3, 4, 5, 6
 WORD: Word = {"text": "語", "reading": "ゴ"}
@@ -59,7 +59,7 @@ RESULT: CorrectionResult = {
     "summary": "助詞",
     "intended_meaning": "行った",
 }
-HELP: MessageHelp = {"translation": "Yes.", "replies": ["いいえ。"]}
+HELP: MessageHelp = {"translation": "Yes.", "replies": ["いいえ。"], "asked": ASKED}
 TIME = "2026-01-01 10:00:00"
 PNG_IMAGE, JPEG_IMAGE = ImageData(PNG, "image/png"), ImageData(JPEG, "image/jpeg")
 
@@ -277,6 +277,8 @@ def _stored(conn, session_id=KANJI):
         (("session", "messages", 0, "content"), "\ud800"),
         (("session", "messages", 0, "images"), ["x"]),
         (("session", "messages", 0, "help"), {"replies": "x"}),
+        (("session", "messages", 0, "help"), {"asked": {**ASKED, "chosen": len(ASKED["suggestions"])}}),
+        (("session", "messages", 0, "help"), {"asked": {**ASKED, "suggestions": [], "chosen": None}}),
         (("session", "render", "image"), "x"),
         (("session", "render", "result"), {"status": "kanji"}),
         (("session", "render", "result", "lines"), "x"),

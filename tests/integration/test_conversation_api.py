@@ -8,11 +8,13 @@ from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
+from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.responses import SESSION_NOT_FOUND
 from jl_teacher.web.speech import NO_SPEECH, SAMPLE_TEXT
 from tests.fakes import (
+    ASKED,
     PARTNER_REPLY,
     SPOKEN_TEXT,
     SUMMARY_RESULT,
@@ -73,6 +75,40 @@ def test_failed_turn_stores_nothing(client, session_id, llm):
     assert response.status_code == 502
     assert response.get_json()["error"] == UNAVAILABLE
     assert client.get(f"/api/sessions/{session_id}").get_json()["messages"] == []
+
+
+def _say_with_help(client, session_id, asked):
+    return client.post(f"/api/sessions/{session_id}/turns", json={"text": "注文お願いします。", "asked": asked})
+
+
+def test_help_is_stored(client, session_id):
+    [said, _] = _say_with_help(client, session_id, ASKED).get_json()["messages"]
+    assert said["help"] == {"asked": ASKED}
+    ideas = {**ASKED, "kind": "ideas", "wish": "", "chosen": None}
+    assert _say_with_help(client, session_id, ideas).get_json()["messages"][2]["help"] == {"asked": ideas}
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "text",
+        {},
+        {**ASKED, "kind": "other"},
+        {**ASKED, "kind": "ideas"},
+        {**ASKED, "wish": " "},
+        {**ASKED, "wish": "a" * (MAX_TURN_LENGTH + 1)},
+        {**ASKED, "suggestions": []},
+        {**ASKED, "suggestions": [1]},
+        {**ASKED, "suggestions": ["はい。"] * (AMOUNT + 1)},
+        {**ASKED, "suggestions": ["あ" * (MAX_SENTENCE_LENGTH + 1)], "chosen": 0},
+        {**ASKED, "chosen": len(ASKED["suggestions"])},
+        {**ASKED, "chosen": -1},
+        {**ASKED, "chosen": True},
+    ],
+)
+def test_invalid_help(client, session_id, llm, asked):
+    assert _say_with_help(client, session_id, asked).status_code == 400
+    assert llm.calls == []
 
 
 def test_only_conversations_take_turns(client):

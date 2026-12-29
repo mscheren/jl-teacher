@@ -1,10 +1,14 @@
 """Conversation API: the learner says something and the partner answers, until the conversation gets a summary."""
 
+from typing import cast
+
 from flask import Blueprint, Response
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.sessions import Kind
+from jl_teacher.repository.validation import check_help
 from jl_teacher.services.conversation import ConversationClosedError, take_turn
 from jl_teacher.services.conversation_summary import (
     ConversationChangedError,
@@ -12,6 +16,8 @@ from jl_teacher.services.conversation_summary import (
     resume,
     wrap_up,
 )
+from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
+from jl_teacher.text import clean_text
 from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import commit_result
 from jl_teacher.web.responses import json_body, json_error, reject, require_session
@@ -21,9 +27,24 @@ bp = Blueprint("conversation", __name__, url_prefix="/api/sessions/<int:session_
 MAX_TURN_LENGTH = 1000
 
 
+def _read_asked(raw: object) -> AskedHelp | None:
+    """The help of the Answer Assistant from the body of a request. Anything unexpected is rejected with status 400."""
+    if raw is None:
+        return None
+    try:
+        asked = cast(AskedHelp, check_help({"asked": raw})["asked"])
+    except ValueError:
+        reject(400, Text("error.request", status=400))
+    suggestions, wish = asked["suggestions"], clean_text(asked["wish"])
+    is_too_long = len(wish) > MAX_TURN_LENGTH or any(len(sentence) > MAX_SENTENCE_LENGTH for sentence in suggestions)
+    if is_too_long or len(suggestions) > AMOUNT or bool(wish) != (asked["kind"] == "describe"):
+        reject(400, Text("error.request", status=400))
+    return {"kind": asked["kind"], "wish": wish, "suggestions": suggestions, "chosen": asked["chosen"]}
+
+
 @bp.post("/turns")
 def post_turn(session_id: int) -> Response | tuple[Response, int]:
-    """Say something and get the partner's answer. Body: `{"text": str}`.
+    """Say something and get the partner's answer. Body: `{"text": str, "asked": AskedHelp | null}`.
 
     Args:
         session_id: The id of the session.
@@ -38,9 +59,10 @@ def post_turn(session_id: int) -> Response | tuple[Response, int]:
         reject(400, Text("error.empty_message"))
     if len(text) > MAX_TURN_LENGTH:
         reject(400, Text("error.long_message", limit=MAX_TURN_LENGTH))
+    asked = _read_asked(json_body().get("asked"))
     conn = db()
     try:
-        take_turn(conn, assistant(), session_id, text)
+        take_turn(conn, assistant(), session_id, text, asked)
     except ConversationClosedError as exc:
         return json_error(409, exc.text)
     except LLMError as exc:

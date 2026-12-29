@@ -6,9 +6,10 @@ from flask import Blueprint, Response, jsonify
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.repository.messages import HelpKind
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import ConversationClosedError
-from jl_teacher.services.suggestions import HelpKind, NoSuggestionsError, suggest
+from jl_teacher.services.suggestions import NoSuggestionsError, suggest
 from jl_teacher.web.common import assistant, db
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
 from jl_teacher.web.responses import json_body, json_error, read_text, reject, require_session

@@ -3,7 +3,7 @@
 import json
 import re
 import sqlite3
-from typing import Literal, TypedDict
+from typing import TypedDict
 
 from jl_teacher.catalogue import Text, UserError
 from jl_teacher.kana import is_only_japanese, spoken_form
@@ -13,6 +13,7 @@ from jl_teacher.llm.language import OutputLanguage
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.repository import conversations, messages
+from jl_teacher.repository.messages import HelpKind
 from jl_teacher.services.conversation import check_open
 from jl_teacher.services.transcript import as_material, understood_lines
 
@@ -27,9 +28,6 @@ AMOUNT = 3
 MIN_AMOUNT = 2  # fewer are requested again
 MAX_SENTENCE_LENGTH = 200
 NOT_SPOKEN = re.compile(r"[\n()（）\[\]【】*]|^[^\s、。]{1,10}[:：]")  # readings, Markdown, name of the speaker
-
-# What the learner needs: words for a description, an idea, or a way to ask about the partner's last line
-type HelpKind = Literal["describe", "ideas", "not_understood"]
 
 
 class Suggestion(TypedDict):

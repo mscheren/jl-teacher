@@ -75,6 +75,46 @@ def test_chosen_sentence_can_be_changed_before_it_is_sent(talking: Page, llm):
     expect(talking.locator(".message.user .message-text").last).to_have_text(f"{SUGGESTED[1]}はい。")
 
 
+def _stored(page: Page) -> list[dict]:
+    """The messages of the open session."""
+    address, session = page.url.split("#")[0], page.url.rsplit("/", 1)[1]
+    return page.request.get(f"{address}api/sessions/{session}").json()["messages"]
+
+
+def _send(page: Page, text: str, count: int) -> None:
+    page.fill(INPUT, text)
+    page.keyboard.press("Enter")
+    expect(page.locator(".message .message-text")).to_have_count(count)
+
+
+def test_help_is_stored_with_the_message_that_follows(talking: Page):
+    _open(talking)
+    _describe(talking)
+    talking.locator(SUGGESTION).nth(1).click()
+    _open(talking)
+    _press(talking, "Give me ideas")  # the sentence that was taken over stays relevant
+    expect(talking.locator(f"{SHEET} h3")).to_be_visible()
+    talking.keyboard.press("Escape")
+    _send(talking, "はい。", 4)
+    _send(talking, "どうも。", 6)
+    asked = {"kind": "describe", "wish": WISH, "suggestions": SUGGESTED, "chosen": 1}
+    assert [message["help"] for message in _stored(talking) if message["role"] == "user"] == [
+        None,
+        {"asked": asked},
+        None,
+    ]
+
+
+def test_help_without_a_choice_is_stored_as_well(talking: Page):
+    _open(talking)
+    _press(talking, "I did not understand")
+    expect(talking.locator(SUGGESTION)).to_have_count(3)
+    talking.keyboard.press("Escape")
+    _send(talking, "はい。", 4)
+    asked = {"kind": "not_understood", "wish": "", "suggestions": SUGGESTED, "chosen": None}
+    assert _stored(talking)[2]["help"] == {"asked": asked}
+
+
 def test_sentence_is_not_sent_automatically(page: Page, app_url, llm):
     page.goto(f"{app_url}/#/conversation")
     page.get_by_label("Send automatically").check()
@@ -199,6 +239,29 @@ def test_suggestions_are_still_there_after_a_failed_first_message(start: Page, l
     _open(start)
     expect(start.locator(DESCRIPTION)).to_have_value(WISH)
     expect(start.locator(SUGGESTION)).to_have_count(3)
+    start.keyboard.press("Escape")
+    llm.fail.clear()
+    _send(start, SUGGESTED[0], 2)
+    assert _stored(start)[0]["help"]["asked"]["chosen"] == 0
+
+
+def test_help_of_a_message_that_failed_while_another_page_was_open(talking: Page, llm, hold):
+    _open(talking)
+    _describe(talking)
+    talking.locator(SUGGESTION).first.click()
+    release = hold()
+    llm.fail.add("ConversationTurn")
+    talking.keyboard.press("Enter")
+    expect(talking.locator(".typing")).to_be_visible()
+    talking.click(".feature-menu >> text=Dictionary")
+    expect(talking.locator("[data-start=dictionary]")).to_be_visible()
+    release.set()
+    expect(talking.locator("#toast")).to_be_visible()
+    talking.go_back()
+    expect(talking.locator(INPUT)).to_have_value(SUGGESTED[0])
+    llm.fail.clear()
+    _send(talking, SUGGESTED[0], 4)
+    assert _stored(talking)[2]["help"]["asked"]["chosen"] == 0
 
 
 def test_errors_are_shown_in_the_window(talking: Page, llm):

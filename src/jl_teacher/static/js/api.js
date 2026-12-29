@@ -279,11 +279,12 @@ export async function findWord(id, text, options) {
  * Say something in a conversation.
  * @param {number} id - The session.
  * @param {string} text - What the learner says.
+ * @param {Object|null} asked - The help of the Answer Assistant, see AskedHelp in repository/messages.py.
  * @param {{id: string, signal: AbortSignal}} options - To cancel it.
  * @returns {Promise<Object>} The session as in `getSession`, including the answer.
  */
-export async function sendTurn(id, text, options) {
-  return (await request("POST", `/api/sessions/${id}/turns`, { text }, options)).json();
+export async function sendTurn(id, text, asked, options) {
+  return (await request("POST", `/api/sessions/${id}/turns`, { text, asked }, options)).json();
 }
 
 /**

@@ -26,6 +26,7 @@ from jl_teacher.llm.schemas.lookup import Lookup, Word
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions, SuggestedAnswer
 from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
 from jl_teacher.repository.lookups import LookupResult
+from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.summaries import SummaryResult
 from jl_teacher.speech.synthesis import SpeechError
 
@@ -126,6 +127,7 @@ def conversation_turn(**values: Any) -> ConversationTurn:
 
 
 SUGGESTED = ["ラーメンを一つお願いします。", "ラーメンを一つください。", "ラーメンにします。"]
+ASKED: AskedHelp = {"kind": "describe", "wish": "One ramen, please", "suggestions": SUGGESTED, "chosen": 1}
 
 
 def answer_suggestions(*sentences: str, note: str = "丁寧な言い方です。", understood: bool = True) -> AnswerSuggestions:

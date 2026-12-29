@@ -4,6 +4,18 @@ import json
 import sqlite3
 from typing import Literal, TypedDict
 
+# What the learner asked for: words for a description, an idea, or a way to ask about the partner's last line
+type HelpKind = Literal["describe", "ideas", "not_understood"]
+
+
+class AskedHelp(TypedDict):
+    """What the learner asked the Answer Assistant before a message."""
+
+    kind: HelpKind
+    wish: str  # description of what to say, in any language, empty for the other kinds
+    suggestions: list[str]  # at least one sentence
+    chosen: int | None  # index of the sentence that the learner took over and could change
+
 
 class MessageHelp(TypedDict, total=False):
     """What helps the learner with a message of a conversation. Only what the level needs."""
@@ -12,6 +24,7 @@ class MessageHelp(TypedDict, total=False):
     paraphrase: str  # the same in easier Japanese
     replies: list[str]  # what the learner could answer: sentences or keywords
     how_to_say: str  # the last words of the learner in Japanese, if they were in another language
+    asked: AskedHelp  # only for messages of the learner
 
 
 class Message(TypedDict):
