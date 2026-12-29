@@ -75,6 +75,7 @@ class SessionPayload(TypedDict):
     render: NotRequired[RenderPayload | None]
     correction: NotRequired[CorrectionResult | None]
     situation: NotRequired[Situation | None]
+    partner_line: NotRequired[str | None]  # the last one that the learner can answer
     summary: NotRequired[SummaryResult | None]  # None: the conversation is open
     lookup: NotRequired[StoredLookup | None]
     impression: NotRequired[Impression | None]
@@ -206,6 +207,8 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["correction"] = correction and correction["result"]
         case Kind.CONVERSATION:
             payload["situation"] = conversations.get_situation(db(), session_id)
+            lines = message_repo.understood_lines(messages)
+            payload["partner_line"] = lines[-1]["content"] if lines else None
             payload["summary"] = summaries.get_summary(db(), session_id)
         case Kind.DICTIONARY:
             payload["lookup"] = lookups.get_lookup(db(), session_id)

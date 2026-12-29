@@ -145,6 +145,15 @@ def test_question_about_the_last_line(talking: Page, llm):
     assert _request(llm)["conversation"][-1] == {"speaker": "partner", "text": PARTNER_REPLY}
 
 
+def test_line_that_was_not_understood_is_no_topic(talking: Page, llm):
+    _send(talking, "One ramen", 4)
+    _open(talking)
+    expect(talking.locator(f"{SHEET} .partner-line")).to_have_text(PARTNER_REPLY)
+    _press(talking, "I did not understand")
+    expect(talking.locator(SUGGESTION)).to_have_count(3)
+    assert _request(llm)["conversation"][-1]["text"] == PARTNER_REPLY
+
+
 def test_description_can_be_changed_and_sent_again(talking: Page, llm):
     _open(talking)
     _describe(talking)

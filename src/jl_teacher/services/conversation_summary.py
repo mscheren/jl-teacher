@@ -14,9 +14,9 @@ from jl_teacher.llm.language import OutputLanguage
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
 from jl_teacher.repository import conversations, messages, sessions, summaries
-from jl_teacher.repository.messages import Message, is_suggested, used_suggestions
+from jl_teacher.repository.messages import Message, is_suggested, understood_lines, used_suggestions
 from jl_teacher.repository.summaries import SummaryCorrection, SummaryExpression, SummaryResult
-from jl_teacher.services.transcript import as_material, understood_lines
+from jl_teacher.services.transcript import as_material
 
 SUMMARY = Task(
     prompt="conversation/summary",

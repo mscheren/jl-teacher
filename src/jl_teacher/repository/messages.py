@@ -2,9 +2,13 @@
 
 import json
 import sqlite3
+from collections.abc import Iterable
 from typing import Literal, TypedDict
 
 from jl_teacher.kana import spoken_form
+
+# Answer of the conversation partner to a message without a usable meaning
+NOT_UNDERSTOOD = "すみません、よく分かりません。日本語でお願いします。"
 
 # What the learner asked for: words for a description, an idea, or a way to ask about the partner's last line
 type HelpKind = Literal["describe", "ideas", "not_understood"]
@@ -40,6 +44,25 @@ class Message(TypedDict):
     image_ids: list[int]
 
 
+def understood_lines(history: Iterable[Message]) -> list[Message]:
+    """The conversation without what the partner did not understand.
+
+    Args:
+        history: The messages, oldest first.
+
+    Returns:
+        The messages without each NOT_UNDERSTOOD and the message of the learner before it.
+    """
+    lines: list[Message] = []
+    for message in history:
+        if message["role"] == "assistant" and message["content"] == NOT_UNDERSTOOD:
+            if lines and lines[-1]["role"] == "user":
+                lines.pop()
+        else:
+            lines.append(message)
+    return lines
+
+
 def used_suggestions(message: Message) -> list[str]:
     """The suggestions of the Answer Assistant that the learner used in a message.
 
@@ -54,7 +77,11 @@ def used_suggestions(message: Message) -> list[str]:
         return []
     text = spoken_form(message["content"])
     sentences = map(spoken_form, asked["suggestions"])
-    return [sentence for index, sentence in enumerate(sentences) if index == asked["chosen"] or sentence in text]
+    return [
+        sentence
+        for index, sentence in enumerate(sentences)
+        if sentence and (index == asked["chosen"] or sentence in text)
+    ]
 
 
 def is_suggested(message: Message) -> bool:

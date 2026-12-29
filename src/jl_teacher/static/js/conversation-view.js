@@ -172,19 +172,13 @@ async function say(text) {
   playAudio(audioKey(answer), speechUrl(sessionId, answer));
 }
 
-/** What the partner said last in the open conversation, null before anything was understood. */
-function lastLine() {
-  const { situation, messages } = app.current() ?? {};
-  return situation ? messages.at(-1).content : null;
-}
-
 export const conversationView = {
   init(shared) {
     app = shared;
     turns = createRequests(app, () => draw(app.current()));
     assistant = createAssistant({
       getTurn: () => app.current()?.messages.at(-1)?.id ?? null,
-      getDraft: inputText, getLastLine: lastLine, onChoose: fillInput,
+      getDraft: inputText, getLastLine: () => app.current()?.partner_line ?? null, onChoose: fillInput,
       suggest: (kind, text, options) => {
         const sessionId = app.currentId();
         const answer = api.suggestAnswers(sessionId, kind, text, options);

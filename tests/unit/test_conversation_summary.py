@@ -8,10 +8,9 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.repository import conversations, messages, sessions, summaries
-from jl_teacher.repository.messages import AskedHelp
+from jl_teacher.repository.messages import NOT_UNDERSTOOD, AskedHelp
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services import conversation_summary
-from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.services.conversation_summary import ConversationChangedError, NothingToSummarizeError, resume, wrap_up
 from tests.errors import raises
 from tests.fakes import (

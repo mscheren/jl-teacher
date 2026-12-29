@@ -4,7 +4,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher.llm.schemas.conversation import TranslatedTurn
-from jl_teacher.services.conversation import NOT_UNDERSTOOD
+from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.speech import SAMPLE_TEXT
 from tests.fakes import PARTNER_REPLY, conversation_turn

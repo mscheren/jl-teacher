@@ -13,9 +13,9 @@ from jl_teacher.llm.language import OutputLanguage
 from jl_teacher.llm.messages import user
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.repository import conversations, messages
-from jl_teacher.repository.messages import HelpKind
+from jl_teacher.repository.messages import HelpKind, understood_lines
 from jl_teacher.services.conversation import check_open
-from jl_teacher.services.transcript import as_material, understood_lines
+from jl_teacher.services.transcript import as_material
 
 SUGGESTIONS = Task(
     prompt="conversation/suggestions",

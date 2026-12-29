@@ -19,11 +19,10 @@ from jl_teacher.llm.schemas.conversation import (
 )
 from jl_teacher.repository import conversations, sessions, summaries
 from jl_teacher.repository import messages as message_repo
-from jl_teacher.repository.messages import AskedHelp, MessageHelp
+from jl_teacher.repository.messages import NOT_UNDERSTOOD, AskedHelp, MessageHelp
 from jl_teacher.services.level_check import kanji_problem, usable_translation
 from jl_teacher.services.titles import apply_title
 
-NOT_UNDERSTOOD = "すみません、よく分かりません。日本語でお願いします。"
 TURN = Task(
     prompt="conversation/turn",
     function="conversation",

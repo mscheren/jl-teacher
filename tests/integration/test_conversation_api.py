@@ -10,7 +10,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary
-from jl_teacher.services.conversation import NOT_UNDERSTOOD
+from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
@@ -59,6 +59,7 @@ def test_turn_is_answered_and_stored(client, session_id):
 def test_other_language_is_answered_in_japanese(client, session_id, llm):
     data = _say(client, session_id, "Can you speak English?").get_json()
     assert data["messages"][-1]["content"] == NOT_UNDERSTOOD
+    assert data["partner_line"] is None
     assert llm.calls == []
 
 

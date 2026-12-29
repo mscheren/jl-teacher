@@ -7,8 +7,9 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.conversation import ConversationTurn, ParaphrasedTurn, TranslatedTurn
 from jl_teacher.repository import conversations, messages, sessions, summaries
+from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.conversation import NOT_UNDERSTOOD, ConversationClosedError, take_turn
+from jl_teacher.services.conversation import ConversationClosedError, take_turn
 from tests.errors import raises
 from tests.fakes import ASKED, PARTNER_REPLY, SUMMARY_RESULT, FakeLLMClient, conversation_turn
 

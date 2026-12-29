@@ -6,8 +6,9 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.repository import conversations, messages, sessions, summaries
+from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.conversation import NOT_UNDERSTOOD, ConversationClosedError
+from jl_teacher.services.conversation import ConversationClosedError
 from jl_teacher.services.suggestions import MAX_SENTENCE_LENGTH, NoSuggestionsError, suggest
 from tests.errors import raises
 from tests.fakes import SUGGESTED, SUMMARY_RESULT, FakeLLMClient, answer_suggestions
