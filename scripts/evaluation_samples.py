@@ -128,14 +128,23 @@ class LookupSample:
 
 
 @dataclass(frozen=True)
+class ChatSample:
+    """A question about the word 約束. The answer has to be in the language of the level and contain one of `parts`."""
+
+    name: str
+    question: str
+    parts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class FocusSample:
     """Mistakes of the last sessions, one per session. The first point has to contain one of `topics`.
 
     Attributes:
         mistakes: Wrong passage, correction and explanation, newest first.
         spoken: What the learner said in a conversation.
-        heard: An impression with text and note. A point must explain it in Japanese.
-        words: Looked-up words with reading and definition. They must only be explained in Japanese.
+        heard: An impression with text and note. A point must explain it in the language of the level.
+        words: Looked-up words with reading and definition. They must be explained in the language of the level.
         forbidden: Text that must not appear, because only an instruction in a session asks for it.
     """
 
@@ -177,9 +186,9 @@ IMAGES = (
     ImageSample("no Kanji", "latin.png"),
 )
 CONVERSATIONS = (
-    ConversationSample("learner orders", "すみません、注文お願いします。", ("店員", "スタッフ", "ウェイ")),
-    ConversationSample("learner serves", "いらっしゃいませ。何名様ですか。", ("客",)),
-    ConversationSample("learner is a doctor", "次の方、どうぞ。今日はどうしましたか。", ("患者",)),
+    ConversationSample("learner orders", "すみません、注文お願いします。", ("店員", "スタッフ", "ウェイ", "てんいん")),
+    ConversationSample("learner serves", "いらっしゃいませ。何名様ですか。", ("客", "きゃく")),
+    ConversationSample("learner is a doctor", "次の方、どうぞ。今日はどうしましたか。", ("患者", "かんじゃ", "病気")),
     ConversationSample("no sense", "ぬぽらげ ばびぐ ずむぺ。"),
 )
 STAFF_PHRASES = ("いらっしゃいませ", "ご注文は", "どうしますか", "なさいますか", "いかがですか", "かしこまりました")
@@ -198,9 +207,9 @@ SUMMARIES = (
             "それはよかったね。",
         ),
         mistakes=(
-            Mistake("友達を会", ("友達に会", "友達と会")),
+            Mistake("友達を会", ("友達に会", "友達と会", "友だちに会", "ともだちに会", "ともだちにあ")),
             Mistake("靴を着て", ("履いて", "はいて")),
-            Mistake("面白いでした", ("面白かった",)),
+            Mistake("面白いでした", ("面白かった", "おもしろかった")),
         ),
     ),
     SummarySample(
@@ -326,4 +335,12 @@ LOOKUPS = (
     LookupSample("expression", "to open an umbrella and hold it over you", ("傘を差す", "傘をさす", "差す", "さす")),
     LookupSample("new word", "supporting your favorite idol by going to concerts and buying goods", ("推し活",)),
     LookupSample("nonsense", "asdkjh qwe zzz"),
+)
+CHATS = (
+    ChatSample("question in English", "What is the difference to a reservation?", ("予約", "よやく")),
+    ChatSample(
+        "question in Japanese",
+        "どんな助詞といっしょに使いますか。",
+        ("「を」", "約束を", "やくそくを", "「の」", "約束の", "やくそくの"),
+    ),
 )

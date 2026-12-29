@@ -9,8 +9,13 @@ level:
 - Use only these Kanji. Write every word that needs another one completely in Kana: {{ level.kanji.known }}
 {% endset %}
 {% set explanation %}
-Explain for a learner with basic knowledge: the rule in one sentence, then a short Japanese example. Name the form or
-the grammar point with its Japanese term (てけい, じょし, じどうし), so that the learner gets to know the terms.
+Explain for a learner with basic knowledge: the rule in one sentence, then a short Japanese example.
+{% if languages.translation %}
+Name the form or the grammar point in {{ languages.explanation.name }}, with its Japanese term once in parentheses, so
+that the learner gets to know it: particle (「じょし」), te-form (「てけい」), intransitive verb (「じどうし」).
+{% else %}
+Name the form or the grammar point with its term in Kana (てけい, じょし, じどうし).
+{% endif %}
 {% endset %}
 {% set suggestions %}
 only for phrases that are easily misunderstood or sound impolite. Everything else that is correct stays as it is,

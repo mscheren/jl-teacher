@@ -26,6 +26,7 @@ from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.messages import Messages
 from jl_teacher.settings_store import ModelFunction
 from scripts.evaluation_checks import (
+    check_chat,
     check_conversation,
     check_correction,
     check_focus,
@@ -34,7 +35,7 @@ from scripts.evaluation_checks import (
     check_photo,
     check_summary,
 )
-from scripts.evaluation_samples import CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS, PHOTOS, SUMMARIES
+from scripts.evaluation_samples import CHATS, CONVERSATIONS, CORRECTIONS, FOCUSES, IMAGES, LOOKUPS, PHOTOS, SUMMARIES
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -70,17 +71,21 @@ class TimedClient:
             self.seconds.append(time.monotonic() - start)
 
     def stream(self, model: str, messages: Messages, effort: str | None) -> Iterator[str]:
-        """Request a text, see `LLMClient.stream`. Not timed, because no sample uses it.
+        """Request a text, see `LLMClient.stream`.
 
         Args:
             model: The id of the model.
             messages: The conversation including the system message.
             effort: The reasoning effort, None to leave it out.
 
-        Returns:
+        Yields:
             The answer in pieces.
         """
-        return self._llm.stream(model, messages, effort)
+        start = time.monotonic()
+        try:
+            yield from self._llm.stream(model, messages, effort)
+        finally:
+            self.seconds.append(time.monotonic() - start)
 
 
 class Function(NamedTuple):
@@ -105,6 +110,7 @@ FUNCTIONS = {
     "focus": Function(FOCUSES, check_focus, 1, "focus"),
     "photo": Function(PHOTOS, check_photo, 1, "recognition"),
     "lookup": Function(LOOKUPS, check_lookup, 2, "chat"),
+    "chat": Function(CHATS, check_chat, 2, "chat"),
 }
 
 
@@ -203,7 +209,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model", help="model (default: from .env)")
     parser.add_argument("--effort", choices=(*REASONING_EFFORTS, NO_EFFORT), help="reasoning (default: from .env)")
     parser.add_argument(
-        "--language", choices=languages(), default=DEFAULT_LANGUAGE, help="language of titles and learning focus"
+        "--language",
+        choices=languages(),
+        default=DEFAULT_LANGUAGE,
+        help="language of titles and learning focus, at N5 and N4 also of explanations and translations",
     )
     parser.add_argument("--level", choices=LEVELS, default=DEFAULT_LEVEL, help="level of the learner")
     parser.add_argument("--repeat", type=_positive, default=1, help="runs per sample (default: 1)")

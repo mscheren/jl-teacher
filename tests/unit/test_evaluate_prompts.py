@@ -9,13 +9,21 @@ from jl_teacher.config import DEFAULT_MODEL, Settings
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
-from jl_teacher.llm.schemas.correction import Correction, Edit
+from jl_teacher.llm.schemas.correction import Correction, Edit, TranslatedCorrection
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from scripts import evaluate_prompts
 from scripts.evaluate_prompts import FUNCTIONS, check_names, evaluate, main, with_options
-from scripts.evaluation_checks import check_conversation, check_correction, check_focus, check_image, check_summary
+from scripts.evaluation_checks import (
+    check_chat,
+    check_conversation,
+    check_correction,
+    check_focus,
+    check_image,
+    check_summary,
+)
 from scripts.evaluation_samples import (
+    ChatSample,
     ConversationSample,
     CorrectionSample,
     FocusSample,
@@ -268,3 +276,40 @@ def test_nothing_is_sent_without_a_key(monkeypatch, capsys):
     assert main([]) == 0
     assert main(["--yes"]) == 2
     assert "LLM_API_KEY is not set" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("level", "answer", "reason"),
+    [
+        ("N5", "Use 「よやく」 for a table in a restaurant.", None),
+        ("N5", "Use 「予約」 for a 「席」 in a restaurant.", "the learner cannot read these Kanji: 予, 席"),
+        ("N5", "It is about a table in a restaurant.", "answered It is about a table in a restaurant."),
+        ("N2", "予約は、店の席を前もって取ることです。", None),
+    ],
+)
+def test_answer_in_the_chat(level, answer, reason):
+    settings = replace(SETTINGS, level=level, language="en")
+    sample = ChatSample("reservation", "What is the difference?", ("予約", "よやく"))
+    result = check_chat(Assistant(FakeLLMClient(stream_text=answer), settings), sample)
+    assert result is None if reason is None else result and result.startswith(reason)
+
+
+def test_beginners_get_no_suggestions():
+    text = "私は学生です。私は東京に住んでいます。"
+    sample = CorrectionSample("unnatural", text, unnatural=("私は",))
+
+    def _check(corrected_text, edits, summary):
+        answer = TranslatedCorrection(
+            is_japanese=True,
+            intended_meaning=text,
+            corrected_text=corrected_text,
+            edits=edits,
+            summary=summary,
+            translation="I am a student.",
+        )
+        settings = replace(SETTINGS, level="N5", language="en")
+        return check_correction(Assistant(FakeLLMClient({TranslatedCorrection: lambda: answer}), settings), sample)
+
+    assert _check(text, [], "") is None
+    edit = Edit(original="。私は東京", corrected="。東京", kind="suggestion", explanation="Leave it out.")
+    assert "unexpected suggestion" in _check("私は学生です。東京に住んでいます。", [edit], "Well done.")
