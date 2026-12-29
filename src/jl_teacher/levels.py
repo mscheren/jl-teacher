@@ -46,12 +46,14 @@ class SummaryLimits:
     """How much the summary of a conversation contains.
 
     Attributes:
-        per_category: The most corrections of one category.
+        per_category: The most corrections of a category with errors.
+        unnatural: The most corrections of phrases that are correct but unnatural.
         corrections: The most corrections altogether, None without a limit.
         expressions: The most expressions to try.
     """
 
     per_category: int
+    unnatural: int
     corrections: int | None
     expressions: int
 
@@ -85,7 +87,7 @@ class LevelProfile:  # pylint: disable=too-many-instance-attributes  # one per d
     replies: Literal["sentences", "keywords"] | None = None
     speaking_rate: int = 0
     kanji: KanjiLimit | None = None
-    summary: SummaryLimits = SummaryLimits(per_category=5, corrections=None, expressions=3)
+    summary: SummaryLimits = SummaryLimits(per_category=5, unnatural=5, corrections=None, expressions=3)
     listed_corrections: int = 0
     max_words: int = 3
     explains_words: bool = True
@@ -109,7 +111,7 @@ PROFILES: Mapping[Level, LevelProfile] = {
         replies="sentences",
         speaking_rate=-25,
         kanji=KanjiLimit(level_kanji.N5, tolerance=1, is_listed=True),
-        summary=SummaryLimits(per_category=2, corrections=3, expressions=2),
+        summary=SummaryLimits(per_category=2, unnatural=0, corrections=3, expressions=2),
         listed_corrections=3,
         max_words=2,
         visible_definitions=1,
@@ -123,7 +125,7 @@ PROFILES: Mapping[Level, LevelProfile] = {
         replies="keywords",
         speaking_rate=-15,
         kanji=KanjiLimit(level_kanji.N5 + level_kanji.N4, tolerance=1, is_listed=True),
-        summary=SummaryLimits(per_category=3, corrections=5, expressions=3),
+        summary=SummaryLimits(per_category=3, unnatural=1, corrections=5, expressions=3),
         max_words=2,
         visible_definitions=2,
         reading="hiragana",
@@ -134,7 +136,7 @@ PROFILES: Mapping[Level, LevelProfile] = {
         help="paraphrase",
         speaking_rate=-8,
         kanji=KanjiLimit(level_kanji.N5 + level_kanji.N4 + level_kanji.N3, tolerance=3, is_listed=False),
-        summary=SummaryLimits(per_category=3, corrections=None, expressions=3),
+        summary=SummaryLimits(per_category=3, unnatural=3, corrections=None, expressions=3),
         has_solutions=True,
     ),
     "N2": LevelProfile(name="N2", explains_words=False),

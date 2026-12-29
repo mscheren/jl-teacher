@@ -1,5 +1,6 @@
 """Schema of the learning summary of a conversation."""
 
+from collections.abc import Sequence
 from typing import Literal
 
 from pydantic import Field
@@ -25,10 +26,16 @@ class UsefulExpression(StrictSchema):
     purpose = "A phrase that the learner could have said in this conversation."
 
     phrase: str = Field(description="What the learner could say as learner_role, in Japanese.")
-    usage: str = Field(description="When to say it, in one short Japanese sentence.")
+    usage: str = Field(description="When to say it, in one short sentence.")
     said_by: Literal["learner_role", "partner_role", "both"] = Field(
         description="Who says this phrase in this situation."
     )
+
+
+class TranslatedExpression(UsefulExpression):
+    """See UsefulExpression, for levels at which the learner gets a translation."""
+
+    translation: str = Field(description="Translation of phrase.")
 
 
 class ConversationSummary(StrictSchema):
@@ -38,4 +45,10 @@ class ConversationSummary(StrictSchema):
 
     overview: str = Field(description="What the learner did in the conversation and what went well.")
     corrections: list[PhraseCorrection] = Field(description="Empty if the learner made no mistakes.")
-    expressions: list[UsefulExpression]
+    expressions: Sequence[UsefulExpression]
+
+
+class TranslatedSummary(ConversationSummary):
+    """See ConversationSummary, for levels at which the learner gets translations."""
+
+    expressions: Sequence[TranslatedExpression]

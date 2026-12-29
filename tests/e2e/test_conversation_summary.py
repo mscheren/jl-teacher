@@ -3,8 +3,9 @@
 import pytest
 from playwright.sync_api import Page, expect
 
-from jl_teacher.llm.schemas.summary import ConversationSummary
-from tests.fakes import PARTNER_REPLY, conversation_summary, phrase_correction
+from jl_teacher.llm.schemas.conversation import TranslatedTurn
+from jl_teacher.llm.schemas.summary import ConversationSummary, TranslatedExpression, TranslatedSummary
+from tests.fakes import PARTNER_REPLY, conversation_summary, conversation_turn, phrase_correction
 
 pytestmark = pytest.mark.e2e
 
@@ -170,3 +171,21 @@ def test_conversation_that_was_continued_in_another_window(talked: Page, hold):
     expect(talked.locator("#toast")).to_have_text("The conversation was changed in the meantime.")
     expect(talked.locator(".message .message-text")).to_have_count(4)
     expect(talked.locator(SUMMARY)).to_have_count(0)
+
+
+@pytest.mark.level("N5")
+def test_translated_expressions(page: Page, app_url, llm):
+    llm.responses[TranslatedTurn] = lambda: TranslatedTurn(
+        **conversation_turn(reply="はい。").model_dump(), replies=[], how_to_say="", translation="Yes."
+    )
+    expression = {**conversation_summary().expressions[0].model_dump(), "phrase": "おちゃをください。"}
+    llm.responses[TranslatedSummary] = lambda: TranslatedSummary(
+        overview="You met a friend.",
+        corrections=[],
+        expressions=[TranslatedExpression(**{**expression, "usage": "To order."}, translation="Tea, please.")],
+    )
+    page.goto(f"{app_url}/#/conversation")
+    _button(page, "Type instead").click()
+    _say(page)
+    _button(page, "Wrap Up Conversation").click()
+    expect(page.locator(f"{SUMMARY} .help p")).to_have_text("Tea, please.")

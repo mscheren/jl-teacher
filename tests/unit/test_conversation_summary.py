@@ -1,12 +1,15 @@
 """Summary of a conversation. `session_id` is a conversation in which the learner said ORDER and MEET."""
 
 import json
+from dataclasses import replace
 
 import pytest
 
+from jl_teacher import config
+from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.llm.schemas.summary import ConversationSummary
+from jl_teacher.llm.schemas.summary import ConversationSummary, TranslatedExpression, TranslatedSummary
 from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services import conversation_summary
@@ -46,6 +49,13 @@ def _result(conn, settings, session_id, *answers):
     llm = _llm(*answers)
     wrap_up(conn, Assistant(llm, settings), session_id)
     return summaries.get_summary(conn, session_id), len(llm.calls)
+
+
+def _limit(monkeypatch, **values):
+    """Replace the limits of the default level."""
+    profile = PROFILES[DEFAULT_LEVEL]
+    limited = replace(profile, summary=replace(profile.summary, **values))
+    monkeypatch.setattr(config, "PROFILES", {DEFAULT_LEVEL: limited})
 
 
 def _quotes(result):
@@ -184,7 +194,7 @@ def test_repeated_correction_is_listed_once(conn, settings, session_id):
 
 
 def test_too_many_corrections_of_a_category(conn, settings, session_id, monkeypatch):
-    monkeypatch.setattr(conversation_summary, "MAX_CORRECTIONS", 1)
+    _limit(monkeypatch, per_category=1)
     corrections = [
         wrong(),
         wrong(quote="予定です", better="つもりです"),
@@ -194,8 +204,34 @@ def test_too_many_corrections_of_a_category(conn, settings, session_id, monkeypa
     assert _quotes(result) == ["駅に会う", "友達"]
 
 
+@pytest.mark.parametrize(("limit", "quotes"), [(0, ["友達"]), (1, ["駅に会う", "友達"])])
+def test_too_many_unnatural_phrases(conn, settings, session_id, monkeypatch, limit, quotes):
+    _limit(monkeypatch, unnatural=limit)
+    corrections = [
+        wrong(category="unnatural"),
+        wrong(category="unnatural", quote="予定です", better="つもりです"),
+        wrong(category="word", quote="友達", better="同僚"),
+    ]
+    result, _ = _result(conn, settings, session_id, summary(corrections=corrections))
+    assert _quotes(result) == quotes
+
+
+def test_unusable_phrase_that_is_not_wanted_is_ignored(conn, settings, session_id, monkeypatch):
+    _limit(monkeypatch, unnatural=0)
+    answer = summary(corrections=[wrong(category="unnatural", quote="学校に会う")])
+    result, requests = _result(conn, settings, session_id, answer)
+    assert (result["corrections"], requests) == ([], 1)
+
+
+def test_too_many_corrections_altogether(conn, settings, session_id, monkeypatch):
+    _limit(monkeypatch, corrections=1)
+    corrections = [wrong(), wrong(category="word", quote="友達", better="同僚")]
+    result, _ = _result(conn, settings, session_id, summary(corrections=corrections))
+    assert _quotes(result) == ["駅に会う"]
+
+
 def test_expressions_fit_the_role_of_the_learner(conn, settings, session_id, monkeypatch):
-    monkeypatch.setattr(conversation_summary, "MAX_EXPRESSIONS", 2)
+    _limit(monkeypatch, expressions=2)
     expressions = [
         useful(phrase="Check, please."),
         useful(phrase="お皿をください。", usage="Say this to pay."),
@@ -261,3 +297,50 @@ def test_change_during_the_request(conn, settings, session_id, change):
     with raises(ConversationChangedError, "conversation.changed"):
         wrap_up(conn, Assistant(FakeLLMClient(responses={ConversationSummary: answer}), settings), session_id)
     assert summaries.get_summary(conn, session_id) is None
+
+
+def _easy_summary(**values):
+    """An answer for beginners. `values` replace fields of its expression."""
+    expression = {
+        **useful(phrase="おちゃをください。", usage="Say this to order tea.").model_dump(),
+        "translation": "Tea, please.",
+    }
+    return TranslatedSummary(
+        overview="You ordered ramen and used polite forms.",
+        corrections=[wrong(explanation="Use 「で」 for the place where you meet.")],
+        expressions=[TranslatedExpression(**(expression | values))],
+    )
+
+
+@pytest.mark.level("N5")
+@pytest.mark.parametrize(
+    "values", [{}, {"translation": ""}, {"translation": "おちゃ。"}, {"phrase": "御茶を頂戴致します。"}]
+)
+def test_summary_for_beginners(conn, settings, session_id, values):
+    answers = iter([_easy_summary(**values), _easy_summary()])
+    llm = FakeLLMClient(responses={TranslatedSummary: lambda: next(answers)})
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    result = summaries.get_summary(conn, session_id)
+    assert result["expressions"] == [
+        {"phrase": "おちゃをください。", "usage": "Say this to order tea.", "translation": "Tea, please."}
+    ]
+    assert _quotes(result) == ["駅に会う"]
+    assert len(llm.calls) == (2 if values else 1)
+
+
+@pytest.mark.level("N5")
+def test_expression_counts_more_than_its_translation(conn, settings, session_id):
+    without = _easy_summary().model_copy(update={"expressions": []})
+    answers = iter([_easy_summary(translation=""), without])
+    llm = FakeLLMClient(responses={TranslatedSummary: lambda: next(answers)})
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert len(summaries.get_summary(conn, session_id)["expressions"]) == 1
+
+
+@pytest.mark.level("N5")
+def test_correction_counts_more_than_the_help(conn, settings, session_id):
+    without = _easy_summary().model_copy(update={"corrections": []})
+    answers = iter([_easy_summary(translation="", phrase="御茶を頂戴致します。"), without])
+    llm = FakeLLMClient(responses={TranslatedSummary: lambda: next(answers)})
+    wrap_up(conn, Assistant(llm, settings), session_id)
+    assert _quotes(summaries.get_summary(conn, session_id)) == ["駅に会う"]
