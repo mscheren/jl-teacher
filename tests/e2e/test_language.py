@@ -27,7 +27,12 @@ def _choose(page: Page, label: str, language: str, button: str) -> None:
 def german(app, client) -> None:
     """The user has chosen German."""
     sections: dict[str, dict] = {"llm": {}, "speech": {}, "focus": {}, "reminders": {}}
-    assert client.put("/api/settings", json={"language": "de", "provider": "gemini", **sections}).status_code == 200
+    assert (
+        client.put(
+            "/api/settings", json={"language": "de", "level": "N2", "provider": "gemini", **sections}
+        ).status_code
+        == 200
+    )
 
 
 def test_change_the_language(page: Page, app_url):

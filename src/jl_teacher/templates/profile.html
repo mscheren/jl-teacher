@@ -1,0 +1,33 @@
+{# Choice of language and level at the first start, see static/js/profile-dialog.js #}
+{% set levels = {
+  "N5": (t("level.n5"), t("level.n5_text")),
+  "N4": (t("level.n4"), t("level.n4_text")),
+  "N3": (t("level.n3"), t("level.n3_text")),
+  "N2": (t("level.n2"), t("level.n2_text")),
+  "N1": (t("level.n1"), t("level.n1_text")),
+} %}
+<dialog id="profile-dialog" class="card profile-dialog" aria-labelledby="profile-title">
+  <form id="profile-form">
+    <h1 id="profile-title">{{ t("profile.title") }}</h1>
+    <p>{{ t("profile.intro") }}</p>
+    <div class="field">
+      <label for="profile-language">{{ t("settings.language") }}</label>
+      <select id="profile-language" name="language">
+        {% for code, name in languages.items() %}
+        <option value="{{ code }}" lang="{{ code }}"{% if code == language %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <fieldset class="profile-levels">
+      <legend>{{ t("settings.level") }}</legend>
+      {% for name, (title, text) in levels.items() %}
+      <label>
+        <input type="radio" name="level" value="{{ name }}" required>
+        <span><strong>{{ title }}</strong><br>{{ text }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <p id="profile-error" class="form-error" role="alert"></p>
+    <button type="submit" class="button primary">{{ t("profile.start") }}</button>
+  </form>
+</dialog>

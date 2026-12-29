@@ -14,7 +14,14 @@ import { refreshSyncState } from "./sync-state.js";
 import { t } from "./texts.js";
 import { setVoiceInput } from "./voice-setting.js";
 
-const REPORT_KEY = "jl-teacher-settings-report";  // the message for the page after a change of the language
+const LEVELS = [
+  ["N5", t("level.n5")],
+  ["N4", t("level.n4")],
+  ["N3", t("level.n3")],
+  ["N2", t("level.n2")],
+  ["N1", t("level.n1")],
+];
+const REPORT_KEY = "jl-teacher-settings-report";  // the message for the page after it was loaded again
 
 /** Show a message below the form. @param {string} text */
 function report(text) {
@@ -28,13 +35,17 @@ const hasInput = () => Array.from(all("#storage-area input, .capture-bar textare
   (node) => /** @type {HTMLInputElement} */ (node).value.trim() !== "",
 );
 
-/** Whether to use a language. The page has to be loaded again for another one, which can lose work. */
-function canUse(language) {
-  const isSafe = language === document.documentElement.lang || !(isAnyRunning() || hasInput());
+/** Whether the page shows the texts for a language and a level. */
+const isShown = (language, level) =>
+  language === document.documentElement.lang && level === document.body.dataset.level;
+
+/** Whether to use a language and a level. The page has to be loaded again for other ones, which can lose work. */
+function canUse(language, level) {
+  const isSafe = isShown(language, level) || !(isAnyRunning() || hasInput());
   return isSafe || confirm(t("settings.reload_question"));
 }
 
-/** Load the page again in the new language and show a message there. */
+/** Load the page again and show a message there. */
 async function reload(message) {
   saveChoice(REPORT_KEY, JSON.stringify(message));
   await cancelAll();
@@ -54,7 +65,8 @@ async function change(root, send, done) {
   report(t("settings.saving"));
   try {
     const state = await send();
-    if (state.language.used !== document.documentElement.lang) {
+    // Without a level the new page asks for one
+    if (!isShown(state.language.used, state.level.used) || !(state.level.is_chosen || state.problem)) {
       await reload(done(state));
       return;
     }
@@ -69,7 +81,7 @@ async function change(root, send, done) {
 }
 
 function reset(form, language) {
-  if (!confirm(t("settings.reset_question")) || !canUse(language)) return;
+  if (!confirm(t("settings.reset_question")) || !canUse(language, null)) return;
   change(form, api.resetSettings, () => {
     refreshSyncState();
     return ["settings.reset_done"];
@@ -109,17 +121,21 @@ function draw(state) {
     $("settings-area").replaceChildren(problemNode(state.problem));
     return;
   }
-  const { language, providers, speech } = state;
+  const { language, level, providers, speech } = state;
   let form = null;
   const sections = /** @type {NodeListOf<HTMLDetailsElement>} */ (all("details", $("settings-area")));
   const [isOpen = false, isFocusOpen = false] = Array.from(sections, (section) => section.open);
   const selection = select("provider", Object.entries(providers).map(([id, { label }]) => [id, label]), state.provider);
   const languages = select("language", Object.entries(language.names), language.used);
+  const levels = select("level", LEVELS, level.used);
   const read = () => {
     const provider = providers[selection.value];
     return {
       language: languages.value === language.default ? null : languages.value,
-      provider: selection.value, ...readProvider(form, provider), ...readSpeech(form, speech, provider.speech),
+      level: levels.value,
+      provider: selection.value,
+      ...readProvider(form, provider),
+      ...readSpeech(form, speech, provider.speech),
       ...readFocus(form, state),
     };
   };
@@ -139,12 +155,13 @@ function draw(state) {
     submit: (event) => {
       event.preventDefault();
       const update = read();
-      if (!canUse(languages.value)) return;
+      if (!canUse(languages.value, levels.value)) return;
       change(form, () => api.saveSettings(update), (saved) => savedText(update.llm.base_url, saved));
     },
   } }, [
     isReady ? null : introduction(),
     field(t("settings.language"), languages),
+    field(t("settings.level"), levels, t("settings.level_hint")),
     field(t("settings.provider"), selection),
     provider,
     connectionTest(read, { ...FUNCTION_NAMES, speech: t("recording.title") }),
@@ -168,6 +185,7 @@ export const settingsPage = {
     const hasLogin = openStorage();
     try {
       draw(await api.getSettings());
+      if (document.getElementById("profile-dialog")) return;  // it covers the message, which is shown after it
       const message = loadChoice(REPORT_KEY);
       saveChoice(REPORT_KEY, null);
       if (message) report(t(.../** @type {Message} */ (JSON.parse(message))));

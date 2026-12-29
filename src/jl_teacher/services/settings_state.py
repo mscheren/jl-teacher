@@ -5,6 +5,7 @@ from typing import Any, Literal, TypedDict
 
 from jl_teacher.catalogue import Text, languages
 from jl_teacher.config import DEFAULT_EFFORTS, Settings
+from jl_teacher.levels import DEFAULT_LEVEL, Level
 from jl_teacher.llm.providers import PROVIDERS, ProviderId
 from jl_teacher.secret_store import llm_key_name
 from jl_teacher.settings_merge import env_key, llm_base_url, speech_base_url, speech_without_ui, without_ui
@@ -66,11 +67,19 @@ class LanguageState(TypedDict):
     default: str  # used without a choice
 
 
+class LevelState(TypedDict):
+    """The level of the learner."""
+
+    used: Level
+    is_chosen: bool
+
+
 class SettingsState(TypedDict):
     """What the UI shows. The API keys themselves are never part of it."""
 
     problem: Text | None  # why the stored settings are not used
     language: LanguageState
+    level: LevelState
     provider: ProviderId  # the one in use
     providers: dict[ProviderId, ProviderState]
     speech: SpeechState
@@ -149,7 +158,7 @@ def settings_state(
     Returns:
         The state, which contains no keys.
     """
-    provider = stored.provider or settings.llm_provider
+    provider, level = stored.provider or settings.llm_provider, stored.level or settings.level
     return {
         "problem": problem,
         "language": {
@@ -157,6 +166,7 @@ def settings_state(
             "used": stored.language or settings.language,
             "default": settings.language,
         },
+        "level": {"used": level or DEFAULT_LEVEL, "is_chosen": level is not None},
         "provider": provider,
         "providers": {name: _provider_state(name, settings, stored, has_key) for name in PROVIDERS},
         "speech": _speech_state(settings, stored, has_key, provider),

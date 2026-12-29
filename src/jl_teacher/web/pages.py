@@ -2,6 +2,7 @@
 
 from flask import Blueprint, current_app, render_template
 
+from jl_teacher.catalogue import languages
 from jl_teacher.llm.client import llm_endpoint
 from jl_teacher.repository.sessions import MAX_NAME_LENGTH
 from jl_teacher.services.impressions import MAX_TEXT_LENGTH
@@ -28,10 +29,12 @@ def index() -> str:
         "text": correction.MAX_TEXT_LENGTH,
         "turn": conversation.MAX_TURN_LENGTH,
     }
-    settings = common.settings()
+    settings, is_local = common.settings(), responses.is_local_request()
     return render_template(
         "index.html",
-        needs_setup=llm_endpoint(settings).headers is None and responses.is_local_request(),
+        needs_setup=llm_endpoint(settings).headers is None and is_local,
+        needs_profile=is_local and common.settings_service().needs_profile(),
+        languages=languages(),
         has_voice_input=common.transcriber() is not None,
         voices=VOICES,
         limits=limits,

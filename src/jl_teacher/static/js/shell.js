@@ -11,6 +11,7 @@ import { cancelRecording } from "./voice-bar.js";
 /** One step back: sheet, drawer, session, function. Returns false on the start page, so the shell can exit. */
 function back() {
   if (closeSheet() || closeDrawer()) return true;
+  if (document.getElementById("profile-dialog")) return false;  // nothing behind the dialog can be used
   const parent = parentRoute(location.hash);
   if (parent === null) return false;
   location.hash = parent;

@@ -12,7 +12,7 @@ from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.models import list_models
 from jl_teacher.repository import reminders
 from jl_teacher.services.connection_test import ConnectionTest
-from jl_teacher.services.settings import IncompleteSettings, SettingsUpdate
+from jl_teacher.services.settings import IncompleteSettings, ProfileUpdate, SettingsUpdate
 from jl_teacher.speech.transcription import create_transcriber
 from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
 from jl_teacher.web.common import alerts, apply_settings, capability_memory, db, settings, settings_service
@@ -80,6 +80,18 @@ def put_settings() -> Response:
     service = alerts()
     if service and update.reminders.is_on and not old.is_on:
         service.ask()
+    return get_settings()
+
+
+@bp.put("/profile")
+def put_profile() -> Response:
+    """Store language and level of the learner. Body: ProfileUpdate.
+
+    Returns:
+        The new state as SettingsState.
+    """
+    settings_service().set_profile(ProfileUpdate.model_validate(request.get_json(silent=True)))
+    apply_settings()
     return get_settings()
 
 

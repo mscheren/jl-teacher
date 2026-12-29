@@ -68,7 +68,7 @@ def test_save_and_reset(opened: Page, used):
     expect(model).to_have_attribute("placeholder", f"{DEFAULT_MODEL} (default)")
     opened.get_by_label("API key", exact=True).fill("new-key")
     model.fill("all")
-    opened.get_by_text("Advanced").click()
+    opened.get_by_text("Advanced", exact=True).click()
     chat = opened.get_by_role("group", name="Dictionary and questions in the chat")
     chat.get_by_label("Model").fill("other")
     chat.get_by_label("Reasoning effort").select_option("Off (for models that reject it)")
@@ -91,7 +91,7 @@ def test_save_and_reset(opened: Page, used):
 
 def test_error_is_shown_at_the_field(opened: Page, used):
     opened.get_by_label("API key", exact=True).fill("a b")
-    opened.get_by_text("Advanced").click()
+    opened.get_by_text("Advanced", exact=True).click()
     opened.get_by_role("group", name="Text correction").get_by_label("Model").fill("m")
     opened.get_by_label("API key", exact=True).press("Enter")
     _status(opened, "The settings are not valid. Nothing was saved.")
@@ -108,9 +108,9 @@ def test_error_is_shown_at_the_field(opened: Page, used):
 
 def test_error_in_a_closed_section_opens_it(opened: Page):
     model = opened.get_by_role("group", name="Text correction").get_by_label("Model")
-    opened.get_by_text("Advanced").click()
+    opened.get_by_text("Advanced", exact=True).click()
     model.fill("m" * 201)
-    opened.get_by_text("Advanced").click()
+    opened.get_by_text("Advanced", exact=True).click()
     opened.get_by_role("button", name="Save").click()
     expect(model).to_be_focused()
 
@@ -436,7 +436,7 @@ def test_phone_layout(page: Page, app_url):
     page.get_by_role("link", name="Settings").click()
     page.wait_for_selector(FORM)
     expect(page.locator("body")).not_to_have_class("drawer-open")
-    page.get_by_text("Advanced").click()
+    page.get_by_text("Advanced", exact=True).click()
     assert page.evaluate("document.documentElement.scrollWidth - window.innerWidth") <= 0
     page.get_by_role("button", name="Save").scroll_into_view_if_needed()
     expect(page.get_by_role("button", name="Save")).to_be_in_viewport()

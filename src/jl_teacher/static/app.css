@@ -384,6 +384,20 @@ body.resizing { cursor: col-resize; user-select: none; }
 .other-entries h2 { margin: 0; font-size: 1rem; }
 .other-entries h3 { font-size: 1.5rem; }
 
+/* Choice at the first start */
+.profile-dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
+.profile-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.profile-dialog form { display: grid; gap: 16px; }
+.profile-dialog h1, .profile-dialog p { margin: 0; }
+.profile-dialog .form-error:empty { display: none; }
+.profile-levels { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.profile-levels legend { padding: 0 0 6px; }
+.profile-levels label {
+  display: flex; gap: 10px; align-items: baseline; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius);
+}
+.profile-levels label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+
 /* Details of an edit: content of the popover and of the sheet (mobile.css) */
 .edit-label { font-size: 0.8rem; color: var(--details-muted); }
 .edit-change { margin: 4px 0 6px; font-size: 1.1rem; }
