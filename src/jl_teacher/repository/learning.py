@@ -2,14 +2,15 @@
 
 import json
 import sqlite3
-from collections.abc import Collection, Iterable, Iterator
-from typing import TypedDict, assert_never
+from collections.abc import Collection, Iterable, Iterator, Sequence
+from typing import Literal, TypedDict, assert_never
 
-from jl_teacher.kana import contains_japanese
+from jl_teacher.kana import contains_japanese, spoken_form
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
 from jl_teacher.repository.impressions import Source, get_impression
 from jl_teacher.repository.lookups import get_lookup
+from jl_teacher.repository.messages import AskedHelp, Message, is_suggested, list_messages, understood_lines
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind, get_session
 from jl_teacher.repository.summaries import SummaryResult, get_summary
@@ -45,6 +46,18 @@ class ImpressionFacts(TypedDict):
     note: str
 
 
+type Usage = Literal["unchanged", "changed", "not used", ""]  # empty for a line of the partner
+
+
+class HelpFacts(TypedDict):
+    """What the learner asked the Answer Assistant: how to say something, or what the partner meant."""
+
+    wish: str  # what the learner wanted to say, in any language, empty if it was about the partner
+    suggested: str  # the sentence that was used, otherwise the first one
+    use: Usage
+    not_understood: str  # line of the partner
+
+
 class SessionFacts(TypedDict):
     """The content of a session without images and answers of the model to questions."""
 
@@ -54,6 +67,7 @@ class SessionFacts(TypedDict):
     context: str  # summary of a correction or scenario of a conversation
     texts: list[str]  # lines of an image or sentences of the learner in an open conversation, oldest first
     mistakes: list[Mistake]
+    helps: list[HelpFacts]  # of a conversation, oldest first
     questions: list[str]  # oldest first
     word: WordFacts | None  # of a dictionary session
     impression: ImpressionFacts | None  # of an impression
@@ -96,6 +110,40 @@ def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:
     ]
 
 
+def _wish(asked: AskedHelp, text: str) -> HelpFacts:
+    """A description of the learner and what became of the suggestions in the text that followed."""
+    said, suggested = spoken_form(text), asked["suggestions"][asked["chosen"] or 0]
+    use: Usage = "not used"
+    if used := [sentence for sentence in asked["suggestions"] if (spoken := spoken_form(sentence)) and spoken in said]:
+        suggested, use = max(used, key=len), "unchanged"  # another one can be a part of it
+    elif asked["chosen"] is not None:
+        use = "changed"
+    return {"wish": asked["wish"], "suggested": suggested, "use": use, "not_understood": ""}
+
+
+def _helps(history: Sequence[Message]) -> list[HelpFacts]:
+    """The helps that show a gap. Ideas do not."""
+    helps: list[HelpFacts] = []
+    for index, message in enumerate(history):
+        asked = (message["help"] or {}).get("asked")
+        if message["role"] != "user" or not asked:
+            continue
+        if asked["kind"] == "describe":
+            helps.append(_wish(asked, message["content"]))
+        elif asked["kind"] == "not_understood" and (lines := understood_lines(history[:index])):
+            helps.append({"wish": "", "suggested": "", "use": "", "not_understood": lines[-1]["content"]})
+    return helps
+
+
+def _own_texts(history: Sequence[Message]) -> list[str]:
+    """What the learner said without a suggestion. Messages in another language were not understood by the partner."""
+    return [
+        message["content"]
+        for message in history
+        if message["role"] == "user" and contains_japanese(message["content"]) and not is_suggested(message)
+    ]
+
+
 def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
     render = get_render(conn, session_id)
     if render is None or render["result"]["status"] != "kanji":
@@ -129,6 +177,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         "context": "",
         "texts": [],
         "mistakes": [],
+        "helps": [],
         "questions": [],
         "word": None,
         "impression": None,
@@ -143,11 +192,12 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         case Kind.CONVERSATION:
             situation = get_situation(conn, session_id)
             facts["context"] = situation["scenario"] if situation else ""
+            history = list_messages(conn, session_id)
+            facts["helps"] = _helps(history)
             if summary := get_summary(conn, session_id):
                 facts["mistakes"] = _summary_mistakes(summary)  # replace the sentences that they were found in
             else:
-                # Without messages in another language, which the partner did not understand
-                facts["texts"] = [text for text in messages if contains_japanese(text)]
+                facts["texts"] = _own_texts(history)
         case Kind.DICTIONARY:
             facts["word"], facts["questions"] = _word(conn, session_id), messages
         case Kind.IMPRESSION:
@@ -175,7 +225,7 @@ def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) 
     ).fetchall()
     for row in rows:
         facts = _facts(conn, row["id"], Kind(row["kind"]), row["name"])
-        if facts["context"] or facts["texts"] or facts["mistakes"] or facts["questions"] or facts["word"]:
+        if any(facts[name] for name in ("context", "texts", "mistakes", "helps", "questions", "word")):
             yield facts
 
 

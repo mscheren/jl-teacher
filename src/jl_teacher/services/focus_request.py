@@ -70,6 +70,7 @@ def _session_json(facts: SessionFacts, max_length: int) -> str:
     """A session for the request, without its oldest texts and last mistakes if it is too long."""
     lists: dict[str, list[Any]] = {
         "mistakes": [{name: cut(str(value)) for name, value in mistake.items()} for mistake in facts["mistakes"]],
+        "helps": [{name: cut(str(value)) for name, value in item.items() if value} for item in facts["helps"]],
         "texts": [cut(text) for text in facts["texts"]],
         "questions": [cut(text) for text in facts["questions"]],
     }

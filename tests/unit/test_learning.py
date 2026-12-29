@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from typing import cast
 
 import pytest
 
@@ -12,6 +13,7 @@ from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToRev
 from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions, summaries
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
+from jl_teacher.repository.messages import NOT_UNDERSTOOD, AskedHelp
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.correction import set_session_correction
 from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
@@ -20,9 +22,11 @@ from jl_teacher.services.learning import UNUSABLE, create_focus
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
 from jl_teacher.settings_store import FocusSettings
 from tests.fakes import (
+    ASKED,
     LEARNER_TEXT,
     LOOKUP_RESULT,
     PNG,
+    SUGGESTED,
     SUMMARY_RESULT,
     UNAVAILABLE,
     UNAVAILABLE_TEXT,
@@ -154,6 +158,71 @@ def test_facts_of_a_closed_conversation(conn):
     summaries.delete_summary(conn, session_id)
     [facts] = _facts(conn)
     assert (facts["texts"], facts["mistakes"]) == (["友達と駅に会う。"], [])
+
+
+def _ask(conn, session_id, text, **values) -> None:
+    """The learner says something with the help of the Answer Assistant."""
+    message_id = messages.add_message(conn, session_id, "user", text)
+    asked = cast(AskedHelp, {**ASKED, **values})
+    messages.set_help(conn, message_id, {"asked": asked})
+    messages.add_message(conn, session_id, "assistant", "はい。")
+
+
+@pytest.mark.parametrize(
+    ("text", "chosen", "suggested", "use"),
+    [
+        (SUGGESTED[1], 1, SUGGESTED[1], "unchanged"),
+        (f"はい、{SUGGESTED[1]}", 1, SUGGESTED[1], "unchanged"),
+        (SUGGESTED[2], None, SUGGESTED[2], "unchanged"),  # spoken instead of clicked
+        ("ラーメンを二つください。", 1, SUGGESTED[1], "changed"),
+        ("ラーメン！", None, SUGGESTED[0], "not used"),
+    ],
+)
+def test_what_the_learner_wanted_to_say(conn, text, chosen, suggested, use):
+    session_id = _conversation(conn)
+    _ask(conn, session_id, text, chosen=chosen)
+    [facts] = _facts(conn)
+    expected = {"wish": ASKED["wish"], "suggested": suggested, "use": use, "not_understood": ""}
+    assert facts["helps"] == [expected]
+    assert facts["texts"] == ([] if text in SUGGESTED else [text])
+    _close(conn, session_id, corrections=[])
+    assert _facts(conn)[0]["helps"] == [expected]
+
+
+def test_suggestion_that_contains_another_one(conn):
+    session_id = _conversation(conn)
+    _ask(conn, session_id, "はい、お願いします。", suggestions=["はい。", "はい、お願いします。"], chosen=1)
+    assert _facts(conn)[0]["helps"][0]["suggested"] == "はい、お願いします。"
+
+
+def test_long_wishes_are_limited(conn, create):
+    session_id = _conversation(conn)
+    for number in range(40):
+        _ask(conn, session_id, "はい。", wish=f"{number}: " + "wish " * 200)
+    llm = FakeLLMClient()
+    create(llm)
+    assert len(llm.calls[0][1][1]["content"]) <= SESSIONS.per_session + 2  # brackets of the list
+    [session] = _sent(llm)
+    assert session["helps"][-1]["wish"].startswith("39: ")
+
+
+def test_line_that_the_learner_did_not_understand(conn, create):
+    session_id = _conversation(conn, "すみません。")
+    messages.add_message(conn, session_id, "assistant", "ご注文は？")
+    messages.add_message(conn, session_id, "user", "What?")
+    messages.add_message(conn, session_id, "assistant", NOT_UNDERSTOOD)
+    _ask(conn, session_id, "もう一度お願いします。", kind="not_understood", wish="", chosen=None)
+    _ask(conn, session_id, "はい。", kind="ideas", wish="", chosen=None)
+    llm = FakeLLMClient()
+    create(llm)
+    assert _sent(llm)[0]["helps"] == [{"not_understood": "ご注文は？"}]
+
+
+def test_report_without_the_model_ignores_helps(conn, create):
+    session_id = _conversation(conn)
+    _ask(conn, session_id, SUGGESTED[1])
+    [point] = create(FakeLLMClient(fail={"LearningFocus"}))["result"]["points"]
+    assert point["topic"] == str(PLACEHOLDER_NAMES[Kind.CONVERSATION])
 
 
 def test_wrapping_up_leads_to_a_new_report(conn, create):
