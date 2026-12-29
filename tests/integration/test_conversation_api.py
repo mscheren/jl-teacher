@@ -1,10 +1,13 @@
 """Conversation and speech through the Flask API with the fake clients."""
 
 import io
+from dataclasses import replace
 
 import pytest
 
+from jl_teacher import config
 from jl_teacher.catalogue import Text
+from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
@@ -272,3 +275,12 @@ def test_failed_transcription(client, transcriber):
     response = _transcribe(client)
     assert response.status_code == 502
     assert response.get_json()["error"] == UNAVAILABLE
+
+
+def test_speed_follows_the_level(client, synthesizer, monkeypatch):
+    first = client.get(f"/api/voices/{KEITA}/sample")
+    slower = replace(PROFILES[DEFAULT_LEVEL], speaking_rate=-7)
+    monkeypatch.setattr(config, "PROFILES", {**PROFILES, DEFAULT_LEVEL: slower})
+    second = client.get(f"/api/voices/{KEITA}/sample", headers={"If-None-Match": first.headers["ETag"]})
+    assert second.status_code == 200
+    assert synthesizer.rates[-1] == -7

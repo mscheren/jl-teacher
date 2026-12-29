@@ -160,6 +160,7 @@ SUMMARY_RESULT: SummaryResult = {
     ],
     "expressions": [{"phrase": "お会計をお願いします。", "usage": "店でお金を払う時に使います。"}],
     "is_partial": False,
+    "is_flawless": False,
 }
 
 
@@ -329,9 +330,11 @@ class FakeSynthesizer:
         self.seconds = seconds
         self.fail = fail
         self.calls: list[tuple[str, str]] = []
+        self.rates: list[int] = []
 
-    def synthesize(self, text: str, voice: str) -> bytes:
+    def synthesize(self, text: str, voice: str, rate: int = 0) -> bytes:
         self.calls.append((text, voice))
+        self.rates.append(rate)
         if self.fail:
             raise SpeechError(Text("voice.unavailable"))
         return silence(self.seconds)

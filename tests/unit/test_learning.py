@@ -132,7 +132,7 @@ def test_text_without_mistakes_is_practice_as_well(conn):
 
 
 def test_facts_of_a_conversation(conn):
-    _conversation(conn, "ラーメンをください。", "水もください。")
+    _conversation(conn, "ラーメンをください。", "Water, please", "水もください。")
     [facts] = _facts(conn)
     assert (facts["context"], facts["texts"]) == ("ラーメン屋で食事する", ["ラーメンをください。", "水もください。"])
     assert (facts["mistakes"], facts["questions"]) == ([], [])

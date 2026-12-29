@@ -35,4 +35,5 @@ def index() -> str:
         has_voice_input=common.transcriber() is not None,
         voices=VOICES,
         limits=limits,
+        level=settings.profile,
     )

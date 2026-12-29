@@ -22,3 +22,22 @@ class ConversationTurn(StrictSchema):
     learner_role: str = Field(description="Whom the learner plays, in Japanese, e.g. 客.")
     partner_role: str = Field(description="Whom you play, in Japanese: the person the learner talks to, e.g. 店員.")
     reply: str = Field(description="What you say as partner_role to learner_role, only in Japanese.")
+
+
+class ParaphrasedTurn(ConversationTurn):
+    """See ConversationTurn, for levels at which the learner gets the reply in easier words."""
+
+    paraphrase: str = Field(description="The reply in easier Japanese words.")
+
+
+class AssistedTurn(ConversationTurn):
+    """See ConversationTurn, for levels at which the learner gets help with the next answer."""
+
+    replies: list[str] = Field(description="What the learner could say next, in Japanese.")
+    how_to_say: str = Field(description="The learner's message in Japanese if it is in another language, else empty.")
+
+
+class TranslatedTurn(AssistedTurn):
+    """See AssistedTurn, with a translation."""
+
+    translation: str = Field(description="Translation of the reply.")

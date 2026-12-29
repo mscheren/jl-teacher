@@ -3,10 +3,11 @@
 import pytest
 from playwright.sync_api import Page, expect
 
+from jl_teacher.llm.schemas.conversation import TranslatedTurn
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.speech import SAMPLE_TEXT
-from tests.fakes import PARTNER_REPLY
+from tests.fakes import PARTNER_REPLY, conversation_turn
 
 pytestmark = pytest.mark.e2e
 
@@ -206,3 +207,19 @@ def test_empty_message_is_not_sent(start: Page, llm):
     expect(start.locator(INPUT)).to_have_value("\n")
     expect(start.locator(".session-item")).to_have_count(0)
     assert llm.calls == []
+
+
+@pytest.mark.level("N5")
+def test_help_for_beginners(start: Page, llm):
+    llm.responses[TranslatedTurn] = lambda: TranslatedTurn(
+        **conversation_turn(reply="おちゃですか。").model_dump(),
+        replies=["はい、おちゃです。"],
+        how_to_say="",
+        translation="Is it tea?",
+    )
+    _say(start, "こんにちは。")
+    expect(start.locator(".message-help p")).to_have_text("Is it tea?")
+    expect(start.locator(".message-help li")).to_have_text(["はい、おちゃです。"])
+    _say(start, "はい。")
+    expect(start.locator(".message-help p")).to_have_count(2)
+    expect(start.locator(".message-help li")).to_have_count(1)  # only for the last message

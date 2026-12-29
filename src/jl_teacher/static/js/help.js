@@ -3,17 +3,19 @@
 import { el } from "./dom.js";
 import { languageOf } from "./texts.js";
 
+const textNode = (tag, text) => el(tag, { text, attrs: { lang: languageOf(text) } });
+
 /**
- * A text that can be opened and closed.
+ * Help that can be opened and closed.
  * @param {string} label - What it is.
- * @param {string|undefined} text - The help. Without one, nothing is created.
+ * @param {string|string[]|undefined} content - A text or a list. Without one, nothing is created.
  * @param {boolean} isOpen - Whether it is visible from the start.
  * @returns {HTMLElement|null} The element.
  */
-export function helpNode(label, text, isOpen) {
-  if (!text) return null;
+export function helpNode(label, content, isOpen) {
+  if (!content?.length) return null;
   return el("details", { className: "help", attrs: isOpen ? { open: "" } : {} }, [
     el("summary", { text: label }),
-    el("p", { text, attrs: { lang: languageOf(text) } }),
+    Array.isArray(content) ? el("ul", {}, content.map((text) => textNode("li", text))) : textNode("p", content),
   ]);
 }

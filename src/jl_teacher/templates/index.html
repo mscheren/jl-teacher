@@ -149,7 +149,13 @@
 
     <section class="empty-state" data-start="conversation" hidden>
       <h1>{{ t("function.conversation") }}</h1>
-      <p>{{ t("conversation.intro") }}</p>
+      <p>{{ t("conversation.intro") }} {{ {
+        "N5": t("conversation.examples_n5"),
+        "N4": t("conversation.examples_n4"),
+        "N3": t("conversation.examples_n3"),
+        "N2": t("conversation.examples_n2"),
+        "N1": t("conversation.examples_n1"),
+      }[level.name] }}</p>
       <fieldset class="voice-choice">
         <legend>{{ t("conversation.voice_choice") }}</legend>
         {% for voice in voices %}
