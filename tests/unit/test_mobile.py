@@ -67,7 +67,7 @@ def test_start_serves_the_app_only_with_token(start, tmp_path, ca_bundle):
     assert os.environ["SSL_CERT_FILE"] == ca_bundle
 
 
-@pytest.mark.parametrize(("phone", "page"), [("de", "de"), ("fr", "en")])
+@pytest.mark.parametrize(("phone", "page"), [("de", "de"), ("nl", "en")])
 def test_interface_has_the_language_of_the_phone(start, shell, phone, page):
     shell.phone_language = phone
     info = start()

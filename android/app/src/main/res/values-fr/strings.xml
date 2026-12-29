@@ -1,0 +1,10 @@
+<resources>
+    <string name="no_camera">Aucune application d’appareil photo trouvée.</string>
+    <string name="no_browser">Aucun navigateur trouvé.</string>
+    <string name="export_saved">Sessions exportées.</string>
+    <string name="export_failed">Les sessions n’ont pas pu être exportées.</string>
+    <string name="focus_channel">Programme d’étude</string>
+    <string name="focus_hidden">Nouveau programme d’étude</string>
+    <string name="work_channel">Préparation du programme d’étude</string>
+    <string name="start_failed">L’application n’a pas pu démarrer.\n\n%1$s</string>
+</resources>
