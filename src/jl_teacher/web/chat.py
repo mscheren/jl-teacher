@@ -12,7 +12,7 @@ from typing import cast
 
 from flask import Blueprint, Response, current_app, request, stream_with_context
 
-from jl_teacher.catalogue import Text, UserText
+from jl_teacher.catalogue import Text
 from jl_teacher.images import ImageData, ImageError
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import messages as message_repo
@@ -65,7 +65,7 @@ def _line(event: ChatEvent) -> str:
     return json.dumps(event, ensure_ascii=False) + "\n"
 
 
-def _error(text: UserText) -> ErrorEvent:
+def _error(text: Text) -> ErrorEvent:
     return {"type": "error", "message": translated(text)}
 
 

@@ -70,7 +70,7 @@ def test_answers_about_a_correction_follow_the_policy():
 
 
 def test_words_are_explained_in_japanese_whatever_the_policy_is():
-    with raises(LLMError, "model.not_japanese"):
+    with raises(LLMError, "model.wrong_language"):
         _deliver(Kind.DICTIONARY)
 
 

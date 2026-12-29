@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal, TypedDict
 
 from jl_teacher.audio import Recording
-from jl_teacher.catalogue import Text, UserText
+from jl_teacher.catalogue import Text
 from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.images import validate_image
 from jl_teacher.kana import contains_japanese
@@ -35,7 +35,7 @@ class Check(TypedDict):
 
     function: Tested
     status: Status
-    messages: tuple[UserText, ...]
+    messages: tuple[Text, ...]
 
 
 class ConnectionTest:
@@ -102,7 +102,7 @@ class ConnectionTest:
         except LLMError as exc:
             logger.warning("Connection test of %s with model %s failed: %s", function, model, exc)
             return {"function": function, "status": failure, "messages": (exc.text,)}
-        messages: list[UserText] = []
+        messages: list[Text] = []
         capabilities = self._capabilities(model)
         if effort in capabilities.rejected_efforts:
             messages.append(Text("test.rejected_effort", effort=effort))

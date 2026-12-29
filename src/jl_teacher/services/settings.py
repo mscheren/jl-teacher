@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
-from jl_teacher.catalogue import InvalidValueError, Text, UserText
+from jl_teacher.catalogue import InvalidValueError, Text
 from jl_teacher.config import Settings
 from jl_teacher.files import StoreError
 from jl_teacher.llm.providers import ProviderId
@@ -45,7 +45,7 @@ ApiKey = Annotated[str, AfterValidator(_check_key)]
 class IncompleteSettings(ValueError):
     """Values without a default are missing. `fields` contains texts for users by field name."""
 
-    def __init__(self, fields: dict[str, UserText]):
+    def __init__(self, fields: dict[str, Text]):
         super().__init__("Values are missing.")
         self.fields = fields
 
@@ -110,7 +110,7 @@ class SettingsService:
             StoreError: If the stored values cannot be read.
         """
         settings = merge_stored(self._base, self._changed(self._store.load(), update), self._secrets)
-        fields: dict[str, UserText] = {}
+        fields: dict[str, Text] = {}
         if not settings.llm_base_url:
             fields["llm.base_url"] = Text("settings.no_address")
         if needs_model and not all(options.model for options in settings.models.values()):

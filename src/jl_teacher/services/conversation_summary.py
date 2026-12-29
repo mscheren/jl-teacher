@@ -17,7 +17,6 @@ from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.messages import Message
 from jl_teacher.repository.summaries import SummaryCorrection, SummaryExpression, SummaryResult
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
-from jl_teacher.services.correction import NO_ERRORS
 from jl_teacher.services.edits import comparable
 
 SUMMARY = Task(
@@ -187,8 +186,8 @@ def wrap_up(conn: sqlite3.Connection, assistant: Assistant, session_id: int) -> 
     result = assistant.checked(SUMMARY, request, answer, _collect, **values)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))
-    if not any(map(_has_errors, answers)):  # also not in an answer or a correction that is not used
-        result["overview"] = NO_ERRORS + result["overview"]
+    # also not in an answer or a correction that is not used
+    result["is_flawless"] = not any(map(_has_errors, answers))
     if not summaries.add_summary(conn, session_id, result, history[-1]["id"]):
         raise ConversationChangedError(Text("conversation.changed"))
     sessions.touch_session(conn, session_id)

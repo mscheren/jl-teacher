@@ -13,7 +13,7 @@ from jl_teacher.llm.language import LanguagePolicy
 from jl_teacher.repository import corrections, lookups, renders
 from jl_teacher.repository.sessions import Kind
 
-NOT_JAPANESE = Text("model.not_japanese")
+WRONG_LANGUAGE = Text("model.wrong_language")
 LANGUAGE_CHECK_CHARS = 40  # an answer is shown as soon as its start of this length is accepted
 
 type Request = Callable[[], Iterator[str]]
@@ -66,7 +66,7 @@ def check_start(request: Request, accepts: Callable[[str], bool]) -> Iterator[st
         if accepts(held) or not held.strip():
             yield held
             return
-    raise LLMError(NOT_JAPANESE)
+    raise LLMError(WRONG_LANGUAGE)
 
 
 def check_all(request: Request, accepts: Callable[[str], bool]) -> Iterator[str]:
@@ -87,7 +87,7 @@ def check_all(request: Request, accepts: Callable[[str], bool]) -> Iterator[str]
         if not text.strip() or accepts(text):
             yield text
             return
-    raise LLMError(NOT_JAPANESE)
+    raise LLMError(WRONG_LANGUAGE)
 
 
 def _json(value: Any) -> str:

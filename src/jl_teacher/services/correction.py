@@ -3,7 +3,7 @@
 import sqlite3
 from functools import partial
 
-from jl_teacher.catalogue import Japanese, Text, UserError
+from jl_teacher.catalogue import Text, UserError
 from jl_teacher.kana import contains_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
@@ -16,8 +16,7 @@ from jl_teacher.services.edits import Fit, build_segments
 from jl_teacher.services.titles import apply_title, shorten
 
 CORRECT = Task(prompt="correction/correct", function="correction", schema=Correction, retry="correction/retry")
-NO_ERRORS = "間違いは見つかりませんでした。"
-NOT_JAPANESE = Japanese("日本語の文章として認識できませんでした。もう一度入力してください。")
+NOT_JAPANESE = Text("correction.not_japanese")
 UNUSABLE = Text("correction.not_usable")
 
 
@@ -44,10 +43,9 @@ def _review(text: str, language: OutputLanguage, answer: Correction) -> Review[C
     problem = _language_problem(edits, summary, language)
     if problem:
         return Review(None, problem)
-    has_errors = any(edit["kind"] == "error" for edit in edits)
     result: CorrectionResult = {
         "segments": segments,
-        "summary": summary if has_errors else NO_ERRORS + summary,
+        "summary": summary,
         "intended_meaning": answer.intended_meaning.strip(),
     }
     if fit != Fit.EXACT:
@@ -65,7 +63,7 @@ def correct_text(assistant: Assistant, text: str) -> CorrectionResult:
         text: The learner's text, see `clean_text`.
 
     Returns:
-        The result to show. Without errors the summary starts with NO_ERRORS.
+        The result to show. The summary is empty if there are no edits.
 
     Raises:
         NotJapaneseError: If the text is not Japanese.

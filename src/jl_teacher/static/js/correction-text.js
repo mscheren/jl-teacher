@@ -2,17 +2,22 @@
 
 import { el } from "./dom.js";
 import { attachDetails } from "./popover.js";
+import { languageOf, t } from "./texts.js";
 
-const LABELS = { error: "間違い", suggestion: "提案" };
+const LABELS = { error: t("correction.error"), suggestion: t("correction.suggestion") };
+const JAPANESE = { lang: "ja" };
 
 function details(segment) {
   const { kind, before, removed, added, after, explanation } = segment;
-  return el("div", { className: `edit-details ${kind}`, attrs: { lang: "ja" } }, [
+  const corrected = before + added + after;
+  return el("div", { className: `edit-details ${kind}` }, [
     el("div", { className: "edit-label", text: LABELS[kind] }),
     el("div", { className: "edit-change" }, [
-      el("span", { text: before + removed + after }), " → ", el("strong", { text: before + added + after || "（不要）" }),
+      el("span", { text: before + removed + after, attrs: JAPANESE }), " → ",
+      corrected ? el("strong", { text: corrected, attrs: JAPANESE })
+        : el("strong", { text: `(${t("correction.superfluous")})` }),
     ]),
-    el("p", { text: explanation }),
+    el("p", { text: explanation, attrs: { lang: languageOf(explanation) } }),
   ]);
 }
 
@@ -36,9 +41,13 @@ function editNode(segment) {
  * @returns {HTMLElement} The element.
  */
 export function correctionNode({ segments, summary }) {
-  return el("div", { className: "correction", attrs: { lang: "ja" } }, [
-    el("div", { className: "corrected-text" },
+  const hasErrors = segments.some(({ kind }) => kind === "error");
+  return el("div", { className: "correction" }, [
+    el("div", { className: "corrected-text", attrs: JAPANESE },
       segments.map((segment) => (segment.kind === "correct" ? segment.text : editNode(segment)))),
-    el("p", { className: "summary", text: summary }),
+    el("div", { className: "summary" }, [
+      hasErrors ? null : el("p", { text: t("correction.no_errors") }),
+      summary ? el("p", { text: summary, attrs: { lang: languageOf(summary) } }) : null,
+    ]),
   ]);
 }

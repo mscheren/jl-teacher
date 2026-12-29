@@ -194,7 +194,7 @@ def test_correction_messages_need_a_correction(conn, settings):
 def test_question_is_answered_in_japanese_only(conn, settings, corrected_session):
     messages.add_message(conn, corrected_session, "user", "Why?")
     llm = FakeLLMClient(stream_text="Because it is a destination.")
-    with raises(LLMError, "model.not_japanese"):
+    with raises(LLMError, "model.wrong_language"):
         list(stream_reply(conn, Assistant(llm, settings), corrected_session, Kind.CORRECTION))
     assert llm.kinds() == ["stream", "stream"]
 
@@ -229,7 +229,7 @@ def test_foreign_words_anywhere_in_an_answer_are_not_passed_on(answers, expected
 
 
 def test_second_answer_with_foreign_words_is_an_error():
-    with raises(LLMError, "model.not_japanese"):
+    with raises(LLMError, "model.wrong_language"):
         list(check_all(lambda: iter([ENGLISH_END]), is_only_japanese))
 
 

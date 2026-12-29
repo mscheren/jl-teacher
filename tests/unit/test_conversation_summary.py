@@ -12,7 +12,6 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services import conversation_summary
 from jl_teacher.services.conversation import NOT_UNDERSTOOD
 from jl_teacher.services.conversation_summary import ConversationChangedError, NothingToSummarizeError, resume, wrap_up
-from jl_teacher.services.correction import NO_ERRORS
 from tests.errors import raises
 from tests.fakes import (
     PARTNER_REPLY,
@@ -63,6 +62,7 @@ def test_summary_is_requested_and_stored(conn, settings, session_id):
         ],
         "expressions": [{"phrase": "お会計をお願いします。", "usage": "店でお金を払う時に使います。"}],
         "is_partial": False,
+        "is_flawless": False,
     }
     system, request = llm.calls[0][1]
     assert "learner_role: 客\npartner_role: 店員" in system["content"]
@@ -80,9 +80,9 @@ def test_closed_conversation_is_not_requested_again(conn, settings, session_id):
 
 
 @pytest.mark.parametrize("corrections", [[], [wrong(category="unnatural")], [wrong(sounds_same=True)]])
-def test_overview_says_that_there_are_no_errors(conn, settings, session_id, corrections):
+def test_conversation_without_errors_is_flawless(conn, settings, session_id, corrections):
     result, requests = _result(conn, settings, session_id, summary(corrections=corrections))
-    assert result["overview"] == f"{NO_ERRORS}店でラーメンを注文しました。"
+    assert result["is_flawless"]
     assert requests == 1
 
 
@@ -154,7 +154,7 @@ UNUSABLE_UNNATURAL = wrong(category="unnatural", quote="学校に会う")
 def test_errors_that_are_not_used_are_not_denied(conn, settings, session_id, first, second):
     result, _ = _result(conn, settings, session_id, summary(corrections=first), summary(corrections=second))
     assert {item["category"] for item in result["corrections"]} == {"unnatural"}
-    assert NO_ERRORS not in result["overview"]
+    assert not result["is_flawless"]
 
 
 def test_only_changes_move_the_conversation_in_the_list(conn, settings, session_id):

@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from jl_teacher.catalogue import Catalogue, Entry, Japanese, Text, UserError, catalogue, read_entries
+from jl_teacher.catalogue import Catalogue, Entry, Text, UserError, catalogue, read_entries
 
 ENGLISH: dict[str, Entry] = {"greeting": "Hello {name}", "days": {"one": "{count} day", "other": "{count} days"}}
 
@@ -63,10 +63,8 @@ def test_texts_are_escaped_in_pages(app, client, monkeypatch):
 def test_texts_are_shown_in_the_language_of_the_catalogue():
     german = Catalogue("de", {"greeting": "Hallo {name}"}, ENGLISH)
     assert german.render(Text("greeting", name="A")) == "Hallo A"
-    assert german.render(Japanese("間違い")) == "間違い"
 
 
 def test_log_contains_the_default_language():
     text = Text("model.unavailable", provider="Example")
     assert str(UserError(text)) == str(text) == catalogue().text("model.unavailable", provider="Example")
-    assert str(UserError(Japanese("間違い"))) == "間違い"

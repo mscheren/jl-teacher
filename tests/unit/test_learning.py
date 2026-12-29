@@ -9,7 +9,7 @@ from jl_teacher.catalogue import catalogue
 from jl_teacher.images import ImageData
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.schemas.focus import LearningFocus, LearningPoint, WordToReview
-from jl_teacher.repository import conversations, lookups, messages, renders, sessions, summaries
+from jl_teacher.repository import conversations, corrections, lookups, messages, renders, sessions, summaries
 from jl_teacher.repository.focus import get_report, latest_report
 from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
@@ -121,6 +121,14 @@ def test_facts_of_a_correction(conn, settings):
     assert [mistake["kind"] for mistake in facts["mistakes"]] == ["error", "error", "suggestion"]
     assert facts["context"] == "助詞と動詞の形を直しました。"
     assert facts["questions"] == ["なぜですか。"]
+
+
+def test_text_without_mistakes_is_practice_as_well(conn):
+    session_id = sessions.create_session(conn, Kind.CORRECTION)
+    corrections.add_correction(
+        conn, session_id, "はい。", {"segments": [], "summary": "", "intended_meaning": "はい。"}
+    )
+    assert [facts["session"] for facts in _facts(conn)] == [session_id]
 
 
 def test_facts_of_a_conversation(conn):

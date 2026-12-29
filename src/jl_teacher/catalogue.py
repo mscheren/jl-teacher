@@ -41,19 +41,10 @@ class Text:
         return catalogue().render(self)
 
 
-class Japanese(str):
-    """A text for the learner that is Japanese in every language of the interface."""
-
-    __slots__ = ()
-
-
-type UserText = Text | Japanese
-
-
 class UserError(Exception):
     """An error with a text for users. As a string, for example in the log, it is in the default language."""
 
-    def __init__(self, text: UserText):
+    def __init__(self, text: Text):
         """`text` must not contain secrets."""
         super().__init__(text)
         self.text = text
@@ -108,16 +99,16 @@ class Catalogue:
             entry = entry["one" if is_one else "other"]
         return PLACEHOLDER.sub(lambda match: str(values[match[1]]), entry)
 
-    def render(self, text: UserText) -> str:
+    def render(self, text: Text) -> str:
         """The words to show for a text.
 
         Args:
-            text: A text of the interface, or one that is always Japanese.
+            text: A text of the interface.
 
         Returns:
-            The text in this language, see `text()`. A Japanese one is not changed.
+            The text in this language, see `text()`.
         """
-        return self.text(text.key, **text.values) if isinstance(text, Text) else str(text)
+        return self.text(text.key, **text.values)
 
 
 def _unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

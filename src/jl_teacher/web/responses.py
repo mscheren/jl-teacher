@@ -14,7 +14,7 @@ from flask.json.provider import DefaultJSONProvider
 from pydantic_core import ErrorDetails
 from werkzeug.exceptions import HTTPException
 
-from jl_teacher.catalogue import Catalogue, Text, UserError, UserText, catalogue
+from jl_teacher.catalogue import Catalogue, Text, UserError, catalogue
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.text import clean_text
@@ -34,7 +34,7 @@ def _texts() -> Catalogue:
     return catalogue(settings().language)
 
 
-def translated(text: UserText) -> str:
+def translated(text: Text) -> str:
     """The words to show for a text.
 
     Args:
@@ -75,7 +75,7 @@ class TranslatingJson(DefaultJSONProvider):
         return translated(o) if isinstance(o, Text) else DefaultJSONProvider.default(o)
 
 
-def json_error(status: int, text: UserText) -> tuple[Response, int]:
+def json_error(status: int, text: Text) -> tuple[Response, int]:
     """A JSON error response.
 
     Args:
@@ -88,7 +88,7 @@ def json_error(status: int, text: UserText) -> tuple[Response, int]:
     return jsonify({"error": text}), status
 
 
-def reject(status: int, text: UserText) -> NoReturn:
+def reject(status: int, text: Text) -> NoReturn:
     """End the request with an error.
 
     Args:
@@ -101,7 +101,7 @@ def reject(status: int, text: UserText) -> NoReturn:
     abort(make_response(json_error(status, text)))
 
 
-def validation_text(error: ErrorDetails, default: UserText) -> UserText:
+def validation_text(error: ErrorDetails, default: Text) -> Text:
     """The text about a value that Pydantic rejected.
 
     Args:

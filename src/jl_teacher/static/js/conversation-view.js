@@ -56,7 +56,9 @@ function draw(data) {
   const { session, situation, summary, messages } = data;
   const text = turns.running(session.id);
   const failure = turns.takeFailure(session.id);
-  $("conversation-role").textContent = situation ? `相手：${situation.partner_role}` : "";
+  $("conversation-role").replaceChildren(...(situation ? [
+    `${t("conversation.partner")} `, el("span", { text: situation.partner_role, attrs: { lang: "ja" } }),
+  ] : []));
   $("conversation-messages").replaceChildren(
     ...messages.map((message) => messageNode(session.id, message)), ...(text ? waitingNodes(text) : []),
   );

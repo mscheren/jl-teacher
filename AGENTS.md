@@ -49,7 +49,7 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 
 - **The dictionary never shows definitions in English**, also not in chats and in the learning focus. Without a
   definition in the Wiktionary, the model writes a Japanese one.
-- **Kanji meanings** stay English, everything else that is Japanese stays Japanese in every interface language.
+- **Kanji meanings** stay English in every interface language. Labels of Japanese content are texts of the interface.
 - **Never change, rename or delete a migration** that is in use.
 - **Never log** API keys, passwords, tokens or addresses that contain them.
 - **Output of a model is untrusted**: check it before it is stored, set it in the page only as `textContent`.

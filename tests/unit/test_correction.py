@@ -9,7 +9,6 @@ from jl_teacher.llm.schemas.correction import Correction, Edit
 from jl_teacher.repository import corrections, sessions
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import (
-    NO_ERRORS,
     NOT_JAPANESE,
     NotJapaneseError,
     correct_text,
@@ -51,10 +50,10 @@ def test_correction_with_errors(settings):
 def test_text_without_errors(settings):
     result = correct_text(Assistant(_llm(clean_correction("はい、そうです。")), settings), "はい、そうです。")
     assert result["segments"] == [{"kind": "correct", "text": "はい、そうです。"}]
-    assert result["summary"] == NO_ERRORS
+    assert result["summary"] == ""
 
 
-def test_suggestions_do_not_count_as_errors(settings):
+def test_text_with_suggestions_only(settings):
     answer = Correction(
         is_japanese=True,
         intended_meaning="犬を飼っています。",
@@ -62,23 +61,20 @@ def test_suggestions_do_not_count_as_errors(settings):
         edits=[Edit(original="持って", corrected="飼って", kind="suggestion", explanation="動物には「飼う」です。")],
         summary="「飼う」が自然です。",
     )
-    assert (
-        correct_text(Assistant(_llm(answer), settings), "犬を持っています。")["summary"]
-        == NO_ERRORS + "「飼う」が自然です。"
-    )
+    assert correct_text(Assistant(_llm(answer), settings), "犬を持っています。")["summary"] == "「飼う」が自然です。"
 
 
 def test_edits_without_change_are_ignored(settings):
     edit = Edit(original="はい", corrected="はい", kind="error", explanation="")
     answer = clean_correction("はい。").model_copy(update={"edits": [edit], "summary": "直しました。"})
     result = correct_text(Assistant(_llm(answer), settings), "はい。")
-    assert (_kinds(result), result["summary"]) == (["correct"], NO_ERRORS)
+    assert (_kinds(result), result["summary"]) == (["correct"], "")
 
 
 @pytest.mark.parametrize("text", ["Hello, how are you?", "watashi wa gakusei desu", "12345"])
 def test_text_without_japanese_characters_is_rejected_without_a_request(settings, text):
     llm = _llm()
-    with pytest.raises(NotJapaneseError, match=NOT_JAPANESE):
+    with pytest.raises(NotJapaneseError, match=str(NOT_JAPANESE)):
         correct_text(Assistant(llm, settings), text)
     assert llm.calls == []
 
@@ -150,7 +146,7 @@ def test_superfluous_edit_of_a_correct_text_is_not_shown(settings):
     llm = _llm(answer, answer)
     result = correct_text(Assistant(llm, settings), "写真を撮ります。")
     assert result["segments"] == [{"kind": "correct", "text": "写真を撮ります。"}]
-    assert result["summary"] == NO_ERRORS
+    assert result["summary"] == ""
     assert len(llm.calls) == 2
 
 

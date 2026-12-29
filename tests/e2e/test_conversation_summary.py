@@ -50,9 +50,9 @@ def test_summary_replaces_the_input(talked: Page, llm):
     _button(talked, "Wrap Up Conversation").click()
     summary = talked.locator(SUMMARY)
     expect(summary.locator("h2")).to_be_focused()
-    expect(summary.locator("h3")).to_have_text(["間違い", "不自然な言い方", "使ってみたい表現"])
+    expect(summary.locator("h3")).to_have_text(["Mistakes", "Unnatural phrases", "Expressions to try"])
     mistakes = summary.locator("section").first.locator("> ul > li")
-    expect(mistakes).to_contain_text(["言葉友達 → 同僚", "文法駅に会う → 駅で会う"])
+    expect(mistakes).to_contain_text(["Words友達 → 同僚", "Grammar駅に会う → 駅で会う"])
     expect(summary.locator("del")).to_have_text(["友達", "駅に会う"])
     expect(summary).to_contain_text("お会計をお願いします。")
     expect(talked.locator(INPUT)).to_be_hidden()
@@ -67,7 +67,7 @@ def test_summary_replaces_the_input(talked: Page, llm):
 def test_empty_sections_are_left_out(talked: Page, llm):
     llm.responses[ConversationSummary] = lambda: conversation_summary(corrections=[], expressions=[])
     _button(talked, "Wrap Up Conversation").click()
-    expect(talked.locator(SUMMARY)).to_contain_text("間違いは見つかりませんでした。")
+    expect(talked.locator(SUMMARY)).to_contain_text("No mistakes were found.")
     expect(talked.locator(f"{SUMMARY} h3")).to_have_count(0)
 
 

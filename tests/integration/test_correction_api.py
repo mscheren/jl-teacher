@@ -52,7 +52,7 @@ def test_text_that_is_not_japanese(client, session_id, llm):
     for text in ("Hello", "今天天气很好"):
         response = _correct(client, session_id, text)
         assert response.status_code == 422
-        assert response.get_json() == {"error": NOT_JAPANESE}
+        assert response.get_json() == {"error": str(NOT_JAPANESE)}
     data = client.get(f"/api/sessions/{session_id}").get_json()
     assert (data["correction"], data["session"]["name"]) == (None, "New analysis")
 

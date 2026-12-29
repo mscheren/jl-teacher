@@ -6,7 +6,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from jl_teacher.llm.schemas.correction import Correction
-from jl_teacher.services.correction import NO_ERRORS, NOT_JAPANESE
+from jl_teacher.services.correction import NOT_JAPANESE
 from tests.fakes import JAPANESE_ANSWER, LEARNER_TEXT, clean_correction, correction, not_japanese
 
 pytestmark = pytest.mark.e2e
@@ -49,11 +49,11 @@ def test_text_is_shown_with_inline_corrections(corrected: Page):
 def test_hover_and_focus_explain_a_correction(corrected: Page):
     popover = corrected.locator("#popover")
     corrected.locator(".edit.error").nth(1).hover()
-    expect(popover).to_contain_text("間違い")
+    expect(popover).to_contain_text("Mistake")
     expect(popover).to_contain_text("行かないでした → 行きませんでした")
     expect(popover).to_contain_text("過去の否定の形です。")
     corrected.locator(".edit.suggestion").click()
-    expect(popover).to_contain_text("提案")
+    expect(popover).to_contain_text("Suggestion")
     expect(popover).to_contain_text("動物には「飼う」を使います。")
     corrected.mouse.move(0, 0)
     expect(popover).to_be_hidden()
@@ -67,15 +67,25 @@ def test_text_without_errors(start: Page, llm):
     llm.responses[Correction] = lambda: clean_correction("はい、そうです。")
     start.fill(START, "はい、そうです。")
     start.get_by_role("button", name="Check").click()
-    expect(start.locator(".summary")).to_have_text(NO_ERRORS)
+    expect(start.locator(".summary")).to_have_text("No mistakes were found.")
     expect(start.locator(".edit")).to_have_count(0)
+
+
+def test_text_with_suggestions_only(start: Page, llm):
+    edits = [correction().edits[-1]]
+    llm.responses[Correction] = lambda: clean_correction("犬を飼っています。").model_copy(
+        update={"edits": edits, "summary": "「飼う」が自然です。"}
+    )
+    start.fill(START, "犬を持っています。")
+    start.keyboard.press("Enter")
+    expect(start.locator(".summary p")).to_have_text(["No mistakes were found.", "「飼う」が自然です。"])
 
 
 def test_rejected_text_can_be_changed_and_sent_again(start: Page, llm):
     llm.responses[Correction] = not_japanese
     start.fill(START, "今天天气很好")
     start.keyboard.press("Enter")
-    expect(start.get_by_role("alert").first).to_have_text(NOT_JAPANESE)
+    expect(start.get_by_role("alert").first).to_have_text(str(NOT_JAPANESE))
     expect(start.locator(AREA)).to_have_value("今天天气很好")
     expect(start.locator("#chat")).to_be_hidden()
     llm.responses[Correction] = correction

@@ -1,5 +1,6 @@
 """Creation and migration of the database. `existing_db` is a database of version 1.0.0, which has no version number."""
 
+import json
 import re
 import shutil
 import sqlite3
@@ -129,21 +130,52 @@ def test_references_to_migrated_sessions_still_work(existing_db):
         assert sessions.create_session(conn, Kind.KANJI) == 10
 
 
-def test_reports_of_version_7_have_offered_nothing(db_path, migrations):
-    newer = [path for path in migrations.glob("*.sql") if path.name >= "0008"]
+def _migrated(db_path, migrations, version, script):
+    """Create a database of an older version, add rows and migrate it."""
+    newer = [path for path in migrations.glob("*.sql") if int(path.name[:4]) > version]
     contents = {path: path.read_text(encoding="utf-8") for path in newer}
     for path in newer:
         path.unlink()
     db.init_db(db_path)
     with closing(db.connect(db_path)) as conn:
-        conn.execute(
-            "INSERT INTO focus_reports (since, title, notification, result, source, facts_hash) "
-            "VALUES ('2026-01-01 10:00:00', 't', 'n', '{}', 'model', 'h')"
-        )
-        conn.commit()
+        conn.executescript(script)
     for path, content in contents.items():
         path.write_text(content, encoding="utf-8")
     db.init_db(db_path)
+
+
+def test_message_without_mistakes_is_removed_from_summaries(db_path, migrations):
+    _migrated(
+        db_path,
+        migrations,
+        10,
+        """
+        INSERT INTO sessions (id, kind, name, uid) VALUES
+            (1, 'correction', 'a', 'a'), (2, 'conversation', 'b', 'b'), (3, 'conversation', 'c', 'c');
+        INSERT INTO corrections (session_id, text, result) VALUES
+            (1, 'はい', '{"summary": "間違いは見つかりませんでした。自然です。",
+            "text": "間違いは見つかりませんでした。"}');
+        INSERT INTO conversation_summaries (session_id, result) VALUES
+            (2, '{"overview": "間違いは見つかりませんでした。注文しました。"}'), (3, '{"overview": "話しました。"}');
+        """,
+    )
+    with closing(db.connect(db_path)) as conn:
+        results = conn.execute("SELECT result FROM corrections UNION ALL SELECT result FROM conversation_summaries")
+        assert [json.loads(row["result"]) for row in results] == [
+            {"summary": "自然です。", "text": "間違いは見つかりませんでした。"},
+            {"overview": "注文しました。", "is_flawless": True},
+            {"overview": "話しました。"},
+        ]
+
+
+def test_reports_of_version_7_have_offered_nothing(db_path, migrations):
+    _migrated(
+        db_path,
+        migrations,
+        7,
+        "INSERT INTO focus_reports (since, title, notification, result, source, facts_hash) "
+        "VALUES ('2026-01-01 10:00:00', 't', 'n', '{}', 'model', 'h');",
+    )
     with closing(db.connect(db_path)) as conn:
         assert [tuple(row) for row in conn.execute("SELECT title, offered FROM focus_reports")] == [("t", "{}")]
 

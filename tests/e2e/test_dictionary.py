@@ -70,7 +70,7 @@ def test_rejected_description_can_be_changed(start: Page, llm):
     llm.responses[Lookup] = lambda: Lookup(is_understood=False, entries=[])
     start.fill(START, "asdf")
     start.keyboard.press("Enter")
-    expect(start.get_by_role("alert").first).to_have_text(NOT_FOUND)
+    expect(start.get_by_role("alert").first).to_have_text(str(NOT_FOUND))
     expect(start.locator(AREA)).to_have_value("asdf")
     expect(start.locator("#chat")).to_be_hidden()
     llm.responses[Lookup] = lookup

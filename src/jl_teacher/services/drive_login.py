@@ -7,7 +7,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from jl_teacher.catalogue import Text, UserText
+from jl_teacher.catalogue import Text
 from jl_teacher.storage import http
 from jl_teacher.storage.base import StorageError
 from jl_teacher.storage.connection import DriveConnection
@@ -42,7 +42,7 @@ class DriveLogins:
         self._attempt: tuple[Attempt, str, float] | None = None  # with the page and the end of its validity
         self._is_finishing = False
         self._done: DriveLogin | None = None
-        self._error: UserText | None = None
+        self._error: Text | None = None
 
     def begin(self, client_id: str, client_secret: str, redirect_uri: str, page: str) -> str:
         """Start a login, instead of an earlier one.
@@ -92,7 +92,7 @@ class DriveLogins:
                 raise UnknownLogin
             self._is_finishing = True
         done: DriveLogin | None = None
-        error: UserText | None = None
+        error: Text | None = None
         try:
             done = self._log_in(attempt, code) if code else None
             error = None if done else CANCELLED
@@ -136,12 +136,12 @@ class DriveLogins:
             return self._done
 
     @property
-    def error(self) -> UserText | None:
+    def error(self) -> Text | None:
         """Why the last login failed, for users."""
         with self._lock:
             return self._error
 
-    def forget(self, error: UserText | None = None) -> None:
+    def forget(self, error: Text | None = None) -> None:
         """Drop the login, for example because the storage is connected.
 
         Args:

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from contextlib import closing
 from typing import TypedDict
 
-from jl_teacher.catalogue import Text, UserText
+from jl_teacher.catalogue import Text
 from jl_teacher.db import back_up, connect, exclusive
 from jl_teacher.repository.documents import all_uids
 from jl_teacher.repository.sync_state import synced_at
@@ -32,7 +32,7 @@ class SyncStatus(TypedDict):
 
     is_running: bool
     synced_at: str | None  # in UTC
-    error: UserText | None
+    error: Text | None
     needs_login: bool
     held: int  # see SyncResult
     waiting: int

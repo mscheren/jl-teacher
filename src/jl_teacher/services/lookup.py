@@ -5,7 +5,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-from jl_teacher.catalogue import Japanese, Text, UserError
+from jl_teacher.catalogue import Text, UserError
 from jl_teacher.dictionary.client import DictionaryError, WordDictionary
 from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.dictionary.words import WordEntry
@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 SEARCH = Task(prompt="lookup/search", function="chat", schema=Lookup, retry="lookup/retry")
 MAX_ENTRIES = 3
-NOT_FOUND = Japanese("言葉が見つかりませんでした。別の言い方で説明してください。")
+NOT_FOUND = Text("dictionary.not_found")
 UNUSABLE = Text("dictionary.not_usable")
 PROBLEM = (
     "the first entry needs a Japanese term, its reading in Kana, and a definition only in Japanese, "

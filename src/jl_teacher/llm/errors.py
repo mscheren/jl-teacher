@@ -1,6 +1,6 @@
 """Errors shared by everything that calls a model."""
 
-from jl_teacher.catalogue import UserError, UserText
+from jl_teacher.catalogue import Text, UserError
 
 
 class LLMError(UserError):
@@ -18,6 +18,6 @@ class UnusableAnswerError(LLMError):
 class InvalidRequestError(LLMError):
     """The API rejected the content of the request. `body` is its response."""
 
-    def __init__(self, text: UserText, body: str):
+    def __init__(self, text: Text, body: str):
         super().__init__(text)
         self.body = body

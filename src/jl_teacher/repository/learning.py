@@ -14,6 +14,7 @@ from jl_teacher.repository.sessions import Kind, get_session
 from jl_teacher.repository.summaries import SummaryResult, get_summary
 
 MAX_DEFINITIONS = 3
+NO_MISTAKES = "no mistakes"  # for the model, instead of the summary of a correction
 
 
 class Mistake(TypedDict):
@@ -65,7 +66,7 @@ def _user_messages(conn: sqlite3.Connection, session_id: int) -> list[str]:
 
 
 def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mistake]]:
-    """Summary and mistakes of a correction."""
+    """Summary and mistakes of a correction. A text without mistakes counts as practice as well."""
     correction = get_correction(conn, session_id)
     if correction is None:
         return "", []
@@ -79,7 +80,7 @@ def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mist
         for segment in correction["result"]["segments"]
         if segment["kind"] != "correct"
     ]
-    return correction["result"]["summary"], mistakes
+    return correction["result"]["summary"] or NO_MISTAKES, mistakes
 
 
 def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:

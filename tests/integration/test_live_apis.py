@@ -26,7 +26,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import OMITTED_IMAGE_LABEL, stream_reply
 from jl_teacher.services.connection_test import ConnectionTest
 from jl_teacher.services.conversation import NOT_UNDERSTOOD, take_turn
-from jl_teacher.services.correction import NO_ERRORS, NotJapaneseError, correct_text, set_session_correction
+from jl_teacher.services.correction import NotJapaneseError, correct_text, set_session_correction
 from jl_teacher.services.impressions import add_photo
 from jl_teacher.services.lookup import Dictionaries, look_up
 from jl_teacher.services.photo_reading import read_photo
@@ -126,7 +126,7 @@ def test_wrong_text_is_corrected(live):
 def test_correct_text_has_no_errors(live):
     settings, llm, _ = live
     result = correct_text(Assistant(llm, settings), "明日は休みなので、家でゆっくりするつもりです。")
-    assert result["summary"] == NO_ERRORS
+    assert result["summary"] == ""
 
 
 def test_chinese_text_is_not_japanese(live):

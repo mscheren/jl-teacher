@@ -47,7 +47,7 @@ def test_first_message_opens_a_conversation_and_the_answer_is_played(talking: Pa
     expect(talking.locator(".message.user .message-text")).to_have_text(ORDER)
     expect(talking.locator(".message.assistant .message-text")).to_have_text(PARTNER_REPLY)
     expect(talking.locator("#session-title")).to_have_text("ラーメン屋で食事する")
-    expect(talking.locator("#conversation-role")).to_have_text("相手：店員")
+    expect(talking.locator("#conversation-role")).to_have_text("Partner: 店員")
     expect(talking.locator(".session-item")).to_have_count(1)
     expect(talking.locator(INPUT)).to_be_focused()
     expect(talking.locator(INPUT)).to_have_value("")

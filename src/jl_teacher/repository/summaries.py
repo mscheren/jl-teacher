@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from typing import Literal, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 
 class SummaryCorrection(TypedDict):
@@ -28,6 +28,7 @@ class SummaryResult(TypedDict):
     corrections: list[SummaryCorrection]
     expressions: list[SummaryExpression]
     is_partial: bool  # the start of the conversation was too long for the request
+    is_flawless: NotRequired[bool]  # the model found no errors, also none that it could not explain
 
 
 def add_summary(conn: sqlite3.Connection, session_id: int, result: SummaryResult, last_message: int) -> bool:

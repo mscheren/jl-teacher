@@ -50,7 +50,7 @@ def test_search_stored_by_a_parallel_request_is_kept(client, session_id, monkeyp
 def test_description_without_a_word(client, session_id, llm):
     llm.responses[Lookup] = lambda: Lookup(is_understood=False, entries=[])
     response = _search(client, session_id)
-    assert (response.status_code, response.get_json()) == (422, {"error": NOT_FOUND})
+    assert (response.status_code, response.get_json()) == (422, {"error": str(NOT_FOUND)})
     data = client.get(f"/api/sessions/{session_id}").get_json()
     assert (data["lookup"], data["session"]["name"]) == (None, "New word")
 
