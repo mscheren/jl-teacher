@@ -1,6 +1,7 @@
 // Questions that the user has to confirm. The Android app would show the address of the page above a native confirm().
 
 import { $, freeToast } from "./dom.js";
+import { t } from "./texts.js";
 
 const dialog = () => $("confirm");
 let answer = null;  // resolves the open question
@@ -42,12 +43,14 @@ export const cancelQuestion = () => settle(false);
  * Ask the user to confirm an action. A question that is still open is declined.
  * @param {string} question - The text, with line breaks.
  * @param {string} action - Label of the button that confirms.
+ * @param {string} [refusal] - Label of the button that declines.
  * @returns {Promise<boolean>} Whether the user confirmed. Escape, a click outside and another address decline.
  */
-export function askConfirm(question, action) {
+export function askConfirm(question, action, refusal = t("action.cancel")) {
   cancelQuestion();
   $("confirm-question").textContent = question;
   $("confirm-accept").textContent = action;
+  $("confirm-cancel").textContent = refusal;
   opener = /** @type {HTMLElement|null} */ (document.activeElement);
   dialog().showModal();
   return new Promise((resolve) => { answer = resolve; });

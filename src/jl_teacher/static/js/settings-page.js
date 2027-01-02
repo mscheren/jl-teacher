@@ -26,6 +26,19 @@ const LEVELS = [
 ];
 const REPORT_KEY = "jl-teacher-settings-report";  // the message for the page after it was loaded again
 
+let savedValues = null;  // the content of the form without a change, null if there is no form
+
+const formValues = () => JSON.stringify(Array.from(
+  /** @type {NodeListOf<HTMLInputElement>} */ (all("input, select, textarea", $("settings-area"))),
+  ({ type, value, checked }) => (type === "checkbox" ? checked : value),
+));
+
+/** Whether the form has changes that are neither saved nor being saved. */
+function isChanged() {
+  const form = $("settings-area").querySelector("form");
+  return savedValues !== null && !form.inert && formValues() !== savedValues;
+}
+
 /** Show a message below the form. @param {string} text */
 function report(text) {
   const status = $("settings-status");
@@ -33,10 +46,12 @@ function report(text) {
   status.scrollIntoView({ block: "nearest" });
 }
 
-/** Whether a text outside of this form was entered that a new page would not have. */
-const hasInput = () => Array.from(all("#storage-area input, .capture-bar textarea")).some(
+const isFilled = (selector) => Array.from(all(selector)).some(
   (node) => /** @type {HTMLInputElement} */ (node).value.trim() !== "",
 );
+
+/** Whether a text outside of this form was entered that a new page would not have. */
+const hasInput = () => isFilled("#storage-area input, .capture-bar textarea");
 
 /** Whether the page shows the texts for a language and a level. */
 const isShown = (language, level) =>
@@ -52,6 +67,7 @@ async function canUse(language, level) {
 async function reload(message) {
   saveChoice(REPORT_KEY, JSON.stringify(message));
   await cancelAll();
+  savedValues = null;
   location.reload();
 }
 
@@ -127,6 +143,7 @@ function draw(state) {
   drawSetupHint(state);
   if (!isPageOpen()) return;  // left while the request was running
   if (state.problem) {
+    savedValues = null;
     $("settings-area").replaceChildren(problemNode(state.problem));
     return;
   }
@@ -184,11 +201,17 @@ function draw(state) {
     ]),
   ]);
   $("settings-area").replaceChildren(form);
+  savedValues = formValues();
 }
+
+window.addEventListener("beforeunload", (event) => { if (isChanged()) event.preventDefault(); });
 
 export const settingsPage = {
   title: t("settings.title"),
+  canLeave: async () => !(isChanged() || isFilled("#storage-area:not([inert]) input")) ||
+    askConfirm(t("settings.leave_question"), t("action.discard"), t("action.continue_editing")),
   leave() {
+    savedValues = null;
     $("settings-area").replaceChildren();  // its fields have the same ids as the ones of the setup
   },
   async open() {

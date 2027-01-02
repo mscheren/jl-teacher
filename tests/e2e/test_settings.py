@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Dialog, Page, expect
 
 from jl_teacher import create_app
 from jl_teacher.catalogue import Text
@@ -376,6 +376,78 @@ def test_cancel_connection_test(tested, opened: Page):
     expect(opened.locator(".settings-test")).to_contain_text("The test was cancelled.")
     released.set()
     expect(opened.get_by_role("button", name="Test connection")).to_be_visible()
+
+
+def _leave(page: Page, way: str) -> None:
+    if way == "link":
+        page.locator(".feature-item", has_text="Kanji Renderer").click()
+    elif way == "phone":
+        assert page.evaluate("window.jlTeacher.back()")
+    else:
+        page.go_back()
+
+
+@pytest.mark.parametrize("way", ["link", "phone", "browser"])
+def test_unsaved_values_are_not_lost_without_a_question(opened: Page, way):
+    key = opened.get_by_label("API key", exact=True)
+    key.fill("new-key")
+    _leave(opened, way)
+    expect(opened.get_by_role("button", name="Continue editing")).to_be_visible()
+    answer_question(opened, is_confirmed=False)
+    expect(key).to_have_value("new-key")
+    expect(opened).to_have_url(re.compile("#/settings$"))
+    opened.go_back()
+    answer_question(opened)
+    expect(opened.locator("#start-page")).to_be_visible()
+
+
+def test_changed_goal_is_not_lost_without_a_question(opened: Page):
+    opened.locator("#settings-area textarea").first.evaluate("(node) => { node.closest('details').open = true; }")
+    opened.locator("#settings-area textarea").first.fill("JLPT")
+    _leave(opened, "link")
+    answer_question(opened)
+    expect(opened.locator("[data-start=kanji]")).to_be_visible()
+
+
+def test_second_address_during_the_question_keeps_the_values(opened: Page):
+    key = opened.get_by_label("API key", exact=True)
+    key.fill("new-key")
+    _leave(opened, "link")
+    expect(opened.locator("#confirm")).to_be_visible()
+    opened.evaluate("location.hash = '#/focus'")
+    expect(opened.locator("#confirm")).to_be_hidden()
+    expect(key).to_be_visible()
+    expect(key).to_have_value("new-key")
+    expect(opened).to_have_url(re.compile("#/settings$"))
+
+
+def test_no_question_without_unsaved_values(opened: Page):
+    provider = opened.get_by_label("Provider")
+    provider.select_option("OpenAI")
+    provider.select_option("Google Gemini")
+    _leave(opened, "link")
+    expect(opened.locator("[data-start=kanji]")).to_be_visible()
+    opened.get_by_role("link", name="Settings").click()
+    opened.get_by_label("API key", exact=True).fill("new-key")
+    _save(opened)
+    _leave(opened, "link")
+    expect(opened.locator("[data-start=kanji]")).to_be_visible()
+
+
+def test_closed_tab_asks_for_unsaved_values(opened: Page):
+    questions: list[str] = []
+
+    def leave(dialog: Dialog) -> None:
+        questions.append(dialog.type)
+        dialog.accept()
+
+    opened.on("dialog", leave)
+    opened.reload()
+    assert not questions
+    opened.wait_for_selector(FORM)
+    opened.get_by_label("API key", exact=True).fill("new-key")
+    opened.reload()
+    assert questions == ["beforeunload"]
 
 
 def test_keyboard(opened: Page, used):

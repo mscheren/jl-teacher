@@ -1,12 +1,13 @@
 package dev.jlteacher.app
 
 import android.net.Uri
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 
-/** Connects the page with the file chooser and the microphone. Everything else the page asks for is denied. */
+/** Connects the page with the file chooser and the microphone. Every other permission is denied. */
 class PageChromeClient(
     private val files: FileChooser,
     private val microphone: Microphone,
@@ -16,6 +17,12 @@ class PageChromeClient(
         view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams,
     ): Boolean {
         files.open(callback, params)
+        return true
+    }
+
+    /** No question, because the page stays open when a link opens the browser. */
+    override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: JsResult): Boolean {
+        result.confirm()
         return true
     }
 

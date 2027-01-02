@@ -30,6 +30,27 @@ export function parseRoute(hash) {
  */
 export const routeTo = (name, id = null) => (id === null ? `#/${name}` : `#/${name}/${id}`);
 
+const navigation = /** @type {any} */ (window).navigation;  // missing in older browsers
+let openEntry = null;
+
+/** Remember the entry of the browser history that belongs to the drawn page. */
+export function rememberEntry() {
+  openEntry = navigation?.currentEntry ?? null;
+}
+
+/**
+ * Return to the remembered entry after another address was opened, by a link or by going back.
+ * @param {string} address - Its address. Replaces the present one if the entry cannot be opened.
+ */
+export async function returnToEntry(address) {
+  try {
+    await navigation.traverseTo(openEntry.key).committed;
+  } catch {
+    // not supported, or the entry does not exist any more
+  }
+  if (location.hash !== address) history.replaceState(null, "", address);
+}
+
 /**
  * The address one level up.
  * @param {string} hash - The present address.

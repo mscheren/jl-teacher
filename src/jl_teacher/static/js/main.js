@@ -4,6 +4,7 @@
 //   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
 //   leave()     drop unsent input before another session or function is opened
 // Pages that belong to no function (data-page) are drawn by `open(id)`, the id is null without an item. Optional:
+//   canLeave()            ask before an input is lost, false keeps the page open
 //   leave()               drop unsent input before another address is opened
 //   sessionsChanged(ids)  show what a synchronization changed
 
@@ -22,7 +23,7 @@ import { impressionPage } from "./impression-page.js";
 import { kanjiView } from "./kanji-view.js";
 import { drawCards, drawMenu } from "./menu.js";
 import { initSidebarResize } from "./resize.js";
-import { parseRoute, routeTo } from "./router.js";
+import { parseRoute, rememberEntry, returnToEntry, routeTo } from "./router.js";
 import { finishedRequests, isRunning } from "./running.js";
 import { initAlertProblems } from "./settings-alerts.js";
 import { initProfileDialog } from "./profile-dialog.js";
@@ -171,11 +172,23 @@ async function loadSession(feature, id) {
 }
 
 let routeCount = 0;
+let isReturning = false;  // to the page that the user did not want to leave
 
 async function openRoute() {
   routeCount += 1;
   const count = routeCount;
   const { page, feature, id } = parseRoute(location.hash);
+  const opened = pages[state.page];
+  if (opened?.canLeave) {
+    if (isReturning || page === state.page) return;
+    if (!(await opened.canLeave())) {
+      isReturning = true;
+      await returnToEntry(routeTo(state.page));
+      isReturning = false;
+      return;
+    }
+    if (count !== routeCount) return;
+  }
   if (feature === null && page === null && location.hash) history.replaceState(null, "", location.pathname);
   if (id !== null && id === currentId() && feature === state.feature) return;  // opened by openNew()
   const loadList = feature !== state.feature || state.listFailed;
@@ -201,6 +214,7 @@ async function openRoute() {
   state.current = current;
   if (loadList) state.sessions = sessions;
   state.listFailed = listFailed;
+  rememberEntry();
   scrollToTop();
   drawMain();
   drawSidebar();
