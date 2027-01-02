@@ -1,6 +1,7 @@
 // Dictionary: description of a word, the entries that were found and the questions below them.
 
 import { findWord } from "./api.js";
+import { copyButton } from "./copy.js";
 import { el } from "./dom.js";
 import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
@@ -38,6 +39,15 @@ function definitionNodes(definitions, count) {
   ];
 }
 
+/** The entry as lines of text. */
+function entryText({ term, reading, definitions, explanation, example, example_translation: translation }) {
+  return [
+    reading === term ? term : `${term}（${reading}）`,
+    ...definitions.map((text, index) => (definitions.length > 1 ? `${index + 1}. ${text}` : text)),
+    explanation, example, translation,
+  ].filter(Boolean).join("\n");
+}
+
 /** @param {Object} entry @param {"h2"|"h3"} heading @param {Object} level - See LevelProfile in levels.py. */
 function entryNode(entry, heading, level) {
   const { term, reading, parts_of_speech: classes, definitions, check, example, explanation = "" } = entry;
@@ -46,6 +56,7 @@ function entryNode(entry, heading, level) {
       el(heading, { text: term }),
       reading === term ? null : el("span", { className: "entry-reading", text: reading }),
       classes.length > 0 ? el("span", { className: "entry-parts", text: classes.join("・") }) : null,
+      copyButton(() => entryText(entry)),
     ]),
     CHECKS[check] ? el("p", { className: "entry-check", text: CHECKS[check] }) : null,
     explanation ? el("p", { text: explanation, attrs: { lang: languageOf(explanation) } }) : null,

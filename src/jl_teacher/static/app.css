@@ -360,6 +360,13 @@ body.resizing { cursor: col-resize; user-select: none; }
   line-height: 1.7;
 }
 .correction .summary p { margin: 0; }
+.clean-text { margin-top: 16px; padding: 10px 14px; border-radius: var(--radius); background: var(--bg); }
+.clean-text header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clean-text h2 { margin: 0; font-size: 0.9rem; font-weight: normal; color: var(--muted); }
+.clean-text p {
+  margin: 4px 0 0; font-family: var(--font-jp); font-size: 1.1rem; line-height: 1.7;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .listed-corrections { margin: 16px 0 0; padding-left: 1.4em; display: grid; gap: 10px; }
 .listed-corrections p { margin: 0; line-height: 1.6; }
 
@@ -444,6 +451,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .message.user { align-self: flex-end; background: var(--accent-soft); }
 .message.assistant { align-self: flex-start; background: var(--bg); }
+.message > .copy-button { display: flex; margin: 4px -6px -4px auto; }
 .message.error { align-self: center; color: var(--accent-text); background: none; font-size: 0.9rem; }
 .repeat-button { align-self: center; }
 .message-images { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -499,8 +507,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .suggestion-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .suggestion-results:empty { display: none; }
 .suggestions { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.suggestions li { display: flex; align-items: center; gap: 4px; }
 .suggestions .suggestion {
-  display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font: inherit;
+  display: grid; gap: 4px; flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; text-align: left; font: inherit;
   color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   cursor: pointer;
 }
@@ -524,7 +533,8 @@ body.resizing { cursor: col-resize; user-select: none; }
   padding: 4px 6px 4px 14px;
   font-family: var(--font-jp); font-size: 1.1rem;
 }
-.message-text { padding: 6px 0; }
+.message-text { flex: 1; padding: 6px 0; }
+.message.spoken > .copy-button { display: inline-flex; margin: 0; }
 .message.spoken[data-state] { box-shadow: 0 0 0 2px var(--accent); }
 .play-button .icon-stop, .play-button[data-state] .icon-play { display: none; }
 .play-button[data-state] .icon-stop { display: block; }

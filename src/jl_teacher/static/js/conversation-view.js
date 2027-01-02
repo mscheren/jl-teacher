@@ -9,6 +9,7 @@ import {
   clearInput, fillInput, hasInput, hideInput, initInput, inputText, isListening, placeInput, resetInput, returnText,
 } from "./conversation-input.js";
 import { summaryNode } from "./conversation-summary.js";
+import { copyButton } from "./copy.js";
 import { $, el, loadingNode, showError } from "./dom.js";
 import { draftKey, saveDraft, saveSent } from "./drafts.js";
 import { helpNode } from "./help.js";
@@ -34,12 +35,20 @@ function messageNode(sessionId, message) {
   return el("div", { className: `message spoken ${message.role}`, attrs: { "data-audio": audioKey(message) } }, [
     el("span", { className: "message-text", text: message.content, attrs: { lang: "ja" } }),
     playButton(audioKey(message), t("voice.play"), () => speechUrl(sessionId, message)),
+    copyButton(() => message.content),
   ]);
 }
 
 /** Take over a suggested answer. Not while speech is recognized, because its text would be added. */
 function chooseReply(text) {
   if (!isListening()) fillInput(text);
+}
+
+/** How to say a message of the learner in Japanese. */
+function wordingNode(text) {
+  const node = helpNode(t("help.how_to_say"), text, true);
+  node?.append(copyButton(() => text));
+  return node;
 }
 
 /** What helps the learner with a message. Suggested answers are only shown for the last one. */
@@ -50,7 +59,7 @@ function helpNodes({ help }, level, isLast) {
   const nodes = [
     helpNode(t("help.translation"), help.translation, isOpen),
     helpNode(t("help.paraphrase"), help.paraphrase, isOpen),
-    helpNode(t("help.how_to_say"), help.how_to_say, true),
+    wordingNode(help.how_to_say),
     isLast ? helpNode(t("help.replies"), help.replies, isOpen, onChoose) : null,
   ].filter(Boolean);
   return nodes.length > 0 ? [el("div", { className: "message-help" }, nodes)] : [];

@@ -43,6 +43,11 @@ const SHAPES = {
   play: [["path", { d: "M8 5.5v13l10.5-6.5z" }]],
   stop: [["rect", { x: "7", y: "7", width: "10", height: "10", rx: "1" }]],
   close: [["path", { d: "M6 6l12 12M18 6L6 18" }]],
+  copy: [
+    ["rect", { x: "9", y: "9", width: "11", height: "11", rx: "2" }],
+    ["path", { d: "M5 15a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1" }],
+  ],
+  done: [["path", { d: "M5 12.5l4.5 4.5L19 7.5" }]],
   image: [
     ["rect", { x: "3", y: "4", width: "18", height: "16", rx: "2" }],
     ["circle", { cx: "9", cy: "10", r: "1.75" }],

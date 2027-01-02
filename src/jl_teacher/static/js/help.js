@@ -1,5 +1,6 @@
 // Help for Japanese sentences, for example a translation. Depending on the level it is open or shown after a tap.
 
+import { copyButton } from "./copy.js";
 import { el } from "./dom.js";
 import { languageOf } from "./texts.js";
 
@@ -8,7 +9,7 @@ const textNode = (tag, text, className = "") => el(tag, { className, text, attrs
 function listNode(texts, onChoose) {
   if (!onChoose) return el("ul", {}, texts.map((text) => textNode("li", text)));
   return el("ul", { className: "suggestions" }, texts.map((text) => (
-    el("li", {}, [sentenceButton(text, "", () => onChoose(text))])
+    suggestionNode(text, "", () => onChoose(text))
   )));
 }
 
@@ -17,12 +18,15 @@ function listNode(texts, onChoose) {
  * @param {string} sentence - In Japanese.
  * @param {string} note - Meaning and tone, can be empty.
  * @param {() => void} onClick - The user chose it.
- * @returns {HTMLButtonElement} The button.
+ * @returns {HTMLElement} An entry for a list with the class `suggestions`.
  */
-export function sentenceButton(sentence, note, onClick) {
-  return el("button", { className: "suggestion", attrs: { type: "button" }, on: { click: onClick } }, [
-    el("span", { className: "suggestion-sentence", text: sentence, attrs: { lang: "ja" } }),
-    note ? textNode("span", note, "hint") : null,
+export function suggestionNode(sentence, note, onClick) {
+  return el("li", {}, [
+    el("button", { className: "suggestion", attrs: { type: "button" }, on: { click: onClick } }, [
+      el("span", { className: "suggestion-sentence", text: sentence, attrs: { lang: "ja" } }),
+      note ? textNode("span", note, "hint") : null,
+    ]),
+    copyButton(() => sentence),
   ]);
 }
 

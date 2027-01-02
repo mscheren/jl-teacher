@@ -1,5 +1,6 @@
 // The corrected text: the learner's text with inline corrections, explained on hover, focus or tap, and the summary.
 
+import { copyButton } from "./copy.js";
 import { el } from "./dom.js";
 import { helpNode } from "./help.js";
 import { attachDetails } from "./popover.js";
@@ -49,6 +50,18 @@ function editNode(segment) {
   return node;
 }
 
+/** The text with all corrections and suggestions taken over, for other apps. */
+function cleanNode(segments) {
+  const text = segments.map((segment) => (
+    segment.kind === "correct" ? segment.text : segment.before + segment.added + segment.after
+  )).join("");
+  const label = t("correction.clean_text");
+  return el("section", { className: "clean-text", attrs: { "aria-label": label } }, [
+    el("header", {}, [el("h2", { text: label }), copyButton(() => text)]),
+    el("p", { text, attrs: JAPANESE }),
+  ]);
+}
+
 /**
  * Create the text with its corrections and the summary.
  * @param {{segments: Object[], summary: string, translation?: string}} correction - See CorrectionResult in
@@ -61,6 +74,7 @@ export function correctionNode({ segments, summary, translation }, level) {
   return el("div", { className: "correction" }, [
     el("div", { className: "corrected-text", attrs: JAPANESE },
       segments.map((segment) => (segment.kind === "correct" ? segment.text : editNode(segment)))),
+    segments.some(({ kind }) => kind !== "correct") ? cleanNode(segments) : null,
     helpNode(t("help.translation"), translation, level.is_help_open),
     listNode(segments, level.listed_corrections),
     el("div", { className: "summary" }, [

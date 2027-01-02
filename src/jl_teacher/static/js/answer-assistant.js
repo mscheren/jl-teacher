@@ -3,7 +3,7 @@
 import { checkLength } from "./composer.js";
 import { isTouch } from "./device.js";
 import { el, errorContent, loadingNode } from "./dom.js";
-import { sentenceButton } from "./help.js";
+import { suggestionNode } from "./help.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
 import { closeSheet, openSheet } from "./sheet.js";
@@ -53,10 +53,6 @@ export function createAssistant({ getTurn, getDraft, getRecordingKey, getLastLin
     onChoose(state.suggestions[index].sentence);
   }
 
-  const suggestionNode = ({ sentence, note }, index) => (
-    el("li", {}, [sentenceButton(sentence, note, () => choose(index))])
-  );
-
   function drawResults() {
     const { key, results, status, controls } = current;
     const { suggestions } = state;
@@ -75,7 +71,9 @@ export function createAssistant({ getTurn, getDraft, getRecordingKey, getLastLin
       ] : []),
       ...(suggestions.length ? [
         el("h3", { text: t("suggestion.choose"), attrs: { tabindex: "-1" } }),
-        el("ul", { className: "suggestions" }, suggestions.map(suggestionNode)),
+        el("ul", { className: "suggestions" }, suggestions.map(({ sentence, note }, index) => (
+          suggestionNode(sentence, note, () => choose(index))
+        ))),
       ] : []),
     );
   }

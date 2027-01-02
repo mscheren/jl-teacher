@@ -3,6 +3,7 @@
 
 import { getSession, repeatMessage, sendMessage } from "./api.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
+import { copyButton } from "./copy.js";
 import { isNarrow, isTouch } from "./device.js";
 import { $, el, errorContent, showError } from "./dom.js";
 import { draftKey, loadDraft, saveDraft, saveSent } from "./drafts.js";
@@ -28,6 +29,7 @@ function messageNode(message) {
     : null;
   return el("div", { className: `message ${message.role}`, attrs: { lang: languageOf(message.content) } }, [
     images, message.content || null,
+    message.role === "assistant" && message.id ? copyButton(() => message.content) : null,  // not while it arrives
   ]);
 }
 

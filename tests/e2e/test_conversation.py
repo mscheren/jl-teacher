@@ -216,7 +216,7 @@ def test_keywords_are_no_buttons(start: Page, llm):
     )
     _say(start, "こんにちは。")
     expect(start.locator(".message-help li")).to_have_count(1)
-    expect(start.locator(".message-help li button")).to_have_count(0)
+    expect(start.locator(".message-help .suggestion")).to_have_count(0)
 
 
 @pytest.mark.level("N5")
@@ -229,7 +229,7 @@ def test_help_for_beginners(start: Page, llm):
     )
     _say(start, "こんにちは。")
     expect(start.locator(".message-help p")).to_have_text("Is it tea?")
-    replies = start.locator(".message-help li button")
+    replies = start.locator(".message-help .suggestion")
     expect(replies).to_have_text(["はい、おちゃです。"])
     replies.click()
     expect(start.locator(INPUT)).to_have_value("はい、おちゃです。")

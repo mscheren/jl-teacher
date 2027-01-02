@@ -181,6 +181,15 @@ def test_touch_targets_are_large_enough(rendered: Page):
         assert box["height"] >= 44 and box["width"] >= 44, button.get_attribute("aria-label")
 
 
+def test_corrected_text_can_be_copied(page: Page, app_url):
+    page.goto(f"{app_url}/#/correction")
+    page.locator("#correction-start textarea").fill(LEARNER_TEXT)
+    page.locator("#correction-start [type=submit]").tap()
+    box = page.locator(".clean-text .copy-button").bounding_box()
+    assert box is not None and box["height"] >= 44 and box["width"] >= 44
+    assert _overflow(page) <= 0
+
+
 def test_dictionary_entry(page: Page, app_url, llm):
     llm.responses[Lookup] = lambda: lookup(lookup_word(term="来る", reading="くる", example="あ" * 80))
     page.goto(f"{app_url}/#/dictionary")
@@ -192,6 +201,8 @@ def test_dictionary_entry(page: Page, app_url, llm):
     assert box is not None and box["height"] >= 44
     more.tap()
     expect(page.locator(".entry details ol")).to_be_visible()
+    box = page.locator(".entry .copy-button").bounding_box()
+    assert box is not None and box["height"] >= 44 and box["width"] >= 44
     main = "document.querySelector('.main')"
     assert page.evaluate(f"{main}.scrollWidth - {main}.clientWidth") == 0
 
@@ -271,7 +282,7 @@ def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     start_boxes = [
         box.bounding_box() for box in talking.locator("[data-start=conversation] button:visible, .voice-option").all()
     ]
-    assert len(talking_boxes) == 7 and len(start_boxes) == 7
+    assert len(talking_boxes) == 9 and len(start_boxes) == 7
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
     assert _overflow(talking) <= 0
 
