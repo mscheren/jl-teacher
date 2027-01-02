@@ -83,9 +83,10 @@ most two digits.
   version from Google Play. Uninstalling deletes the app data, so export the sessions on the start page of the app
   before.
 
-On the first start the app asks for the language, the level and the API key. The settings are the same page as on the
-desktop, see [Settings](../docs/usage.md#settings). At the first recording Android asks for the microphone
-permission. The first start after an install or update takes about 15 seconds.
+On the first start the app asks for the language and the level and guides through the creation of a Gemini key. Other
+providers are on the settings page, which is the same as on the desktop, see [Settings](../docs/usage.md#settings). At
+the first recording Android asks for the microphone permission. The first start after an install or update takes about
+15 seconds.
 
 Before you give the APK to others, see [Gemini Quotas and Terms](../docs/usage.md#gemini-quotas-and-terms).
 

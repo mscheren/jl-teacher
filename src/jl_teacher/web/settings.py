@@ -8,11 +8,11 @@ from pydantic import ValidationError
 from jl_teacher.catalogue import Text
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient, llm_endpoint
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.models import list_models
 from jl_teacher.repository import reminders
 from jl_teacher.services.connection_test import ConnectionTest
-from jl_teacher.services.settings import IncompleteSettings, ProfileUpdate, SettingsUpdate
+from jl_teacher.services.settings import IncompleteSettings, KeyUpdate, ProfileUpdate, SettingsUpdate
 from jl_teacher.speech.transcription import create_transcriber
 from jl_teacher.web.cancellation import CancellableLLM, CancellableTranscriber
 from jl_teacher.web.common import alerts, apply_settings, capability_memory, db, settings, settings_service
@@ -91,6 +91,26 @@ def put_profile() -> Response:
         The new state as SettingsState.
     """
     settings_service().set_profile(ProfileUpdate.model_validate(request.get_json(silent=True)))
+    apply_settings()
+    return get_settings()
+
+
+@bp.put("/key")
+def put_key() -> Response | tuple[Response, int]:
+    """Check a key with the list of models of its provider, then store it and use the provider. Body: KeyUpdate.
+
+    Returns:
+        The new state as SettingsState, or status 502 if the provider refuses the key. Then nothing is stored.
+    """
+    update = KeyUpdate.model_validate(request.get_json(silent=True))
+    endpoint = llm_endpoint(settings_service().draft_key(update))
+    try:
+        list_models(endpoint)
+    except InvalidKeyError:
+        return json_error(502, Text("setup.key_refused", provider=endpoint.label))
+    except LLMError as exc:
+        return json_error(502, exc.text)
+    settings_service().set_key(update)
     apply_settings()
     return get_settings()
 

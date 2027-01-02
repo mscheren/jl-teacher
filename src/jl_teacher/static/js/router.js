@@ -5,7 +5,8 @@ import { featureById } from "./features.js";
 
 // parent: the page one level up, for pages that only exist for an item
 const PAGES = {
-  settings: { hasItems: false }, focus: { hasItems: true }, impression: { hasItems: true, parent: "focus" },
+  settings: { hasItems: false }, setup: { hasItems: false }, focus: { hasItems: true },
+  impression: { hasItems: true, parent: "focus" },
 };
 
 /**

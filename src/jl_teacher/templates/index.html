@@ -55,6 +55,7 @@
   <main class="main">
     <section id="start-page" class="start-page" hidden>
       <h1>JL Teacher</h1>
+      <p id="setup-done" tabindex="-1"></p>
       <p id="focus-news" class="focus-news" role="status" hidden></p>
       <div id="feature-cards" class="feature-cards"></div>
       <section id="start-impressions" class="card impressions" aria-labelledby="start-impressions-title">
@@ -82,6 +83,11 @@
         <div id="storage-area" class="settings-form"></div>
         <p id="storage-status" class="form-error" role="status"></p>
       </section>
+    </section>
+
+    <section class="settings-page" data-page="setup" hidden>
+      <h1>{{ t("setup.title") }}</h1>
+      <div id="setup-area"></div>
     </section>
 
     <section id="focus-page" class="focus-page" data-page="focus" hidden>

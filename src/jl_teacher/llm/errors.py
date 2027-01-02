@@ -11,6 +11,10 @@ class QuotaError(LLMError):
     """The quota of the API key is exhausted or it has no credit."""
 
 
+class InvalidKeyError(LLMError):
+    """The provider does not know the API key."""
+
+
 class UnusableAnswerError(LLMError):
     """The answer does not have the requested structure."""
 

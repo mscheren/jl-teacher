@@ -14,7 +14,7 @@ import httpx2
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.capabilities import Capabilities
-from jl_teacher.llm.errors import InvalidRequestError, LLMError, QuotaError
+from jl_teacher.llm.errors import InvalidKeyError, InvalidRequestError, LLMError, QuotaError
 
 logger = logging.getLogger(__name__)
 
@@ -80,16 +80,16 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
         body: The response. It is only evaluated, never part of the text.
 
     Returns:
-        The error with a text for the user, `QuotaError` for an exhausted quota, `InvalidRequestError` for a rejected
-        content.
+        The error with a text for the user, `QuotaError` for an exhausted quota, `InvalidKeyError` for an unknown key,
+        `InvalidRequestError` for a rejected content.
     """
     if status == 429:
         if NO_CREDIT in body:
             return QuotaError(Text("model.no_credit", provider=label))
         return QuotaError(Text("model.no_quota", provider=label))
     if status == 401 or (status == 400 and INVALID_KEY.search(body)):
-        text = Text("model.invalid_key", provider=label)
-    elif status == 400 and any(code in body for code in CONTENT_FILTER):
+        return InvalidKeyError(Text("model.invalid_key", provider=label))
+    if status == 400 and any(code in body for code in CONTENT_FILTER):
         text = blocked(label)
     elif status == 403:
         text = Text("model.no_access", provider=label)

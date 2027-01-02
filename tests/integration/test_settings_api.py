@@ -13,7 +13,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_EFFORTS, DEFAULT_MODEL
 from jl_teacher.files import StoreError
 from jl_teacher.llm.client import OpenAICompatibleClient
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.services.settings import MAX_KEY_LENGTH
 from jl_teacher.settings_store import FocusSettings, SettingsStore
@@ -322,6 +322,57 @@ def test_models_without_a_key_or_address(client, listed):
     assert list(_models(client, "azure").get_json()["fields"]) == ["llm.base_url"]
 
 
+def _put_key(client, key=KEY, provider="gemini"):
+    return client.put("/api/settings/key", json={"provider": provider, "api_key": key})
+
+
+def test_key_of_the_guided_setup(client, listed, used):
+    _put(client, "openai", language="de", api_key="openai-key", llm={"model": "m"})
+    response = _put_key(client, f" {KEY}\n")
+    assert listed[0].headers == {"Authorization": f"Bearer {KEY}"}
+    assert (used().llm_provider, used().llm_api_key, used().language) == ("gemini", KEY, "de")
+    assert KEY not in response.get_data(as_text=True)
+    state = response.get_json()["providers"]
+    assert (state["gemini"]["key_source"], state["openai"]["key_source"]) == ("ui", "ui")
+    assert state["openai"]["llm"]["model"] == "m"
+
+
+@pytest.mark.parametrize(
+    ("error", "text"),
+    [
+        (InvalidKeyError(Text("model.invalid_key", provider="x")), Text("setup.key_refused", provider="Google Gemini")),
+        (LLMError(NO_API_KEY), NO_API_KEY),
+    ],
+)
+def test_key_that_does_not_work_is_not_stored(client, used, folder, monkeypatch, caplog, error, text):
+    def refuse(_endpoint):
+        raise error
+
+    monkeypatch.setattr("jl_teacher.web.settings.list_models", refuse)
+    response = _put_key(client)
+    assert (response.status_code, response.get_json()) == (502, {"error": str(text)})
+    assert used().llm_api_key == "test-key"
+    assert not list(folder.glob("*.json"))
+    assert KEY not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("key", "provider", "field"),
+    [
+        ("", "gemini", "api_key"),
+        (" ", "gemini", "api_key"),
+        ("a b", "gemini", "api_key"),
+        (KEY, "x", "provider"),
+        (KEY, "azure", "llm.base_url"),
+    ],
+)
+def test_invalid_key_is_not_sent(client, listed, key, provider, field):
+    response = _put_key(client, key, provider)
+    assert response.status_code == 400
+    assert field in response.get_json()["fields"]
+    assert not listed
+
+
 @pytest.mark.parametrize("name", ["settings.json", "secrets.json"])
 def test_unusable_file_is_reported_and_only_replaced_on_request(settings, folder, name):
     (folder / name).write_text("{", encoding="utf-8")
@@ -349,7 +400,15 @@ def test_discard_keeps_usable_settings(client, folder):
 @pytest.mark.parametrize("address", ["192.168.1.7", "::ffff:192.168.1.7", "", "unknown"])
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("get", ""), ("put", ""), ("post", "/discard"), ("post", "/reset"), ("post", "/models"), ("post", "/test")],
+    [
+        ("get", ""),
+        ("put", ""),
+        ("put", "/key"),
+        ("post", "/discard"),
+        ("post", "/reset"),
+        ("post", "/models"),
+        ("post", "/test"),
+    ],
 )
 def test_other_devices_have_no_access(client, method, path, address):
     response = client.open(f"/api/settings{path}", method=method, environ_base={"REMOTE_ADDR": address})

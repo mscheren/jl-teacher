@@ -1,5 +1,6 @@
 """Settings page (settings-page.js, form.js)"""
 
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import replace
@@ -10,7 +11,7 @@ from playwright.sync_api import Page, expect
 from jl_teacher import create_app
 from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_MODEL
-from jl_teacher.llm.errors import LLMError
+from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
 from jl_teacher.services.connection_test import IMAGE_TEXT
 from jl_teacher.settings_store import ReminderSettings
@@ -395,20 +396,72 @@ def test_keyboard(opened: Page, used):
     expect(opened.locator("details").first).to_have_attribute("open", "")
 
 
-def test_first_start_opens_the_settings(without_key, page: Page, app_url):
+@pytest.fixture
+def refusals(monkeypatch) -> list[LLMError]:
+    """The errors of the next checks of a key. Without one the key works."""
+    errors: list[LLMError] = []
+
+    def list_models(_endpoint):
+        if errors:
+            raise errors.pop()
+        return ["model"]
+
+    monkeypatch.setattr("jl_teacher.web.settings.list_models", list_models)
+    return errors
+
+
+def test_first_start_leads_to_a_key(without_key, refusals, page: Page, app_url, used):
+    refusals.append(InvalidKeyError(Text("model.invalid_key", provider="Google Gemini")))
     page.goto(app_url)
-    expect(page.get_by_role("link", name="Create a key")).to_be_visible()
-    page.get_by_label("API key", exact=True).fill("first-key")
-    page.get_by_role("button", name="Save").click()
-    _status(page, "Saved.")
-    expect(page.get_by_role("link", name="Create a key")).to_be_hidden()
+    expect(page.get_by_role("link", name="Open Google AI Studio")).to_have_attribute("target", "_blank")
+    key = page.get_by_label("API key", exact=True)
+    check = page.get_by_role("button", name="Check and save")
+    check.click()
+    expect(key).to_have_accessible_description("No key is set. Paste the key here first.")
+    key.fill("first-key")
+    check.click()
+    expect(key).to_have_accessible_description(re.compile("Google Gemini does not accept this key"))
+    expect(key).to_be_focused()
+    assert used().llm_api_key == ""
+    check.click()
+    expect(page.locator("#start-page")).to_be_visible()
+    expect(page.locator("#setup-done")).to_have_text("The key works. Choose a function to start.")
+    expect(page.locator("#setup-done")).to_be_focused()
+    assert used().llm_api_key == "first-key"
+    page.locator(".feature-item", has_text="Text Correction").click()
+    expect(page.locator("#correction-start").get_by_role("button", name="Speak")).to_be_visible()
+    page.go_back()
+    expect(page.locator("#start-page")).to_be_visible()
+    expect(page.locator("#setup-done")).to_be_empty()
     page.goto(app_url)
     expect(page.locator("#start-page")).to_be_visible()
 
 
+def test_setup_leads_to_other_providers_and_back(without_key, page: Page, app_url):
+    page.goto(app_url)
+    page.get_by_role("link", name="Use another provider").click()
+    page.wait_for_selector(FORM)
+    page.get_by_role("link", name="Set up step by step").click()
+    expect(page.get_by_role("button", name="Check and save")).to_be_visible()
+
+
+def test_setup_with_damaged_settings_opens_the_settings(page: Page, app_url, settings):
+    (settings.db_path.parent / "settings.json").write_text("{", encoding="utf-8")
+    page.goto(f"{app_url}/#/setup")
+    expect(page.get_by_role("button", name="Start with empty settings")).to_be_visible()
+
+
+def test_setup_with_another_address_opens_the_settings(opened: Page, app_url):
+    opened.get_by_label("Address", exact=True).fill("https://proxy.example.com/v1")
+    _save(opened)
+    opened.goto(f"{app_url}/#/setup")
+    opened.wait_for_selector(FORM)
+    assert opened.url.endswith("#/settings")
+
+
 def test_start_page_is_available_without_a_key(without_key, page: Page, app_url):
     page.goto(app_url)
-    page.wait_for_selector(FORM)
+    expect(page.get_by_role("button", name="Check and save")).to_be_visible()
     page.locator(".sidebar .brand").click()
     expect(page.locator("#start-page")).to_be_visible()
 

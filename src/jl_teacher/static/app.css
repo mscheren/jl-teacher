@@ -181,6 +181,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 .settings-page { max-width: 640px; margin: 0 auto; }
 .settings-form, .settings-provider { display: flex; flex-direction: column; gap: 18px; }
 .settings-form p { margin: 0; }
+.setup-steps { display: flex; flex-direction: column; gap: 18px; margin: 0; padding-left: 22px; }
+.setup-steps .button { display: inline-block; margin-top: 10px; }
+.setup-steps .button, .settings-buttons a { text-decoration: none; }
+.setup-steps .field { margin-top: 10px; }
 .settings-form summary { cursor: pointer; }
 .settings-form a { color: var(--accent-text); }
 .alert-problems, .alert-problems > div { display: grid; gap: 12px; justify-items: start; }

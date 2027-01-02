@@ -4,6 +4,7 @@ import * as api from "./api.js";
 import { askConfirm } from "./confirm.js";
 import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
+import { routeTo } from "./router.js";
 import { cancelAll, isAnyRunning } from "./running.js";
 import { focusFields, readFocus } from "./settings-focus.js";
 import { FUNCTION_NAMES, providerFields, readProvider } from "./settings-llm.js";
@@ -103,7 +104,8 @@ function problemNode(problem) {
 }
 
 function introduction() {
-  return el("p", { text: t("settings.intro") });
+  const link = el("a", { text: t("setup.guide"), attrs: { href: routeTo("setup") } });
+  return el("p", {}, [t("settings.intro"), " ", link]);
 }
 
 /**

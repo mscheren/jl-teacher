@@ -40,6 +40,12 @@ def _check_key(value: str) -> str:
     return key
 
 
+def _check_not_empty(key: str) -> str:
+    if not key:
+        raise InvalidValueError(Text("setup.key_missing"))
+    return key
+
+
 ApiKey = Annotated[str, AfterValidator(_check_key)]
 
 
@@ -67,6 +73,15 @@ class SettingsUpdate(BaseModel):
     speech_api_key: ApiKey | None = None  # for the address of the speech service
 
 
+class KeyUpdate(BaseModel):
+    """The key from the guided setup."""
+
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+
+    provider: ProviderId
+    api_key: Annotated[ApiKey, AfterValidator(_check_not_empty)]
+
+
 class ProfileUpdate(BaseModel):
     """What the user chooses at the first start."""
 
@@ -74,6 +89,17 @@ class ProfileUpdate(BaseModel):
 
     language: Language
     level: Level | None  # None: not chosen yet
+
+
+def _check_complete(settings: Settings, needs_model: bool) -> None:
+    """Raise IncompleteSettings if a value without a default is missing."""
+    fields: dict[str, Text] = {}
+    if not settings.llm_base_url:
+        fields["llm.base_url"] = Text("settings.no_address")
+    if needs_model and not all(options.model for options in settings.models.values()):
+        fields["llm.model"] = Text("settings.no_model")
+    if fields:
+        raise IncompleteSettings(fields)
 
 
 def _entered_keys(update: SettingsUpdate, settings: Settings) -> dict[str, str]:
@@ -121,13 +147,7 @@ class SettingsService:
             StoreError: If the stored values cannot be read.
         """
         settings = merge_stored(self._base, self._changed(self._store.load(), update), self._secrets)
-        fields: dict[str, Text] = {}
-        if not settings.llm_base_url:
-            fields["llm.base_url"] = Text("settings.no_address")
-        if needs_model and not all(options.model for options in settings.models.values()):
-            fields["llm.model"] = Text("settings.no_model")
-        if fields:
-            raise IncompleteSettings(fields)
+        _check_complete(settings, needs_model)
         keys = _entered_keys(update, settings)
         return replace(
             settings,
@@ -201,6 +221,37 @@ class SettingsService:
         language = None if profile.language == self._base.language else profile.language
         changes = {"language": language, "level": profile.level}
         self._save(self._store.load().model_copy(update=changes), {})
+
+    def draft_key(self, update: KeyUpdate) -> Settings:
+        """The settings that would apply with a key from the guided setup.
+
+        Args:
+            update: The provider, which is then used, and its key.
+
+        Returns:
+            The settings. Nothing is stored.
+
+        Raises:
+            IncompleteSettings: If a value without a default is missing for the provider.
+            StoreError: If the stored values cannot be read.
+        """
+        stored = self._store.load().model_copy(update={"provider": update.provider})
+        settings = merge_stored(self._base, stored, self._secrets)
+        _check_complete(settings, needs_model=True)
+        return replace(settings, llm_api_key=update.api_key)
+
+    def set_key(self, update: KeyUpdate) -> None:
+        """Store a provider and its key. All other values stay.
+
+        Args:
+            update: The choice of the user.
+
+        Raises:
+            IncompleteSettings: See `draft_key()`.
+            StoreError: If the stored values cannot be read or written.
+        """
+        name = llm_key_name(self.draft_key(update).llm_base_url)
+        self._save(self._store.load().model_copy(update={"provider": update.provider}), {name: update.api_key})
 
     def set_storage(self, connection: Connection | None, secrets: dict[str, str] | None = None) -> None:
         """Store the connection to a cloud storage and its secrets by name. The previous ones are removed.

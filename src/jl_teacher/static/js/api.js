@@ -87,6 +87,16 @@ export async function saveProfile(language, level) {
 }
 
 /**
+ * Check a key, then store it and use its provider. All other settings stay. Errors as in `saveSettings`.
+ * @param {string} provider - The id of the provider.
+ * @param {string} key - The API key.
+ * @returns {Promise<Object>} The new state as in `getSettings`.
+ */
+export async function saveKey(provider, key) {
+  return (await request("PUT", "/api/settings/key", { provider, api_key: key })).json();
+}
+
+/**
  * Remove all settings and keys.
  * @returns {Promise<Object>} The new state as in `getSettings`.
  */

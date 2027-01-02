@@ -339,6 +339,15 @@ def test_voice_input_on_the_phone(page: Page, app_url, small):
     assert _overflow(page) <= 0
 
 
+def test_setup_on_the_phone(page: Page, app_url):
+    page.set_viewport_size({"width": 320, "height": 600})
+    page.goto(f"{app_url}/#/setup")
+    targets = page.locator("#setup-area :is(a, button, input)")
+    expect(targets).to_have_count(4)
+    assert all(box and box["height"] >= 44 for box in [target.bounding_box() for target in targets.all()])
+    assert _overflow(page) <= 0
+
+
 def test_error_does_not_cover_the_input_above_the_keyboard(page: Page, app_url, transcriber):
     transcriber.text = ""
     page.set_viewport_size({"width": 412, "height": 527})  # Pixel 7 with an open keyboard

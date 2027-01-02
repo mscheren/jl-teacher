@@ -27,6 +27,7 @@ import { finishedRequests, isRunning } from "./running.js";
 import { initAlertProblems } from "./settings-alerts.js";
 import { initProfileDialog } from "./profile-dialog.js";
 import { settingsPage } from "./settings-page.js";
+import { setupPage } from "./setup-page.js";
 import { initSheet, isSheetOpen } from "./sheet.js";
 import { initShell } from "./shell.js";
 import { drawSessions } from "./sidebar.js";
@@ -38,7 +39,7 @@ const APP_NAME = "JL Teacher";
 const views = {
   kanji: kanjiView, correction: correctionView, conversation: conversationView, dictionary: dictionaryView,
 };
-const pages = { settings: settingsPage, focus: focusPage, impression: impressionPage };
+const pages = { settings: settingsPage, setup: setupPage, focus: focusPage, impression: impressionPage };
 const LIST_FAILED = t("session.list_failed");
 // page, pageItem: see router.js, feature: see features.js, listFailed: `sessions` is incomplete,
 // current: {session, ...}
@@ -308,6 +309,7 @@ function init() {
   for (const view of Object.values(views)) view.init(app);
   focusPage.init();
   impressionPage.init();
+  setupPage.init();
   startBar = createCaptureBar($("start-capture"), $("start-impressions"), focusPage.sessionsChanged);
   initAlertProblems();
   initSidebarResize();
@@ -318,7 +320,7 @@ function init() {
   initSyncState(sessionsChanged);
   setInterval(() => { if (isOutdated) reloadCurrent(); }, 5000);
   initShell();
-  if (document.body.hasAttribute("data-needs-setup") && !location.hash) history.replaceState(null, "", "#/settings");
+  if (document.body.hasAttribute("data-needs-setup") && !location.hash) history.replaceState(null, "", "#/setup");
   openRoute();
 }
 
