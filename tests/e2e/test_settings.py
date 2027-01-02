@@ -316,6 +316,50 @@ def test_voice_input_can_be_switched_off(opened: Page):
     expect(opened.locator("#conversation-form .voice-button")).to_be_visible()
 
 
+PLACES_WITH_A_MICROPHONE = ("#/", "#/correction", "#/dictionary", "#/conversation", "#/focus")
+
+
+def _switch_voice_input(page: Page, choice: str) -> None:
+    page.get_by_role("link", name="Settings").click()
+    page.get_by_label("Service").select_option(choice)
+    _save(page)
+
+
+@pytest.mark.parametrize("is_reloaded", [False, True])
+def test_no_microphone_on_any_page_without_voice_input(opened: Page, is_reloaded):
+    opened.locator(".sidebar .brand").click()  # every place is drawn once with a microphone
+    cards = opened.locator("#feature-cards")
+    described = cards.inner_text()
+    expect(opened.locator("#start-capture").get_by_role("button", name="Speak")).to_be_visible()
+    _switch_voice_input(opened, "Off")
+    for address in PLACES_WITH_A_MICROPHONE:
+        opened.evaluate("(address) => { location.hash = address; }", address)
+        if is_reloaded:
+            opened.reload()
+        expect(opened.locator("main textarea:visible").first).to_be_visible()
+        expect(opened.get_by_role("button", name="Speak")).to_have_count(0)
+        expect(opened.locator(".with-voice:visible, .voice-bar:visible")).to_have_count(0)
+        if address in ("#/correction", "#/conversation"):
+            expect(opened.locator(".without-voice:visible")).to_have_count(1)
+    opened.locator(".sidebar .brand").click()
+    expect(cards).to_be_visible()
+    assert cards.inner_text() != described
+    _switch_voice_input(opened, "Automatic: Gemini Transcribe")
+    for address in PLACES_WITH_A_MICROPHONE:
+        opened.evaluate("(address) => { location.hash = address; }", address)
+        expect(opened.get_by_role("button", name="Speak").first).to_be_visible()
+
+
+def test_playback_without_voice_input(opened: Page):
+    _switch_voice_input(opened, "Off")
+    opened.locator(".feature-item", has_text="Conversation Partner").click()
+    playback = opened.locator("[data-start=conversation]").get_by_label("Play answers")
+    expect(playback).to_have_value("button")
+    _switch_voice_input(opened, "Automatic: Gemini Transcribe")
+    opened.locator(".feature-item", has_text="Conversation Partner").click()
+    expect(playback).to_have_value("spoken")
+
+
 def test_voice_input_with_another_service(opened: Page, used):
     key = opened.get_by_label("API key for voice input")
     expect(key).to_be_hidden()

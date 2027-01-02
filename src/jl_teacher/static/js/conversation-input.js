@@ -35,7 +35,6 @@ function draw() {
   for (const part of all("[data-states]", $("conversation-form"))) {
     part.hidden = !part.dataset.states.split(" ").includes(state);
   }
-  if (!hasVoiceInput()) $("use-voice").hidden = true;
 }
 
 /**

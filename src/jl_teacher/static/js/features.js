@@ -1,6 +1,7 @@
 // The functions of the app. `id` is the kind of the sessions in the API and the first part of the address.
 
 import { t } from "./texts.js";
+import { hasVoiceInput } from "./voice-setting.js";
 
 export const FEATURES = [
   {
@@ -24,7 +25,9 @@ export const FEATURES = [
   {
     id: "conversation",
     title: t("function.conversation"),
-    description: t("conversation.description"),
+    get description() {
+      return hasVoiceInput() ? t("conversation.description") : t("conversation.description_text");
+    },
     icon: "bubble",
     newLabel: t("conversation.new"),
     emptyList: t("conversation.none"),

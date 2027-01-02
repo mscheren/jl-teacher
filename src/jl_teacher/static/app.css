@@ -554,7 +554,9 @@ body.resizing { cursor: col-resize; user-select: none; }
 .voice-option label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .voice-option input { accent-color: var(--accent); }
 
-/* Voice input */
+/* Voice input. The places with a microphone follow the setting without being drawn again. */
+[data-voice-input="on"] .without-voice { display: none; }
+[data-voice-input="off"] :is(.with-voice, .voice-bar, .record-button) { display: none; }
 .voice-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 16px; }
 .voice-bar-start { justify-self: end; }
 .voice-bar-end { text-align: left; }

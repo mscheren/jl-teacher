@@ -36,6 +36,7 @@ import { drawSessions } from "./sidebar.js";
 import { initSyncState } from "./sync-state.js";
 import { languageOf, t } from "./texts.js";
 import { initTransfer } from "./transfer.js";
+import { onVoiceSetting } from "./voice-setting.js";
 
 const APP_NAME = "JL Teacher";
 const views = {
@@ -308,6 +309,7 @@ function init() {
   initDrafts();
   fillIcons();
   drawCards();
+  onVoiceSetting(drawCards);
   $("new-session").addEventListener("click", () => {
     closeDrawer();
     openNew().catch((error) => showError(error));

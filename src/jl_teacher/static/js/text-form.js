@@ -7,7 +7,6 @@ import { loadDraft, saveDraft } from "./drafts.js";
 import { icon } from "./icons.js";
 import { t } from "./texts.js";
 import { createVoiceBar } from "./voice-bar.js";
-import { hasVoiceInput } from "./voice-setting.js";
 
 /**
  * Draw the form as the only content of a container.
@@ -45,7 +44,7 @@ export function drawTextForm(container, {
       const isKept = bar.state() === "kept";  // the text stays visible
       bar.element.hidden = isIdle;
       composer.hidden = !isIdle && !isKept;
-      if (recordButton) recordButton.disabled = isKept;
+      recordButton.disabled = isKept;
       if (!isTouch() && container.offsetParent !== null) (isIdle ? input : bar).focus();
     },
     // at the cursor, so that a text can be dictated in parts
@@ -56,10 +55,10 @@ export function drawTextForm(container, {
     },
   });
   bar.element.hidden = true;
-  const recordButton = hasVoiceInput() ? el("button", {
+  const recordButton = el("button", {
     className: "icon-button record-button", on: { click: bar.listen },
     attrs: { type: "button", title: t("recording.speak"), "aria-label": t("recording.speak") },
-  }, [icon("mic")]) : null;
+  }, [icon("mic")]);
   const composer = el("div", { className: "composer" }, [
     recordButton, input, el("button", { className: "button primary", text: button, attrs: { type: "submit" } }),
   ]);
@@ -76,7 +75,7 @@ export function drawTextForm(container, {
   submitOnEnter(input, submit);
   container.replaceChildren(form);
   if (!isTouch() && container.offsetParent !== null) input.focus();
-  if (recordButton) bar.setPlace(recording);
+  bar.setPlace(recording);
   const clear = (sent) => {
     if (input.value !== sent) return;
     input.value = "";
