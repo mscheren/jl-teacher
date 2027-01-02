@@ -69,6 +69,7 @@
   "conversation.partner": "Partenaire :",
   "conversation.record_again": "Enregistrer à nouveau",
   "conversation.resume": "Reprendre la conversation",
+  "conversation.resume_question": "Supprimer le bilan et reprendre la conversation ? Un nouveau bilan nécessite une autre requête au modèle et peut être différent.",
   "conversation.screen_reader_title": "Conversation",
   "conversation.summarizing": "Création du bilan...",
   "conversation.summary": "Bilan",

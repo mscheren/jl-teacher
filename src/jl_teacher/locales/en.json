@@ -69,6 +69,7 @@
   "conversation.partner": "Partner:",
   "conversation.record_again": "Record again",
   "conversation.resume": "Resume Conversation",
+  "conversation.resume_question": "Delete the summary and resume the conversation? A new summary needs another request to the model and can turn out differently.",
   "conversation.screen_reader_title": "Conversation",
   "conversation.summarizing": "Creating the summary...",
   "conversation.summary": "Summary",

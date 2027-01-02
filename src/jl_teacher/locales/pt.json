@@ -69,6 +69,7 @@
   "conversation.partner": "Parceiro:",
   "conversation.record_again": "Gravar novamente",
   "conversation.resume": "Retomar a conversa",
+  "conversation.resume_question": "Excluir o resumo e retomar a conversa? Um novo resumo exige outra solicitação ao modelo e pode ser diferente.",
   "conversation.screen_reader_title": "Conversa",
   "conversation.summarizing": "Criando o resumo...",
   "conversation.summary": "Resumo",

@@ -69,6 +69,7 @@
   "conversation.partner": "Interlocutor:",
   "conversation.record_again": "Grabar de nuevo",
   "conversation.resume": "Reanudar la conversación",
+  "conversation.resume_question": "¿Eliminar el resumen y reanudar la conversación? Un nuevo resumen necesita otra solicitud al modelo y puede ser diferente.",
   "conversation.screen_reader_title": "Conversación",
   "conversation.summarizing": "Creando el resumen...",
   "conversation.summary": "Resumen",

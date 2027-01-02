@@ -5,6 +5,7 @@ from playwright.sync_api import Page, expect
 
 from jl_teacher.llm.schemas.conversation import TranslatedTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary, TranslatedExpression, TranslatedSummary
+from tests.e2e.conftest import answer_question
 from tests.fakes import PARTNER_REPLY, conversation_summary, conversation_turn, phrase_correction
 
 pytestmark = pytest.mark.e2e
@@ -74,6 +75,12 @@ def test_empty_sections_are_left_out(talked: Page, llm):
 
 def test_conversation_is_resumed_and_wrapped_up_again(closed: Page, llm):
     _button(closed, "Resume Conversation").click()
+    answer_question(closed, is_confirmed=False)
+    expect(_button(closed, "Resume Conversation")).to_be_focused()
+    closed.reload()
+    expect(closed.locator(SUMMARY)).to_be_visible()
+    _button(closed, "Resume Conversation").click()
+    answer_question(closed)
     expect(closed.locator(SUMMARY)).to_have_count(0)
     expect(closed.locator(INPUT)).to_be_focused()
     _say(closed, "はい。")
@@ -157,6 +164,7 @@ def test_conversation_that_was_closed_in_another_window(talked: Page, llm):
     expect(talked.locator("#toast")).to_have_text("This conversation was wrapped up. Resume it to continue.")
     expect(talked.locator(SUMMARY)).to_be_visible()
     _button(talked, "Resume Conversation").click()
+    answer_question(talked)
     expect(talked.locator(INPUT)).to_have_value("はい。")
 
 

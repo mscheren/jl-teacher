@@ -69,6 +69,7 @@
   "conversation.partner": "Interlocutore:",
   "conversation.record_again": "Registra di nuovo",
   "conversation.resume": "Riprendi la conversazione",
+  "conversation.resume_question": "Eliminare il riepilogo e riprendere la conversazione? Un nuovo riepilogo richiede un'altra richiesta al modello e può essere diverso.",
   "conversation.screen_reader_title": "Conversazione",
   "conversation.summarizing": "Creazione del riepilogo...",
   "conversation.summary": "Riepilogo",

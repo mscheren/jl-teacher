@@ -4,6 +4,7 @@ import { createAssistant } from "./answer-assistant.js";
 import * as api from "./api.js";
 import { followMessages } from "./chat.js";
 import { checkLength } from "./composer.js";
+import { askConfirm } from "./confirm.js";
 import {
   clearInput, fillInput, hasInput, hideInput, initInput, inputText, isListening, placeInput, resetInput, returnText,
 } from "./conversation-input.js";
@@ -150,9 +151,10 @@ async function wrapUp() {
   if (data !== null && app.update(data)) $("conversation-end").querySelector("h2").focus();
 }
 
-/** Delete the summary and continue the open conversation. */
+/** Delete the summary and continue the open conversation, if the user confirms it. */
 async function resume() {
   const sessionId = app.currentId();
+  if (!(await askConfirm(t("conversation.resume_question"), t("conversation.resume")))) return;
   try {
     app.update(await api.resumeConversation(sessionId));
   } catch (error) {

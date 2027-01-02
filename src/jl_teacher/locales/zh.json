@@ -66,6 +66,7 @@
   "conversation.partner": "对方：",
   "conversation.record_again": "重新录音",
   "conversation.resume": "恢复对话",
+  "conversation.resume_question": "要删除总结并恢复对话吗？新的总结需要再次向模型发送请求，内容可能会有所不同。",
   "conversation.screen_reader_title": "对话",
   "conversation.summarizing": "正在生成总结...",
   "conversation.summary": "总结",

@@ -66,6 +66,7 @@
   "conversation.partner": "상대:",
   "conversation.record_again": "다시 녹음",
   "conversation.resume": "대화 다시 시작",
+  "conversation.resume_question": "요약을 삭제하고 대화를 다시 시작할까요? 새 요약을 만들려면 모델에 다시 요청해야 하며 내용이 달라질 수 있습니다.",
   "conversation.screen_reader_title": "대화",
   "conversation.summarizing": "요약을 만드는 중...",
   "conversation.summary": "요약",

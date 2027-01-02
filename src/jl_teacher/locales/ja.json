@@ -66,6 +66,7 @@
   "conversation.partner": "相手：",
   "conversation.record_again": "もう一度録音",
   "conversation.resume": "会話を再開",
+  "conversation.resume_question": "まとめを削除して会話を再開しますか？新しいまとめにはモデルへのリクエストがもう一度必要で、内容が変わることがあります。",
   "conversation.screen_reader_title": "会話",
   "conversation.summarizing": "まとめを作成しています...",
   "conversation.summary": "まとめ",

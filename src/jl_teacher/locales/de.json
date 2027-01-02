@@ -69,6 +69,7 @@
   "conversation.partner": "Partner:",
   "conversation.record_again": "Neu aufnehmen",
   "conversation.resume": "Gespräch fortsetzen",
+  "conversation.resume_question": "Zusammenfassung löschen und Gespräch fortsetzen? Eine neue Zusammenfassung braucht eine weitere Anfrage an das Modell und kann anders ausfallen.",
   "conversation.screen_reader_title": "Gespräch",
   "conversation.summarizing": "Zusammenfassung wird erstellt...",
   "conversation.summary": "Zusammenfassung",

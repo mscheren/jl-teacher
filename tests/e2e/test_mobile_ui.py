@@ -9,7 +9,7 @@ from playwright.sync_api import FilePayload, Page, expect
 
 from jl_teacher.llm.schemas.lookup import Lookup
 from jl_teacher.llm.schemas.summary import ConversationSummary
-from tests.e2e.conftest import KANJI_IMAGE, RENDERED
+from tests.e2e.conftest import KANJI_IMAGE, RENDERED, answer_question
 from tests.fakes import LEARNER_TEXT, SPOKEN_TEXT, STREAMED_ANSWER, SUGGESTED, conversation_summary, lookup, lookup_word
 
 pytestmark = pytest.mark.e2e
@@ -285,6 +285,7 @@ def test_summary_on_the_phone(talking: Page, llm):
     box = resume.bounding_box()
     assert box is not None and box["height"] >= 44
     resume.tap()
+    answer_question(talking)
     expect(talking.locator("#conversation-text")).to_be_in_viewport()
 
 
