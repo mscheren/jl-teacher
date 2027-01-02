@@ -107,9 +107,9 @@ A mistake that the service corrects silently does not show up in the text correc
 
 - **Running requests**: you can leave a session while it is processed, the result is there when you return. Reloading or
   closing the page can lose a running request.
-- **Kanji Renderer**: an uploaded image is recognized once per analysis, the same image shows the same result again.
-  Every hover box names the source of its data: Jotoba, or the model if Jotoba has no entry or cannot be reached. In the
-  chat the model always sees the analysed image, older attached images only as far as there is space.
+- **Kanji Renderer**: every uploaded image is recognized, also the same image again, for example after a change of the
+  level. Every hover box names the source of its data: Jotoba, or the model if Jotoba has no entry or cannot be reached.
+  In the chat the model always sees the analysed image, older attached images only as far as there is space.
 - **Text Correction**: the app compares the listed changes with the corrected text. If they differ, it requests the
   correction once more and leaves out changes that still contradict it. Explanations come from the model and can contain
   mistakes. Text without Japanese characters is rejected without a request.

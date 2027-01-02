@@ -40,8 +40,7 @@ def read_upload(file: FileStorage) -> ImageData:
 def upload_render(session_id: int) -> Response | tuple[Response, int]:
     """Recognize an uploaded image and make it the render of the session (replaces an existing one).
 
-    Form field: `image`. The previous render stays untouched if validation or recognition fails, and is kept as it is
-    when the same image is uploaded again.
+    Form field: `image`. The previous render stays untouched if validation or recognition fails.
 
     Args:
         session_id: The id of the session.

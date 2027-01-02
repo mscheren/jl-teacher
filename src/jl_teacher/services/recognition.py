@@ -117,11 +117,11 @@ def recognize_image(assistant: Assistant, dictionary: KanjiDictionary, image: Im
 
 def set_session_render(
     conn: sqlite3.Connection, assistant: Assistant, dictionary: KanjiDictionary, session_id: int, image: ImageData
-) -> bool:
+) -> None:
     """Make `image` the single render of the session and infer the session name if it has none.
 
-    Every session recognizes its own image; results are never shared between sessions. Uploading the image that
-    is already the render of the session keeps the stored render (same result, no new request). The caller commits.
+    Every upload is recognized, also the same image again, because the level can have changed or the result can be
+    wrong. The caller commits.
 
     Args:
         conn: The database connection.
@@ -130,19 +130,11 @@ def set_session_render(
         session_id: The id of the session.
         image: The validated image.
 
-    Returns:
-        True if the image was recognized, False if the existing render was kept.
-
     Raises:
         LLMError: If the request to the model fails; the previous render stays untouched.
     """
-    current = renders.get_render(conn, session_id)
-    if current is not None and current["sha256"] == image.sha256:
-        logger.info("Session %d: same image uploaded again, keeping the existing render", session_id)
-        return False
     result = recognize_image(assistant, dictionary, image)
     image_id = renders.add_image(conn, session_id, image)
     renders.set_render(conn, session_id, image_id, result)
     apply_title(conn, session_id, result["title"])
     sessions.touch_session(conn, session_id)
-    return True

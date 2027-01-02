@@ -119,12 +119,19 @@ def test_same_image_is_recognized_again_in_another_session(client, llm):
     assert llm.kinds() == ["parse:KanjiRecognition", "parse:KanjiRecognition"]
 
 
-def test_same_image_in_same_session_keeps_render(client, llm):
+def test_same_image_in_same_session_is_recognized_again(client, llm):
     session_id = _create(client)
-    first = _upload(client, session_id).get_json()["render"]
-    second = _upload(client, session_id).get_json()["render"]
-    assert first == second
-    assert llm.kinds() == ["parse:KanjiRecognition"]
+    assert _upload(client, session_id).get_json()["render"]["status"] == "kanji"
+    llm.responses[KanjiRecognition] = no_kanji_recognition
+    assert _upload(client, session_id).get_json()["render"]["status"] == "no_kanji"
+
+
+def test_failed_recognition_keeps_the_result(client, llm):
+    session_id = _create(client)
+    render = _upload(client, session_id).get_json()["render"]
+    llm.fail.add("KanjiRecognition")
+    assert _upload(client, session_id).status_code == 502
+    assert client.get(f"/api/sessions/{session_id}").get_json()["render"] == render
 
 
 def test_no_kanji_render(client, llm):
