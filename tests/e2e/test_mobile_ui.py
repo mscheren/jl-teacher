@@ -225,6 +225,43 @@ def test_conversation_fits_on_the_phone(talking: Page):
     assert _overflow(talking) <= 0
 
 
+def _scroll_to_end(page: Page) -> None:
+    page.evaluate("document.querySelector('.main').scrollTop = document.querySelector('.main').scrollHeight")
+    assert page.evaluate("document.querySelector('.main').scrollTop") > 0
+
+
+def test_pages_open_at_the_top(rendered: Page, kanji_url):
+    scrolled = "document.querySelector('.main').scrollTop"
+    session = rendered.url
+    rendered.set_viewport_size({"width": 412, "height": 400})  # so that every page can scroll
+    _scroll_to_end(rendered)
+    for address, content in (
+        (kanji_url.replace("kanji", "settings"), "#settings-area .settings-form"),
+        (kanji_url.replace("#/kanji", "#/"), "#start-page"),
+        (session, RENDERED),
+    ):
+        rendered.evaluate("(address) => { location.href = address; }", address)
+        expect(rendered.locator(content).first).to_be_visible()
+        assert rendered.evaluate(scrolled) == 0
+        _scroll_to_end(rendered)
+    rendered.evaluate("document.querySelector('#new-session').click()")
+    expect(rendered).not_to_have_url(session)
+    assert rendered.evaluate(scrolled) == 0
+
+
+def test_conversation_opens_at_the_last_message(talking: Page):
+    for text in ("ラーメンをください。", "ビールもください。", "以上です。"):
+        talking.locator("#conversation-text").fill(text)
+        talking.locator("#conversation-send").tap()
+        expect(talking.locator(".message.user", has_text=text).locator(".play-button")).to_be_visible()
+    conversation = talking.url
+    talking.evaluate("location.hash = '#/settings'")
+    expect(talking.locator("[data-page=settings]")).to_be_visible()
+    talking.evaluate("(address) => { location.href = address; }", conversation)
+    expect(talking.locator(".message.assistant").last).to_be_in_viewport(ratio=1)
+    assert talking.evaluate("document.querySelector('.main').scrollTop") > 0
+
+
 def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     talking.locator("#voice-select").wait_for()
     in_conversation = talking.locator("#conversation button:visible, #voice-select").all()

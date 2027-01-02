@@ -91,6 +91,11 @@ function drawMain() {
   else currentView()?.start?.();
 }
 
+/** Show the beginning of the next page. Before it is drawn, because some views then scroll to their newest content. */
+function scrollToTop() {
+  document.querySelector(".main").scrollTop = 0;
+}
+
 /** Order of the list as in the API: most recently changed first. */
 function compareSessions(a, b) {
   if (a.updated_at === b.updated_at) return b.id - a.id;
@@ -129,6 +134,7 @@ async function openNew() {
   if (location.hash !== hash) return false;
   currentView().leave();
   state.sessions.unshift(data.session);
+  scrollToTop();
   show(data);
   location.hash = routeTo(feature.id, data.session.id);
   drawSidebar();
@@ -194,6 +200,7 @@ async function openRoute() {
   state.current = current;
   if (loadList) state.sessions = sessions;
   state.listFailed = listFailed;
+  scrollToTop();
   drawMain();
   drawSidebar();
 }
