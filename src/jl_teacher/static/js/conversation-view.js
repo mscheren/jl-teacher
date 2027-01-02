@@ -196,7 +196,8 @@ export const conversationView = {
     turns = createRequests(app, () => draw(app.current()));
     assistant = createAssistant({
       getTurn: () => app.current()?.messages.at(-1)?.id ?? null,
-      getDraft: inputText, getLastLine: () => app.current()?.partner_line ?? null, onChoose: fillInput,
+      getDraft: inputText, getRecordingKey: () => draftKey("voice-assistant", app.currentId()),
+      getLastLine: () => app.current()?.partner_line ?? null, onChoose: fillInput,
       suggest: (kind, text, options) => {
         const sessionId = app.currentId();
         const answer = api.suggestAnswers(sessionId, kind, text, options);

@@ -236,12 +236,12 @@
         <!-- Moved to the start page of the conversation while no session is open -->
         <form id="conversation-form" class="chat-form">
           <!-- The controls are moved into the voice bar -->
-          <div id="conversation-voice" data-states="voice">
+          <div id="conversation-voice" data-states="voice kept">
             <button type="button" id="use-text" class="icon-button" {{ label("conversation.use_text") }}
                     data-icon="keyboard"></button>
             <label class="auto-send"><input type="checkbox" id="auto-send"> {{ t("conversation.auto_send") }}</label>
           </div>
-          <div class="composer" data-states="confirm text" hidden>
+          <div class="composer" data-states="confirm text kept" hidden>
             <button type="button" id="use-voice" class="icon-button record-button" {{ label("conversation.use_voice") }}
                     data-icon="mic" data-states="text"></button>
             <button type="button" id="record-again" class="icon-button record-button"

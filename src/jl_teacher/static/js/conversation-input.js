@@ -2,6 +2,7 @@
 //   voice    the voice bar, see voice-bar.js
 //   confirm  recognized text that can be changed before it is sent
 //   text     input by keyboard
+//   kept     input by keyboard next to a recording that was not recognized
 
 import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
@@ -22,6 +23,7 @@ let draft = null;  // key of the shown text, see drafts.js
 
 function currentState() {
   if (!hasVoiceInput()) return "text";
+  if (voiceBar.state() === "kept") return "kept";
   if (voiceBar.state() !== "idle") return "voice";
   if (mode === "text") return "text";
   return $("conversation-text").value.trim() ? "confirm" : "voice";
@@ -43,7 +45,8 @@ export function focusInput(force = false) {
   const { activeElement } = document;
   const isFree = activeElement === document.body || $("conversation-form").contains(activeElement);
   if (isTouch() || !(force || isFree)) return;
-  if (currentState() === "voice") voiceBar.focus();
+  const state = currentState();
+  if (state === "voice" || (state === "kept" && !force)) voiceBar.focus();
   else $("conversation-text").focus();
 }
 
@@ -59,9 +62,10 @@ function setMode(value) {
   draw();
 }
 
-function takeText(text) {
-  setText(text);
-  if ($("auto-send").checked) onSend(text);
+function takeText(text, isRetry) {
+  const written = isRetry ? inputText() : "";  // otherwise the user wanted to replace it
+  setText([written, text].filter(Boolean).join("\n"));
+  if ($("auto-send").checked && !written) onSend(text);
   else focusInput();
 }
 
@@ -81,10 +85,12 @@ export function fillInput(text) {
 export const clearInput = () => setText("");
 
 /** True while speech is recorded or recognized. */
-export const isListening = () => voiceBar.state() !== "idle";
+export const isListening = () => !["idle", "kept"].includes(voiceBar.state());
+
+const isRecordingKept = () => hasVoiceInput() && voiceBar.state() === "kept";
 
 /** True if there is a text or a recording that was not sent. */
-export const hasInput = () => isListening() || $("conversation-text").value.trim() !== "";
+export const hasInput = () => isListening() || isRecordingKept() || inputText().trim() !== "";
 
 /** Hide the input and drop a running recording. A text stays until the input is shown again. */
 export function hideInput() {
@@ -117,6 +123,7 @@ export function placeInput(container, isBusy, key) {
   if (key !== draft) {
     draft = key;
     setText(loadDraft(key));
+    voiceBar.setPlace(`voice-${key}`);
   }
   const form = $("conversation-form");
   const moved = form.parentElement !== container;

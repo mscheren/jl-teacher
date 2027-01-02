@@ -129,7 +129,6 @@ def test_silence_and_failed_recognition(start: Page, transcriber):
     transcriber.fail = True
     _record(start)
     expect(start.locator("#toast")).to_contain_text("The Gemini API is currently unavailable.")
-    expect(start.locator(BUTTON)).to_be_enabled()
     expect(start.locator(".session-item")).to_have_count(0)
 
 
@@ -148,11 +147,12 @@ def test_cancel_the_recognition(start: Page, held_text, transcriber):
     expect(start.locator(STATUS)).to_have_text("Recognizing speech...")
     expect(start.locator(BUTTON)).to_be_disabled()
     start.get_by_role("button", name="Cancel").click()
-    expect(start.locator(BUTTON)).to_be_enabled()
+    expect(start.locator(STATUS)).to_contain_text("was not recognized yet")
     with start.expect_response("**/api/transcriptions"):
         held_text.set()
-    expect(start.locator(STATUS)).to_have_text("Click to speak")
     expect(start.locator(INPUT)).to_have_value("")
+    start.get_by_role("button", name="Try again").click()
+    expect(start.locator(INPUT)).to_have_value(SPOKEN_TEXT)
 
 
 def test_leaving_the_page_ends_the_recording(start: Page, transcriber):

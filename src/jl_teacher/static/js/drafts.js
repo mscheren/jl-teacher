@@ -1,5 +1,6 @@
 // Texts that were entered but not sent. They survive another page and a restart of the app.
 
+import { dropMediaOf } from "./kept-media.js";
 import { loadChoice, saveChoice, storedKeys } from "./storage.js";
 
 const PREFIX = "jl-teacher-draft-";
@@ -60,10 +61,11 @@ function returnSent() {
 }
 
 /**
- * Remove the drafts of a session that was deleted.
+ * Remove the texts, recordings and photos of a session that was deleted.
  * @param {number} sessionId - The session.
  */
 export function dropDrafts(sessionId) {
+  dropMediaOf(sessionId);
   for (const key of storedKeys(PREFIX)) if (key.endsWith(`-${sessionId}`)) saveChoice(key, null);
 }
 

@@ -572,6 +572,10 @@ body.resizing { cursor: col-resize; user-select: none; }
 [data-voice="recognizing"] .voice-button { animation: blink 0.8s ease-in-out infinite alternate; }
 @keyframes pulse { from { box-shadow: 0 0 0 0 var(--accent); } to { box-shadow: 0 0 0 14px transparent; } }
 .voice-status { grid-column: 1 / -1; margin: 0; text-align: center; }
+.kept-photo { display: grid; justify-items: start; gap: 12px; margin-bottom: 16px; }
+.kept-photo img { max-width: 100%; max-height: 240px; border-radius: var(--radius); }
+.kept-photo p { margin: 0; }
+.kept-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .auto-send { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 .auto-send, .voice-status { color: var(--muted); font-size: 0.9rem; }
 .auto-send input { accent-color: var(--accent); }

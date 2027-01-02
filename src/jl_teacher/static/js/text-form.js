@@ -20,6 +20,7 @@ import { hasVoiceInput } from "./voice-setting.js";
  * @param {number} [options.rows] - Height of the input in lines.
  * @param {string} [options.text] - Content of the input at the start.
  * @param {string|null} [options.draft] - Key under which the text is kept, see drafts.js.
+ * @param {string} [options.recording] - Key under which a recording is kept, see kept-media.js. By default like `draft`.
  * @param {import("./dom.js").Failure} [options.failure] - Why the text was rejected.
  * @param {string} [options.lang] - Code of the language in which the user probably writes, by default Japanese.
  * @returns {{cancel: () => void, clear: (sent: string) => void}} `clear` empties the input unless it was changed since
@@ -27,7 +28,8 @@ import { hasVoiceInput } from "./voice-setting.js";
  *   when the view is left.
  */
 export function drawTextForm(container, {
-  label, placeholder, button, onSubmit, rows = 5, text = "", draft = null, failure, lang = "ja",
+  label, placeholder, button, onSubmit, rows = 5, text = "", draft = null, recording = `voice-${draft}`, failure,
+  lang = "ja",
 }) {
   const input = el("textarea", {
     attrs: { rows: String(rows), lang, "aria-label": label, placeholder: inputHint(placeholder) },
@@ -40,9 +42,11 @@ export function drawTextForm(container, {
   const bar = createVoiceBar({
     onState: () => {
       const isIdle = bar.state() === "idle";
+      const isKept = bar.state() === "kept";  // the text stays visible
       bar.element.hidden = isIdle;
-      composer.hidden = !isIdle;
-      if (!isTouch()) (isIdle ? input : bar).focus();
+      composer.hidden = !isIdle && !isKept;
+      if (recordButton) recordButton.disabled = isKept;
+      if (!isTouch() && container.offsetParent !== null) (isIdle ? input : bar).focus();
     },
     // at the cursor, so that a text can be dictated in parts
     onText: (spoken) => {
@@ -52,12 +56,12 @@ export function drawTextForm(container, {
     },
   });
   bar.element.hidden = true;
+  const recordButton = hasVoiceInput() ? el("button", {
+    className: "icon-button record-button", on: { click: bar.listen },
+    attrs: { type: "button", title: t("recording.speak"), "aria-label": t("recording.speak") },
+  }, [icon("mic")]) : null;
   const composer = el("div", { className: "composer" }, [
-    hasVoiceInput() ? el("button", {
-      className: "icon-button record-button", on: { click: bar.listen },
-      attrs: { type: "button", title: t("recording.speak"), "aria-label": t("recording.speak") },
-    }, [icon("mic")]) : null,
-    input, el("button", { className: "button primary", text: button, attrs: { type: "submit" } }),
+    recordButton, input, el("button", { className: "button primary", text: button, attrs: { type: "submit" } }),
   ]);
   const form = el("form", { className: "text-form", on: {
     submit: (event) => { event.preventDefault(); submit(); },
@@ -72,6 +76,7 @@ export function drawTextForm(container, {
   submitOnEnter(input, submit);
   container.replaceChildren(form);
   if (!isTouch() && container.offsetParent !== null) input.focus();
+  if (recordButton) bar.setPlace(recording);
   const clear = (sent) => {
     if (input.value !== sent) return;
     input.value = "";

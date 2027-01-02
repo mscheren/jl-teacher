@@ -33,12 +33,13 @@ const button = (text, onClick) => el("button", {
  * @param {Object} options - The connection to the conversation.
  * @param {() => *} options.getTurn - Identifies the turn of the learner. In another one, the window starts empty.
  * @param {() => string} options.getDraft - The text in the answer field, the first description.
+ * @param {() => string} options.getRecordingKey - Identifies the conversation, see kept-media.js.
  * @param {() => string|null} options.getLastLine - What the partner said last, null before that.
  * @param {(kind: HelpKind, text: string, options: Object) => Promise<Object[]>} options.suggest - Requests suggestions.
  * @param {(sentence: string) => void} options.onChoose - Takes the sentence that the learner chose.
  * @returns {Object} The button that opens the window, and functions to control it.
  */
-export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onChoose }) {
+export function createAssistant({ getTurn, getDraft, getRecordingKey, getLastLine, suggest, onChoose }) {
   const emptyState = () => ({ turn: getTurn(), description: null, suggestions: [], asked: null, adopted: null });
   /** @type {State|null} */
   let state = null;
@@ -129,7 +130,7 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
     const form = drawTextForm(area, {
       label: t("suggestion.input"), placeholder: t(line ? "suggestion.example" : "suggestion.example_start"),
       button: t("suggestion.suggest"), rows: 3, lang: document.documentElement.lang,
-      text: start, onSubmit: (text) => request("describe", text),
+      text: start, recording: getRecordingKey(), onSubmit: (text) => request("describe", text),
     });
     const controls = [...quick, area.querySelector("[type=submit]")];
     current = { key: `answer-assistant-${openings}`, form, input, start, controls, status, results };

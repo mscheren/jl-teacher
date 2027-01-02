@@ -3,8 +3,11 @@
 import * as api from "./api.js";
 import { drawMessages, resetComposer } from "./chat.js";
 import { askConfirm } from "./confirm.js";
-import { $, showError } from "./dom.js";
+import { isTouch } from "./device.js";
+import { $, el, showError } from "./dom.js";
+import { draftKey } from "./drafts.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
+import { dropMedia, keptMedia, sendKept } from "./kept-media.js";
 import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
 import { createRequests } from "./running.js";
@@ -38,8 +41,39 @@ async function uploadRender(files) {
   }
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
-  const data = await uploads.run(sessionId, true, (options) => api.uploadRender(sessionId, files[0], options));
+  await recognize(sessionId, files[0]);
+}
+
+const photoKey = (sessionId) => draftKey("photo", sessionId);
+
+/** Send a photo and keep it until it was recognized. */
+async function recognize(sessionId, file) {
+  const data = await uploads.run(sessionId, file, (options) => (
+    sendKept(photoKey(sessionId), file, () => api.uploadRender(sessionId, file, options))
+  ));
   if (data) app.update(data);
+}
+
+let photoUrl = null;  // of the shown photo that was not recognized
+
+/** A photo that was not recognized, with the ways to go on. */
+function keptNode(sessionId, file) {
+  photoUrl = URL.createObjectURL(file);
+  const button = (text, onClick) => el("button", {
+    className: "button", text, attrs: { type: "button" }, on: { click: onClick },
+  });
+  return el("div", { className: "card kept-photo" }, [
+    el("img", { attrs: { src: photoUrl, alt: t("kanji.image") } }),
+    el("p", { text: t("kanji.kept") }),
+    el("div", { className: "kept-actions" }, [
+      button(t("action.try_again"), () => recognize(sessionId, file)),
+      button(t("action.discard"), () => {
+        dropMedia(photoKey(sessionId));
+        drawArea();
+        if (!isTouch()) /** @type {HTMLElement} */ ($("render-area").querySelector("button, .dropzone"))?.focus();
+      }),
+    ]),
+  ]);
 }
 
 function drawArea() {
@@ -47,6 +81,10 @@ function drawArea() {
   if (failure?.message) showError(failure);
   if (uploads.running(app.currentId())) drawLoading($("render-area"), uploads.cancel);
   else drawRender($("render-area"), app.current(), handlers);
+  if (photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl = null;
+  const file = keptMedia(photoKey(app.currentId()));
+  if (file && !uploads.running(app.currentId())) $("render-area").prepend(keptNode(app.currentId(), file));
 }
 
 export const kanjiView = {
