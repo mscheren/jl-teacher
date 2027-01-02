@@ -16,8 +16,10 @@ import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
 import { initPlaybackChoice, isPlayed } from "./playback-choice.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
+import { icon } from "./icons.js";
 import { createRequests } from "./running.js";
-import { t } from "./texts.js";
+import { LOCALE, t } from "./texts.js";
+import { hasVoiceInput } from "./voice-setting.js";
 import { initVoices, voiceFor } from "./voices.js";
 
 const PLACE = "conversation";  // of the drafts
@@ -31,11 +33,28 @@ const audioKey = (message) => `message-${message.id}`;
 const speechUrl = (sessionId, message) =>
   `/api/sessions/${sessionId}/messages/${message.id}/speech?voice=${encodeURIComponent(voiceFor(message.role))}`;
 
+/** The button that says that the speech recognition misunderstood the message, or takes it back. */
+function misheardButton({ id, is_misheard: isMisheard }) {
+  const label = t("conversation.mark_misheard");
+  const button = el("button", {
+    className: "icon-button misheard-button",
+    attrs: { type: "button", title: label, "aria-label": label, "aria-pressed": String(isMisheard) },
+    on: { click: () => mark(".misheard-button", api.setMisheard(app.currentId(), id, !isMisheard)) },
+  }, [icon("misheard")]);
+  button.disabled = turns.running(app.currentId()) !== undefined;
+  return button;
+}
+
 function messageNode(sessionId, message) {
-  return el("div", { className: `message spoken ${message.role}`, attrs: { "data-audio": audioKey(message) } }, [
-    el("span", { className: "message-text", text: message.content, attrs: { lang: "ja" } }),
+  const { role, content, is_misheard: isMisheard } = message;
+  const className = `message spoken ${role}${isMisheard ? " misheard" : ""}`;
+  return el("div", { className, attrs: { "data-audio": audioKey(message) } }, [
+    el("span", { className: "message-text", text: content, attrs: { lang: "ja" } }, [
+      isMisheard ? el("span", { className: "hint", text: t("conversation.misheard"), attrs: { lang: LOCALE } }) : null,
+    ]),
     playButton(audioKey(message), t("voice.play"), () => speechUrl(sessionId, message)),
-    copyButton(() => message.content),
+    copyButton(() => content),
+    role === "user" && (isMisheard || hasVoiceInput()) ? misheardButton(message) : null,
   ]);
 }
 
@@ -74,20 +93,27 @@ function waitingNodes(text) {
   ];
 }
 
-/** Mark a correction in the summary as wrong or take it back. The page stays where it is. */
-async function reject(index, isRejected) {
+/**
+ * Show a mark of the user. The page stays where it is, with the focus on the same button.
+ * @param {string} selector - Of all buttons of this kind.
+ * @param {Promise<Object>} answer - The changed session.
+ */
+async function mark(selector, answer) {
   const main = document.querySelector(".main");
-  const number = [...all(".reject-button", main)].indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  const number = [...all(selector, main)].indexOf(/** @type {HTMLElement} */ (document.activeElement));
   try {
-    const data = await api.rejectPhrase(app.currentId(), index, isRejected);
+    const data = await answer;
     const places = [main, $("conversation-messages")].map((element) => ({ element, top: element.scrollTop }));
     if (!app.update(data)) return;
     for (const { element, top } of places) element.scrollTop = top;
-    all(".reject-button", main)[number]?.focus({ preventScroll: true });
+    all(selector, main)[number]?.focus({ preventScroll: true });
   } catch (error) {
     showError(error);
   }
 }
+
+/** Mark a correction in the summary as wrong or take it back. */
+const reject = (index, isRejected) => mark(".reject-button", api.rejectPhrase(app.currentId(), index, isRejected));
 
 function endButton(text, onClick) {
   return el("button", { className: "button", text, attrs: { type: "button" }, on: { click: onClick } });

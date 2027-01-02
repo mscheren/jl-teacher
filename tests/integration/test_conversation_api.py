@@ -10,7 +10,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary
-from jl_teacher.repository.learning import recent_facts
+from jl_teacher.repository.learning import has_only_rejected, recent_facts
 from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
@@ -165,14 +165,14 @@ def talked(client, session_id) -> int:
 def test_conversation_is_wrapped_up_and_resumed(client, talked, llm):
     before = _get(client, talked)
     closed = _wrap_up(client, talked).get_json()
-    assert closed["summary"] == SUMMARY_RESULT
+    assert closed["summary"] == {**SUMMARY_RESULT, "misheard": []}
     assert closed["messages"] == before["messages"]
     assert _get(client, talked) == closed
     opened = _resume(client, talked).get_json()
     assert opened["summary"] is None
     assert opened["messages"] == before["messages"]
     assert len(_say(client, talked).get_json()["messages"]) == 4
-    assert _wrap_up(client, talked).get_json()["summary"] == SUMMARY_RESULT
+    assert _wrap_up(client, talked).get_json()["summary"] == closed["summary"]
     assert llm.kinds().count("parse:ConversationSummary") == 2
 
 
@@ -228,7 +228,7 @@ def test_summary_during_a_turn(app, client, talked, llm):
     response = _say(client, talked)
     assert (response.status_code, response.get_json()["error"]) == (409, str(Text("conversation.closed")))
     data = _get(client, talked)
-    assert (len(data["messages"]), data["summary"]) == (2, SUMMARY_RESULT)
+    assert (len(data["messages"]), data["summary"]) == (2, {**SUMMARY_RESULT, "misheard": []})
 
 
 def test_only_conversations_are_wrapped_up(client):
@@ -336,3 +336,37 @@ def test_correction_of_the_summary_is_marked_as_wrong(client, conn):
     assert [facts["mistakes"] for facts in recent_facts(conn, "2000-01-01 00:00:00", [Kind.CONVERSATION])] == [[]]
     assert client.put(f"{address}/corrections/1", json={"is_rejected": True}).status_code == 404
     assert client.put(f"{address}/corrections/0", json={"is_rejected": False}).get_json()["summary"] == summary
+
+
+def test_misheard_message(client, conn, llm):
+    session_id = client.post("/api/sessions", json={"kind": "conversation"}).get_json()["session"]["id"]
+    for text in ("友達と駅に会う。", "注文お願いします。"):
+        data = client.post(f"/api/sessions/{session_id}/turns", json={"text": text}).get_json()
+    own, answer = data["messages"][:2]
+    assert not own["is_misheard"]
+    address = f"/api/sessions/{session_id}/messages"
+    marked = client.put(f"{address}/{own['id']}", json={"is_misheard": True}).get_json()
+    assert [message["is_misheard"] for message in marked["messages"]] == [True, False, False, False]
+    [facts] = recent_facts(conn, "2000-01-01 00:00:00", [Kind.CONVERSATION])
+    assert facts["texts"] == ["注文お願いします。"]
+    client.post(f"/api/sessions/{session_id}/summary")
+    assert "友達と駅に会う。" not in llm.calls[-1][1][1]["content"]
+    assert client.put(f"{address}/{answer['id']}", json={"is_misheard": True}).status_code == 404
+    assert client.put(f"{address}/{own['id']}", json={"is_misheard": "yes"}).status_code == 400
+    assert client.put(f"{address}/{own['id']}", json={"is_misheard": False}).get_json()["messages"] == data["messages"]
+
+
+def test_misheard_message_after_the_summary(client, conn):
+    session_id = client.post("/api/sessions", json={"kind": "conversation"}).get_json()["session"]["id"]
+    for text in ("友達と駅に会う。", "注文お願いします。"):
+        data = client.post(f"/api/sessions/{session_id}/turns", json={"text": text}).get_json()
+    wrong, _, other, _ = data["messages"]
+    assert client.post(f"/api/sessions/{session_id}/summary").get_json()["summary"]["misheard"] == []
+    address = f"/api/sessions/{session_id}/messages"
+    client.put(f"{address}/{other['id']}", json={"is_misheard": True})
+    assert not has_only_rejected(conn, session_id)  # the summary does not contain it
+    marked = client.put(f"{address}/{wrong['id']}", json={"is_misheard": True}).get_json()
+    assert marked["summary"]["misheard"] == [0]
+    assert has_only_rejected(conn, session_id)
+    assert [facts["mistakes"] for facts in recent_facts(conn, "2000-01-01 00:00:00", [Kind.CONVERSATION])] == [[]]
+    assert client.put(f"{address}/{wrong['id']}", json={"is_misheard": False}).get_json()["summary"]["misheard"] == []

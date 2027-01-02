@@ -10,6 +10,8 @@ from jl_teacher import config
 from jl_teacher.catalogue import Text
 from jl_teacher.levels import PROFILES
 from jl_teacher.llm.schemas.lookup import Lookup, TranslatedLookup, TranslatedWord
+from jl_teacher.repository.learning import recent_facts
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.lookup import NOT_FOUND
 from jl_teacher.web.lookup import MAX_QUERY_LENGTH
 from tests.fakes import JAPANESE_ANSWER, PNG, lookup_word
@@ -112,3 +114,31 @@ def test_question_needs_a_word_and_takes_no_images(client, session_id):
     _search(client, session_id)
     response, _ = _ask(client, session_id, [PNG])
     assert (response.status_code, response.get_json()["error"]) == (400, str(Text("chat.no_images")))
+
+
+def test_wrong_word(client, session_id, conn, llm):
+    address = f"/api/sessions/{session_id}/lookup/entries"
+    assert client.put(f"{address}/0", json={"is_rejected": True}).status_code == 404  # without a search
+    before = _search(client, session_id).get_json()
+    marked = client.put(f"{address}/0", json={"is_rejected": True}).get_json()
+    assert [entry.get("is_rejected", False) for entry in marked["lookup"]["result"]["entries"]] == [True, False]
+    assert marked["session"]["name"] == "推し活"
+    [facts] = recent_facts(conn, "2000-01-01 00:00:00", [Kind.DICTIONARY])
+    assert facts["word"]["term"] == "推し活"
+    llm.stream_text = JAPANESE_ANSWER
+    _ask(client, session_id)
+    assert llm.calls[-1][1][0]["content"].count('"is_rejected": true') == 1
+    assert client.put(f"{address}/1", json={"is_rejected": True}).get_json()["session"]["name"] == "推し活"
+    [facts] = recent_facts(conn, "2000-01-01 00:00:00", [Kind.DICTIONARY])
+    assert facts["word"] is None
+    assert client.put(f"{address}/2", json={"is_rejected": True}).status_code == 404
+    for index in (0, 1):
+        after = client.put(f"{address}/{index}", json={"is_rejected": False}).get_json()
+    assert after["lookup"] == before["lookup"] and after["session"]["name"] == "居酒屋"
+
+
+def test_name_of_the_learner_is_kept(client, session_id):
+    _search(client, session_id)
+    client.patch(f"/api/sessions/{session_id}", json={"name": "Mine"})
+    marked = client.put(f"/api/sessions/{session_id}/lookup/entries/0", json={"is_rejected": True}).get_json()
+    assert marked["session"]["name"] == "Mine"

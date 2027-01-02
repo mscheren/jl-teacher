@@ -292,3 +292,27 @@ def test_spoken_text_that_is_sent_again_is_played(page: Page, app_url, llm, hold
     llm.fail = set()
     page.locator("#conversation-send").click()
     expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
+
+
+def test_mark_a_message_as_misheard(talking: Page):
+    message, button = talking.locator(".message.user"), talking.get_by_role("button", name="Recognized wrongly")
+    expect(button).to_have_count(1)  # not for the partner
+    button.click()
+    expect(message).to_contain_text("is not evaluated")
+    expect(button).to_be_focused()
+    talking.reload()
+    expect(button).to_have_attribute("aria-pressed", "true")
+    button.click()
+    expect(message.locator(".message-text")).to_have_text(ORDER)
+
+
+def test_mark_keeps_the_place(talking: Page):
+    for count in range(2, 7):
+        _say(talking, f"{ORDER}{count}")
+        expect(talking.locator(".message.assistant:not(.typing)")).to_have_count(count)
+    talking.locator(".message.user").first.scroll_into_view_if_needed()
+    button = talking.get_by_role("button", name="Recognized wrongly").first
+    button.click()
+    expect(button).to_have_attribute("aria-pressed", "true")
+    expect(button).to_be_focused()
+    expect(button).to_be_in_viewport()

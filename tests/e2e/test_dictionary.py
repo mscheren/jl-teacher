@@ -117,3 +117,16 @@ def test_question_and_answer(found: Page, llm):
     found.fill("#chat-input", "What is the difference?")
     found.keyboard.press("Enter")
     expect(found.locator(".message.assistant")).to_have_text(JAPANESE_ANSWER)
+
+
+def test_reject_a_word_and_take_it_back(found: Page):
+    headings = found.locator(".lookup :is(h2, h3)")
+    expect(headings).to_have_text(["居酒屋", "Other words", "推し活"])
+    found.locator(".entry").first.get_by_role("button", name="This is not the right word").click()
+    expect(headings).to_have_text(["推し活", "Other words", "居酒屋"])
+    expect(found.locator("#session-title")).to_have_text("推し活")
+    expect(found.locator(".entry.rejected")).to_contain_text("Marked as wrong")
+    undo = found.get_by_role("button", name="Undo")
+    expect(undo).to_be_focused()
+    undo.click()
+    expect(headings).to_have_text(["居酒屋", "Other words", "推し活"])

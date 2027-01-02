@@ -22,7 +22,7 @@ TABLES = (
     "corrections",
     "conversations",
 )
-NEW_COLUMNS = ("uid", "help")
+NEW_COLUMNS = ("uid", "help", "is_misheard")
 LATEST = len(list(db.MIGRATIONS_DIR.glob("*.sql")))
 
 
@@ -189,6 +189,21 @@ def test_sessions_and_reports_of_version_12_are_kept(db_path, migrations):
         conn.execute("INSERT INTO points (session_id, topic, example, state) VALUES (1, 't', '', 'known')")
         conn.execute("DELETE FROM sessions")
         assert conn.execute("SELECT COUNT(*) FROM points").fetchone()[0] == 0
+
+
+def test_messages_of_version_13_are_not_misheard(db_path, migrations):
+    _migrated(
+        db_path,
+        migrations,
+        13,
+        """
+        INSERT INTO sessions (id, kind, name, uid) VALUES (1, 'conversation', 'a', 'a');
+        INSERT INTO messages (session_id, role, content) VALUES (1, 'user', 'x'), (1, 'assistant', 'y');
+        """,
+    )
+    with closing(db.connect(db_path)) as conn:
+        rows = [tuple(row) for row in conn.execute("SELECT content, is_misheard FROM messages ORDER BY id")]
+        assert rows == [("x", 0), ("y", 0)]
 
 
 def test_reports_of_version_7_have_offered_nothing(db_path, migrations):

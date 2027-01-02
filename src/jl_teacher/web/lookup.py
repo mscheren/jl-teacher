@@ -7,10 +7,10 @@ from jl_teacher.dictionary.definitions import DefinitionDictionary
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.repository import lookups
 from jl_teacher.repository.sessions import Kind
-from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up, set_session_lookup
+from jl_teacher.services.lookup import Dictionaries, NotFoundError, look_up, reject_entry, set_session_lookup
 from jl_teacher.web.common import assistant, db, dictionary
 from jl_teacher.web.payloads import commit_result
-from jl_teacher.web.responses import json_error, read_text, require_session
+from jl_teacher.web.responses import json_error, read_flag, read_text, reject, require_session
 
 bp = Blueprint("lookup", __name__, url_prefix="/api/sessions/<int:session_id>")
 
@@ -42,4 +42,21 @@ def post_query(session_id: int) -> Response | tuple[Response, int]:
         return json_error(502, exc.text)
     if not set_session_lookup(conn, session_id, query, result):
         return json_error(409, ALREADY_SEARCHED)
+    return commit_result(session_id)
+
+
+@bp.put("/lookup/entries/<int:index>")
+def put_entry(session_id: int, index: int) -> Response | tuple[Response, int]:
+    """Mark an entry as the wrong word or take it back. Body: `{"is_rejected": bool}`.
+
+    Args:
+        session_id: The id of the session.
+        index: The position in the entries.
+
+    Returns:
+        The session as SessionPayload, or status 404 without such an entry.
+    """
+    require_session(session_id, Kind.DICTIONARY)
+    if not reject_entry(db(), session_id, index, read_flag("is_rejected")):
+        reject(404, Text("error.no_address"))
     return commit_result(session_id)

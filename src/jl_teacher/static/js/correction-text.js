@@ -34,14 +34,15 @@ function details(segment) {
 }
 
 /**
- * The button that marks a correction as wrong or takes it back.
- * @param {{is_rejected?: boolean}} correction
+ * The button that marks an answer of the model as wrong or takes it back.
+ * @param {{is_rejected?: boolean}} answer
  * @param {(isRejected: boolean) => void} onReject
+ * @param {string} text - Of the button for an answer that is not marked.
  * @returns {HTMLButtonElement} The button.
  */
-export function rejectButton({ is_rejected: isRejected = false }, onReject) {
+export function rejectButton({ is_rejected: isRejected = false }, onReject, text = t("correction.reject")) {
   return el("button", {
-    className: "button small reject-button", text: t(isRejected ? "correction.restore" : "correction.reject"),
+    className: "button small reject-button", text: isRejected ? t("correction.restore") : text,
     attrs: { type: "button" }, on: { click: () => onReject(!isRejected) },
   });
 }

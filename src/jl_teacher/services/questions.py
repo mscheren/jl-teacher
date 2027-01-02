@@ -17,7 +17,7 @@ from jl_teacher.services.lookup import visible_entries
 WRONG_LANGUAGE = Text("model.wrong_language")
 LANGUAGE_CHECK_CHARS = 40  # an answer is shown as soon as its start of this length is accepted
 # What the model gets of an entry
-LOOKUP_FACTS = ("term", "reading", "parts_of_speech", "explanation", "definitions", "example")
+LOOKUP_FACTS = ("term", "reading", "parts_of_speech", "explanation", "definitions", "example", "is_rejected")
 
 type Request = Callable[[], Iterator[str]]
 

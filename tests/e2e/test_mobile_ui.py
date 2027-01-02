@@ -282,7 +282,7 @@ def test_touch_targets_of_the_conversation_are_large_enough(talking: Page):
     start_boxes = [
         box.bounding_box() for box in talking.locator("[data-start=conversation] button:visible, .voice-option").all()
     ]
-    assert len(talking_boxes) == 9 and len(start_boxes) == 7
+    assert len(talking_boxes) == 10 and len(start_boxes) == 7
     assert all(box and box["height"] >= 44 and box["width"] >= 44 for box in talking_boxes + start_boxes)
     assert _overflow(talking) <= 0
 

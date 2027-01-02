@@ -350,6 +350,28 @@ export async function rejectEdit(id, index, isRejected) {
 }
 
 /**
+ * Mark an entry of the dictionary as the wrong word, or take it back.
+ * @param {number} id - The session.
+ * @param {number} index - The position in the entries.
+ * @param {boolean} isRejected
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
+export async function rejectEntry(id, index, isRejected) {
+  return (await request("PUT", `/api/sessions/${id}/lookup/entries/${index}`, { is_rejected: isRejected })).json();
+}
+
+/**
+ * Mark a message of a conversation as misheard, or take it back.
+ * @param {number} id - The session.
+ * @param {number} messageId
+ * @param {boolean} isMisheard
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
+export async function setMisheard(id, messageId, isMisheard) {
+  return (await request("PUT", `/api/sessions/${id}/messages/${messageId}`, { is_misheard: isMisheard })).json();
+}
+
+/**
  * Mark a correction in the summary of a conversation as wrong, or take it back.
  * @param {number} id - The session.
  * @param {number} index - The position in the corrections.

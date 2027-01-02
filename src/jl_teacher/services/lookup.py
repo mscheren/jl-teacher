@@ -205,6 +205,26 @@ def look_up(assistant: Assistant, dictionaries: Dictionaries, query: str) -> Loo
     return {"entries": entries}
 
 
+def reject_entry(conn: sqlite3.Connection, session_id: int, index: int, is_rejected: bool) -> bool:
+    """Store whether the learner considers an entry the wrong word. The name of the session follows the best word.
+
+    Args:
+        conn: The caller commits.
+        session_id: The id of the session.
+        index: The position in the entries.
+        is_rejected: False takes it back.
+
+    Returns:
+        False if there is no such entry.
+    """
+    result = lookups.set_rejected(conn, session_id, index, is_rejected)
+    if result is None:
+        return False
+    if best := lookups.best_entry(result):
+        sessions.set_inferred_name(conn, session_id, shorten(best["term"]), is_replacing=True)
+    return True
+
+
 def set_session_lookup(conn: sqlite3.Connection, session_id: int, query: str, result: LookupResult) -> bool:
     """Store the result of a search and name the session after the best word. The caller commits.
 

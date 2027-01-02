@@ -145,6 +145,7 @@ def _rows(conn, session_id):
                 row["role"],
                 row["content"],
                 row["help"],
+                row["is_misheard"],
                 [renders.get_image(conn, session_id, image) for image in row["image_ids"]],
             )
             for row in messages.list_messages(conn, session_id)
@@ -165,6 +166,8 @@ def test_model_has_all_columns(conn, name):
         (CORRECTION, "UPDATE corrections SET text = 'other'"),
         (CORRECTION, "UPDATE corrections SET result = json_set(result, '$.segments[1].is_rejected', json('true'))"),
         (CORRECTION, "DELETE FROM corrections"),
+        (CONVERSATION, "UPDATE messages SET is_misheard = 1 WHERE role = 'user'"),
+        (DICTIONARY, "UPDATE lookups SET result = json_set(result, '$.entries[0].is_rejected', json('true'))"),
         (CONVERSATION, "UPDATE conversations SET partner_role = 'other'"),
         (CONVERSATION, "DELETE FROM conversations"),
         (CONVERSATION, "UPDATE conversation_summaries SET result = replace(result, '駅', '店')"),

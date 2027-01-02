@@ -6,7 +6,7 @@ from flask import Blueprint, Response
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.errors import LLMError
-from jl_teacher.repository import summaries
+from jl_teacher.repository import messages, summaries
 from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import check_help
@@ -68,6 +68,23 @@ def post_turn(session_id: int) -> Response | tuple[Response, int]:
         return json_error(409, exc.text)
     except LLMError as exc:
         return json_error(502, exc.text)
+    return commit_result(session_id)
+
+
+@bp.put("/messages/<int:message_id>")
+def put_message(session_id: int, message_id: int) -> Response | tuple[Response, int]:
+    """Mark a message of the learner as misheard or take it back. Body: `{"is_misheard": bool}`.
+
+    Args:
+        session_id: The id of the session.
+        message_id: The id of the message.
+
+    Returns:
+        The session as SessionPayload, or status 404 without such a message.
+    """
+    require_session(session_id, Kind.CONVERSATION)
+    if not messages.set_misheard(db(), session_id, message_id, read_flag("is_misheard")):
+        reject(404, Text("conversation.no_message"))
     return commit_result(session_id)
 
 

@@ -59,8 +59,8 @@ class _Transcript(NamedTuple):
 
 
 def _transcript(history: Sequence[Message]) -> _Transcript:
-    """The understood messages, without the oldest ones if they are too long."""
-    lines = understood_lines(history)
+    """The messages that both sides understood, without the oldest ones if they are too long."""
+    lines = [line for line in understood_lines(history) if not line["is_misheard"]]
     start, length = len(lines), 0
     while start and length + len(lines[start - 1]["content"]) <= MAX_CHARACTERS:
         start -= 1

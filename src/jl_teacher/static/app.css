@@ -394,6 +394,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .entry header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-family: var(--font-jp); }
 .entry h2, .entry h3 { margin: 0; font-size: 2.2rem; line-height: 1.2; color: var(--kanji); }
 .entry-reading { font-size: 1.15rem; }
+.entry.rejected :is(h2, h3) { color: var(--muted); font-size: 1.4rem; }
+.entry.rejected .reject-button { margin-top: 0; }
 .entry-parts, .entry-check { font-size: 0.9rem; color: var(--muted); }
 .entry summary { cursor: pointer; }
 .definitions { margin: 10px 0; padding-left: 1.6em; display: grid; gap: 6px; }
@@ -541,7 +543,14 @@ body.resizing { cursor: col-resize; user-select: none; }
   font-family: var(--font-jp); font-size: 1.1rem;
 }
 .message-text { flex: 1; padding: 6px 0; }
+@media (max-width: 600px) {
+  .message.spoken { flex-wrap: wrap; justify-content: flex-end; }
+  .message-text { flex-basis: 100%; padding-bottom: 0; }  /* the buttons would leave too little room beside it */
+}
 .message.spoken > .copy-button { display: inline-flex; margin: 0; }
+.message.misheard .message-text { color: var(--muted); }
+.message.misheard .hint { display: block; font-size: 0.85rem; }
+.misheard-button[aria-pressed="true"] { color: var(--accent-text); }
 .message.spoken[data-state] { box-shadow: 0 0 0 2px var(--accent); }
 .play-button .icon-stop, .play-button[data-state] .icon-play { display: none; }
 .play-button[data-state] .icon-stop { display: block; }

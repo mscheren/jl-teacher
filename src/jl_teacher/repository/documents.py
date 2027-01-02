@@ -167,7 +167,8 @@ def _messages(conn: sqlite3.Connection, session_id: int) -> list[tuple[int, Mess
     ):
         images.setdefault(row["message_id"], []).append(row["sha256"])
     rows = conn.execute(
-        "SELECT id, role, content, created_at, help FROM messages WHERE session_id = ? ORDER BY id", (session_id,)
+        "SELECT id, role, content, created_at, help, is_misheard FROM messages WHERE session_id = ? ORDER BY id",
+        (session_id,),
     )
     return [
         (
@@ -178,6 +179,7 @@ def _messages(conn: sqlite3.Connection, session_id: int) -> list[tuple[int, Mess
                 created_at=row["created_at"],
                 images=images.get(row["id"], []),
                 help=json.loads(row["help"]) if row["help"] else None,
+                is_misheard=bool(row["is_misheard"]),
             ),
         )
         for row in rows
@@ -195,13 +197,14 @@ def _write_messages(
     conn.executemany("DELETE FROM messages WHERE id = ?", [(message_id,) for message_id, _ in existing[equal:]])
     for message in messages[equal:]:
         message_id = conn.execute(
-            "INSERT INTO messages (session_id, role, content, created_at, help) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO messages (session_id, role, content, created_at, help, is_misheard) VALUES (?, ?, ?, ?, ?, ?)",
             (
                 session_id,
                 message.role,
                 message.content,
                 message.created_at,
                 json.dumps(message.help, ensure_ascii=False) if message.help is not None else None,
+                message.is_misheard,
             ),
         ).lastrowid
         conn.executemany(

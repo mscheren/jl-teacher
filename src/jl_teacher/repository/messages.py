@@ -6,6 +6,9 @@ from collections.abc import Iterable, Iterator
 from typing import Literal, NamedTuple, TypedDict
 
 from jl_teacher.kana import spoken_form
+from jl_teacher.repository.sessions import touch_session
+
+COLUMNS = "id, role, content, created_at, help, is_misheard"
 
 # Answer of the conversation partner to a message without a usable meaning
 NOT_UNDERSTOOD = "すみません、よく分かりません。日本語でお願いします。"
@@ -42,6 +45,7 @@ class Message(TypedDict):
     created_at: str
     help: MessageHelp | None
     image_ids: list[int]
+    is_misheard: bool  # the learner said something else, only possible for a message of the learner
 
 
 def understood_lines(history: Iterable[Message]) -> list[Message]:
@@ -61,6 +65,25 @@ def understood_lines(history: Iterable[Message]) -> list[Message]:
         else:
             lines.append(message)
     return lines
+
+
+def is_only_misheard(phrase: str, history: Iterable[Message]) -> bool:
+    """Whether the learner said a phrase only in messages that were misheard.
+
+    Args:
+        phrase: A part of a message.
+        history: The messages.
+
+    Returns:
+        False also if no message contains the phrase.
+    """
+    spoken = spoken_form(phrase)
+    said = [
+        message["is_misheard"]
+        for message in history
+        if message["role"] == "user" and spoken in spoken_form(message["content"])
+    ]
+    return bool(said) and all(said)
 
 
 class LearnerTurn(NamedTuple):
@@ -172,8 +195,29 @@ def set_help(conn: sqlite3.Connection, message_id: int, content: MessageHelp) ->
     conn.execute("UPDATE messages SET help = ? WHERE id = ?", (json.dumps(content, ensure_ascii=False), message_id))
 
 
+def set_misheard(conn: sqlite3.Connection, session_id: int, message_id: int, is_misheard: bool) -> bool:
+    """Store whether the speech recognition misunderstood the learner.
+
+    Args:
+        conn: The caller commits.
+        session_id: The id of the session.
+        message_id: The id of the message.
+        is_misheard: False takes it back.
+
+    Returns:
+        False if the session has no such message of the learner.
+    """
+    cursor = conn.execute(
+        "UPDATE messages SET is_misheard = ? WHERE id = ? AND session_id = ? AND role = 'user'",
+        (is_misheard, message_id, session_id),
+    )
+    if cursor.rowcount:
+        touch_session(conn, session_id)
+    return cursor.rowcount > 0
+
+
 def _with_attachments(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[Message]:
-    """The messages of the rows (id, role, content, created_at, help)."""
+    """The messages of the rows with COLUMNS."""
     if not rows:
         return []
     links = conn.execute(
@@ -192,6 +236,7 @@ def _with_attachments(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list
             "created_at": row["created_at"],
             "help": json.loads(row["help"]) if row["help"] else None,
             "image_ids": attachments.get(row["id"], []),
+            "is_misheard": bool(row["is_misheard"]),
         }
         for row in rows
     ]
@@ -209,7 +254,7 @@ def get_message(conn: sqlite3.Connection, session_id: int, message_id: int) -> M
         The message, None if the session does not contain it.
     """
     row = conn.execute(
-        "SELECT id, role, content, created_at, help FROM messages WHERE id = ? AND session_id = ?",
+        f"SELECT {COLUMNS} FROM messages WHERE id = ? AND session_id = ?",  # noqa: S608  # nosec B608
         (message_id, session_id),
     ).fetchone()
     return _with_attachments(conn, [row])[0] if row else None
@@ -243,7 +288,7 @@ def list_messages(conn: sqlite3.Connection, session_id: int, limit: int | None =
     Returns:
         The messages, oldest first.
     """
-    query = "SELECT id, role, content, created_at, help FROM messages WHERE session_id = ? ORDER BY id DESC"
+    query = f"SELECT {COLUMNS} FROM messages WHERE session_id = ? ORDER BY id DESC"  # noqa: S608  # nosec B608
     params: tuple[int, ...] = (session_id,)
     if limit is not None:
         query += " LIMIT ?"

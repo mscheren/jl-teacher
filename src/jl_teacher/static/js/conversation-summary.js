@@ -10,16 +10,19 @@ const MISTAKES = [["word", t("conversation.words")], ["grammar", t("conversation
 /** A paragraph that is Japanese or in the language of the interface. */
 const paragraph = (text) => el("p", { text, attrs: { lang: languageOf(text) } });
 
-function correctionNode(correction, onReject) {
+/** A correction that does not count, with the reason and a button that changes it. */
+function withoutNode({ quote }, reason, button) {
+  return el("li", {}, [
+    el("span", { text: quote, attrs: { lang: "ja" } }), el("span", { className: "hint", text: ` ${reason} ` }), button,
+  ]);
+}
+
+function correctionNode(correction, isMisheard, onReject) {
   const { category, quote, better, explanation, is_rejected: isRejected } = correction;
   const isError = category !== "unnatural";
+  if (isMisheard) return withoutNode(correction, t("conversation.misheard"), null);
   const button = rejectButton(correction, onReject);
-  if (isRejected) {
-    return el("li", {}, [
-      el("span", { text: quote, attrs: { lang: "ja" } }),
-      el("span", { className: "hint", text: ` ${t("correction.rejected")} ` }), button,
-    ]);
-  }
+  if (isRejected) return withoutNode(correction, t("correction.rejected"), button);
   return el("li", {}, [
     el("div", { className: `edit ${isError ? "error" : "suggestion"}`, attrs: { lang: "ja" } }, [
       el(isError ? "del" : "span", { className: "removed", text: quote }), " → ",
@@ -44,18 +47,21 @@ function section(title, items) {
 /**
  * Create the summary.
  * @param {{overview: string, corrections: Object[], expressions: Object[], is_partial: boolean,
- *   is_flawless?: boolean}} summary - See SummaryResult in repository/summaries.py.
+ *   is_flawless?: boolean, misheard: number[]}} summary - See SummaryPayload in web/payloads.py.
  * @param {{is_help_open: boolean}} level - See LevelProfile in levels.py.
  * @param {(index: number, isRejected: boolean) => void} onReject - The user marks a correction as wrong or
  *   takes it back.
  * @returns {HTMLElement}
  */
 export function summaryNode({
-  overview, corrections, expressions, is_partial: isPartial, is_flawless: isFlawless = false,
+  overview, corrections, expressions, misheard, is_partial: isPartial, is_flawless: isFlawless = false,
 }, level, onReject) {
   const heading = t("conversation.summary");
+  const node = (item, index) => (
+    correctionNode(item, misheard.includes(index), (isRejected) => onReject(index, isRejected))
+  );
   const nodes = (category) => corrections.flatMap((item, index) => (
-    item.category === category ? [correctionNode(item, (isRejected) => onReject(index, isRejected))] : []
+    item.category === category ? [node(item, index)] : []
   ));
   const mistakes = MISTAKES.map(([category, title]) => ({ title, items: nodes(category) }));
   return el("section", { className: "conversation-summary", attrs: { "aria-label": heading } }, [

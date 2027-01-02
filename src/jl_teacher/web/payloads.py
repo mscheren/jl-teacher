@@ -58,6 +58,7 @@ class MessagePayload(TypedDict):
     created_at: str
     images: list[str]
     help: MessageHelp | None
+    is_misheard: bool
 
 
 class LevelPayload(TypedDict):
@@ -71,6 +72,12 @@ class LevelPayload(TypedDict):
     is_reading_open: bool
 
 
+class SummaryPayload(SummaryResult):
+    """A summary with the corrections that do not count, because the learner said something else."""
+
+    misheard: list[int]  # positions in the corrections
+
+
 class SessionPayload(TypedDict):
     """Everything the UI shows for one session. The content of its kind is None until it exists."""
 
@@ -81,7 +88,7 @@ class SessionPayload(TypedDict):
     correction: NotRequired[CorrectionResult | None]
     situation: NotRequired[Situation | None]
     partner_line: NotRequired[str | None]  # the last one that the learner can answer
-    summary: NotRequired[SummaryResult | None]  # None: the conversation is open
+    summary: NotRequired[SummaryPayload | None]  # None: the conversation is open
     lookup: NotRequired[StoredLookup | None]
     impression: NotRequired[Impression | None]
     focus: NotRequired[FocusState | None]
@@ -167,6 +174,7 @@ def message_payload(session_id: int, message: Message) -> MessagePayload:
         "created_at": message["created_at"],
         "images": [image_url(session_id, image_id) for image_id in message["image_ids"]],
         "help": message["help"],
+        "is_misheard": message["is_misheard"],
     }
 
 
@@ -203,6 +211,17 @@ def _lookup_payload(session_id: int) -> StoredLookup | None:
     return lookup
 
 
+def _summary_payload(session_id: int) -> SummaryPayload | None:
+    summary = summaries.get_summary(db(), session_id)
+    if summary is None:
+        return None
+    history = message_repo.list_messages(db(), session_id)
+    misheard = [
+        i for i, item in enumerate(summary["corrections"]) if message_repo.is_only_misheard(item["quote"], history)
+    ]
+    return {**summary, "misheard": misheard}
+
+
 def session_payload(session_id: int) -> SessionPayload:
     """The session with its messages and the content of its kind.
 
@@ -229,7 +248,7 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["situation"] = conversations.get_situation(db(), session_id)
             lines = message_repo.understood_lines(messages)
             payload["partner_line"] = lines[-1]["content"] if lines else None
-            payload["summary"] = summaries.get_summary(db(), session_id)
+            payload["summary"] = _summary_payload(session_id)
         case Kind.DICTIONARY:
             payload["lookup"] = _lookup_payload(session_id)
         case Kind.IMPRESSION:

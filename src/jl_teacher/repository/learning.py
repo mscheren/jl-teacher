@@ -9,8 +9,15 @@ from jl_teacher.kana import contains_japanese, spoken_form
 from jl_teacher.repository.conversations import get_situation
 from jl_teacher.repository.corrections import get_correction
 from jl_teacher.repository.impressions import Source, get_impression
-from jl_teacher.repository.lookups import get_lookup
-from jl_teacher.repository.messages import AskedHelp, Message, is_suggested, learner_turns, list_messages
+from jl_teacher.repository.lookups import best_entry, get_lookup
+from jl_teacher.repository.messages import (
+    AskedHelp,
+    Message,
+    is_only_misheard,
+    is_suggested,
+    learner_turns,
+    list_messages,
+)
 from jl_teacher.repository.renders import get_render
 from jl_teacher.repository.sessions import Kind, get_session
 from jl_teacher.repository.summaries import SummaryResult, get_summary
@@ -47,7 +54,7 @@ class ImpressionFacts(TypedDict):
     note: str
 
 
-type Usage = Literal["unchanged", "changed", "not used", ""]  # empty for a line of the partner
+type Usage = Literal["unchanged", "changed", "not used", ""]  # empty if unknown and for a line of the partner
 
 
 class HelpFacts(TypedDict):
@@ -104,7 +111,7 @@ def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mist
     return correction["result"]["summary"] or NO_MISTAKES, mistakes
 
 
-def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:
+def _summary_mistakes(summary: SummaryResult, history: Sequence[Message]) -> list[Mistake]:
     return [
         {
             "original": item["quote"],
@@ -113,7 +120,7 @@ def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:
             "explanation": item["explanation"],
         }
         for item in summary["corrections"]
-        if "is_rejected" not in item
+        if "is_rejected" not in item and not is_only_misheard(item["quote"], history)
     ]
 
 
@@ -136,7 +143,8 @@ def _helps(history: Sequence[Message]) -> list[HelpFacts]:
         if not asked:
             continue
         if asked["kind"] == "describe":
-            helps.append(_wish(asked, message["content"]))
+            wish = _wish(asked, message["content"])
+            helps.append({**wish, "use": ""} if message["is_misheard"] else wish)
         elif asked["kind"] == "not_understood" and partner:
             helps.append({"wish": "", "suggested": "", "use": "", "not_understood": partner["content"]})
     return helps
@@ -147,7 +155,7 @@ def _own_texts(history: Sequence[Message]) -> list[str]:
     return [
         turn.message["content"]
         for turn in learner_turns(history)
-        if contains_japanese(turn.message["content"]) and not is_suggested(turn)
+        if contains_japanese(turn.message["content"]) and not turn.message["is_misheard"] and not is_suggested(turn)
     ]
 
 
@@ -159,11 +167,11 @@ def _lines(conn: sqlite3.Connection, session_id: int) -> list[str]:
 
 
 def _word(conn: sqlite3.Connection, session_id: int) -> WordFacts | None:
-    """The word that was found first."""
+    """The best word that was found."""
     lookup = get_lookup(conn, session_id)
-    if lookup is None:
+    entry = best_entry(lookup["result"]) if lookup else None
+    if entry is None:
         return None
-    entry = lookup["result"]["entries"][0]
     definitions = " ".join(entry["definitions"][:MAX_DEFINITIONS])
     return {
         "term": entry["term"],
@@ -208,7 +216,7 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             history = list_messages(conn, session_id)
             facts["helps"] = _helps(history)
             if summary := get_summary(conn, session_id):
-                facts["mistakes"] = _summary_mistakes(summary)  # replace the sentences that they were found in
+                facts["mistakes"] = _summary_mistakes(summary, history)  # replace the sentences that they were found in
             else:
                 facts["texts"] = _own_texts(history)
         case Kind.DICTIONARY:
@@ -222,6 +230,19 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
     return facts
 
 
+def _has_rejected(conn: sqlite3.Connection, session_id: int) -> bool:
+    """Whether the learner marked something that the learning focus would use as wrong or misheard."""
+    correction, summary = get_correction(conn, session_id), get_summary(conn, session_id)
+    lookup, history = get_lookup(conn, session_id), list_messages(conn, session_id)
+    if summary:  # replaces the messages
+        return any("is_rejected" in item or is_only_misheard(item["quote"], history) for item in summary["corrections"])
+    items = [
+        *(correction["result"]["segments"] if correction else []),
+        *(lookup["result"]["entries"] if lookup else []),
+    ]
+    return any("is_rejected" in item for item in items) or any(message["is_misheard"] for message in history)
+
+
 def has_only_rejected(conn: sqlite3.Connection, session_id: int) -> bool:
     """Whether the learner rejected everything in a session that the learning focus could be about.
 
@@ -230,16 +251,13 @@ def has_only_rejected(conn: sqlite3.Connection, session_id: int) -> bool:
         session_id: The id of the session.
 
     Returns:
-        False also if the session does not exist or has no corrections.
+        False also if the session does not exist or nothing was rejected.
     """
-    correction, summary = get_correction(conn, session_id), get_summary(conn, session_id)
-    segments = correction["result"]["segments"] if correction else []
-    edits = [*segments, *(summary["corrections"] if summary else [])]
     session = get_session(conn, session_id)
-    if session is None or not any("is_rejected" in edit for edit in edits):
+    if session is None or not _has_rejected(conn, session_id):
         return False
     facts = _facts(conn, session_id, Kind(session["kind"]), session["name"])
-    return not any(facts[name] for name in ("mistakes", "helps", "questions"))
+    return not any(facts[name] for name in ("texts", "mistakes", "helps", "questions", "word"))
 
 
 def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) -> Iterator[SessionFacts]:

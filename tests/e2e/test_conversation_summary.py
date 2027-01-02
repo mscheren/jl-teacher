@@ -209,3 +209,11 @@ def test_reject_a_correction_of_the_summary(closed: Page):
     expect(_button(closed, "Undo")).to_be_focused()
     _button(closed, "Undo").click()
     expect(summary.locator("del")).to_have_count(1)
+
+
+def test_misheard_message_has_no_correction(closed: Page):
+    summary = closed.locator(SUMMARY)
+    expect(summary.locator("del")).to_have_count(1)
+    _button(closed, "Recognized wrongly").click()
+    expect(summary.locator("del")).to_have_count(0)
+    expect(summary).to_contain_text("is not evaluated")

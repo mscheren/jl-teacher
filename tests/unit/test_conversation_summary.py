@@ -424,3 +424,11 @@ def test_correction_counts_more_than_the_help(conn, settings, session_id):
     llm = FakeLLMClient(responses={TranslatedSummary: lambda: next(answers)})
     wrap_up(conn, Assistant(llm, settings), session_id)
     assert _quotes(summaries.get_summary(conn, session_id)) == ["駅に会う"]
+
+
+def test_only_misheard_messages(conn, settings, session_id):
+    conn.execute("UPDATE messages SET is_misheard = 1 WHERE role = 'user'")
+    llm = _llm(summary())
+    with pytest.raises(NothingToSummarizeError):
+        wrap_up(conn, Assistant(llm, settings), session_id)
+    assert not llm.calls
