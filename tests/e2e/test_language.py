@@ -101,7 +101,7 @@ def test_german_session(german, page: Page, app_url):
     page.get_by_role("button", name="Prüfen").click()
     expect(page.locator(".corrected-text")).to_be_visible()
     expect(page.locator("#chat-input")).to_have_attribute(
-        "placeholder", "Frage auf Englisch oder Japanisch (Enter zum Senden, Umschalt+Enter für eine neue Zeile)"
+        "placeholder", "Frage auf Deutsch oder Japanisch (Enter zum Senden, Umschalt+Enter für eine neue Zeile)"
     )
 
 

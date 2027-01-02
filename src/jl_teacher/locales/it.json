@@ -297,6 +297,7 @@
   "kanji.source_dictionary": "Fonte: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "Fonte: modello linguistico (nessuna voce nel dizionario, può contenere errori)",
   "language.name": "Italiano",
+  "language.prompt_address": "tu, not Lei",
   "language.prompt_name": "Italian",
   "level.n1": "N1 (avanzato)",
   "level.n1_text": "Leggo giornali e romanzi e voglio padroneggiare le sfumature.",

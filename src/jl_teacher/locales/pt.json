@@ -297,6 +297,7 @@
   "kanji.source_dictionary": "Fonte: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "Fonte: modelo de linguagem (sem verbete no dicionário, pode conter erros)",
   "language.name": "Português (Brasil)",
+  "language.prompt_address": "você",
   "language.prompt_name": "Brazilian Portuguese",
   "level.n1": "N1 (avançado)",
   "level.n1_text": "Leio jornais e romances e quero dominar as nuances.",

@@ -48,7 +48,7 @@ def test_texts_that_can_quote_japanese_are_checked_for_kanji():
     assert "勉, 学, 強" in problem
     assert kanji_problem(level, texts, source="勉強") is None
     assert kanji_problem(level, texts, language=interface_language("en")) == problem
-    assert kanji_problem(level, texts, language=OutputLanguage("Chinese", bool, has_kanji=True)) is None
+    assert kanji_problem(level, texts, language=OutputLanguage("Chinese", "你", bool, has_kanji=True)) is None
     assert kanji_problem(replace(level, kanji=None), texts) is None
 
 

@@ -25,7 +25,12 @@ word.
 {% if languages.translation %}
 - example_translation: a natural translation of the example into {{ languages.translation.name }}.
 {% endif %}
+{% if level.explains_words and languages.explanation != languages.japanese %}
 
+{% with language = languages.explanation %}
+{% include "shared/address.j2" %}
+{% endwith %}
+{% endif %}
 Write definition and example only in Japanese and without words in Latin letters, also if the description is in another
 language.
 {% if guide.japanese %}

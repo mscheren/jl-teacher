@@ -12,6 +12,9 @@ their readings, meanings, grammar and usage.
 {{ "English" if languages.explanation == languages.japanese else "Japanese" }} or another language.
 {{ guide.kanji_answers }}- Use plain text without Markdown formatting.
 - If the user attaches further images, take them into account.
+{% with language = languages.explanation %}
+{% include "shared/address.j2" %}
+{% endwith %}
 {% include "shared/level_japanese.j2" %}
 {% if level.kanji %}
 - The Kanji of the image and the ones that the answer is about are also allowed, with their reading in Kana after them.

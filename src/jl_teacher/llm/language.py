@@ -21,18 +21,17 @@ class OutputLanguage:
 
     Attributes:
         name: The English name, as used in the prompts.
+        address: The words that address the learner, as used in the prompts.
         accepts: Whether a text can be in this language. Languages with Latin letters are not told apart.
         has_kanji: Whether texts contain the characters without quoting Japanese. True for Chinese and Japanese.
         script: Finds a character that every text contains, None for languages with Latin letters.
     """
 
     name: str
+    address: str
     accepts: Callable[[str], bool]
     has_kanji: bool = False
     script: re.Pattern[str] | None = None
-
-
-JAPANESE = OutputLanguage("Japanese", is_japanese_text, has_kanji=True)
 
 
 def is_plausible(code: str, text: str) -> bool:
@@ -53,6 +52,16 @@ def is_plausible(code: str, text: str) -> bool:
     )
 
 
+def _output_language(code: str, accepts: Callable[[str], bool]) -> OutputLanguage:
+    """A language with the names and the form of address of its catalogue."""
+    render = catalogue(code).render
+    name, address = render(Text("language.prompt_name")), render(Text("language.prompt_address"))
+    return OutputLanguage(name, address, accepts, code in ("ja", "zh"), SCRIPTS.get(code))
+
+
+JAPANESE = _output_language("ja", is_japanese_text)
+
+
 @cache
 def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     """A language of the interface for texts of the model.
@@ -65,8 +74,7 @@ def interface_language(code: str = DEFAULT_LANGUAGE) -> OutputLanguage:
     """
     if code == "ja":
         return JAPANESE
-    name = catalogue(code).render(Text("language.prompt_name"))
-    return OutputLanguage(name, partial(is_plausible, code), code == "zh", SCRIPTS.get(code))
+    return _output_language(code, partial(is_plausible, code))
 
 
 @dataclass(frozen=True)

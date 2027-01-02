@@ -282,6 +282,7 @@
   "kanji.source_dictionary": "出典：Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "出典：言語モデル（辞書に項目がなく、誤りを含む可能性があります）",
   "language.name": "日本語",
+  "language.prompt_address": "です and ます",
   "language.prompt_name": "Japanese",
   "level.n1": "N1（上級）",
   "level.n1_text": "新聞や小説が読め、細かい違いまで身につけたい。",

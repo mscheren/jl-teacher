@@ -282,6 +282,7 @@
   "kanji.source_dictionary": "출처: Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "출처: 언어 모델(사전에 항목이 없으며 오류가 있을 수 있음)",
   "language.name": "한국어",
+  "language.prompt_address": "습니다 and 세요",
   "language.prompt_name": "Korean",
   "level.n1": "N1(고급)",
   "level.n1_text": "신문과 소설을 읽고, 미묘한 차이까지 익히고 싶습니다.",

@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+from jl_teacher.catalogue import Text, catalogue
 from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import LLMError
@@ -89,3 +90,13 @@ def test_titles_follow_the_policy(name):
 def test_titles_and_learning_focus_have_the_language_of_the_interface(settings, language, name):
     languages = Assistant(FakeLLMClient(), replace(settings, language=language)).languages
     assert (languages.interface.name, languages.explanation, languages.japanese) == (name, JAPANESE, JAPANESE)
+
+
+@pytest.mark.parametrize("prompt", ["correction/question", "lookup/question", "kanji/question"])
+@pytest.mark.parametrize("code", ["de", "ja"])
+def test_answers_address_the_learner_like_the_interface(prompt, code):
+    language = interface_language(code)
+    assert language.address == catalogue(code).render(Text("language.prompt_address"))
+    data = {"correction": "{}", "lookup": "{}", "recognition": "{}"}
+    languages = LanguagePolicy(explanation=language)
+    assert language.address in render_prompt(prompt, level=PROFILES["N4"], languages=languages, **data)

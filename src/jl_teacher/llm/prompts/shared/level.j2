@@ -3,4 +3,7 @@
 
 {{ guide.explanation }}
 {%- endif %}
+{% with language = languages.explanation %}
+{% include "shared/address.j2" %}
+{% endwith %}
 {% include "shared/level_japanese.j2" %}

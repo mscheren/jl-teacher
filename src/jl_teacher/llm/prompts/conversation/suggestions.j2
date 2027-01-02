@@ -51,6 +51,9 @@ Always write it in {{ languages.explanation.name }}, whatever the language of th
 {{ ", for example 丁寧な頼み方です" if languages.explanation == languages.japanese }}.
 {% if languages.explanation != languages.japanese %}
 It starts with a word in {{ languages.explanation.name }}. A Japanese word in it is put into 「」.
+{% with language = languages.explanation %}
+{% include "shared/address.j2" %}
+{% endwith %}
 {% endif %}
 {% if guide.japanese %}
 

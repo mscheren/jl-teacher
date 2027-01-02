@@ -282,6 +282,7 @@
   "kanji.source_dictionary": "来源：Jotoba (KANJIDIC2, EDRDG, CC BY-SA 4.0)",
   "kanji.source_model": "来源：语言模型（词典中没有词条，可能有误）",
   "language.name": "简体中文",
+  "language.prompt_address": "你, not 您",
   "language.prompt_name": "Simplified Chinese",
   "level.n1": "N1（高级）",
   "level.n1_text": "我能读报纸和小说，想掌握细微差别。",

@@ -1,0 +1,5 @@
+{# The form of address and the spelling of texts for the learner in `language`. #}
+In {{ language.name }}, speak to the learner directly ({{ language.address }}) and never about "the learner".
+{% if not language.has_kanji %}
+Use the usual spelling of {{ language.name }} with all accents.
+{% endif %}

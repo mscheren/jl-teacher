@@ -86,9 +86,10 @@ repeats the checks on every push to `main`, `nightly.yml` also runs the browser 
 
 ## Adding a Language
 
-Copy `locales/en.json` to `locales/<code>.json` and translate it, including `language.name` (its own name) and
-`language.prompt_name` (its English name). The app offers every file in this folder. The texts outside of the page are
-in `android/app/src/main/res/values-<code>/strings.xml`. A language without plural forms or with letters of its own is
+Copy `locales/en.json` to `locales/<code>.json` and translate it, including `language.name` (its own name),
+`language.prompt_name` (its English name) and `language.prompt_address` (the words that address the learner). The app
+offers every file in this folder. The texts outside of the page are in
+`android/app/src/main/res/values-<code>/strings.xml`. A language without plural forms or with letters of its own is
 added to `WITHOUT_PLURAL` in `catalogue.py` and `SCRIPTS` in `llm/language.py`, and its fonts to `static/app.css`.
 
 ## Changing the Database

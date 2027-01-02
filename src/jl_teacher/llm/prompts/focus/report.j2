@@ -44,6 +44,14 @@ Write title, notification and points in {{ languages.interface.name }}, except e
 In points, start every reason with a word in {{ languages.interface.name }}, not with a quote, and finish it in this
 language. There, example is a Japanese sentence and nothing else.
 {% endif %}
+{% with language = languages.interface %}
+{% include "shared/address.j2" %}
+{% endwith %}
+{% if languages.interface != languages.explanation and (has_words or has_impressions) %}
+{% with language = languages.explanation %}
+{% include "shared/address.j2" %}
+{% endwith %}
+{% endif %}
 Use plain text without Markdown formatting.
 {% if in_japanese and languages.interface != languages.japanese %}
 Put every Japanese word and passage that you quote in them into 「」.
