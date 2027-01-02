@@ -172,6 +172,25 @@ def test_message_without_mistakes_is_removed_from_summaries(db_path, migrations)
         ]
 
 
+def test_sessions_and_reports_of_version_12_are_kept(db_path, migrations):
+    _migrated(
+        db_path,
+        migrations,
+        12,
+        """
+        INSERT INTO sessions (id, kind, name, uid) VALUES (1, 'kanji', 'a', 'a');
+        INSERT INTO focus_reports (since, title, notification, result, source, facts_hash)
+            VALUES ('2026-01-01 10:00:00', 't', 'n', '{"points": []}', 'model', 'h');
+        """,
+    )
+    with closing(db.connect(db_path)) as conn:
+        assert [row["name"] for row in conn.execute("SELECT name FROM sessions")] == ["a"]
+        assert [row["title"] for row in conn.execute("SELECT title FROM focus_reports")] == ["t"]
+        conn.execute("INSERT INTO points (session_id, topic, example, state) VALUES (1, 't', '', 'known')")
+        conn.execute("DELETE FROM sessions")
+        assert conn.execute("SELECT COUNT(*) FROM points").fetchone()[0] == 0
+
+
 def test_reports_of_version_7_have_offered_nothing(db_path, migrations):
     _migrated(
         db_path,

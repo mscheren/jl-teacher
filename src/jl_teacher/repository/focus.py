@@ -14,6 +14,7 @@ class FocusPoint(TypedDict):
     exercise: str
     solution: NotRequired[str]  # of the exercise
     sessions: list[int]  # the source, some may have been deleted since
+    uid: NotRequired[str]  # of its session in repository/points.py, missing in older reports
 
 
 class FocusResult(TypedDict):

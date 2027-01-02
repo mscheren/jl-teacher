@@ -17,6 +17,7 @@ from jl_teacher.services.focus_answer import MAX_NOTIFICATION_LENGTH, model_repo
 from jl_teacher.services.focus_impressions import stored_point
 from jl_teacher.services.focus_points import mistake_point, named_point, word_point
 from jl_teacher.services.focus_request import focus_request
+from jl_teacher.services.focus_state import with_uids
 from jl_teacher.services.titles import shorten
 from jl_teacher.settings_store import FocusSettings
 
@@ -102,7 +103,8 @@ def create_focus(conn: sqlite3.Connection, assistant: Assistant) -> FocusReport 
         logger.warning("Learning focus without the model: %s", exc)
         title, notification, points = _local_report(texts, facts, options)
         report["source"], report["result"]["problem"] = "local", texts.render(exc.text)
-    report["title"], report["notification"], report["result"]["points"] = title, notification, points
-    return get_report(
-        conn, save_report(conn, report, last["id"] if last and is_same and last["source"] == "local" else None)
-    )
+    if not is_same or (last and last["source"] == "model"):
+        last = None  # is kept
+    report["title"], report["notification"] = title, notification
+    report["result"]["points"] = with_uids(points, last)
+    return get_report(conn, save_report(conn, report, last["id"] if last else None))

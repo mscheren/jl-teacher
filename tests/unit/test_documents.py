@@ -37,12 +37,14 @@ from jl_teacher.repository.documents import (
     write_document,
 )
 from jl_teacher.repository.messages import MessageHelp
+from jl_teacher.repository.points import point_states, set_state
 from jl_teacher.repository.renders import KanjiDetails, KanjiResult, Word
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.services.impressions import add_photo, add_text
 from tests.fakes import ASKED, JPEG, LOOKUP_RESULT, PNG, SUMMARY_RESULT
+from tests.fakes import POINT as FOCUS_POINT
 
-KANJI, CORRECTION, CONVERSATION, DICTIONARY, IMPRESSION, PHOTO = 1, 2, 3, 4, 5, 6
+KANJI, CORRECTION, CONVERSATION, DICTIONARY, IMPRESSION, PHOTO, POINT = 1, 2, 3, 4, 5, 6, 7
 WORD: Word = {"text": "語", "reading": "ゴ"}
 DETAILS: KanjiDetails = {"meanings": ["word"], "onyomi": ["ゴ"], "kunyomi": [], "nanori": [], "source": "model"}
 RENDER: KanjiResult = {"status": "kanji", "title": "語日", "lines": [[WORD]], "kanji": {"語": DETAILS, "日": DETAILS}}
@@ -61,6 +63,7 @@ RESULT: CorrectionResult = {
 }
 HELP: MessageHelp = {"translation": "Yes.", "replies": ["いいえ。"], "asked": ASKED}
 TIME = "2026-01-01 10:00:00"
+POINT_UID = "a" * 32
 PNG_IMAGE, JPEG_IMAGE = ImageData(PNG, "image/png"), ImageData(JPEG, "image/jpeg")
 
 
@@ -89,6 +92,7 @@ def conn(tmp_path):
         add_text(conn, "お先に", "voice", "office")
         add_photo(conn, PNG_IMAGE, "poster")
         renders.set_render(conn, PHOTO, renders.add_image(conn, PHOTO, JPEG_IMAGE), {"status": "read", "content": "駅"})
+        set_state(conn, POINT_UID, FOCUS_POINT, "known")
         conn.execute("UPDATE messages SET created_at = '2026-01-01 10:00:00'")
         conn.commit()
         yield conn
@@ -132,6 +136,10 @@ def _rows(conn, session_id):
         "summary": summaries.get_summary(conn, session_id),
         "lookup": lookups.get_lookup(conn, session_id),
         "impression": impressions.get_impression(conn, session_id),
+        "point": [
+            tuple(row)
+            for row in conn.execute("SELECT topic, example, state FROM points WHERE session_id = ?", (session_id,))
+        ],
         "messages": [
             (
                 row["role"],
@@ -164,6 +172,7 @@ def test_model_has_all_columns(conn, name):
         (DICTIONARY, "DELETE FROM lookups"),
         (IMPRESSION, "UPDATE impressions SET note = 'other', revision = 2"),
         (CONVERSATION, "UPDATE messages SET help = NULL"),
+        (POINT, "UPDATE points SET state = 'open'"),
     ],
 )
 def test_changed_content_is_replaced(conn, other, session_id, change):
@@ -174,7 +183,7 @@ def test_changed_content_is_replaced(conn, other, session_id, change):
     assert _rows(other, new_id) == _rows(conn, session_id) != before
 
 
-@pytest.mark.parametrize("session_id", list(range(1, PHOTO + 1)))
+@pytest.mark.parametrize("session_id", list(range(1, POINT + 1)))
 def test_round_trip(conn, other, session_id):
     new_id = _move(conn, other, session_id)
     assert new_id > 5
@@ -347,6 +356,24 @@ def test_impressions_fit_their_kind(conn, session_id, changes):
     data = json.dumps({"format": 1, "history": [], "session": content}).encode()
     with pytest.raises(DocumentError):
         parse_document(data)
+
+
+@pytest.mark.parametrize(("session_id", "changes"), [(POINT, {"point": None}), (KANJI, {"kind": "point"})])
+def test_points_fit_their_kind(conn, session_id, changes):
+    content = _document(conn, session_id).model_dump(mode="json") | changes
+    with pytest.raises(ValidationError, match="The point does not fit"):
+        SessionDocument.model_validate_json(json.dumps(content))
+
+
+def test_only_points_have_the_field_of_points(conn):
+    """Documents of other sessions have no such field, so that their hash stays the same."""
+    assert "point" in _stored(conn, POINT)["session"]
+    assert "point" not in _stored(conn, KANJI)["session"]
+
+
+def test_state_of_a_point_reaches_the_other_device(conn, other):
+    _move(conn, other, POINT)
+    assert point_states(other, [POINT_UID, "b" * 32]) == {POINT_UID: "known"}
 
 
 @pytest.mark.parametrize("changes", [{"kind": "kanji"}, {"messages": []}])

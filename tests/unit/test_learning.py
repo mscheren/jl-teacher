@@ -42,6 +42,7 @@ from tests.fakes import (
     FakeLLMClient,
     learning_focus,
     review_text,
+    without_uids,
 )
 
 ALWAYS = "2000-01-01 00:00:00"
@@ -435,6 +436,15 @@ def test_summary_without_the_model_is_replaced_later(conn, create):
     assert conn.execute("SELECT COUNT(*) FROM focus_reports").fetchone()[0] == 1
 
 
+def test_points_of_a_replaced_summary_stay_closed(conn, create):
+    _conversation(conn, "はい。")
+    _lookup(conn)
+    failing = FakeLLMClient(fail={"LearningFocus"})
+    before = create(failing)["result"]["points"]
+    assert len({point["uid"] for point in before}) == len(before) == 2
+    assert create(failing)["result"]["points"] == before
+
+
 @pytest.mark.parametrize("field", ["topic", "reason"])
 def test_unusable_answer_gives_a_summary(conn, create, field):
     _conversation(conn, "はい。")
@@ -508,7 +518,7 @@ def _search(conn, term, reading) -> int:
 def test_chosen_word_gets_its_entry(conn, create):
     first, second = _lookup(conn), _lookup(conn)
     words = [(second, "居酒屋で注文する文を作ってください。"), (first, "二つ目。"), (99, "ない。")]
-    [point] = create(_answer(words=words))["result"]["points"]
+    [point] = without_uids(create(_answer(words=words))["result"]["points"])
     assert point == {
         "topic": "居酒屋",
         "reason": "酒を飲ませる店。 第二の意味。",
@@ -600,7 +610,7 @@ def test_quoted_corrections_are_kept(conn, create, settings):
 def test_points_in_japanese_are_unchanged(conn, create):
     _lookup(conn)
     points = [_point(topic="助詞「に」", reason="「居酒屋行く」と書きました。")]
-    assert create(_answer(*points))["result"]["points"] == [point.model_dump() for point in points]
+    assert without_uids(create(_answer(*points))["result"]["points"]) == [point.model_dump() for point in points]
 
 
 def test_other_points_come_before_the_words(conn, create):

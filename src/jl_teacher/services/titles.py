@@ -24,6 +24,7 @@ PLACEHOLDER_NAMES = {
     Kind.CONVERSATION: Text("conversation.new"),
     Kind.DICTIONARY: Text("dictionary.new"),
     Kind.IMPRESSION: Text("impression.new"),
+    Kind.POINT: Text("focus.title"),
 }
 
 QUOTES = "\"'`「」『』"

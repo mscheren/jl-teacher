@@ -254,6 +254,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 .focus-example { font-family: var(--font-jp); font-size: 1.15rem; }
 .focus-sources { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; padding: 0; list-style: none; }
 .focus-sources { font-size: 0.85rem; color: var(--muted); }
+.focus-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.focus-closed { margin-top: 20px; }
+.focus-closed ul { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.focus-closed li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.focus-closed li > span:first-child { flex: 1 1 10em; }
 .focus-history h2 { font-size: 1.1rem; }
 .focus-history ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .focus-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }

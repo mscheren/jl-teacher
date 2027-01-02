@@ -14,6 +14,7 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import latest_entry, latest_report, list_reports
 from jl_teacher.repository.messages import add_message
+from jl_teacher.repository.points import set_state
 from jl_teacher.repository.sessions import Kind, create_session, delete_session
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.services.correction import set_session_correction
@@ -180,6 +181,18 @@ def test_alert_shows_a_report_created_at_the_time_of_the_summary(conn, alert):
     assert alert("2026-12-21T09:00")
     conn.execute("UPDATE focus_reports SET created_at = '2026-12-22 05:00:00'")  # 06:00 in Berlin
     assert alert("2026-12-22T09:00") == "Particles and past forms"
+
+
+def test_alert_names_only_open_points(conn, alert):
+    assert alert("2026-12-21T09:00") == "Particles and past forms"
+    first, second = latest_report(conn)["result"]["points"]
+    set_state(conn, first["uid"], first, "known")
+    assert alert("2026-12-22T09:00", skip_unchanged=False) == second["topic"]
+    set_state(conn, second["uid"], second, "wrong")
+    assert alert("2026-12-23T09:00", skip_unchanged=False) is None
+    for point in (first, second):
+        set_state(conn, point["uid"], point, "open")
+    assert alert("2026-12-24T09:00", skip_unchanged=False) == "Particles and past forms"
 
 
 def test_no_alert_without_a_report(conn, corrected, alert):

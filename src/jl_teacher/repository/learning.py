@@ -209,6 +209,8 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
             facts["word"], facts["questions"] = _word(conn, session_id), messages
         case Kind.IMPRESSION:
             facts["impression"] = _impression(conn, session_id)
+        case Kind.POINT:
+            pass  # is no content to learn from
         case _:
             assert_never(kind)
     return facts

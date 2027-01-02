@@ -5,9 +5,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from jl_teacher.catalogue import Catalogue, catalogue
 from jl_teacher.llm.assistant import Assistant
 from jl_teacher.repository import reminders as state
 from jl_teacher.repository.focus import FocusReport, latest_report
+from jl_teacher.services.focus_answer import MAX_NOTIFICATION_LENGTH
+from jl_teacher.services.focus_state import open_report
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
 from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.services.schedule import Event, Schedule
@@ -21,14 +24,14 @@ class Outcome:
     alert: FocusReport | None = None  # to be shown as a notification
 
 
-def _alert(conn: sqlite3.Connection, schedule: Schedule, now: datetime) -> FocusReport | None:
-    """The report for an alert. With `skip_unchanged` only if it was created since the last time of a summary."""
+def _alert(conn: sqlite3.Connection, schedule: Schedule, now: datetime, texts: Catalogue) -> FocusReport | None:
+    """The report with its open points. With `skip_unchanged` only if it was created since the last summary."""
     report = latest_report(conn)
-    if report is None or not schedule.settings.skip_unchanged:
-        return report
-    summary_time = schedule.last_summary(now)
-    created = datetime.fromisoformat(f"{report['created_at']}+00:00")
-    return report if summary_time and created >= summary_time else None
+    if report and schedule.settings.skip_unchanged:
+        summary_time = schedule.last_summary(now)
+        if not summary_time or datetime.fromisoformat(f"{report['created_at']}+00:00") < summary_time:
+            return None
+    return open_report(conn, report, texts, MAX_NOTIFICATION_LENGTH) if report else None
 
 
 def run_due(
@@ -66,7 +69,8 @@ def run_due(
             with CREATION_LOCK:
                 summary = create_focus(conn, assistant)
                 conn.commit()
-        return Outcome(summary, _alert(conn, schedule, now) if "alert" in kinds else None)
+        texts = catalogue(assistant.settings.language)
+        return Outcome(summary, _alert(conn, schedule, now, texts) if "alert" in kinds else None)
     finally:
         conn.rollback()
         state.finish(conn, now)

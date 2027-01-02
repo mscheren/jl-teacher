@@ -21,6 +21,7 @@ from pydantic import (
     model_validator,
 )
 
+from jl_teacher.repository.points import State
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import (
     TIME,
@@ -32,7 +33,7 @@ from jl_teacher.repository.validation import (
     check_summary,
 )
 
-FORMAT: Literal[3] = 3  # format 1 has no summaries of conversations, format 2 no help for the learner
+FORMAT: Literal[4] = 4  # new in format 2: summaries of conversations, 3: help for the learner, 4: points
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 MAX_IMAGE_BYTES = 100 * 1024 * 1024  # devices can have different limits for uploads
 
@@ -65,7 +66,7 @@ class MessagePart(_Part):
 
     @model_serializer(mode="wrap")
     def _without_empty_help(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Leave missing help out, see `SessionDocument._without_empty_summary`."""
+        """Leave missing help out, see `SessionDocument._without_later_parts`."""
         content: dict[str, Any] = handler(self)
         if self.help is None:
             del content["help"]
@@ -121,6 +122,15 @@ class SummaryPart(_Part):
     created_at: Time
 
 
+class PointPart(_Part):
+    """What the learner said about a point of the learning focus."""
+
+    topic: str
+    example: str
+    state: State
+    created_at: Time
+
+
 class SessionDocument(_Part):
     """The content of a session."""
 
@@ -137,6 +147,7 @@ class SessionDocument(_Part):
     situation: SituationPart | None
     summary: SummaryPart | None = None  # missing in older documents
     impression: ImpressionPart | None
+    point: PointPart | None = None  # missing in older documents
 
     @field_validator("name")
     @classmethod
@@ -169,12 +180,20 @@ class SessionDocument(_Part):
             raise ValueError("The summary does not fit the session.")
         return self
 
+    @model_validator(mode="after")
+    def _check_point(self) -> Self:
+        """Only an assessed point has the content of one."""
+        if (self.kind == Kind.POINT) != (self.point is not None):
+            raise ValueError("The point does not fit the kind.")
+        return self
+
     @model_serializer(mode="wrap")
-    def _without_empty_summary(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
-        """Leave a missing summary out, because another hash of an unchanged session looks like a change to the sync."""
+    def _without_later_parts(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """Leave missing later parts out, because another hash of an unchanged session looks like a change to sync."""
         content: dict[str, Any] = handler(self)
-        if self.summary is None:
-            del content["summary"]
+        for name in ("summary", "point"):
+            if content[name] is None:
+                del content[name]
         return content
 
     def content_hash(self) -> str:
@@ -199,7 +218,7 @@ class SessionDocument(_Part):
 class StoredDocument(_Part):
     """A version of a session as it is stored in the cloud."""
 
-    format: Literal[1, 2, 3]
+    format: Literal[1, 2, 3, 4]
     history: list[Version]  # ids of all versions before this one
     session: SessionDocument
 

@@ -14,11 +14,12 @@ from jl_teacher.catalogue import Text
 from jl_teacher.images import ImageData
 from jl_teacher.repository import messages, renders, sessions
 from jl_teacher.repository.documents import all_uids, find_session, read_document
+from jl_teacher.repository.points import point_states, set_state
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.sync_state import drop_state, state_uids
 from jl_teacher.services.sync import Deletions, sync
 from jl_teacher.storage.base import StorageError
-from tests.fakes import PNG, MemoryStorage
+from tests.fakes import PNG, POINT, MemoryStorage
 
 STEPS = 40
 
@@ -170,6 +171,27 @@ def folder(tmp_path):
         with closing(db.connect(tmp_path / f"{number}.db")) as conn:
             conn.execute("PRAGMA journal_mode = DELETE")
     return tmp_path
+
+
+def test_last_state_of_a_point_counts(folder):
+    files = MemoryStorage()
+    with closing(db.connect(folder / "0.db")) as first, closing(db.connect(folder / "1.db")) as second:
+        set_state(first, "a" * 32, POINT, "known")
+        set_state(second, "a" * 32, POINT, "wrong")
+        for conn, time in ((first, "2026-01-01 10:00:00"), (second, "2026-01-01 11:00:00")):
+            conn.execute("UPDATE sessions SET updated_at = ?", (time,))
+            conn.commit()
+        for conn in (first, second, first):
+            sync(conn, files, Deletions.APPLY)
+        for conn in (first, second):
+            assert all_uids(conn) == {"a" * 32}
+            assert point_states(conn, ["a" * 32]) == {"a" * 32: "wrong"}
+        set_state(first, "a" * 32, POINT, "open")
+        first.execute("UPDATE sessions SET updated_at = '2026-01-01 12:00:00'")
+        first.commit()
+        for conn in (first, second):
+            sync(conn, files, Deletions.APPLY)
+            assert point_states(conn, ["a" * 32]) == {"a" * 32: "open"}
 
 
 @pytest.mark.parametrize("missing", [0, 0.1])

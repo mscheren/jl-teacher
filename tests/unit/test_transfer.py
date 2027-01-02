@@ -19,6 +19,8 @@ from jl_teacher.repository import (
     summaries,
 )
 from jl_teacher.repository.corrections import CorrectionResult
+from jl_teacher.repository.focus import FocusPoint
+from jl_teacher.repository.points import point_states, set_state
 from jl_teacher.repository.sessions import FUNCTIONS, Kind
 from jl_teacher.repository.transfer import (
     NEWER_VERSION,
@@ -137,6 +139,16 @@ def test_import_into_an_empty_database(file, tmp_path):
     expected = _summary(file)
     assert import_sessions(path, file) == {"added": 5, "skipped": 0}
     assert _summary(path) == expected
+
+
+def test_points_are_imported_but_not_counted(own, file):
+    point: FocusPoint = {"topic": "に", "reason": "", "example": "", "exercise": "", "sessions": []}
+    with closing(db.connect(file)) as conn:
+        set_state(conn, "a" * 32, point, "known")
+        conn.commit()
+    assert import_sessions(own, file) == {"added": 5, "skipped": 0}
+    with closing(db.connect(own)) as conn:
+        assert point_states(conn, ["a" * 32]) == {"a" * 32: "known"}
 
 
 def test_existing_sessions_are_skipped(own, file, tmp_path):

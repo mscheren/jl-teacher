@@ -27,7 +27,7 @@ def answers(llm, corrected):
 
 
 def test_no_report_and_no_sessions(client, llm, settings):
-    empty = {"reports": [], "report": None, "sources": [], "days": settings.focus.days}
+    empty = {"reports": [], "report": None, "sources": [], "states": {}, "days": settings.focus.days}
     assert client.get("/api/focus").get_json() == empty
     assert client.post("/api/focus").get_json() == {**empty, "status": "no_sessions"}
     assert not llm.calls
@@ -77,6 +77,46 @@ def test_unchanged(client, llm, corrected, answers):
     count = len(llm.calls)
     assert client.post("/api/focus").get_json() == {**first, "status": "unchanged"}
     assert len(llm.calls) == count
+
+
+def _assess(client, report, point, state):
+    return client.put(f"/api/focus/{report['id']}/points/{point.get('uid', 'x')}", json={"state": state})
+
+
+def test_assess_points(client, llm, corrected, answers):
+    report = client.post("/api/focus").get_json()["report"]
+    first, second = report["result"]["points"]
+    assert first["uid"] != second["uid"]
+    _assess(client, report, first, "known")
+    answer = _assess(client, report, second, "wrong").get_json()
+    assert answer["states"] == {first["uid"]: "known", second["uid"]: "wrong"}
+    assert _assess(client, report, first, "open").get_json()["states"][first["uid"]] == "open"
+    client.delete(f"/api/sessions/{corrected}")
+    assert client.get("/api/focus").get_json()["states"] == {first["uid"]: "open", second["uid"]: "wrong"}
+
+
+def test_assessed_points_are_hidden_sessions(client, llm, conn, corrected, answers):
+    created = client.post("/api/focus").get_json()
+    count = len(llm.calls)
+    _assess(client, created["report"], created["report"]["result"]["points"][0], "dismissed")
+    assert conn.execute("SELECT COUNT(*) FROM sessions WHERE kind = 'point'").fetchone()[0] == 1
+    assert client.get("/api/sessions?kind=point").status_code == 400
+    assert [item["id"] for item in client.get("/api/sessions?kind=correction").get_json()["sessions"]] == [corrected]
+    assert client.post("/api/focus").get_json()["status"] == "unchanged"
+    assert len(llm.calls) == count
+
+
+def test_invalid_assessments(client, conn, answers):
+    report = client.post("/api/focus").get_json()["report"]
+    [point, _] = report["result"]["points"]
+    assert _assess(client, report, point, "other").status_code == 400
+    assert _assess(client, report, point, None).status_code == 400
+    assert _assess(client, report, {"uid": "0" * 32}, "known").status_code == 404
+    assert _assess(client, {"id": 99}, point, "known").status_code == 404
+    conn.execute("UPDATE focus_reports SET result = json_remove(result, '$.points[0].uid', '$.points[1].uid')")
+    conn.commit()
+    assert _assess(client, report, {}, "known").status_code == 404
+    assert client.get("/api/focus").get_json()["states"] == {}
 
 
 def test_source_without_a_name(client, conn, corrected, answers):

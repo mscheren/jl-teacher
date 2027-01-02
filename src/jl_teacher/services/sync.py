@@ -6,12 +6,13 @@ device at the same time. The newer one keeps the session, the other one becomes 
 
 import logging
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from enum import Enum, auto
 
 from jl_teacher.db import transaction
 from jl_teacher.repository.document_format import DocumentError, NewerFormatError
 from jl_teacher.repository.documents import all_uids
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.sync_state import drop_state, old_orphans, set_synced, state_uids, use_storage
 from jl_teacher.services.sync_files import Incomplete, SyncFiles
 from jl_teacher.services.sync_session import SessionSync, SyncResult
@@ -65,7 +66,7 @@ def sync(
         with transaction(conn):
             for uid in planned:
                 drop_state(conn, uid)
-    elif deletions is Deletions.ASK and len(planned) > max(MAX_DELETIONS, MAX_DELETED_SHARE * len(uids)):
+    elif deletions is Deletions.ASK and len(planned) > max(MAX_DELETIONS, MAX_DELETED_SHARE * _visible(conn, uids)):
         result.held = len(planned)
     else:
         session_sync.deletable = planned
@@ -75,6 +76,12 @@ def sync(
     with transaction(conn):
         set_synced(conn)
     return result
+
+
+def _visible(conn: sqlite3.Connection, uids: Collection[str]) -> int:
+    """The number of sessions that the user knows of, without assessed points."""
+    points = conn.execute("SELECT count(*) FROM sessions WHERE kind = ?", (Kind.POINT,)).fetchone()
+    return len(uids) - int(points[0])
 
 
 def _run_all(session_sync: SessionSync, uids: list[str], result: SyncResult) -> None:

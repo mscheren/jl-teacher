@@ -141,6 +141,37 @@ def test_answer_is_shown_as_text(corrected, opened: Page, llm):
     expect(opened.locator(f"{REPORT} img")).to_have_count(0)
 
 
+def test_close_points_and_show_them_again(corrected, opened: Page):
+    _create(opened)
+    points, closed = opened.locator(f"{REPORT} ol > li"), opened.locator(".focus-closed")
+    expect(points).to_have_count(2)
+    expect(closed).to_have_count(0)
+    points.first.get_by_role("button", name="I know this").click()
+    expect(opened.locator(f"{REPORT} h3")).to_have_text(["Negative past"])
+    expect(closed.locator("summary")).to_have_text("1 closed point")
+    expect(closed.locator("summary")).to_be_focused()
+    points.first.get_by_role("button", name="Wrong").click()
+    expect(opened.locator(REPORT)).to_contain_text("You have closed all points.")
+    opened.reload()
+    closed.locator("summary").click()
+    expect(closed.locator("li")).to_contain_text(["I know this", "Wrong"])
+    first = closed.get_by_role("button", name="Show again").first
+    expect(first).to_have_accessible_description("Particle に")
+    first.click()
+    expect(opened.locator(f"{REPORT} h3")).to_have_text(["Particle に"])
+    expect(points.first.get_by_role("button", name="I know this")).to_be_focused()
+    expect(closed.get_by_role("button", name="Show again")).to_be_visible()  # the list stays open
+
+
+def test_points_of_older_reports_have_no_buttons(corrected, client, conn, opened: Page):
+    client.post("/api/focus")
+    conn.execute("UPDATE focus_reports SET result = json_remove(result, '$.points[0].uid', '$.points[1].uid')")
+    conn.commit()
+    opened.reload()
+    expect(opened.locator(f"{REPORT} h3")).to_have_count(2)
+    expect(opened.locator(f"{REPORT} button")).to_have_count(0)
+
+
 def test_phone_layout(corrected, client, page: Page, app_url):
     client.post("/api/focus")
     page.set_viewport_size({"width": 360, "height": 700})
@@ -190,9 +221,13 @@ def test_solution_of_an_exercise(client, opened: Page, llm):
     _correct(client)
     fields = learning_focus().points[0].model_dump()
     point = SolvedPoint(**(fields | {"exercise": "Fill the gap: 学校_行く。"}), solution="学校に行く。")
-    answer = SolvedFocus(title="に", notification="に", points=[point], words=[], impressions=[])
+    other = point.model_copy(update={"topic": "Other", "solution": "駅に行く。"})
+    answer = SolvedFocus(title="に", notification="に", points=[point, other], words=[], impressions=[])
     llm.responses[SolvedFocus] = lambda: answer
     _create(opened)
     expect(opened.get_by_text("学校に行く。")).to_be_hidden()
-    opened.locator(REPORT).get_by_text("Solution").click()
+    opened.locator(REPORT).get_by_text("Solution").first.click()
+    expect(opened.get_by_text("学校に行く。")).to_be_visible()
+    opened.get_by_role("group", name="Other").get_by_role("button", name="Not useful").click()
+    expect(opened.locator(".focus-closed")).to_be_visible()
     expect(opened.get_by_text("学校に行く。")).to_be_visible()

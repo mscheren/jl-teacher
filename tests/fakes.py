@@ -25,6 +25,7 @@ from jl_teacher.llm.schemas.kanji import KanjiInfo, KanjiRecognition, Line, Segm
 from jl_teacher.llm.schemas.lookup import Lookup, Word
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions, SuggestedAnswer
 from jl_teacher.llm.schemas.summary import ConversationSummary, PhraseCorrection, UsefulExpression
+from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.lookups import LookupResult
 from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.summaries import SummaryResult
@@ -490,6 +491,21 @@ class MemoryStorage:
     def delete(self, name: str) -> None:
         """See CloudStorage."""
         self.files.pop(name, None)
+
+
+POINT: FocusPoint = {
+    "topic": "Particle に",
+    "reason": "You left it out.",
+    "example": "学校に行きます。",
+    "exercise": "",
+    "solution": "",
+    "sessions": [],
+}
+
+
+def without_uids(points: list[FocusPoint]) -> list[dict[str, Any]]:
+    """The points of a report as the model or the local summary wrote them."""
+    return [{key: value for key, value in point.items() if key != "uid"} for point in points]
 
 
 def review_text(topics: str) -> str:

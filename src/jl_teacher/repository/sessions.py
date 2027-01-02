@@ -16,9 +16,10 @@ class Kind(StrEnum):
     CONVERSATION = "conversation"
     DICTIONARY = "dictionary"
     IMPRESSION = "impression"  # part of the learning focus, not a function of its own
+    POINT = "point"  # an assessed point of the learning focus
 
 
-FUNCTIONS = tuple(kind for kind in Kind if kind != Kind.IMPRESSION)
+FUNCTIONS = tuple(kind for kind in Kind if kind not in (Kind.IMPRESSION, Kind.POINT))
 
 
 class Session(TypedDict):
@@ -82,18 +83,21 @@ def new_session_id(conn: sqlite3.Connection) -> int:
     return session_id
 
 
-def create_session(conn: sqlite3.Connection, kind: Kind) -> int:
+def create_session(conn: sqlite3.Connection, kind: Kind, uid: str | None = None) -> int:
     """Create a session without a name.
 
     Args:
         conn: The database connection.
         kind: The function.
+        uid: The uid, None for a new one.
 
     Returns:
         The id of the session.
     """
     session_id = new_session_id(conn)
-    conn.execute("INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, '', ?)", (session_id, kind, uuid4().hex))
+    conn.execute(
+        "INSERT INTO sessions (id, kind, name, uid) VALUES (?, ?, '', ?)", (session_id, kind, uid or uuid4().hex)
+    )
     return session_id
 
 

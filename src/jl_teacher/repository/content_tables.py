@@ -11,6 +11,7 @@ from jl_teacher.repository.document_format import (
     CorrectionPart,
     ImpressionPart,
     LookupPart,
+    PointPart,
     SessionDocument,
     SituationPart,
     SummaryPart,
@@ -23,6 +24,7 @@ TABLES: Mapping[str, tuple[str, type[BaseModel]]] = {
     "situation": ("conversations", SituationPart),
     "summary": ("conversation_summaries", SummaryPart),
     "impression": ("impressions", ImpressionPart),
+    "point": ("points", PointPart),
 }
 
 

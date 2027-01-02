@@ -10,6 +10,7 @@ from jl_teacher.images import ImageData
 from jl_teacher.repository import impressions, messages, renders, sessions
 from jl_teacher.repository.document_format import FORMAT
 from jl_teacher.repository.documents import all_uids
+from jl_teacher.repository.points import set_state
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.sync_state import get_state, synced_at
 from jl_teacher.repository.transfer import export_sessions, import_sessions
@@ -452,9 +453,14 @@ def test_many_deletions_elsewhere_can_be_undone(a, b, many):
 
 @pytest.mark.parametrize(("deleted", "held"), [(5, 0), (6, 0), (7, 7)])
 def test_limit_for_deletions(a, storage, deleted, held):
-    """30 sessions: 20 % are 6."""
+    """30 sessions: 20 % are 6. Assessed points do not count."""
     for number in range(30):
         _add(a, str(number))
+    for number in range(20):
+        set_state(
+            a, f"{number:032x}", {"topic": "に", "reason": "", "example": "", "exercise": "", "sessions": []}, "known"
+        )
+    a.commit()
     sync(a, storage)
     for session_id in range(1, deleted + 1):
         _delete(a, session_id)

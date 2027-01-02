@@ -21,7 +21,7 @@ from jl_teacher.services.focus_request import IMPRESSIONS, MAX_IMPRESSIONS
 from jl_teacher.services.impressions import add_photo, add_text, change, focus_state, practise_again
 from jl_teacher.services.learning import create_focus
 from jl_teacher.settings_store import FocusSettings
-from tests.fakes import PNG, FakeLLMClient, review_text
+from tests.fakes import PNG, FakeLLMClient, review_text, without_uids
 
 LAST_ORDER = "ラストオーダーのお時間です"
 
@@ -269,7 +269,7 @@ def test_grammar_points_stay_beside_an_impression(conn, create):
     chat, _ = _chat(conn), _text(conn, "駅に行くバスはありますか")
     grammar = _grammar(chat, reason="You wrote 学校行く without に.")
     report = create(_llm(points=[grammar]))
-    assert report["result"]["points"] == [grammar.model_dump()]
+    assert without_uids(report["result"]["points"]) == [grammar.model_dump()]
 
 
 def test_point_without_an_explanation_is_not_used(conn, create):

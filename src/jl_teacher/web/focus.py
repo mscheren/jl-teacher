@@ -1,22 +1,27 @@
-"""Learning focus API: the reports and the creation of a new one."""
+"""Learning focus API: the reports, their points and the creation of a new one."""
 
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, get_args
 
 from flask import Blueprint, Response, jsonify
 
 from jl_teacher.catalogue import Text
+from jl_teacher.db import transaction
 from jl_teacher.repository import focus as focus_repo
 from jl_teacher.repository.focus import FocusReport, ReportEntry
+from jl_teacher.repository.points import State, set_state
 from jl_teacher.repository.sessions import get_session
+from jl_teacher.services.focus_state import states_of
 from jl_teacher.services.learning import CREATION_LOCK, create_focus
 from jl_teacher.services.photo_reading import read_before_focus
 from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import assistant, db, settings
 from jl_teacher.web.payloads import named
-from jl_teacher.web.responses import json_error, reject
+from jl_teacher.web.responses import json_body, json_error, reject
 from jl_teacher.web.storage import synchronizer
 
 bp = Blueprint("focus", __name__, url_prefix="/api/focus")
+
+STATES: tuple[State, ...] = get_args(State)
 
 
 class Source(TypedDict):
@@ -33,6 +38,7 @@ class FocusPayload(TypedDict):
     reports: list[ReportEntry]
     report: FocusReport | None
     sources: list[Source]
+    states: dict[str, State]  # by the uid of the point, missing for points that the learner did not assess
     days: int  # the period of a new report
 
 
@@ -56,6 +62,7 @@ def _payload(report: FocusReport | None) -> FocusPayload:
         "reports": focus_repo.list_reports(db()),
         "report": report,
         "sources": [_source(session_id) for session_id in ids],
+        "states": states_of(db(), report) if report else {},
         "days": settings().focus.days,
     }
 
@@ -93,6 +100,29 @@ def get_report(report_id: int) -> Response:
     report = focus_repo.get_report(db(), report_id)
     if report is None:
         reject(404, Text("focus.not_found"))
+    return jsonify(_payload(report))
+
+
+@bp.put("/<int:report_id>/points/<uid>")
+def put_point(report_id: int, uid: str) -> Response | tuple[Response, int]:
+    """Assess a point of a report. Body: `{"state": str}`, see State.
+
+    Args:
+        report_id: The id of the report.
+        uid: The uid of the point.
+
+    Returns:
+        A FocusPayload, or status 404.
+    """
+    state = json_body().get("state")
+    if state not in STATES:
+        return json_error(400, Text("focus.unknown_state", states=", ".join(STATES)))
+    report = focus_repo.get_report(db(), report_id)
+    point = next((item for item in report["result"]["points"] if item.get("uid") == uid), None) if report else None
+    if point is None:
+        reject(404, Text("focus.not_found"))
+    with transaction(db()):
+        set_state(db(), uid, point, state)
     return jsonify(_payload(report))
 
 

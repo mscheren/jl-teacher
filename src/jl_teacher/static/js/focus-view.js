@@ -3,7 +3,7 @@
 
 import * as api from "./api.js";
 import { createCaptureBar } from "./capture-bar.js";
-import { $, el, errorContent, loadingNode, showError } from "./dom.js";
+import { $, all, el, errorContent, loadingNode, showError } from "./dom.js";
 import { initFocusHint, markSeen } from "./focus-hint.js";
 import { helpNode } from "./help.js";
 import { initList, loadList, openList } from "./impression-list.js";
@@ -13,6 +13,9 @@ import { LOCALE, languageOf, t } from "./texts.js";
 
 const PAGE = "focus";
 const TIME = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
+
+// What the user can say about a point, by state
+const ASSESSMENTS = { known: t("focus.known"), dismissed: t("focus.dismissed"), wrong: t("focus.wrong") };
 
 let data = null;  // the shown FocusPayload of web/focus.py
 let bar = null;  // see capture-bar.js
@@ -35,8 +38,46 @@ function sourceNode({ id, kind, name }) {
   return el("li", {}, [el("a", { text: name, attrs: { href: routeTo(kind, id), lang: languageOf(name) } })]);
 }
 
-function pointNode({ topic, reason, example, exercise, solution, sessions }, sources) {
-  return el("li", {}, [
+/** Draw again, but keep the closed points and the solutions visible that the user has opened. */
+function redraw() {
+  const area = $("focus-area");
+  const keyOf = (details) => details.closest("[data-point]")?.dataset.point ?? details.className;
+  const opened = new Set([...all("details[open]", area)].map(keyOf));
+  draw();
+  for (const details of all("details", area)) {
+    if (opened.has(keyOf(details))) details.setAttribute("open", "");
+  }
+}
+
+/** Store what the user says about a point and draw it in its new place. */
+async function assess({ uid }, state) {
+  const count = openCount;
+  try {
+    const answer = await api.setPointState(data.report.id, uid, state);
+    if (count !== openCount) return;
+    data = { ...answer, reports: data.reports };
+    redraw();
+    const point = $("focus-area").querySelector(`[data-point="${uid}"]`);
+    (point?.closest("details:not([open])")?.querySelector("summary") ?? point?.querySelector("button"))?.focus();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+const stateButton = (point, state, text, attrs = {}) => el("button", {
+  className: "button small", text, attrs: { type: "button", ...attrs }, on: { click: () => assess(point, state) },
+});
+
+/** Older reports have points that cannot be assessed. */
+function stateButtons(point) {
+  return !point.uid ? null : el("div", {
+    className: "focus-actions", attrs: { role: "group", "aria-label": t("focus.assess", { topic: point.topic }) },
+  }, Object.entries(ASSESSMENTS).map(([state, text]) => stateButton(point, state, text)));
+}
+
+function pointNode(point, sources) {
+  const { uid, topic, reason, example, exercise, solution, sessions } = point;
+  return el("li", { attrs: uid ? { "data-point": uid } : {} }, [
     el("h3", { text: topic, attrs: { lang: languageOf(topic) } }),
     reason ? el("p", { text: reason, attrs: { lang: languageOf(reason) } }) : null,
     example ? el("p", { className: "focus-example", text: example, attrs: { lang: "ja" } }) : null,
@@ -47,15 +88,32 @@ function pointNode({ topic, reason, example, exercise, solution, sessions }, sou
     helpNode(t("focus.solution"), solution, false),
     sessions.length ? el("ul", { className: "focus-sources", attrs: { "aria-label": t("focus.sessions") } },
       sources.filter(({ id }) => sessions.includes(id)).map(sourceNode)) : null,
+    stateButtons(point),
   ]);
 }
 
-function reportNode({ title, created_at: time, result: { points, problem } }, sources) {
+/** The points that the user has closed, without their exercises. */
+function closedNode(points, states) {
+  return el("details", { className: "focus-closed" }, [
+    el("summary", { text: t("focus.closed", { count: points.length }) }),
+    el("ul", {}, points.map((point) => el("li", { attrs: { "data-point": point.uid } }, [
+      el("span", { text: point.topic, attrs: { id: `closed-${point.uid}`, lang: languageOf(point.topic) } }),
+      el("span", { className: "hint", text: ASSESSMENTS[states[point.uid]] }),
+      stateButton(point, "open", t("focus.reopen"), { "aria-describedby": `closed-${point.uid}` }),
+    ]))),
+  ]);
+}
+
+function reportNode({ title, created_at: time, result: { points, problem } }, sources, states) {
+  const isClosed = ({ uid }) => (states[uid] ?? "open") !== "open";
+  const closed = points.filter(isClosed);
   return el("article", { className: "card focus-report" }, [
     el("h2", { text: title, attrs: { lang: languageOf(title) } }),
     el("p", { className: "hint", text: localTime(time) }),
     problem ? el("p", { className: "hint", text: t("focus.without_model", { problem }) }) : null,
-    el("ol", {}, points.map((point) => pointNode(point, sources))),
+    closed.length === points.length ? el("p", { text: t("focus.all_closed") }) : el("ol", {},
+      points.filter((point) => !isClosed(point)).map((point) => pointNode(point, sources))),
+    closed.length > 0 ? closedNode(closed, states) : null,
   ]);
 }
 
@@ -80,7 +138,7 @@ function draw() {
     ? t("focus.privacy", { count: data.days }) : "";
   /** @type {(HTMLElement|null)[]} */
   const nodes = [isRunning ? loadingNode(t("focus.reading"), requests.cancel) : null];
-  if (data?.report) nodes.push(reportNode(data.report, data.sources));
+  if (data?.report) nodes.push(reportNode(data.report, data.sources, data.states));
   else if (data && !isRunning) nodes.push(el("p", { text: t("focus.none") }));
   if (data?.reports.length > 1) nodes.push(historyNode(data));
   if (data?.report && data.report.id === data.reports[0].id) markSeen(data.report);

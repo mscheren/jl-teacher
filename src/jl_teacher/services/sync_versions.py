@@ -5,6 +5,7 @@ import sqlite3
 
 from jl_teacher.repository.document_format import SessionDocument, StoredDocument, stored, version_id
 from jl_teacher.repository.documents import read_image
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.sync_files import Incomplete, SyncFiles
 
 
@@ -32,7 +33,7 @@ def upload_images(
 
 
 def merge(conn: sqlite3.Connection, files: SyncFiles, uid: str, documents: dict[str, StoredDocument]) -> str | None:
-    """Join the two newest versions. The older one of them is stored as a session of its own.
+    """Join the two newest versions. The older one of them is stored as a session of its own, except a point.
 
     Args:
         conn: The database connection.
@@ -51,7 +52,8 @@ def merge(conn: sqlite3.Connection, files: SyncFiles, uid: str, documents: dict[
     newer, older = (documents[version] for version in pair)
     content_hash = newer.session.content_hash()
     copy = None
-    if older.session.content_hash() != content_hash:
+    is_point = newer.session.kind == Kind.POINT  # only its last state counts
+    if older.session.content_hash() != content_hash and not is_point:
         copy = _store_copy(conn, files, uid, pair[1], older.session)
     version = version_id(pair, content_hash)
     documents[version] = stored(newer.session, {*pair, *newer.history, *older.history})

@@ -12,6 +12,7 @@ from jl_teacher.db import MigrationError, connect, init_db, latest_version, tran
 from jl_teacher.images import ImageData, validate_image
 from jl_teacher.repository.document_format import MAX_IMAGE_BYTES, DocumentError, SessionDocument
 from jl_teacher.repository.documents import all_uids, read_document, read_image, write_document
+from jl_teacher.repository.sessions import Kind
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class TransferError(UserError):
 
 
 class ImportResult(TypedDict):
-    """Number of sessions that were added, and of those that existed already."""
+    """Number of sessions that were added, and of those that existed already, without assessed points."""
 
     added: int
     skipped: int
@@ -92,11 +93,11 @@ def _copy(source: sqlite3.Connection, target: sqlite3.Connection) -> ImportResul
             if document.uid in seen:
                 raise DocumentError("A session exists twice.")
         seen.add(document.uid)
-        if document.uid in existing:
-            result["skipped"] += 1
-            continue
-        write_document(target, document, images)
-        result["added"] += 1
+        is_new = document.uid not in existing
+        if is_new:
+            write_document(target, document, images)
+        if document.kind != Kind.POINT:  # not visible as a session
+            result["added" if is_new else "skipped"] += 1
     return result
 
 

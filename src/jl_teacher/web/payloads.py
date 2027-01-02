@@ -237,6 +237,8 @@ def session_payload(session_id: int) -> SessionPayload:
             payload["impression"] = impression
             payload["focus"] = focus_state(db(), session_id, impression) if impression else None
             payload["render"] = render_payload(session_id)
+        case Kind.POINT:
+            pass  # is only shown in its report
         case _:
             assert_never(kind)
     return payload

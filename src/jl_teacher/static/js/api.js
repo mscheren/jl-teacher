@@ -142,6 +142,17 @@ export async function getFocus(id) {
 }
 
 /**
+ * Assess a point of a report.
+ * @param {number} id - The report.
+ * @param {string} uid - The point.
+ * @param {"open"|"known"|"dismissed"|"wrong"} state - What the user says about it.
+ * @returns {Promise<Object>} See FocusPayload in web/focus.py.
+ */
+export async function setPointState(id, uid, state) {
+  return (await request("PUT", `/api/focus/${id}/points/${uid}`, { state })).json();
+}
+
+/**
  * The latest report without its content.
  * @returns {Promise<{report: {id: number, created_at: string, title: string}|null}>} Null if there is none.
  */
