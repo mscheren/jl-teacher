@@ -76,4 +76,5 @@ class EdgeSynthesizer:
             return asyncio.run(asyncio.wait_for(_collect(text, voice, rate), TIMEOUT_SECONDS))
         except (EdgeTTSException, aiohttp.ClientError, OSError) as exc:  # OSError includes TimeoutError
             logger.error("Edge TTS failed (voice %s): %s: %s", voice, type(exc).__name__, exc)
-            raise SpeechError(Text("voice.unavailable")) from exc
+            is_offline = isinstance(exc, aiohttp.ClientConnectorError)
+            raise SpeechError(Text("voice.not_reachable") if is_offline else Text("voice.unavailable")) from exc

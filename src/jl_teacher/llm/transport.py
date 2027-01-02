@@ -5,6 +5,7 @@ Plain HTTP instead of the OpenAI SDK, because the SDK needs a compiled package (
 
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -21,11 +22,14 @@ CONNECT_SECONDS = 10.0
 STREAM_PAUSE_SECONDS = 30.0  # a streamed answer may always pause this long, even close to the time limit
 # 429 and 5xx are retried with exponential back-off, for example Gemini reports overload as 503
 MAX_RETRIES = 5
+NO_CONNECTION = (httpx2.ConnectError, httpx2.ConnectTimeout)
+CONNECT_RETRIES = 1  # without a network connection waiting rarely helps
 RETRY_STATUS = (408, 409, 429)
 INVALID_REQUEST = (400, 422)
 FIRST_RETRY_SECONDS = 0.5
 MAX_RETRY_SECONDS = 8.0
 LOGGED_BODY_CHARS = 500
+INVALID_KEY = re.compile(r"(?:api|auth) key", re.IGNORECASE)  # in the body of 400, as Gemini answers
 NO_API_KEY = Text("model.no_key")
 NO_CREDIT = "insufficient_quota"  # error code of 429 if waiting does not help
 CONTENT_FILTER = ("content_filter", "content_policy_violation")  # error codes of 400
@@ -83,7 +87,7 @@ def status_error(label: str, status: int | None, model: str = "", body: str = ""
         if NO_CREDIT in body:
             return QuotaError(Text("model.no_credit", provider=label))
         return QuotaError(Text("model.no_quota", provider=label))
-    if status == 401 or (status == 400 and "api key" in body.lower()):  # Gemini answers an invalid key with 400
+    if status == 401 or (status == 400 and INVALID_KEY.search(body)):
         text = Text("model.invalid_key", provider=label)
     elif status == 400 and any(code in body for code in CONTENT_FILTER):
         text = blocked(label)
@@ -112,7 +116,11 @@ def connection_error(label: str, exc: Exception) -> LLMError:
     Returns:
         The error with a text for the user.
     """
-    return LLMError(no_answer(label)) if isinstance(exc, httpx2.TimeoutException) else status_error(label, None)
+    if isinstance(exc, NO_CONNECTION):
+        return LLMError(Text("model.not_reachable", provider=label))
+    if isinstance(exc, httpx2.TimeoutException):
+        return LLMError(no_answer(label))
+    return status_error(label, None)
 
 
 def _retry_delay(attempt: int, response: httpx2.Response | None) -> float:
@@ -139,6 +147,32 @@ def _is_retryable(response: httpx2.Response | None) -> bool:
     if response.status_code == 429 and NO_CREDIT in response.text:
         return False
     return response.status_code in RETRY_STATUS or response.status_code >= 500
+
+
+class _Retries:
+    """Decides after every failed attempt of a request about the next one."""
+
+    def __init__(self, deadline: float):
+        self._deadline = deadline
+        self._failed = 0
+        self._refused = 0  # attempts without a connection
+
+    def delay(self, failure: httpx2.Response | httpx2.HTTPError) -> float | None:
+        """Count a failed attempt.
+
+        Args:
+            failure: The error response or the error of the connection.
+
+        Returns:
+            Seconds before the next attempt, None if there is none.
+        """
+        response = failure if isinstance(failure, httpx2.Response) else None
+        delay = _retry_delay(self._failed, response)
+        self._failed += 1
+        self._refused += isinstance(failure, NO_CONNECTION)
+        if not _is_retryable(response) or self._failed > MAX_RETRIES or self._refused > CONNECT_RETRIES:
+            return None
+        return delay if time.monotonic() + delay < self._deadline else None
 
 
 class ApiTransport:
@@ -204,8 +238,8 @@ class ApiTransport:
             raise LLMError(NO_API_KEY)
         model = payload["model"] if payload else ""
         deadline = deadline or self.deadline()
-        for attempt in range(MAX_RETRIES + 1):
-            response: httpx2.Response | None = None
+        retries = _Retries(deadline)
+        while True:
             try:
                 request = self._client.build_request(
                     method,
@@ -218,15 +252,15 @@ class ApiTransport:
                 response = self._send(request, stream, deadline)
                 if response.is_success:
                     return response
+                delay = retries.delay(response)
                 failure = f"HTTP {response.status_code}: {response.text[:LOGGED_BODY_CHARS]}"
                 error = status_error(self.label, response.status_code, model, response.text)
             except httpx2.HTTPError as exc:
+                delay = retries.delay(exc)
                 failure = f"{type(exc).__name__}: {exc}"
                 error = connection_error(self.label, exc)
-            delay = _retry_delay(attempt, response)
-            if not _is_retryable(response) or attempt == MAX_RETRIES or time.monotonic() + delay >= deadline:
-                break
+            if delay is None:
+                logger.error("%s request failed (model %s): %s", self.label, model or "-", failure)
+                raise error
             logger.warning("%s request failed (%s), retrying in %.1f s", self.label, failure, delay)
             time.sleep(delay)
-        logger.error("%s request failed (model %s): %s", self.label, model or "-", failure)
-        raise error

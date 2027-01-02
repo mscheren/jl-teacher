@@ -1,6 +1,7 @@
 """EdgeSynthesizer with a replaced edge-tts client (no network)."""
 
 import asyncio
+from unittest.mock import Mock
 
 import aiohttp
 import pytest
@@ -45,14 +46,25 @@ def test_audio_chunks_are_joined(edge):
     assert requests == [("はい。", VOICE, "+0%"), ("はい。", VOICE, "-5%")]
 
 
-@pytest.mark.parametrize("error", [NoAudioReceived("none"), aiohttp.ClientConnectionError("offline"), OSError("dns")])
-def test_failures_are_speech_errors(edge, error):
+NO_NETWORK = aiohttp.ClientConnectorError(Mock(ssl=None), OSError("dns"))
+
+
+@pytest.mark.parametrize(
+    ("error", "text"),
+    [
+        (NoAudioReceived("none"), "voice.unavailable"),
+        (aiohttp.ClientConnectionError("lost"), "voice.unavailable"),
+        (OSError("x"), "voice.unavailable"),
+        (NO_NETWORK, "voice.not_reachable"),
+    ],
+)
+def test_failures_are_speech_errors(edge, error, text):
     async def stream():
         raise error
         yield
 
     edge(stream)
-    with raises(SpeechError, "voice.unavailable"):
+    with raises(SpeechError, text):
         EdgeSynthesizer().synthesize("はい。", VOICE)
 
 

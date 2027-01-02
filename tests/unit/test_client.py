@@ -15,7 +15,7 @@ from jl_teacher.llm import transport as transport_module
 from jl_teacher.llm.client import CUT_OFF, REFUSED, OpenAICompatibleClient, llm_endpoint
 from jl_teacher.llm.errors import LLMError, QuotaError
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, SessionTitle
-from jl_teacher.llm.transport import MAX_RETRIES, STREAM_PAUSE_SECONDS, Endpoint, blocked
+from jl_teacher.llm.transport import CONNECT_RETRIES, MAX_RETRIES, STREAM_PAUSE_SECONDS, Endpoint, blocked
 from tests.errors import raises
 
 MESSAGES = [{"role": "user", "content": "Hi"}]
@@ -77,6 +77,14 @@ def _refused_with(error_code: str, status: int):
 
 def _connection_error():
     raise httpx2.ConnectError("refused")
+
+
+def _connection_timeout():
+    raise httpx2.ConnectTimeout("no packets")
+
+
+def _lost_connection():
+    raise httpx2.ReadError("lost")
 
 
 def _events(*events: dict | str):
@@ -149,9 +157,12 @@ def test_parse_without_usable_answer(llm, api, answer):
         (_refused_with("content_filter", 400), blocked("Example"), 1),
         (_refused_with("content_policy_violation", 400), blocked("Example"), 1),
         (_status(503), Text("model.unavailable", provider="Example"), MAX_RETRIES + 1),
-        (_connection_error, Text("model.failed", provider="Example"), MAX_RETRIES + 1),
+        (_connection_error, Text("model.not_reachable", provider="Example"), CONNECT_RETRIES + 1),
+        (_connection_timeout, Text("model.not_reachable", provider="Example"), CONNECT_RETRIES + 1),
+        (_lost_connection, Text("model.failed", provider="Example"), MAX_RETRIES + 1),
         (_status(400), Text("model.failed", provider="Example"), 1),
         (_refused(400, "Please pass a valid API key"), Text("model.invalid_key", provider="Example"), 1),
+        (_refused(400, "Invalid Auth key."), Text("model.invalid_key", provider="Example"), 1),
         (_status(401), Text("model.invalid_key", provider="Example"), 1),
         (_status(403), Text("model.no_access", provider="Example"), 1),
         (
