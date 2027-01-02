@@ -1,13 +1,14 @@
 """The learning focus of the model: request, checks and the points for the report."""
 
 import logging
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
 from functools import partial
 from itertools import islice
 from typing import NamedTuple
 
-from jl_teacher.catalogue import Text
+from jl_teacher.catalogue import Text, catalogue
 from jl_teacher.kana import is_japanese_text, is_only_japanese
 from jl_teacher.llm.assistant import Assistant, Review, Task
 from jl_teacher.llm.errors import LLMError
@@ -24,7 +25,14 @@ from jl_teacher.services.titles import clean_title, shorten
 logger = logging.getLogger(__name__)
 
 MAX_NOTIFICATION_LENGTH = 200
-MAX_PROBLEMS = 4  # see _problems
+MAX_PROBLEMS = 5  # see _problems
+# "session 7" in the languages of the interface
+SESSION_NUMBER = re.compile(
+    r"(?:\b(?:sessions?|sessione|sessioni|sessão|sessões|sesión|sesiones|séances?|sitzung(?:en|snummer)?)"
+    r"|会话|セッション|세션)\s*(?:番号|编号|번호)?\s*"
+    r"(?:(?:number|nummer|numéro|número|numero|no\.|nr\.?|n\.?[°º]|n\.|#)\s*)?(\d+)",
+    re.IGNORECASE,
+)
 UNUSABLE = Text("focus.not_usable")
 
 
@@ -105,12 +113,22 @@ def _problems(
         problems.append("every example in points must be a Japanese sentence.")
     if assistant.level.has_solutions and any(point["exercise"] and not point.get("solution") for point in points):
         problems.append("every exercise needs a usable solution.")
+    numbers = {str(session["session"]) for session in request.facts}
+    shown = " ".join(text for texts, _ in _texts(answer, assistant.languages) for text in texts)
+    if not numbers.isdisjoint(SESSION_NUMBER.findall(shown)):
+        problems.append("the learner does not know the numbers of the sessions. Name them only in the field sessions.")
     source = "".join(str(message["content"]) for message in request.messages)
     unreadable = (
         kanji_problem(assistant.level, texts, source, language)
         for texts, language in _texts(answer, assistant.languages)
     )
     return [*problems, *islice(filter(None, unreadable), 1)]
+
+
+def _says_nothing_new(notification: str, title: str) -> bool:
+    """Whether a notification is empty or only repeats the title."""
+    text = clean_title(notification.strip().rstrip("。！!")) or ""
+    return text.casefold() in ("", title.casefold())
 
 
 def _review(assistant: Assistant, request: FocusRequest, limit: int, answer: LearningFocus) -> Review[FocusContent]:
@@ -126,11 +144,10 @@ def _review(assistant: Assistant, request: FocusRequest, limit: int, answer: Lea
         text if languages.explanation != JAPANESE or is_safe_summary(text, [*others, *impressions], facts) else ""
         for text in (answer.title, answer.notification)
     )
-    content = FocusContent(
-        clean_title(title) or clean_title(topics) or topics,
-        shorten(notification or topics, MAX_NOTIFICATION_LENGTH),
-        points,
-    )
+    title = clean_title(title) or clean_title(topics) or topics
+    if _says_nothing_new(notification, title):
+        notification = catalogue(assistant.settings.language).render(Text("focus.review", topics=topics))
+    content = FocusContent(title, shorten(notification, MAX_NOTIFICATION_LENGTH), points)
     problems = _problems(assistant, request, answer, points)
     # Impressions count more than all other points, because the learner expects them on the same day
     usefulness = len(points) + (limit if impressions else 0)

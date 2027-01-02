@@ -11,7 +11,7 @@ from typing import Any, TypeVar
 from pydantic import BaseModel
 
 from jl_teacher.audio import Recording
-from jl_teacher.catalogue import Text
+from jl_teacher.catalogue import Text, catalogue
 from jl_teacher.config import ModelOptions, Settings
 from jl_teacher.dictionary.client import DictionaryEntry, DictionaryError
 from jl_teacher.dictionary.words import WordEntry
@@ -490,3 +490,8 @@ class MemoryStorage:
     def delete(self, name: str) -> None:
         """See CloudStorage."""
         self.files.pop(name, None)
+
+
+def review_text(topics: str) -> str:
+    """The notification without a usable text of the model."""
+    return catalogue("en").render(Text("focus.review", topics=topics))

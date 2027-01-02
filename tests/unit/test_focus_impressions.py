@@ -21,7 +21,7 @@ from jl_teacher.services.focus_request import IMPRESSIONS, MAX_IMPRESSIONS
 from jl_teacher.services.impressions import add_photo, add_text, change, focus_state, practise_again
 from jl_teacher.services.learning import create_focus
 from jl_teacher.settings_store import FocusSettings
-from tests.fakes import PNG, FakeLLMClient
+from tests.fakes import PNG, FakeLLMClient, review_text
 
 LAST_ORDER = "ラストオーダーのお時間です"
 
@@ -262,7 +262,7 @@ def test_short_quotes_are_not_translated(conn, create, text, topic, reason):
     llm = _llm(points=[_grammar(chat, topic=topic, reason=reason)], title=f"{text}: a sign", notification=reason)
     report = create(llm)
     assert [point["sessions"] for point in report["result"]["points"]] == [[number]]
-    assert (report["title"], report["notification"]) == (text, text)
+    assert (report["title"], report["notification"]) == (text, review_text(text))
 
 
 def test_grammar_points_stay_beside_an_impression(conn, create):

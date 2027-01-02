@@ -27,7 +27,7 @@ more. Never invent mistakes.
 {{ guide.focus }}
 Fields:
 - title: the focus as a short phrase of at most 60 characters.
-- notification: one sentence of at most 150 characters that says what to practise today.
+- notification: one sentence of at most 150 characters that says what to practise today. Not the same as title.
 - topic: what to practise, in a few words.
 - reason: one or two sentences that quote what the learner wrote, read, asked or wanted to say. {{ guide.focus_reason }}
   For a gap: what the learner could not say or understand yet, without calling it wrong.
@@ -36,7 +36,8 @@ Fields:
 {% if level.has_solutions %}
 - solution: the solution of the exercise, or a possible one, as short as possible.
 {% endif %}
-- sessions: the numbers (session) of the sessions that show this.
+- sessions: the numbers (session) of the sessions that show this. The learner does not know these numbers, so the other
+  fields never contain them. Say what the session was about instead.
 
 Write title, notification and points in {{ languages.interface.name }}, except example and Japanese quotes.
 {% if languages.interface != languages.japanese %}

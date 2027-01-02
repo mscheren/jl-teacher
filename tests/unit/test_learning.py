@@ -41,6 +41,7 @@ from tests.fakes import (
     UNAVAILABLE_TEXT,
     FakeLLMClient,
     learning_focus,
+    review_text,
 )
 
 ALWAYS = "2000-01-01 00:00:00"
@@ -455,7 +456,15 @@ def test_missing_title_and_long_notification(conn, create):
     answer.notification = ""
     assert create(FakeLLMClient({LearningFocus: lambda: answer}), days=8) == report
     report = create(FakeLLMClient({LearningFocus: lambda: answer}), points=2)
-    assert report["notification"] == "Particle に, Negative past"
+    assert report["notification"] == review_text("Particle に, Negative past")
+
+
+@pytest.mark.parametrize("notification", ["Particles.", "particles", "「Particles」。"])
+def test_notification_does_not_repeat_the_title(conn, create, notification):
+    chat = _conversation(conn, "学校行く。")
+    answer = learning_focus(chat).model_copy(update={"title": "「Particles」", "notification": notification})
+    report = create(FakeLLMClient({LearningFocus: lambda: answer}))
+    assert (report["title"], report["notification"]) == ("Particles", review_text("Particle に, Negative past"))
 
 
 def test_lookups_do_not_displace_other_sessions(conn, create, settings):
@@ -606,7 +615,7 @@ def test_other_points_come_before_the_words(conn, create):
 @pytest.mark.parametrize("text", ["Learn いざかや, a pub.", "Review the word for a pub.", "Учите 居酒屋 (бар)"])
 def test_title_and_notification_do_not_translate_a_word(conn, create, text):
     report = create(_answer(words=[(_lookup(conn), "")], title=text, notification=text))
-    assert report["title"] == report["notification"] == "居酒屋"
+    assert (report["title"], report["notification"]) == ("居酒屋", review_text("居酒屋"))
 
 
 def test_title_without_words_is_kept_next_to_lookups(conn, create):
@@ -652,6 +661,38 @@ def test_point_that_does_not_fit_the_level_is_requested_again(conn, create, valu
     [point] = create(llm)["result"]["points"]
     assert (point["solution"], point["reason"], point["example"]) == ("に", "You forgot に.", "学校に行きます。")
     assert len(llm.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("reason", "requests"),
+    [
+        ("In session {}, you forgot に.", 2),
+        ("In den Sitzungen Nr. {} und 99 fehlt に.", 2),
+        ("세션 {}에서 조사를 빠뜨렸습니다.", 2),
+        ("セッション{}で「に」を忘れました。", 2),
+        ("In session number {}, you forgot に.", 2),
+        ("Na sessão n.º {} faltou に.", 2),
+        ("세션 번호 {}에서 조사를 빠뜨렸습니다.", 2),
+        ("세션에서 {}번 조사를 빠뜨렸습니다.", 1),
+        ("セッションでは{}回「に」を忘れました。", 1),
+        ("You should assess {} sentences with に.", 1),
+        ("In session 99, you forgot に.", 1),  # no session of the learner
+        ("You forgot に {} times in this session.", 1),
+    ],
+)
+def test_numbers_of_sessions_are_not_shown(conn, create, reason, requests):
+    chat = _conversation(conn, "学校行く。")
+    point = _point(reason="You forgot に in the conversation.")
+    answers = (
+        learning_focus().model_copy(update={"points": [item]})
+        for item in (
+            point.model_copy(update={"reason": reason.format(chat)}),
+            point,
+        )
+    )
+    llm = _answers(*answers)
+    create(llm, language="ja" if "忘" in reason else "en")
+    assert len(llm.calls) == requests
 
 
 @pytest.mark.parametrize(("example", "shown"), [("「駅に着く。」", "駅に着く。"), ("I go to school.", "")])
