@@ -493,12 +493,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .suggestion-quick { display: flex; flex-wrap: wrap; gap: 8px; }
 .suggestion-results:empty { display: none; }
 .suggestions { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.suggestion {
+.suggestions .suggestion {
   display: grid; gap: 4px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; font: inherit;
   color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   cursor: pointer;
 }
-.suggestion:hover, .suggestion:focus-visible { border-color: var(--accent); }
+.suggestions .suggestion:hover, .suggestions .suggestion:focus-visible { border-color: var(--accent); }
 .suggestion-sentence { font-size: 1.1rem; }
 .conversation-end .loading { align-self: center; padding: 12px; }
 .conversation-summary {

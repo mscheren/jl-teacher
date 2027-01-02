@@ -40,6 +40,8 @@ def test_text_is_shown_with_inline_corrections(corrected: Page):
     suggestion = text.locator(".edit.suggestion")
     expect(suggestion.locator(".removed")).to_have_css("text-decoration-style", "dotted")
     expect(suggestion.locator(".added")).to_have_text("飼っています")
+    for edit in text.locator(".edit").all():
+        expect(edit).to_have_css("display", "inline")
     expect(corrected.locator(".summary")).to_have_text("助詞と動詞の形を直しました。")
     expect(corrected.locator("#session-title")).to_have_text("昨日学校行かないでした。 犬を持っています。")
     expect(corrected.locator(".session-item")).to_have_count(1)
