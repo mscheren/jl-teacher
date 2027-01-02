@@ -116,6 +116,7 @@ def _correction_context(conn: sqlite3.Connection, session_id: int, _languages: L
                 "corrected": segment["before"] + segment["added"] + segment["after"],
                 "kind": segment["kind"],
                 "explanation": segment["explanation"],
+                **({"is_rejected": True} if "is_rejected" in segment else {}),
             }
             for segment in result["segments"]
             if segment["kind"] != "correct"

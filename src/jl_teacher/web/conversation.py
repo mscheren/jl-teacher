@@ -6,6 +6,7 @@ from flask import Blueprint, Response
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.errors import LLMError
+from jl_teacher.repository import summaries
 from jl_teacher.repository.messages import AskedHelp
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.repository.validation import check_help
@@ -20,7 +21,7 @@ from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
 from jl_teacher.text import clean_text
 from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import commit_result
-from jl_teacher.web.responses import json_body, json_error, reject, require_session
+from jl_teacher.web.responses import json_body, json_error, read_flag, reject, require_session
 
 bp = Blueprint("conversation", __name__, url_prefix="/api/sessions/<int:session_id>")
 
@@ -90,6 +91,23 @@ def post_summary(session_id: int) -> Response | tuple[Response, int]:
         return json_error(409, exc.text)
     except LLMError as exc:
         return json_error(502, exc.text)
+    return commit_result(session_id)
+
+
+@bp.put("/summary/corrections/<int:index>")
+def put_summary_correction(session_id: int, index: int) -> Response | tuple[Response, int]:
+    """Mark a correction of the summary as wrong or take it back. Body: `{"is_rejected": bool}`.
+
+    Args:
+        session_id: The id of the session.
+        index: The position in the corrections.
+
+    Returns:
+        The session as SessionPayload, or status 404 without such a correction.
+    """
+    require_session(session_id, Kind.CONVERSATION)
+    if not summaries.set_rejected(db(), session_id, index, read_flag("is_rejected")):
+        reject(404, Text("error.no_address"))
     return commit_result(session_id)
 
 

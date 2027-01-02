@@ -4,6 +4,8 @@ import json
 import sqlite3
 from typing import Literal, NotRequired, TypedDict, cast
 
+from jl_teacher.repository.sessions import touch_session
+
 
 class SummaryCorrection(TypedDict):
     """A phrase of the learner that is wrong or unnatural."""
@@ -12,6 +14,7 @@ class SummaryCorrection(TypedDict):
     quote: str
     better: str
     explanation: str
+    is_rejected: NotRequired[Literal[True]]  # the learner considers it wrong
 
 
 class SummaryExpression(TypedDict):
@@ -64,6 +67,31 @@ def get_summary(conn: sqlite3.Connection, session_id: int) -> SummaryResult | No
     """
     row = conn.execute("SELECT result FROM conversation_summaries WHERE session_id = ?", (session_id,)).fetchone()
     return cast(SummaryResult, json.loads(row["result"])) if row else None
+
+
+def set_rejected(conn: sqlite3.Connection, session_id: int, index: int, is_rejected: bool) -> bool:
+    """Store whether the learner considers a correction of the summary wrong.
+
+    Args:
+        conn: The caller commits.
+        session_id: The conversation.
+        index: The position in the corrections.
+        is_rejected: False takes it back.
+
+    Returns:
+        False if there is no such correction.
+    """
+    summary = get_summary(conn, session_id)
+    if summary is None or index >= len(summary["corrections"]):
+        return False
+    correction = summary["corrections"][index]
+    correction.pop("is_rejected", None)
+    if is_rejected:
+        correction["is_rejected"] = True
+    result = json.dumps(summary, ensure_ascii=False)
+    conn.execute("UPDATE conversation_summaries SET result = ? WHERE session_id = ?", (result, session_id))
+    touch_session(conn, session_id)
+    return True
 
 
 def delete_summary(conn: sqlite3.Connection, session_id: int) -> bool:

@@ -163,6 +163,7 @@ def test_model_has_all_columns(conn, name):
     ("session_id", "change"),
     [
         (CORRECTION, "UPDATE corrections SET text = 'other'"),
+        (CORRECTION, "UPDATE corrections SET result = json_set(result, '$.segments[1].is_rejected', json('true'))"),
         (CORRECTION, "DELETE FROM corrections"),
         (CONVERSATION, "UPDATE conversations SET partner_role = 'other'"),
         (CONVERSATION, "DELETE FROM conversations"),

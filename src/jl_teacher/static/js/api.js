@@ -339,6 +339,28 @@ export async function suggestAnswers(id, kind, text, options) {
 }
 
 /**
+ * Mark an edit of a corrected text as wrong, or take it back.
+ * @param {number} id - The session.
+ * @param {number} index - The position in the segments.
+ * @param {boolean} isRejected
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
+export async function rejectEdit(id, index, isRejected) {
+  return (await request("PUT", `/api/sessions/${id}/correction/segments/${index}`, { is_rejected: isRejected })).json();
+}
+
+/**
+ * Mark a correction in the summary of a conversation as wrong, or take it back.
+ * @param {number} id - The session.
+ * @param {number} index - The position in the corrections.
+ * @param {boolean} isRejected
+ * @returns {Promise<Object>} The session as in `getSession`.
+ */
+export async function rejectPhrase(id, index, isRejected) {
+  return (await request("PUT", `/api/sessions/${id}/summary/corrections/${index}`, { is_rejected: isRejected })).json();
+}
+
+/**
  * Close a conversation with a learning summary.
  * @param {number} id - The session.
  * @param {{id: string, signal: AbortSignal}} options - To cancel it.

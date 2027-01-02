@@ -121,8 +121,16 @@ def _segments(text: str, places: list[Place]) -> list[Segment]:
     for index, edit in places:
         if index > position:
             segments.append({"kind": "correct", "text": text[position:index]})
+        parts = _parts(edit.original, edit.corrected)
         segments.append(
-            {"kind": edit.kind, **_parts(edit.original, edit.corrected), "explanation": edit.explanation.strip()}
+            {
+                "kind": edit.kind,
+                "before": parts["before"],
+                "removed": parts["removed"],
+                "added": parts["added"],
+                "after": parts["after"],
+                "explanation": edit.explanation.strip(),
+            }
         )
         position = index + len(edit.original)
     if position < len(text):

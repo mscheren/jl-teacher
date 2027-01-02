@@ -1,5 +1,6 @@
 // Learning summary of a closed conversation.
 
+import { rejectButton } from "./correction-text.js";
 import { el } from "./dom.js";
 import { helpNode } from "./help.js";
 import { languageOf, t } from "./texts.js";
@@ -9,14 +10,22 @@ const MISTAKES = [["word", t("conversation.words")], ["grammar", t("conversation
 /** A paragraph that is Japanese or in the language of the interface. */
 const paragraph = (text) => el("p", { text, attrs: { lang: languageOf(text) } });
 
-function correctionNode({ category, quote, better, explanation }) {
+function correctionNode(correction, onReject) {
+  const { category, quote, better, explanation, is_rejected: isRejected } = correction;
   const isError = category !== "unnatural";
+  const button = rejectButton(correction, onReject);
+  if (isRejected) {
+    return el("li", {}, [
+      el("span", { text: quote, attrs: { lang: "ja" } }),
+      el("span", { className: "hint", text: ` ${t("correction.rejected")} ` }), button,
+    ]);
+  }
   return el("li", {}, [
     el("div", { className: `edit ${isError ? "error" : "suggestion"}`, attrs: { lang: "ja" } }, [
       el(isError ? "del" : "span", { className: "removed", text: quote }), " → ",
       el(isError ? "ins" : "span", { className: "added", text: better }),
     ]),
-    paragraph(explanation),
+    paragraph(explanation), button,
   ]);
 }
 
@@ -37,13 +46,17 @@ function section(title, items) {
  * @param {{overview: string, corrections: Object[], expressions: Object[], is_partial: boolean,
  *   is_flawless?: boolean}} summary - See SummaryResult in repository/summaries.py.
  * @param {{is_help_open: boolean}} level - See LevelProfile in levels.py.
+ * @param {(index: number, isRejected: boolean) => void} onReject - The user marks a correction as wrong or
+ *   takes it back.
  * @returns {HTMLElement}
  */
 export function summaryNode({
   overview, corrections, expressions, is_partial: isPartial, is_flawless: isFlawless = false,
-}, level) {
+}, level, onReject) {
   const heading = t("conversation.summary");
-  const nodes = (category) => corrections.filter((item) => item.category === category).map(correctionNode);
+  const nodes = (category) => corrections.flatMap((item, index) => (
+    item.category === category ? [correctionNode(item, (isRejected) => onReject(index, isRejected))] : []
+  ));
   const mistakes = MISTAKES.map(([category, title]) => ({ title, items: nodes(category) }));
   return el("section", { className: "conversation-summary", attrs: { "aria-label": heading } }, [
     el("h2", { text: heading, attrs: { tabindex: "-1" } }),

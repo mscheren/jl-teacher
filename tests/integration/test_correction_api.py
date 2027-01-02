@@ -7,6 +7,8 @@ import pytest
 
 from jl_teacher.catalogue import Text
 from jl_teacher.llm.schemas.correction import Correction
+from jl_teacher.repository.learning import recent_facts
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import NOT_JAPANESE
 from jl_teacher.services.questions import WRONG_LANGUAGE
 from jl_teacher.web.correction import MAX_TEXT_LENGTH
@@ -101,3 +103,31 @@ def test_question_needs_a_corrected_text_and_takes_no_images(client, session_id)
     _correct(client, session_id)
     response, _ = _ask(client, session_id, images=[PNG])
     assert (response.status_code, response.get_json()["error"]) == (400, str(Text("chat.no_images")))
+
+
+def _reject(client, session_id, index, is_rejected=True):
+    return client.put(f"/api/sessions/{session_id}/correction/segments/{index}", json={"is_rejected": is_rejected})
+
+
+def test_edit_is_marked_as_wrong(client, session_id, conn, llm):
+    before = _correct(client, session_id).get_json()
+    index = next(i for i, segment in enumerate(before["correction"]["segments"]) if segment["kind"] == "error")
+    marked = _reject(client, session_id, index).get_json()
+    assert [segment.get("is_rejected", False) for segment in marked["correction"]["segments"]].count(True) == 1
+    assert marked["correction"]["segments"][index]["is_rejected"]
+    [facts] = recent_facts(conn, "2000-01-01 00:00:00", [Kind.CORRECTION])
+    assert len(facts["mistakes"]) == 2
+    assert facts["context"] == ""  # the summary can describe the rejected edit
+    llm.stream_text = JAPANESE_ANSWER
+    _ask(client, session_id)
+    assert llm.calls[-1][1][0]["content"].count('"is_rejected": true') == 1
+    assert _reject(client, session_id, index, False).get_json()["correction"] == before["correction"]
+
+
+def test_invalid_marks(client, session_id):
+    assert _reject(client, session_id, 0).status_code == 404  # without a text
+    segments = _correct(client, session_id).get_json()["correction"]["segments"]
+    unchanged = next(i for i, segment in enumerate(segments) if segment["kind"] == "correct")
+    assert _reject(client, session_id, unchanged).status_code == 404
+    assert _reject(client, session_id, len(segments)).status_code == 404
+    assert _reject(client, session_id, 0, "yes").status_code == 400

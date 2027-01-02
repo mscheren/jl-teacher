@@ -9,7 +9,7 @@ from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.correction import NotJapaneseError, set_session_correction
 from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import commit_result
-from jl_teacher.web.responses import json_error, read_text, require_session
+from jl_teacher.web.responses import json_error, read_flag, read_text, reject, require_session
 
 bp = Blueprint("correction", __name__, url_prefix="/api/sessions/<int:session_id>")
 
@@ -41,4 +41,21 @@ def post_text(session_id: int) -> Response | tuple[Response, int]:
         return json_error(502, exc.text)
     if not stored:
         return json_error(409, ALREADY_CORRECTED)
+    return commit_result(session_id)
+
+
+@bp.put("/correction/segments/<int:index>")
+def put_segment(session_id: int, index: int) -> Response | tuple[Response, int]:
+    """Mark an edit as wrong or take it back. Body: `{"is_rejected": bool}`.
+
+    Args:
+        session_id: The id of the session.
+        index: The position in the segments.
+
+    Returns:
+        The session as SessionPayload, or status 404 without such an edit.
+    """
+    require_session(session_id, Kind.CORRECTION)
+    if not corrections.set_rejected(db(), session_id, index, read_flag("is_rejected")):
+        reject(404, Text("error.no_address"))
     return commit_result(session_id)

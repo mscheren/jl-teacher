@@ -119,6 +119,21 @@ def test_invalid_assessments(client, conn, answers):
     assert client.get("/api/focus").get_json()["states"] == {}
 
 
+def test_point_about_rejected_corrections_is_wrong(client, corrected, answers):
+    report = client.post("/api/focus").get_json()["report"]
+    first, second = report["result"]["points"]
+    assert first["sessions"] == [corrected]
+    segments = client.get(f"/api/sessions/{corrected}").get_json()["correction"]["segments"]
+    edits = [index for index, segment in enumerate(segments) if segment["kind"] != "correct"]
+    for index in edits:
+        assert first["uid"] not in client.get("/api/focus").get_json()["states"]
+        client.put(f"/api/sessions/{corrected}/correction/segments/{index}", json={"is_rejected": True})
+    assert client.get("/api/focus").get_json()["states"][first["uid"]] == "wrong"
+    assert _assess(client, report, first, "open").get_json()["states"][first["uid"]] == "open"  # shown again
+    client.delete(f"/api/sessions/{corrected}")
+    assert second["uid"] not in client.get("/api/focus").get_json()["states"]
+
+
 def test_source_without_a_name(client, conn, corrected, answers):
     client.post("/api/focus")
     conn.execute("UPDATE sessions SET name = '', name_source = 'default'")

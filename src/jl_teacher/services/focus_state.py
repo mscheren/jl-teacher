@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from jl_teacher.catalogue import Catalogue, Text
 from jl_teacher.repository.focus import FocusPoint, FocusReport
+from jl_teacher.repository.learning import has_only_rejected
 from jl_teacher.repository.points import State, point_states
 from jl_teacher.services.titles import shorten
 
@@ -37,9 +38,14 @@ def states_of(conn: sqlite3.Connection, report: FocusReport) -> dict[str, State]
         report: The report.
 
     Returns:
-        The states by uid of the point. Points that the learner did not assess are missing.
+        The states by uid of the point. Points that the learner did not assess are missing, unless the learner rejected
+        all corrections that they are about. These are wrong.
     """
-    return point_states(conn, [point["uid"] for point in report["result"]["points"] if "uid" in point])
+    points = {point["uid"]: point["sessions"] for point in report["result"]["points"] if "uid" in point}
+    wrong: dict[str, State] = {
+        uid: "wrong" for uid, ids in points.items() if ids and all(has_only_rejected(conn, number) for number in ids)
+    }
+    return wrong | point_states(conn, points)
 
 
 def open_points(conn: sqlite3.Connection, report: FocusReport) -> list[FocusPoint]:

@@ -1,4 +1,5 @@
-// Details on demand: a floating box on hover and keyboard focus, or a bottom sheet on tap without hover.
+// Details on demand: a floating box on hover and keyboard focus, or a window on tap without hover. Details with buttons
+// also open in the window with a click, because the floating box cannot be reached.
 
 import { canHover } from "./device.js";
 import { openSheet } from "./sheet.js";
@@ -23,8 +24,9 @@ function position(box, anchor) {
  * @param {HTMLElement} anchor - The element.
  * @param {string} label - Accessible name of the sheet.
  * @param {() => Node} content - Creates the details.
+ * @param {() => Node} [actions] - Creates the buttons below them.
  */
-export function attachDetails(anchor, label, content) {
+export function attachDetails(anchor, label, content, actions = undefined) {
   const show = () => {
     if (!canHover()) return;  // a tap also fires mouseenter and focus
     const box = popover();
@@ -33,14 +35,20 @@ export function attachDetails(anchor, label, content) {
     position(box, anchor);
   };
   const showSheet = () => {
-    if (!canHover()) openSheet(label, [content()]);
+    if (canHover() && !actions) return;
+    hidePopover();
+    openSheet(label, actions ? [content(), actions()] : [content()]);
   };
   anchor.addEventListener("mouseenter", show);
   anchor.addEventListener("focus", show);
   anchor.addEventListener("mouseleave", hidePopover);
   anchor.addEventListener("blur", hidePopover);
   anchor.addEventListener("click", showSheet);
-  anchor.addEventListener("keydown", (event) => { if (event.key === "Enter") showSheet(); });
+  anchor.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();  // otherwise the key also presses the close button, which gets the focus
+    showSheet();
+  });
 }
 
 /** Hide the details. */

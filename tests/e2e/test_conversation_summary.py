@@ -198,3 +198,14 @@ def test_translated_expressions(page: Page, app_url, llm):
     _say(page)
     _button(page, "Wrap Up Conversation").click()
     expect(page.locator(f"{SUMMARY} .help p")).to_have_text("Tea, please.")
+
+
+def test_reject_a_correction_of_the_summary(closed: Page):
+    summary = closed.locator(SUMMARY)
+    expect(summary.locator("del")).to_have_count(1)
+    _button(closed, "This correction is wrong").click()
+    expect(summary.locator("del")).to_have_count(0)
+    expect(summary).to_contain_text("Marked as wrong")
+    expect(_button(closed, "Undo")).to_be_focused()
+    _button(closed, "Undo").click()
+    expect(summary.locator("del")).to_have_count(1)

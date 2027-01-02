@@ -130,6 +130,21 @@ def reject(status: int, text: Text) -> NoReturn:
     abort(make_response(json_error(status, text)))
 
 
+def read_flag(name: str) -> bool:
+    """A value of the JSON body.
+
+    Args:
+        name: Its name.
+
+    Returns:
+        The value. Responds with status 400 if it is missing or not a boolean.
+    """
+    value = json_body().get(name)
+    if not isinstance(value, bool):
+        reject(400, Text("error.request", status=400))
+    return value
+
+
 def validation_text(error: ErrorDetails, default: Text) -> Text:
     """The text about a value that Pydantic rejected.
 

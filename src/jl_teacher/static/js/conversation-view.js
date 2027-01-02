@@ -10,7 +10,7 @@ import {
 } from "./conversation-input.js";
 import { summaryNode } from "./conversation-summary.js";
 import { copyButton } from "./copy.js";
-import { $, el, loadingNode, showError } from "./dom.js";
+import { $, all, el, loadingNode, showError } from "./dom.js";
 import { draftKey, saveDraft, saveSent } from "./drafts.js";
 import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
@@ -74,6 +74,21 @@ function waitingNodes(text) {
   ];
 }
 
+/** Mark a correction in the summary as wrong or take it back. The page stays where it is. */
+async function reject(index, isRejected) {
+  const main = document.querySelector(".main");
+  const number = [...all(".reject-button", main)].indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  try {
+    const data = await api.rejectPhrase(app.currentId(), index, isRejected);
+    const places = [main, $("conversation-messages")].map((element) => ({ element, top: element.scrollTop }));
+    if (!app.update(data)) return;
+    for (const { element, top } of places) element.scrollTop = top;
+    all(".reject-button", main)[number]?.focus({ preventScroll: true });
+  } catch (error) {
+    showError(error);
+  }
+}
+
 function endButton(text, onClick) {
   return el("button", { className: "button", text, attrs: { type: "button" }, on: { click: onClick } });
 }
@@ -90,7 +105,7 @@ function drawAssistantButton() {
 
 /** What follows the messages: the summary, or a way to get one. `text` is the input of the running request. */
 function endNodes({ level, situation, summary }, text) {
-  if (summary) return [summaryNode(summary, level), endButton(t("conversation.resume"), resume)];
+  if (summary) return [summaryNode(summary, level, reject), endButton(t("conversation.resume"), resume)];
   if (text === null) {
     const loading = loadingNode(t("conversation.summarizing"), turns.cancel);
     loading.setAttribute("role", "status");

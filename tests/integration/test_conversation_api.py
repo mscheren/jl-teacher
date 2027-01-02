@@ -10,7 +10,9 @@ from jl_teacher.catalogue import Text
 from jl_teacher.levels import DEFAULT_LEVEL, PROFILES
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.summary import ConversationSummary
+from jl_teacher.repository.learning import recent_facts
 from jl_teacher.repository.messages import NOT_UNDERSTOOD
+from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.suggestions import AMOUNT, MAX_SENTENCE_LENGTH
 from jl_teacher.speech.synthesis import VOICES
 from jl_teacher.web.conversation import MAX_TURN_LENGTH
@@ -321,3 +323,16 @@ def test_speed_follows_the_level(client, synthesizer, monkeypatch):
     second = client.get(f"/api/voices/{KEITA}/sample", headers={"If-None-Match": first.headers["ETag"]})
     assert second.status_code == 200
     assert synthesizer.rates[-1] == -7
+
+
+def test_correction_of_the_summary_is_marked_as_wrong(client, conn):
+    session_id = client.post("/api/sessions", json={"kind": "conversation"}).get_json()["session"]["id"]
+    address = f"/api/sessions/{session_id}/summary"
+    assert client.put(f"{address}/corrections/0", json={"is_rejected": True}).status_code == 404
+    client.post(f"/api/sessions/{session_id}/turns", json={"text": "友達と駅に会う。"})
+    summary = client.post(address).get_json()["summary"]
+    marked = client.put(f"{address}/corrections/0", json={"is_rejected": True}).get_json()["summary"]
+    assert marked["corrections"] == [{**summary["corrections"][0], "is_rejected": True}]
+    assert [facts["mistakes"] for facts in recent_facts(conn, "2000-01-01 00:00:00", [Kind.CONVERSATION])] == [[]]
+    assert client.put(f"{address}/corrections/1", json={"is_rejected": True}).status_code == 404
+    assert client.put(f"{address}/corrections/0", json={"is_rejected": False}).get_json()["summary"] == summary

@@ -82,7 +82,10 @@ def _user_messages(conn: sqlite3.Connection, session_id: int) -> list[str]:
 
 
 def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mistake]]:
-    """Summary and mistakes of a correction. A text without mistakes counts as practice as well."""
+    """Summary and mistakes of a correction. A text without mistakes counts as practice as well.
+
+    The summary is left out if the learner rejected an edit, because it can describe it.
+    """
     correction = get_correction(conn, session_id)
     if correction is None:
         return "", []
@@ -94,8 +97,10 @@ def _mistakes(conn: sqlite3.Connection, session_id: int) -> tuple[str, list[Mist
             "explanation": segment["explanation"],
         }
         for segment in correction["result"]["segments"]
-        if segment["kind"] != "correct"
+        if segment["kind"] != "correct" and "is_rejected" not in segment
     ]
+    if any("is_rejected" in segment for segment in correction["result"]["segments"]):
+        return "" if mistakes else NO_MISTAKES, mistakes
     return correction["result"]["summary"] or NO_MISTAKES, mistakes
 
 
@@ -108,6 +113,7 @@ def _summary_mistakes(summary: SummaryResult) -> list[Mistake]:
             "explanation": item["explanation"],
         }
         for item in summary["corrections"]
+        if "is_rejected" not in item
     ]
 
 
@@ -214,6 +220,26 @@ def _facts(conn: sqlite3.Connection, session_id: int, kind: Kind, name: str) -> 
         case _:
             assert_never(kind)
     return facts
+
+
+def has_only_rejected(conn: sqlite3.Connection, session_id: int) -> bool:
+    """Whether the learner rejected everything in a session that the learning focus could be about.
+
+    Args:
+        conn: The database connection.
+        session_id: The id of the session.
+
+    Returns:
+        False also if the session does not exist or has no corrections.
+    """
+    correction, summary = get_correction(conn, session_id), get_summary(conn, session_id)
+    segments = correction["result"]["segments"] if correction else []
+    edits = [*segments, *(summary["corrections"] if summary else [])]
+    session = get_session(conn, session_id)
+    if session is None or not any("is_rejected" in edit for edit in edits):
+        return False
+    facts = _facts(conn, session_id, Kind(session["kind"]), session["name"])
+    return not any(facts[name] for name in ("mistakes", "helps", "questions"))
 
 
 def recent_facts(conn: sqlite3.Connection, since: str, kinds: Collection[Kind]) -> Iterator[SessionFacts]:

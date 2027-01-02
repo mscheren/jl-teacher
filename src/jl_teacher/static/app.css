@@ -357,6 +357,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .edit.error .removed { color: var(--wrong); background: var(--wrong-soft); text-decoration: line-through; }
 .edit.error .added { color: var(--right); background: var(--right-soft); }
 .edit.suggestion .removed { text-decoration: underline dotted var(--tip); text-underline-offset: 5px; }
+.edit.rejected { text-decoration: underline wavy var(--muted); text-underline-offset: 5px; }
+.reject-button { margin-top: 10px; }
 .edit.suggestion .added { margin-left: 2px; color: var(--tip); background: var(--tip-soft); }
 .correction .summary {
   margin: 16px 0 0;

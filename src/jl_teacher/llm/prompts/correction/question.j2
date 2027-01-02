@@ -13,6 +13,7 @@ Quote words of other languages only
 {% include "shared/level.j2" %}
 {% endblock %}
 {% block data %}
-Correction (JSON, kind "error": wrong, kind "suggestion": correct but unnatural):
+Correction (JSON, kind "error": wrong, kind "suggestion": correct but unnatural, is_rejected: the learner
+thinks that this correction is wrong):
 {{ correction }}
 {% endblock %}
