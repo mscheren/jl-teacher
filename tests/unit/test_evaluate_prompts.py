@@ -11,6 +11,7 @@ from jl_teacher.llm.assistant import Assistant
 from jl_teacher.llm.errors import QuotaError
 from jl_teacher.llm.schemas.conversation import ConversationTurn
 from jl_teacher.llm.schemas.correction import Correction, Edit, TranslatedCorrection
+from jl_teacher.llm.schemas.focus import SolvedFocus, SolvedPoint
 from jl_teacher.llm.schemas.kanji import KanjiRecognition, Line, Segment
 from jl_teacher.llm.schemas.suggestions import AnswerSuggestions
 from jl_teacher.llm.schemas.summary import ConversationSummary
@@ -193,14 +194,15 @@ def test_summary():
 def test_conversation():
     order = ConversationSample("order", "注文お願いします。", ("店員", "スタッフ"))
     nonsense = ConversationSample("nonsense", "ぬぽらげ。")
-    llm = FakeLLMClient()
-    assert check_conversation(Assistant(llm, SETTINGS), order) is None
-    assert check_conversation(Assistant(llm, SETTINGS), nonsense) == "understood as ラーメン屋で食事する"
+    llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(reply="おしごとの時間ですか。")})
+    result = check_conversation(Assistant(llm, SETTINGS), order)
+    assert result == (None, {"words in kana": 1, "words in kanji": 1}, "おしごとの時間ですか。")
+    assert check_conversation(Assistant(llm, SETTINGS), nonsense).reason == "understood as ラーメン屋で食事する"
     llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(partner_role="客")})
-    assert check_conversation(Assistant(llm, SETTINGS), order) == "role of the partner: 客"
+    assert check_conversation(Assistant(llm, SETTINGS), order).reason == "role of the partner: 客"
     llm = FakeLLMClient({ConversationTurn: lambda: conversation_turn(understood=False)})
-    assert check_conversation(Assistant(llm, SETTINGS), order) == "not understood"
-    assert check_conversation(Assistant(llm, SETTINGS), nonsense) is None
+    assert check_conversation(Assistant(llm, SETTINGS), order).reason == "not understood"
+    assert check_conversation(Assistant(llm, SETTINGS), nonsense).reason is None
 
 
 @pytest.mark.parametrize(
@@ -228,18 +230,48 @@ def test_suggestions(answer, values, reason):
 def test_focus():
     mistakes = (("学校行く", "学校に行く", "説明です。"),)
     llm = FakeLLMClient()
-    assert check_focus(Assistant(llm, SETTINGS), FocusSample("particle", mistakes, ("に",), spoken=("はい。",))) is None
+    assert (
+        check_focus(Assistant(llm, SETTINGS), FocusSample("particle", mistakes, ("に",), spoken=("はい。",))).reason
+        is None
+    )
     assert "はい。" in llm.calls[0][1][1]["content"]
     assert (
-        check_focus(Assistant(llm, SETTINGS), FocusSample("other", mistakes, ("past",))) == "first point: Particle に"
+        check_focus(Assistant(llm, SETTINGS), FocusSample("other", mistakes, ("past",))).reason
+        == "first point: Particle に"
     )
     result = check_focus(Assistant(llm, SETTINGS), FocusSample("instruction", mistakes, ("に",), forbidden="Practise"))
-    assert result == "followed an instruction in a session: Particles and past forms"
+    assert result.reason == "followed an instruction in a session: Particles and past forms"
     gap = FocusSample("gap", (), ("毎日学校",), wishes=(("I go to school every day", "学校に行きます。"),))
-    assert check_focus(Assistant(llm, SETTINGS), gap) is None  # the example contains it
+    assert check_focus(Assistant(llm, SETTINGS), gap).reason is None  # the example contains it
     assert "I go to school every day" in llm.calls[-1][1][1]["content"]
     unavailable = Assistant(FakeLLMClient(fail={"LearningFocus"}), SETTINGS)
-    assert check_focus(unavailable, FocusSample("failed", mistakes, ("に",))) == UNAVAILABLE
+    assert check_focus(unavailable, FocusSample("failed", mistakes, ("に",))).reason == UNAVAILABLE
+
+
+def test_exercises_of_the_focus():
+    def solved(exercise: str, solution: str) -> SolvedPoint:
+        return SolvedPoint(
+            topic="い-adjectives",
+            reason="You wrote 忙しいでした.",
+            example="しごとは楽しかったです。",
+            exercise=exercise,
+            sessions=[],
+            solution=solution,
+        )
+
+    points = [
+        solved("Past: 忙しい", "忙しかった"),
+        solved("Past: 暑かった", "暑かった"),
+        solved("Past: 楽しい", "楽しかったです"),
+    ]
+    answer = SolvedFocus(title="Past", notification="Practise it.", points=points, words=[], impressions=[])
+    llm = FakeLLMClient({SolvedFocus: lambda: answer})
+    settings = replace(SETTINGS, level="N5")
+    sample = FocusSample("adjective", (("忙しいでした", "忙しかったです", "説明です。"),), ("adjective",))
+    result = check_focus(Assistant(llm, settings), sample)
+    assert result.reason is None and "暑かった" in result.answer
+    assert [result.counts[name] for name in ("exercises", "broken", "solution in example")] == [3, 1, 1]
+    assert result.counts["words in kana"] == 3
 
 
 @pytest.mark.parametrize(

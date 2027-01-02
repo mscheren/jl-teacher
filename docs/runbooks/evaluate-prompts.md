@@ -18,7 +18,9 @@ uv run python -m scripts.evaluate_prompts --function focus --language de --level
 4. For corrections, compare the sums of missed, invented and wrongly corrected mistakes. Unanswered texts are not part of
    them. Improve a prompt only with the normal samples and decide with the ones that are held out (`--held-out`).
    `--output <file>` keeps the answers.
-5. Check the language of titles, explanations and of the learning focus in the app: the script cannot distinguish
+5. The learning focus has solutions only from N5 to N3, so evaluate its exercises with `--level`. "Broken" ones have no
+   solution or already contain it.
+6. Check the language of titles, explanations and of the learning focus in the app: the script cannot distinguish
    languages with Latin letters.
 
 - Every sample takes at least one request from the quota of the API key. The run stops when the quota is exhausted.

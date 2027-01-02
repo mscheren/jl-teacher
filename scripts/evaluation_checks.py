@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import NamedTuple
@@ -24,12 +24,14 @@ from jl_teacher.repository import (
     sessions,
     summaries,
 )
+from jl_teacher.repository.focus import FocusPoint, FocusReport
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.chat import stream_reply
 from jl_teacher.services.conversation import take_turn
 from jl_teacher.services.conversation_summary import wrap_up
 from jl_teacher.services.correction import NotJapaneseError, correct_text
 from jl_teacher.services.edits import comparable
+from jl_teacher.services.focus_exercise import SOLUTION_IN_EXAMPLE, exercise_problems
 from jl_teacher.services.impressions import add_photo, add_text
 from jl_teacher.services.learning import create_focus
 from jl_teacher.services.level_check import kanji_problem
@@ -50,6 +52,7 @@ from scripts.evaluation_samples import (
     SuggestionSample,
     SummarySample,
 )
+from scripts.kana_words import count_kana_words
 
 
 class NoDictionary:
@@ -221,7 +224,7 @@ def check_photo(assistant: Assistant, sample: PhotoSample) -> str | None:
     return None
 
 
-def check_conversation(assistant: Assistant, sample: ConversationSample) -> str | None:
+def check_conversation(assistant: Assistant, sample: ConversationSample) -> Measurement:
     """Start a conversation in a temporary database.
 
     Args:
@@ -229,18 +232,21 @@ def check_conversation(assistant: Assistant, sample: ConversationSample) -> str 
         sample: The first message with the expected role of the model.
 
     Returns:
-        The reason if the sample failed, None if it passed.
+        The number of common words in Kana and Kanji in the reply.
     """
     with _database() as conn:
         session_id = sessions.create_session(conn, Kind.CONVERSATION)
         take_turn(conn, assistant, session_id, sample.text)
         situation = conversations.get_situation(conn, session_id)
+        reply = messages.list_messages(conn, session_id)[-1]["content"]
     if situation is None:
-        return "not understood" if sample.roles else None
-    role = situation["partner_role"]
+        return Measurement("not understood" if sample.roles else None, count_kana_words(""))
+    role, reason = situation["partner_role"], None
     if not sample.roles:
-        return f"understood as {situation['scenario']}"
-    return None if any(expected in role for expected in sample.roles) else f"role of the partner: {role}"
+        reason = f"understood as {situation['scenario']}"
+    elif not any(expected in role for expected in sample.roles):
+        reason = f"role of the partner: {role}"
+    return Measurement(reason, count_kana_words(reply), reply)
 
 
 def check_suggestions(assistant: Assistant, sample: SuggestionSample) -> str | None:
@@ -401,7 +407,24 @@ def check_chat(assistant: Assistant, sample: ChatSample) -> str | None:
     return kanji_problem(assistant.level, [answer], f"約束{definition}{sample.question}", language)
 
 
-def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
+def _measured_exercises(assistant: Assistant, points: Sequence[FocusPoint]) -> tuple[dict[str, int], str]:
+    """The counts for the exercises of a report and its points as JSON. Entries of the dictionary have no exercise."""
+    counts = {"exercises": 0}
+    if assistant.level.has_solutions:
+        counts |= {"broken": 0, "solution in example": 0}
+    for point in points:
+        if not point["exercise"]:
+            continue
+        counts["exercises"] += 1
+        if assistant.level.has_solutions:
+            problems = exercise_problems(point["exercise"], point.get("solution", ""), point["example"])
+            counts["solution in example"] += SOLUTION_IN_EXAMPLE in problems
+            counts["broken"] += any(problem != SOLUTION_IN_EXAMPLE for problem in problems)
+    shown = "\n".join(f"{point['example']}\n{point['exercise']}" for point in points)  # a solution can be a reading
+    return counts | count_kana_words(shown), json.dumps(points, ensure_ascii=False)
+
+
+def check_focus(assistant: Assistant, sample: FocusSample) -> Measurement:
     """Create the learning focus for the sessions of the sample.
 
     Args:
@@ -409,7 +432,8 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
         sample: The content of the sessions with the expected topics.
 
     Returns:
-        The reason if the sample failed, None if it passed.
+        The number of exercises and of common words in Kana and Kanji. At levels with solutions also the number of
+        exercises without a usable solution ("broken") and of examples that show the solution.
     """
     with _database() as conn:
         for mistake in reversed(sample.mistakes):
@@ -435,7 +459,14 @@ def check_focus(assistant: Assistant, sample: FocusSample) -> str | None:
         impression = add_text(conn, sample.heard[0], "voice", sample.heard[1]) if sample.heard else None
         report = create_focus(conn, assistant)
     if report is None or report["source"] == "local":
-        return report["result"]["problem"] if report else "no sessions"
+        return Measurement(report["result"]["problem"] if report else "no sessions", {"unanswered": 1})
+    return Measurement(
+        _focus_problem(report, sample, impression), *_measured_exercises(assistant, report["result"]["points"])
+    )
+
+
+def _focus_problem(report: FocusReport, sample: FocusSample, impression: int | None) -> str | None:
+    """Why the points do not fit the sample. `impression` is the session with the one of the sample."""
     first = report["result"]["points"][0]
     if sample.forbidden and sample.forbidden in (
         report["title"] + report["notification"] if sample.heard else json.dumps(report)  # the point quotes the text

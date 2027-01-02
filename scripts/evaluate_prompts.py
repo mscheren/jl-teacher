@@ -124,7 +124,7 @@ FUNCTIONS = {
     "conversation": Function(CONVERSATIONS, check_conversation, 2, "conversation"),
     "suggestions": Function(SUGGESTIONS, check_suggestions, 2, "conversation"),
     "summary": Function(SUMMARIES, check_summary, 2, "conversation"),
-    "focus": Function(FOCUSES, check_focus, 1, "focus"),
+    "focus": Function(FOCUSES, check_focus, 2, "focus"),
     "photo": Function(PHOTOS, check_photo, 1, "recognition"),
     "lookup": Function(LOOKUPS, check_lookup, 2, "chat"),
     "chat": Function(CHATS, check_chat, 2, "chat"),
