@@ -5,7 +5,7 @@ import { transcribe } from "./api.js";
 import { isTouch } from "./device.js";
 import { el, showError } from "./dom.js";
 import { icon } from "./icons.js";
-import { dropMedia, keptMedia, sendKept } from "./kept-media.js";
+import { dropMedia, keptMedia, mediaLoaded, sendKept } from "./kept-media.js";
 import { setAudioEnabled, stopAudio } from "./player.js";
 import { MAX_SECONDS, startRecording } from "./recorder.js";
 import { t } from "./texts.js";
@@ -56,7 +56,7 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
   const keptButton = (text, onClick) => el("button", {
     className: "button", text, attrs: { type: "button" }, on: { click: onClick },
   });
-  const retryButton = keptButton(t("action.try_again"), () => recognize(keptMedia(place), true));
+  const retryButton = keptButton(t("action.try_again"), () => recognize(keptMedia(place).blob, true));
   const discardButton = keptButton(t("action.discard"), () => { dropMedia(place); setState("idle"); });
   const time = el("span", { className: "recording-time" });
   const status = el("p", { className: "voice-status", attrs: { role: "status" } });
@@ -136,8 +136,10 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
     setState("recognizing");
     try {
       const text = await sendKept(place, audio, async () => {
+        const checkCurrent = () => { if (attempt !== current) throw new Error("cancelled"); };  // the recording stays
+        checkCurrent();
         const [answer] = await Promise.allSettled([transcribe(audio)]);
-        if (attempt !== current) throw new Error("cancelled");  // the recording stays
+        checkCurrent();
         if (answer.status === "rejected") throw answer.reason;
         return answer.value;
       });
@@ -173,6 +175,7 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
     draw();
   }
 
+  mediaLoaded.then(() => { if (state === "idle" && keptMedia(place)) setState("kept"); });
   draw();
   const focus = () => (state === "kept" ? retryButton : button).focus();
   return { element, listen, cancel, setBusy, setPlace, focus, state: () => state };

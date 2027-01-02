@@ -7,7 +7,7 @@ import { isTouch } from "./device.js";
 import { $, el, showError } from "./dom.js";
 import { draftKey } from "./drafts.js";
 import { chooseImages, sourceButtons, takePhoto } from "./image-source.js";
-import { dropMedia, keptMedia, sendKept } from "./kept-media.js";
+import { dropMedia, keptMedia, mediaLoaded, sendKept } from "./kept-media.js";
 import { hidePopover } from "./popover.js";
 import { drawLoading, drawRender } from "./render.js";
 import { createRequests } from "./running.js";
@@ -44,12 +44,14 @@ async function uploadRender(files) {
   await recognize(sessionId, files[0]);
 }
 
+const imageUrl = () => app.current()?.render?.image_url ?? null;
+
 const photoKey = (sessionId) => draftKey("photo", sessionId);
 
 /** Send a photo and keep it until it was recognized. */
 async function recognize(sessionId, file) {
   const data = await uploads.run(sessionId, file, (options) => (
-    sendKept(photoKey(sessionId), file, () => api.uploadRender(sessionId, file, options))
+    sendKept(photoKey(sessionId), file, () => api.uploadRender(sessionId, file, options), imageUrl())
   ));
   if (data) app.update(data);
 }
@@ -83,14 +85,18 @@ function drawArea() {
   else drawRender($("render-area"), app.current(), handlers);
   if (photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl = null;
-  const file = keptMedia(photoKey(app.currentId()));
-  if (file && !uploads.running(app.currentId())) $("render-area").prepend(keptNode(app.currentId(), file));
+  if (uploads.running(app.currentId())) return;
+  const key = photoKey(app.currentId());
+  const kept = keptMedia(key);
+  if (kept?.context !== imageUrl()) dropMedia(key);  // was recognized although the page was closed
+  else if (kept) $("render-area").prepend(keptNode(app.currentId(), kept.blob));
 }
 
 export const kanjiView = {
   init(shared) {
     app = shared;
     uploads = createRequests(app, drawArea);
+    mediaLoaded.then(() => { if (app.isActive("kanji") && app.current()) drawArea(); });
     const dropzone = $("kanji-dropzone");
     dropzone.addEventListener("click", handlers.onSelect);
     dropzone.addEventListener("keydown", (event) => { if (event.key === "Enter") handlers.onSelect(); });

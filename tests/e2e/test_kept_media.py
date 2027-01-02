@@ -1,5 +1,7 @@
 """Recordings and photos that were not recognized (kept-media.js) in all places that take them."""
 
+import threading
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -15,6 +17,19 @@ PLACES = {
     "focus": ("#capture-bar", "#capture-bar textarea"),
 }
 PHOTO = ".kept-photo"
+MAKE_OLDER = """(days) => new Promise((resolve, reject) => {
+  const request = indexedDB.open("jl-teacher", 1);
+  request.onerror = () => reject(request.error);
+  request.onsuccess = () => {
+    const transaction = request.result.transaction("media", "readwrite");
+    transaction.objectStore("media").openCursor().onsuccess = ({ target: { result: cursor } }) => {
+      if (!cursor) return;
+      cursor.update({ ...cursor.value, time: cursor.value.time - days * 24 * 60 * 60 * 1000 });
+      cursor.continue();
+    };
+    transaction.oncomplete = () => resolve();
+  };
+})"""
 
 
 def _speak(page: Page, root: str) -> None:
@@ -169,3 +184,99 @@ def test_unusable_file_is_not_kept(page: Page, kanji_url):
     expect(page.locator("#toast")).to_contain_text("Unsupported file type")
     expect(page.locator("#render-area .dropzone")).to_be_visible()
     expect(page.locator(PHOTO)).to_have_count(0)
+
+
+@pytest.mark.parametrize("place", PLACES)
+def test_recording_survives_a_restart_during_the_request(page: Page, app_url, transcriber, monkeypatch, place):
+    root, text = PLACES[place]
+    release = threading.Event()
+    started = threading.Event()
+    transcribe = transcriber.transcribe
+
+    def held(recording):
+        started.set()
+        return release.wait(10) and transcribe(recording)
+
+    monkeypatch.setattr(transcriber, "transcribe", held)
+    page.goto(f"{app_url}/#/{place}")
+    with page.expect_request("**/api/transcriptions"):
+        _speak(page, root)
+    assert started.wait(10)
+    page.reload()
+    release.set()
+    page.locator(root).get_by_role("button", name="Try again").click()
+    expect(page.locator(text)).to_have_value(SPOKEN_TEXT)
+    page.fill(text, "")
+    page.reload()
+    expect(page.locator(root).get_by_role("button", name="Speak").first).to_be_visible()
+    expect(page.locator(root).get_by_role("button", name="Try again")).to_be_hidden()
+
+
+def test_photo_survives_a_restart(page: Page, kanji_url, dispatch_files, llm):
+    page.goto(kanji_url)
+    llm.fail = {"KanjiRecognition"}
+    dispatch_files("#kanji-dropzone", "drop")
+    photo = page.locator(PHOTO)
+    expect(photo).to_be_visible()
+    page.reload()
+    assert photo.locator("img").evaluate("async (image) => { await image.decode(); return image.naturalWidth; }") > 0
+    llm.fail = set()
+    photo.get_by_role("button", name="Try again").click()
+    page.wait_for_selector(RENDERED)
+    page.reload()
+    page.wait_for_selector(RENDERED)
+    expect(photo).to_have_count(0)
+
+
+def test_photo_that_was_recognized_during_a_restart_is_not_offered(
+    page: Page, client, kanji_url, dispatch_files, llm, monkeypatch
+):
+    release, started = threading.Event(), threading.Event()
+    parse = llm.parse
+
+    def held(*args, **kwargs):
+        started.set()
+        assert release.wait(10)
+        return parse(*args, **kwargs)
+
+    monkeypatch.setattr(llm, "parse", held)
+    page.goto(kanji_url)
+    with page.expect_request("**/render"):
+        dispatch_files("#kanji-dropzone", "drop")
+    assert started.wait(10)
+    address = page.url
+    page.goto("about:blank")
+    release.set()
+    for _ in range(100):
+        if client.get("/api/sessions/1").get_json()["render"]:
+            break
+        page.wait_for_timeout(50)
+    page.goto(address)
+    page.wait_for_selector(RENDERED)
+    expect(page.locator(PHOTO)).to_have_count(0)
+
+
+def test_old_recording_is_removed(page: Page, app_url, transcriber):
+    transcriber.fail = True
+    page.goto(f"{app_url}/#/conversation")
+    _speak(page, "#conversation-form")
+    retry = page.get_by_role("button", name="Try again")
+    expect(retry).to_be_visible()
+    page.evaluate(MAKE_OLDER, 6)
+    page.reload()
+    expect(retry).to_be_visible()
+    page.evaluate(MAKE_OLDER, 2)
+    page.reload()
+    expect(page.get_by_role("button", name="Speak")).to_be_visible()
+    expect(retry).to_be_hidden()
+
+
+def test_blocked_storage(page: Page, app_url, transcriber):
+    page.add_init_script("""Object.defineProperty(window, "indexedDB", { get() { throw new Error("blocked"); } });""")
+    page.goto(f"{app_url}/#/conversation")
+    transcriber.fail = True
+    _speak(page, "#conversation-form")
+    expect(page.get_by_role("button", name="Try again")).to_be_visible()
+    transcriber.fail = False
+    page.get_by_role("button", name="Try again").click()
+    expect(page.locator("#conversation-text")).to_have_value(SPOKEN_TEXT)

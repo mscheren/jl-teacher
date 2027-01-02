@@ -89,7 +89,7 @@ A mistake that the service corrects silently does not show up in the text correc
 | Data | Sent to |
 | --- | --- |
 | Images, texts, questions, requests to the Answer Assistant, photos of impressions | Provider of the language model |
-| Recordings | Service for voice input, once. The app does not store them. Gemini is asked not to store them either |
+| Recordings | Service for voice input. Gemini is asked not to store them |
 | Messages of a conversation that are played | Microsoft Edge TTS |
 | Kanji and words | Jotoba |
 | Sessions, if a cloud storage is connected | The storage, **not encrypted** |
@@ -99,6 +99,8 @@ A mistake that the service corrects silently does not show up in the text correc
   continued on the other device.
 - **Reports of the learning focus** quote your sessions, also after a session was deleted. The export contains them, the
   import ignores them.
+- **Recordings and photos that were not recognized** stay on the device until they are sent again or discarded, for up
+  to 7 days.
 - **Share menu** (Android): a shared photo or text is only stored as an impression after "Add".
 - **Impressions**: ask before you photograph or record other people. In some countries recording a conversation without
   consent is an offence. To add something you heard, repeat it yourself.
