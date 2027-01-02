@@ -463,6 +463,7 @@
   "setup.intro": "이 앱은 첨삭, 대화, 설명에 Google의 언어 모델인 Gemini를 사용합니다. API 키는 앱이 텍스트, 사진, 녹음을 Gemini로 보낼 수 있게 해 주는 일종의 비밀번호입니다.",
   "setup.key_missing": "먼저 키를 여기에 붙여 넣으세요.",
   "setup.key_refused": "{provider}에서 이 키를 허용하지 않습니다. 다시 복사하여 여기에 붙여 넣으세요.",
+  "setup.missing": "아직 API 키가 필요합니다.",
   "setup.open": "Google AI Studio 열기",
   "setup.other": "다른 제공업체 사용",
   "setup.step_copy": "키를 복사하세요. 키는 문자와 숫자로 된 긴 문자열입니다.",

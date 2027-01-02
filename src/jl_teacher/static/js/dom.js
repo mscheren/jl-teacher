@@ -52,20 +52,51 @@ export function loadingNode(text, onCancel) {
   ]);
 }
 
-let toastTimer = null;
+/** @typedef {{message: string, page?: string}} Failure - `page`: solves the error, see `request` in http.js. */
 
 /**
- * Show an error message for a few seconds. An open dialog contains it, because everything else is behind the dialog.
- * @param {string} message - The text.
+ * A link to a page of the app on which the user can enter a key.
+ * @param {string} page - `setup` or `settings`.
+ * @returns {HTMLElement} The link. It closes an open dialog.
  */
-export function showError(message) {
+export const keyPageLink = (page) => el("a", {
+  text: page === "setup" ? t("setup.guide") : t("settings.title"), attrs: { href: `#/${page}` },
+  on: { click: () => { /** @type {HTMLDialogElement|null} */ (document.querySelector("dialog[open]"))?.close(); } },
+});
+
+/**
+ * The content of an error message.
+ * @param {Failure} failure - The error.
+ * @returns {Array<Node|string>} The text, with a link if a page of the app solves the error.
+ */
+export const errorContent = ({ message, page }) => (page ? [message, " ", keyPageLink(page)] : [message]);
+
+let toastTimer = null;
+const hideToast = () => { $("toast").hidden = true; };
+const hideToastWithLink = () => { if ($("toast").querySelector("a")) hideToast(); };
+
+/**
+ * Show an error message for a few seconds, one with a link until it is closed or another page is opened. An open dialog
+ * contains it, because everything else is behind the dialog.
+ * @param {string|Failure} error - The text, or an error.
+ */
+export function showError(error) {
+  const failure = typeof error === "string" ? { message: error } : error;
   const toast = document.getElementById("toast");
   const parent = document.querySelector("dialog[open]") ?? document.body;
   if (toast.parentElement !== parent) parent.append(toast);
-  toast.textContent = message;
+  toast.replaceChildren(...errorContent(failure));
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 5000);
+  if (!failure.page) {
+    toastTimer = setTimeout(hideToast, 5000);
+    return;
+  }
+  toast.append(el("button", {
+    className: "toast-close", text: "×", attrs: { type: "button", "aria-label": t("action.close") },
+    on: { click: hideToast },
+  }));
+  window.addEventListener("hashchange", hideToastWithLink, { capture: true });  // before the next page shows an error
 }
 
 /**

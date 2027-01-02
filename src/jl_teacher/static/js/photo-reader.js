@@ -4,7 +4,7 @@ import { readPhoto } from "./api-impressions.js";
 
 let current = null;  // session id of the photo that is being read
 let waiting = [];
-const errors = new Map();  // session id -> message of the last attempt
+const errors = new Map();  // session id -> error of the last attempt
 const listeners = [];
 const ONLY_THIS_PHOTO = [404, 422];  // deleted, or not readable. Other failures concern the provider.
 
@@ -26,7 +26,7 @@ export const isReading = (id) => id === current || waiting.includes(id);
 /**
  * Why the last attempt to read a photo failed.
  * @param {number} id - The session.
- * @returns {string|undefined} The message, undefined if it did not fail.
+ * @returns {import("./dom.js").Failure|undefined} The error, undefined if it did not fail.
  */
 export const readingError = (id) => errors.get(id);
 
@@ -49,7 +49,7 @@ export async function readPhotos(ids) {
     try {
       await readPhoto(current);
     } catch (error) {
-      errors.set(current, error.message);
+      errors.set(current, error);
       if (!ONLY_THIS_PHOTO.includes(error.status)) waiting = [];
     }
   }

@@ -142,6 +142,7 @@
   .attach-button { height: 44px; }
   /* Below the header, because with the on-screen keyboard the input can be anywhere above it */
   .toast { top: 64px; bottom: auto; width: max-content; max-width: calc(100vw - 24px); }
+  .toast-close { min-width: 44px; min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

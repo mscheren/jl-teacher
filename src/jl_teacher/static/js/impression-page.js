@@ -60,7 +60,7 @@ async function load() {
     $("impression-area").hidden = false;
   } catch (error) {
     if (count !== loadCount) return;
-    showError(error.message);
+    showError(error);
     location.replace(routeTo("focus"));
   }
 }
@@ -80,7 +80,7 @@ async function save() {
     showIfOpen(changed);
     $("impression-saved").textContent = t("settings.saved");
   } catch (error) {
-    showError(error.message);
+    showError(error);
   } finally {
     $("impression-save").disabled = false;
   }

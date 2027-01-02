@@ -2,7 +2,7 @@
 
 import { checkLength } from "./composer.js";
 import { isTouch } from "./device.js";
-import { el, loadingNode } from "./dom.js";
+import { el, errorContent, loadingNode } from "./dom.js";
 import { sentenceButton } from "./help.js";
 import { limits } from "./limits.js";
 import { createRequests } from "./running.js";
@@ -60,7 +60,7 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
     const { key, results, status, controls } = current;
     const { suggestions } = state;
     const isRunning = requests.running(key) !== undefined;
-    const message = requests.takeFailure(key)?.message;
+    const failure = requests.takeFailure(key);
     for (const node of controls) node.disabled = isRunning;
     if (isRunning) {
       status.textContent = t("suggestion.loading");
@@ -69,7 +69,9 @@ export function createAssistant({ getTurn, getDraft, getLastLine, suggest, onCho
     }
     status.textContent = suggestions.length ? t("suggestion.count", { count: suggestions.length }) : "";
     results.replaceChildren(
-      ...(message ? [el("p", { className: "form-error", text: message, attrs: { role: "alert" } })] : []),
+      ...(failure?.message ? [
+        el("p", { className: "form-error", attrs: { role: "alert" } }, errorContent(failure)),
+      ] : []),
       ...(suggestions.length ? [
         el("h3", { text: t("suggestion.choose"), attrs: { tabindex: "-1" } }),
         el("ul", { className: "suggestions" }, suggestions.map(suggestionNode)),

@@ -4,7 +4,7 @@
 import { getSession, repeatMessage, sendMessage } from "./api.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
-import { $, el, showError } from "./dom.js";
+import { $, el, errorContent, showError } from "./dom.js";
 import { INTERRUPTED } from "./http.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
@@ -76,10 +76,11 @@ export function drawMessages(messages) {
   const pending = question ? pendingNodes(question, messages) : [];
   list.replaceChildren(...messages.map(storedNode), ...pending);
   if (failure?.input.stored) {
-    list.append(el("div", { className: "message error", text: failure.message || t("chat.cancelled") }));
+    const content = failure.message ? errorContent(failure) : [t("chat.cancelled")];
+    list.append(el("div", { className: "message error" }, content));
   } else if (failure) {
     returnQuestion(failure.input);
-    if (failure.message) showError(failure.message);
+    if (failure.message) showError(failure);
   }
   if (!question && messages.at(-1)?.role === "user") list.append(repeatButton(messages.at(-1)));
   $("chat-send").hidden = question !== undefined;
@@ -175,7 +176,8 @@ async function receive(sessionId, question, send) {
     }
   });
   if (last?.type === "done") return last;
-  throw new Error(last?.type === "error" ? last.message : INTERRUPTED);
+  if (last?.type !== "error") throw new Error(INTERRUPTED);
+  throw Object.assign(new Error(last.message), { page: last.page });
 }
 
 async function submit() {

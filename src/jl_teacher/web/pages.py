@@ -33,6 +33,7 @@ def index() -> str:
     return render_template(
         "index.html",
         needs_setup=llm_endpoint(settings).headers is None and is_local,
+        key_page=responses.key_page(),
         needs_profile=is_local and common.settings_service().needs_profile(),
         languages=languages(),
         has_voice_input=common.transcriber() is not None,

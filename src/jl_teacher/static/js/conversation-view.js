@@ -109,7 +109,7 @@ function draw(data) {
       returnText(failure.input);
       assistant.setState(helps.get(session.id) ?? null);  // was dropped if another session was open meanwhile
     }
-    if (failure.message) showError(failure.message);
+    if (failure.message) showError(failure);
   }
   followMessages($("conversation-messages"));
   if (summary) $("conversation-end").scrollIntoView();
@@ -133,7 +133,7 @@ async function reload(sessionId) {
   try {
     app.update(await api.getSession(sessionId));
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 
@@ -156,7 +156,7 @@ async function resume() {
   try {
     app.update(await api.resumeConversation(sessionId));
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 

@@ -115,6 +115,7 @@ class ErrorEvent(TypedDict):
 
     type: Literal["error"]
     message: str
+    page: NotRequired[str]  # see solution() in web/responses.py
 
 
 ChatEvent = UserEvent | DeltaEvent | DoneEvent | ErrorEvent

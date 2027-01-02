@@ -25,9 +25,9 @@ export function createTextView({ name, input, maxLength, loading, send, draw }) 
   let form = null;  // the current input, see text-form.js
 
   /** The input for the text, with the reason if a text was rejected. */
-  function drawForm(container, text = "", error = "") {
+  function drawForm(container, text = "", failure = undefined) {
     form?.cancel();
-    form = drawTextForm(container, { ...input, onSubmit: submit, text, error });
+    form = drawTextForm(container, { ...input, onSubmit: submit, text, failure });
   }
 
   /** Send a text as the text of the open session (or of a new session if none is open). */
@@ -46,7 +46,7 @@ export function createTextView({ name, input, maxLength, loading, send, draw }) 
     hidePopover();
     if (result) area.replaceChildren(result);
     else if (requests.running(app.currentId())) area.replaceChildren(loadingNode(loading, requests.cancel));
-    else drawForm(area, failure?.input, failure?.message);
+    else drawForm(area, failure?.input, failure);
     $("chat").hidden = result === null;
   }
 

@@ -1,15 +1,18 @@
 """Settings that change while the app runs, and the app without an API key."""
 
 import io
+import json
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 
 import pytest
 
 from jl_teacher import create_app
+from jl_teacher.catalogue import Text
 from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.runtime import Runtime, RuntimeHolder
 from jl_teacher.web.common import RUNTIME_KEY
+from jl_teacher.web.responses import solution
 from tests.fakes import LEARNER_TEXT, PNG, WEBM, FakeDictionary, FakeLLMClient, FakeTranscriber, with_models
 
 
@@ -96,11 +99,32 @@ def client(settings):
 )
 def test_functions_without_a_key(client, kind, path, body):
     response = client.post(f"/api/sessions/{_session(client, kind)}/{path}", **body())
-    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY)})
+    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY), "page": "setup"})
 
 
 def test_chat_and_speech_input_without_a_key(client):
     answer = client.post(f"/api/sessions/{_session(client, 'kanji')}/messages", data={"content": "Hi"})
-    assert str(NO_API_KEY) in answer.get_data(as_text=True)
+    event = json.loads(answer.get_data(as_text=True).splitlines()[-1])
+    assert event == {"type": "error", "message": str(NO_API_KEY), "page": "setup"}
     response = client.post("/api/transcriptions", data={"audio": (io.BytesIO(WEBM), "a.webm")})
-    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY)})
+    assert (response.status_code, response.get_json()) == (502, {"error": str(NO_API_KEY), "page": "setup"})
+
+
+@pytest.mark.parametrize(
+    ("values", "error", "page"),
+    [
+        ({"llm_api_key": "", "speech_api_key": ""}, NO_API_KEY, "setup"),
+        ({}, NO_API_KEY, "settings"),  # the key for speech to text is missing
+        ({"llm_api_key": "", "speech_api_key": "", "llm_provider": "openai"}, NO_API_KEY, "settings"),
+        ({}, Text("model.invalid_key", provider="Google Gemini"), "setup"),
+        ({}, Text("model.no_access", provider="OpenAI"), "settings"),
+        ({"llm_provider": "openai"}, Text("model.invalid_key", provider="Google Gemini"), "settings"),
+        ({}, Text("model.unavailable", provider="Google Gemini"), None),
+    ],
+)
+def test_page_that_solves_an_error(settings, values, error, page):
+    app = create_app(replace(settings, **values))
+    with app.test_request_context(environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+        assert solution(error).get("page") == page
+    with app.test_request_context(environ_base={"REMOTE_ADDR": "192.168.1.7"}):
+        assert solution(error) == {}

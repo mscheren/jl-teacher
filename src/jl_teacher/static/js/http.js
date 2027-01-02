@@ -21,7 +21,8 @@ async function connected(promise, message, signal) {
  * @param {FormData|Blob|Object} [body] - Any other object than a form or a file is sent as JSON.
  * @param {{id?: string, signal?: AbortSignal}} [options] - To cancel it, see api.js.
  * @returns {Promise<Response|null>} Null if the answer has no content.
- * @throws {Error} With a message for the user, the `status` of the answer and messages by field name in `cause`.
+ * @throws {Error} With a message for the user, the `status` of the answer, messages by field name in `cause` and
+ *   the `page` of the app that solves the error.
  */
 export async function request(method, url, body, { id, signal } = {}) {
   const options = { method, headers: id ? { "X-Request-Id": id } : {}, signal };
@@ -45,7 +46,7 @@ async function responseError(response) {
     // no JSON, for example from a proxy
   }
   const error = new Error(data.error || t("error.failed", { status: response.status }), { cause: data.fields });
-  return Object.assign(error, { status: response.status });
+  return Object.assign(error, { status: response.status, page: data.page });
 }
 
 /**

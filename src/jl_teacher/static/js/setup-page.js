@@ -5,10 +5,10 @@ import { $, el } from "./dom.js";
 import { showFieldErrors } from "./form.js";
 import { parseRoute, routeTo } from "./router.js";
 import { keyField } from "./settings-key.js";
+import { drawSetupHint, SETUP_PROVIDER } from "./setup-hint.js";
 import { t } from "./texts.js";
 import { setVoiceInput } from "./voice-setting.js";
 
-const PROVIDER = "gemini";
 const KEY = "api_key";  // name of the field as in KeyUpdate in services/settings.py
 
 const isOpen = () => parseRoute(location.hash).page === "setup";
@@ -20,8 +20,9 @@ async function submit(form, status) {
   showFieldErrors(form, {});
   status.textContent = t("setup.checking");
   try {
-    const state = await saveKey(PROVIDER, input.value.trim());
+    const state = await saveKey(SETUP_PROVIDER, input.value.trim());
     setVoiceInput(state.speech.is_on);
+    drawSetupHint(state);
     if (!isOpen()) return;
     // After the start page is shown, so that the focus can move to the text
     window.addEventListener("hashchange", () => {
@@ -80,7 +81,7 @@ export const setupPage = {
     try {
       const state = await getSettings();
       if (!isOpen()) return;
-      const provider = state.providers[PROVIDER];
+      const provider = state.providers[SETUP_PROVIDER];
       // Only the settings page can repair damaged settings and shows another address
       if (state.problem || !hasUsualAddress(provider)) location.replace(routeTo("settings"));
       else draw(provider);

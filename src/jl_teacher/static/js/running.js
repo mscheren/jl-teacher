@@ -66,7 +66,7 @@ export const finishedRequests = () => finished;
 export function createRequests(app, redraw) {
   const running = new Map();  // session id -> {input, id, controller}
   requestsOfViews.push(running);
-  const failed = new Map();  // session id -> {input, message}
+  const failed = new Map();  // session id -> {input, message, page}
 
   function end(sessionId) {
     running.delete(sessionId);
@@ -78,7 +78,7 @@ export function createRequests(app, redraw) {
     running: (sessionId) => running.get(sessionId)?.input,
 
     /**
-     * The last failure of a session as {input, message}, undefined if there is none or it was taken before.
+     * The last failure of a session as {input, message, page}, undefined if there is none or it was taken before.
      * The message is empty if the user cancelled the request.
      */
     takeFailure(sessionId) {
@@ -106,9 +106,9 @@ export function createRequests(app, redraw) {
       } catch (error) {
         end(sessionId);
         const message = controller.signal.aborted ? "" : error.message;
-        failed.set(sessionId, { input, message });
+        failed.set(sessionId, { input, message, page: error.page });
         if (app.currentId() === sessionId) redraw();
-        else if (message) showError(message);
+        else if (message) showError(error);
         return null;
       }
     },
@@ -122,7 +122,7 @@ export function createRequests(app, redraw) {
         if (await cancelRequest(request.id)) request.controller.abort();
         else if (running.get(sessionId) === request) showError(t("error.already_done"));
       } catch (error) {
-        showError(error.message);
+        showError(error);
       }
     },
   };

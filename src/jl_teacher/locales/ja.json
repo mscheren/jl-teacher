@@ -463,6 +463,7 @@
   "setup.intro": "このアプリは、添削、会話、説明に Google の言語モデル Gemini を使います。API キーは、アプリが文章、写真、録音を Gemini に送るためのパスワードのようなものです。",
   "setup.key_missing": "先にキーをここに貼り付けてください。",
   "setup.key_refused": "{provider} はこのキーを受け付けませんでした。もう一度コピーして、ここに貼り付けてください。",
+  "setup.missing": "API キーがまだ設定されていません。",
   "setup.open": "Google AI Studio を開く",
   "setup.other": "別のプロバイダーを使う",
   "setup.step_copy": "キーをコピーします。キーは英数字の長い文字列です。",

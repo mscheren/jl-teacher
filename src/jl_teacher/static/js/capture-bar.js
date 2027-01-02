@@ -46,7 +46,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
         onAdded(added);
       }
     } catch (error) {
-      showError(error.message);
+      showError(error);
     }
     report(ids);
     return ids.length === requests.length;

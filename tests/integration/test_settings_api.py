@@ -317,7 +317,7 @@ def test_models_with_the_present_key(client, listed):
 def test_models_without_a_key_or_address(client, listed):
     assert (_models(client, "openai").status_code, _models(client, "openai").get_json()) == (
         502,
-        {"error": str(NO_API_KEY)},
+        {"error": str(NO_API_KEY), "page": "settings"},
     )
     assert list(_models(client, "azure").get_json()["fields"]) == ["llm.base_url"]
 
@@ -350,7 +350,7 @@ def test_key_that_does_not_work_is_not_stored(client, used, folder, monkeypatch,
 
     monkeypatch.setattr("jl_teacher.web.settings.list_models", refuse)
     response = _put_key(client)
-    assert (response.status_code, response.get_json()) == (502, {"error": str(text)})
+    assert (response.status_code, response.get_json()["error"]) == (502, str(text))
     assert used().llm_api_key == "test-key"
     assert not list(folder.glob("*.json"))
     assert KEY not in caplog.text

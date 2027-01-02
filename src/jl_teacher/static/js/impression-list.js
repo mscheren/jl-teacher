@@ -31,7 +31,7 @@ const listNode = (items) => el("ul", { className: "impression-list" }, items.map
 function announce(items) {
   const unread = items.filter(({ focus }) => focus.status === "unread").map(({ session }) => session.id);
   const status = $("photo-status");
-  const error = unread.map(readingError).find(Boolean);
+  const error = unread.map(readingError).find(Boolean)?.message;
   let text = status.textContent ? t("impression.photos_read") : "";
   if (unread.some(isReading)) text = t("impression.reading_photos");
   else if (unread.length > 0) text = error ? t("impression.photo_not_read", { error }) : "";
@@ -69,7 +69,7 @@ export async function loadList() {
     draw(items);
     return items;
   } catch (error) {
-    if (count === loadCount) showError(error.message);
+    if (count === loadCount) showError(error);
     return null;
   }
 }

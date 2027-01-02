@@ -15,7 +15,7 @@ let shown = null;  // of the open settings page
 
 function problemNode(problem) {
   const [text, action] = PROBLEMS[problem];
-  const open = () => openAlertSettings(problem).catch((error) => showError(error.message));
+  const open = () => openAlertSettings(problem).catch((error) => showError(error));
   return el("div", {}, [
     el("p", { className: "hint", text }),
     el("button", { className: "button", text: action, attrs: { type: "button" }, on: { click: open } }),
@@ -29,7 +29,7 @@ export async function updateAlertProblems() {
   try {
     node.replaceChildren(...(await listAlertProblems()).map(problemNode));
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 

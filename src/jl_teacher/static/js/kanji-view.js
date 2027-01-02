@@ -44,7 +44,7 @@ async function uploadRender(files) {
 
 function drawArea() {
   const failure = uploads.takeFailure(app.currentId());
-  if (failure?.message) showError(failure.message);
+  if (failure?.message) showError(failure);
   if (uploads.running(app.currentId())) drawLoading($("render-area"), uploads.cancel);
   else drawRender($("render-area"), app.current(), handlers);
 }

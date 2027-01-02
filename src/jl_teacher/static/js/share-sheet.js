@@ -69,7 +69,7 @@ function ask(content, send) {
       if (added.focus.status === "unread") readPhotos([added.session.id]);
       if (add.isConnected && closeSheet()) showAdded(added.session.id);  // not over other content or a closed sheet
     } catch (error) {
-      showError(error.message);
+      showError(error);
     } finally {
       add.disabled = cancel.disabled = false;
     }
@@ -100,7 +100,7 @@ async function askForImage(path) {
   } catch (error) {
     if (current !== count) return;
     closeSheet();
-    showError(error.message);
+    showError(error);
   }
 }
 

@@ -115,7 +115,7 @@ export function createVoiceBar({ onState, onText, onCancelBusy, idleStart = [], 
     } catch (error) {
       if (!isCurrent()) return;
       setState("idle");
-      showError(error.message);
+      showError(error);
     }
   }
 

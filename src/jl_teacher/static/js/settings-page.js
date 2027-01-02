@@ -4,13 +4,14 @@ import * as api from "./api.js";
 import { askConfirm } from "./confirm.js";
 import { $, all, el } from "./dom.js";
 import { field, select, showFieldErrors } from "./form.js";
-import { routeTo } from "./router.js";
+import { parseRoute, routeTo } from "./router.js";
 import { cancelAll, isAnyRunning } from "./running.js";
 import { focusFields, readFocus } from "./settings-focus.js";
 import { FUNCTION_NAMES, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
 import { openStorage } from "./settings-storage.js";
 import { connectionTest } from "./settings-test.js";
+import { drawSetupHint } from "./setup-hint.js";
 import { loadChoice, saveChoice } from "./storage.js";
 import { refreshSyncState } from "./sync-state.js";
 import { t } from "./texts.js";
@@ -103,6 +104,8 @@ function problemNode(problem) {
   return root;
 }
 
+const isPageOpen = () => parseRoute(location.hash).page === "settings";
+
 function introduction() {
   const link = el("a", { text: t("setup.guide"), attrs: { href: routeTo("setup") } });
   return el("p", {}, [t("settings.intro"), " ", link]);
@@ -121,6 +124,8 @@ function savedText(entered, { provider, providers }) {
 /** Show the settings. @param {Object} state - See SettingsState in services/settings_state.py. */
 function draw(state) {
   setVoiceInput(state.speech.is_on);
+  drawSetupHint(state);
+  if (!isPageOpen()) return;  // left while the request was running
   if (state.problem) {
     $("settings-area").replaceChildren(problemNode(state.problem));
     return;
@@ -183,12 +188,17 @@ function draw(state) {
 
 export const settingsPage = {
   title: t("settings.title"),
+  leave() {
+    $("settings-area").replaceChildren();  // its fields have the same ids as the ones of the setup
+  },
   async open() {
     $("settings-status").textContent = "";
     $("settings-area").replaceChildren();
     const hasLogin = openStorage();
     try {
-      draw(await api.getSettings());
+      const state = await api.getSettings();
+      draw(state);
+      if (!isPageOpen()) return;
       if (document.getElementById("profile-dialog")) return;  // it covers the message, which is shown after it
       const message = loadChoice(REPORT_KEY);
       saveChoice(REPORT_KEY, null);

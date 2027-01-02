@@ -152,7 +152,7 @@ async function openForInput() {
   try {
     return (await openNew()) ? currentId() : null;
   } catch (error) {
-    showError(error.message);
+    showError(error);
     return null;
   } finally {
     opening = false;
@@ -188,7 +188,7 @@ async function openRoute() {
     if (feature && id !== null) current = await loadSession(feature, id);
   } catch (error) {
     if (count !== routeCount) return;
-    showError(error.message);
+    showError(error);
     history.replaceState(null, "", routeTo(feature.id));
   }
   if (count !== routeCount) return;  // another address was opened while loading
@@ -217,7 +217,7 @@ async function reloadList() {
     state.listFailed = false;
     drawSidebar();
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 
@@ -262,7 +262,7 @@ async function rename(id, name) {
   try {
     updateSession(await api.renameSession(id, name));
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 
@@ -274,7 +274,7 @@ async function remove(session) {
     if (currentId() === session.id) location.hash = routeTo(state.feature.id);
     drawSidebar();
   } catch (error) {
-    showError(error.message);
+    showError(error);
   }
 }
 
@@ -293,7 +293,7 @@ function init() {
   drawCards();
   $("new-session").addEventListener("click", () => {
     closeDrawer();
-    openNew().catch((error) => showError(error.message));
+    openNew().catch((error) => showError(error));
   });
   initHeader();
   // Dropping outside a drop target must not open the file in the browser tab

@@ -3,7 +3,7 @@
 
 import * as api from "./api.js";
 import { createCaptureBar } from "./capture-bar.js";
-import { $, el, loadingNode, showError } from "./dom.js";
+import { $, el, errorContent, loadingNode, showError } from "./dom.js";
 import { initFocusHint, markSeen } from "./focus-hint.js";
 import { helpNode } from "./help.js";
 import { initList, loadList, openList } from "./impression-list.js";
@@ -74,7 +74,7 @@ function historyNode({ reports, report }) {
 function draw() {
   const isRunning = requests.running(PAGE) !== undefined;
   const failure = requests.takeFailure(PAGE);
-  if (failure) $("focus-status").textContent = failure.message || t("error.cancelled");
+  if (failure) $("focus-status").replaceChildren(...(failure.message ? errorContent(failure) : [t("error.cancelled")]));
   $("focus-create").hidden = isRunning;
   $("focus-hint").textContent = data
     ? t("focus.privacy", { count: data.days }) : "";
@@ -119,7 +119,7 @@ async function show(id) {
     draw();
   } catch (error) {
     if (count !== openCount) return;
-    showError(error.message);
+    showError(error);
     if (id !== null) location.replace(routeTo(PAGE));
   }
 }

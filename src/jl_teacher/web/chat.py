@@ -26,7 +26,7 @@ from jl_teacher.web.cancellation import CANCELLED, keep_result
 from jl_teacher.web.common import assistant, db
 from jl_teacher.web.payloads import ChatEvent, DoneEvent, ErrorEvent, MessagePayload, message_payload, named
 from jl_teacher.web.render import read_upload
-from jl_teacher.web.responses import SESSION_NOT_FOUND, json_error, reject, require_session, translated
+from jl_teacher.web.responses import SESSION_NOT_FOUND, json_error, reject, require_session, solution, translated
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def _line(event: ChatEvent) -> str:
 
 
 def _error(text: Text) -> ErrorEvent:
-    return {"type": "error", "message": translated(text)}
+    return cast(ErrorEvent, {"type": "error", "message": translated(text)} | solution(text))
 
 
 def _stored_message(session_id: int, message_id: int) -> MessagePayload:

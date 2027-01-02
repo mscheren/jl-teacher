@@ -123,6 +123,8 @@ PROVIDERS: dict[ProviderId, Provider] = {
     ),
 }
 
+SETUP_PROVIDER: ProviderId = "gemini"  # of the guided setup, see setup-page.js
+
 
 def check_presets(providers: Mapping[ProviderId, Provider]) -> None:
     """Check that every provider has a preset and that its address belongs to it.

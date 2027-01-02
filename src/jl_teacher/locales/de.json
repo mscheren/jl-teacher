@@ -481,6 +481,7 @@
   "setup.intro": "Für Korrekturen, Gespräche und Erklärungen nutzt die App Gemini, ein Sprachmodell von Google. Ein API-Schlüssel ist eine Art Passwort, mit dem die App deine Texte, Fotos und Aufnahmen dorthin senden kann.",
   "setup.key_missing": "Füge zuerst den Schlüssel hier ein.",
   "setup.key_refused": "{provider} akzeptiert diesen Schlüssel nicht. Kopiere ihn noch einmal und füge ihn hier ein.",
+  "setup.missing": "Die App braucht noch einen API-Schlüssel.",
   "setup.open": "Google AI Studio öffnen",
   "setup.other": "Anderen Anbieter verwenden",
   "setup.step_copy": "Kopiere den Schlüssel, eine lange Folge aus Buchstaben und Ziffern.",

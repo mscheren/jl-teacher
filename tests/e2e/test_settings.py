@@ -13,6 +13,7 @@ from jl_teacher.catalogue import Text
 from jl_teacher.config import DEFAULT_MODEL
 from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
+from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.services.connection_test import IMAGE_TEXT
 from jl_teacher.settings_store import ReminderSettings
 from jl_teacher.web.common import RUNTIME_KEY
@@ -457,6 +458,55 @@ def test_setup_with_another_address_opens_the_settings(opened: Page, app_url):
     opened.goto(f"{app_url}/#/setup")
     opened.wait_for_selector(FORM)
     assert opened.url.endswith("#/settings")
+
+
+def test_error_without_a_key_leads_to_the_setup(without_key, page: Page, app_url, llm, monkeypatch):
+    monkeypatch.setattr("tests.fakes.UNAVAILABLE_TEXT", NO_API_KEY)
+    llm.fail = {"Lookup"}
+    page.goto(f"{app_url}/#/dictionary")
+    page.locator("#dictionary-start textarea").fill("to come")
+    page.keyboard.press("Enter")
+    alert = page.get_by_role("alert").filter(has_text=str(NO_API_KEY))
+    alert.get_by_role("link", name="Set up step by step").click()
+    expect(page.get_by_role("button", name="Check and save")).to_be_visible()
+
+
+def test_toast_with_a_link_stays_until_it_is_closed(without_key, page: Page, app_url, llm, monkeypatch):
+    monkeypatch.setattr("tests.fakes.UNAVAILABLE_TEXT", NO_API_KEY)
+    llm.fail = {"ConversationTurn"}
+    page.clock.install()
+    page.goto(f"{app_url}/#/conversation")
+    page.get_by_role("button", name="Type instead").click()
+    toast = page.locator("#toast")
+    for _ in range(2):
+        page.locator("#conversation-text").fill("コーヒーをください。")
+        page.locator("#conversation-send").click()
+        expect(toast).to_contain_text(str(NO_API_KEY))
+        page.clock.run_for(10_000)
+        expect(toast).to_be_visible()
+        toast.get_by_role("button", name="Close").click()
+        expect(toast).to_be_hidden()
+    page.locator("#conversation-send").click()
+    toast.get_by_role("link", name="Set up step by step").click()
+    expect(toast).to_be_hidden()
+    expect(page.get_by_role("button", name="Check and save")).to_be_visible()
+
+
+def test_hint_on_the_start_page_until_a_key_is_stored(without_key, refusals, page: Page, app_url):
+    page.goto(app_url)
+    page.locator(".sidebar .brand").click()
+    hint = page.locator("#setup-hint")
+    hint.get_by_role("link", name="Set up step by step").click()
+    page.get_by_role("link", name="Use another provider").click()
+    page.get_by_label("Provider").select_option("OpenAI")
+    _save(page)
+    page.locator(".sidebar .brand").click()
+    hint.get_by_role("link", name="Settings").click()
+    page.locator(FORM).get_by_role("link", name="Set up step by step").click()
+    page.locator("#setup-area").get_by_label("API key", exact=True).fill("first-key")
+    page.get_by_role("button", name="Check and save").click()
+    expect(page.locator("#setup-done")).to_be_focused()
+    expect(hint).to_be_hidden()
 
 
 def test_start_page_is_available_without_a_key(without_key, page: Page, app_url):

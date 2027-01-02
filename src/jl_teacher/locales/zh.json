@@ -463,6 +463,7 @@
   "setup.intro": "应用使用 Google 的语言模型 Gemini 来批改、对话和讲解。API 密钥类似密码，应用凭它把你的文字、照片和录音发送到那里。",
   "setup.key_missing": "请先在此处粘贴密钥。",
   "setup.key_refused": "{provider} 不接受此密钥。请重新复制并粘贴到此处。",
+  "setup.missing": "应用还需要一个 API 密钥。",
   "setup.open": "打开 Google AI Studio",
   "setup.other": "使用其他提供商",
   "setup.step_copy": "复制密钥，它是一长串字母和数字。",

@@ -15,6 +15,7 @@ from pydantic_core import ErrorDetails
 from werkzeug.exceptions import HTTPException
 
 from jl_teacher.catalogue import Catalogue, Text, UserError, catalogue
+from jl_teacher.llm.providers import PROVIDERS, SETUP_PROVIDER
 from jl_teacher.repository import sessions as session_repo
 from jl_teacher.repository.sessions import Kind, Session
 from jl_teacher.text import clean_text
@@ -27,6 +28,8 @@ ACCESS_COOKIE = "jl_token"
 WITHOUT_TOKEN = ("drive_login.finish_login",)  # endpoints for the browser of the phone, which has no cookie
 SESSION_NOT_FOUND = Text("error.no_session")
 HTTP_ERRORS = {404: Text("error.no_address"), 413: Text("error.upload_too_large")}
+
+KEY_PROBLEMS = ("model.no_key", "model.invalid_key", "model.no_access")
 
 
 def _texts() -> Catalogue:
@@ -75,6 +78,32 @@ class TranslatingJson(DefaultJSONProvider):
         return translated(o) if isinstance(o, Text) else DefaultJSONProvider.default(o)
 
 
+def key_page() -> str:
+    """Where the user can enter a key for the language model.
+
+    Returns:
+        The name of a page as in router.js. The guided setup would replace any other provider.
+    """
+    return "setup" if settings().llm_provider == SETUP_PROVIDER else "settings"
+
+
+def solution(text: Text) -> dict[str, str]:
+    """Where the user can solve an error.
+
+    Args:
+        text: The text of the error.
+
+    Returns:
+        `{"page": str}` with the name of a page as in router.js, empty if no page solves the error.
+    """
+    if text.key not in KEY_PROBLEMS or not is_local_request():
+        return {}
+    used, provider = settings(), text.values.get("provider")
+    # Otherwise it is the key for speech to text
+    is_for_model = provider == PROVIDERS[used.llm_provider].label if provider else not used.llm_api_key
+    return {"page": key_page() if is_for_model else "settings"}
+
+
 def json_error(status: int, text: Text) -> tuple[Response, int]:
     """A JSON error response.
 
@@ -83,9 +112,9 @@ def json_error(status: int, text: Text) -> tuple[Response, int]:
         text: What the user reads.
 
     Returns:
-        `{"error": str}` in the language of the interface, and the status.
+        `{"error": str}` in the language of the interface, with `solution()`, and the status.
     """
-    return jsonify({"error": text}), status
+    return jsonify({"error": text} | solution(text)), status
 
 
 def reject(status: int, text: Text) -> NoReturn:

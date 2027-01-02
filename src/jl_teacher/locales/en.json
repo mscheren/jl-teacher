@@ -481,6 +481,7 @@
   "setup.intro": "For corrections, conversations and explanations, the app uses Gemini, a language model of Google. An API key is a kind of password that lets the app send your texts, photos and recordings there.",
   "setup.key_missing": "Paste the key here first.",
   "setup.key_refused": "{provider} does not accept this key. Copy it again and paste it here.",
+  "setup.missing": "The app still needs an API key.",
   "setup.open": "Open Google AI Studio",
   "setup.other": "Use another provider",
   "setup.step_copy": "Copy the key, a long row of letters and digits.",

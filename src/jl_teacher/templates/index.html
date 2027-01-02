@@ -56,6 +56,8 @@
     <section id="start-page" class="start-page" hidden>
       <h1>JL Teacher</h1>
       <p id="setup-done" tabindex="-1"></p>
+      <p id="setup-hint" class="focus-news"{% if not needs_setup %} hidden{% endif %}>{{ t("setup.missing") }}
+        <a href="#/{{ key_page }}">{{ t("setup.guide" if key_page == "setup" else "settings.title") }}</a></p>
       <p id="focus-news" class="focus-news" role="status" hidden></p>
       <div id="feature-cards" class="feature-cards"></div>
       <section id="start-impressions" class="card impressions" aria-labelledby="start-impressions-title">

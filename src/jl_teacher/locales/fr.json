@@ -481,6 +481,7 @@
   "setup.intro": "Pour les corrections, les conversations et les explications, l'application utilise Gemini, un modèle de langage de Google. Une clé API est une sorte de mot de passe qui permet à l'application d'y envoyer tes textes, photos et enregistrements.",
   "setup.key_missing": "Colle d'abord la clé ici.",
   "setup.key_refused": "{provider} n'accepte pas cette clé. Copie-la à nouveau et colle-la ici.",
+  "setup.missing": "L'application a encore besoin d'une clé API.",
   "setup.open": "Ouvrir Google AI Studio",
   "setup.other": "Utiliser un autre fournisseur",
   "setup.step_copy": "Copie la clé, une longue suite de lettres et de chiffres.",

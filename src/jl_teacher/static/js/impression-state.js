@@ -3,7 +3,7 @@
 import { deleteSession } from "./api.js";
 import { practiseAgain } from "./api-impressions.js";
 import { askConfirm } from "./confirm.js";
-import { all, el, showError } from "./dom.js";
+import { all, el, errorContent, showError } from "./dom.js";
 import { dropPhoto, isReading, readingError, readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
 import { t } from "./texts.js";
@@ -50,7 +50,8 @@ export function statusNode({ session: { id }, focus: { status, report } }) {
   if (status === "unused") return line(t("impression.unused"));
   if (isReading(id)) return line(t("impression.reading"));
   const error = readingError(id);
-  return line(error ? t("impression.unread_reason", { error }) : t("impression.unread"));
+  if (!error) return line(t("impression.unread"));
+  return line(...errorContent({ message: t("impression.unread_reason", { error: error.message }), page: error.page }));
 }
 
 /**
@@ -68,7 +69,7 @@ export function actionNodes({ session: { id, name }, focus: { status } }, { onCh
     try {
       await action();
     } catch (error) {
-      showError(error.message);
+      showError(error);
     }
   };
   const remove = run(async () => {
