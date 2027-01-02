@@ -15,7 +15,7 @@ from jl_teacher.llm.schemas.focus import LearningFocus
 from jl_teacher.repository.learning import SessionFacts, impression_facts, recent_facts
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.impressions import waiting_impressions
-from jl_teacher.services.titles import PLACEHOLDER_NAMES
+from jl_teacher.services.titles import PLACEHOLDER_NAMES, shorten
 
 REPORT = Task(prompt="focus/report", function="focus", schema=LearningFocus, retry="focus/retry")
 MAX_TEXT_LENGTH = 400
@@ -54,35 +54,26 @@ class FocusRequest(NamedTuple):
     offered: dict[str, int]
 
 
-def cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
-    """Shorten a text to one line.
-
-    Args:
-        text: The text.
-        length: The maximum number of characters.
-
-    Returns:
-        The text, with an ellipsis if it was too long.
-    """
-    text = " ".join(text.split())
-    return text if len(text) <= length else text[: length - 1].rstrip() + "…"
+def _cut(text: str, length: int = MAX_TEXT_LENGTH) -> str:
+    """A text for the request."""
+    return shorten(text, length)
 
 
 def _session_json(facts: SessionFacts, max_length: int) -> str:
     """A session for the request, without its oldest texts and last mistakes if it is too long."""
     lists: dict[str, list[Any]] = {
-        "mistakes": [{name: cut(str(value)) for name, value in mistake.items()} for mistake in facts["mistakes"]],
-        "helps": [{name: cut(str(value)) for name, value in item.items() if value} for item in facts["helps"]],
-        "texts": [cut(text) for text in facts["texts"]],
-        "questions": [cut(text) for text in facts["questions"]],
+        "mistakes": [{name: _cut(str(value)) for name, value in mistake.items()} for mistake in facts["mistakes"]],
+        "helps": [{name: _cut(str(value)) for name, value in item.items() if value} for item in facts["helps"]],
+        "texts": [_cut(text) for text in facts["texts"]],
+        "questions": [_cut(text) for text in facts["questions"]],
     }
     start: dict[str, Any] = {"session": facts["session"], "function": facts["function"]}
     if facts["context"]:
-        start["context"] = cut(facts["context"])
+        start["context"] = _cut(facts["context"])
     if word := facts["word"]:
-        start["word"] = {name: cut(str(value), 100) for name, value in word.items() if value}
+        start["word"] = {name: _cut(str(value), 100) for name, value in word.items() if value}
     if impression := facts["impression"]:
-        start |= {name: cut(str(value)) for name, value in impression.items() if value}
+        start |= {name: _cut(str(value)) for name, value in impression.items() if value}
     while True:
         text = json.dumps(start | {name: items for name, items in lists.items() if items}, ensure_ascii=False)
         if len(text) <= max_length or not any(lists.values()):

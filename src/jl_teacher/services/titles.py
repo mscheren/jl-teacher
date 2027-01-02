@@ -4,6 +4,7 @@ import logging
 import sqlite3
 
 from jl_teacher.catalogue import Text
+from jl_teacher.kana import is_kana, is_kanji
 from jl_teacher.llm.assistant import Assistant, Task
 from jl_teacher.llm.errors import LLMError
 from jl_teacher.llm.messages import user
@@ -26,7 +27,7 @@ PLACEHOLDER_NAMES = {
 }
 
 QUOTES = "\"'`「」『』"
-TEXT_TITLE_LENGTH = 30  # characters of a text used as the name of its session
+TEXT_TITLE_LENGTH = 31  # characters of a text used as the name of its session
 
 
 def clean_title(raw: str) -> str | None:
@@ -39,24 +40,35 @@ def clean_title(raw: str) -> str | None:
         The name in one line without quotes and with at most MAX_NAME_LENGTH characters, None if nothing usable is left.
     """
     title = " ".join(raw.split()).strip(QUOTES + " .")
-    return title[: sessions.MAX_NAME_LENGTH].strip() or None
+    return shorten(title, sessions.MAX_NAME_LENGTH) or None
 
 
-def shorten(text: str) -> str:
-    """Make a name from the start of a text.
+def _is_in_word(text: str, position: int) -> bool:
+    """Whether a word is cut at a position. Japanese and Chinese have no spaces and can be cut anywhere."""
+    return not any(char.isspace() or is_kana(char) or is_kanji(char) for char in text[position - 1 : position + 1])
+
+
+def shorten(text: str, length: int = TEXT_TITLE_LENGTH) -> str:
+    """Shorten a text to one line, by default for the name of a session.
 
     Args:
         text: The text.
+        length: The maximum number of characters.
 
     Returns:
-        One line of at most TEXT_TITLE_LENGTH characters, followed by an ellipsis if it was cut.
+        The start of the text, with an ellipsis if it was too long. It ends between two words unless they are very long.
     """
     text = " ".join(text.split())
-    return text if len(text) <= TEXT_TITLE_LENGTH else text[:TEXT_TITLE_LENGTH].rstrip() + "…"
+    if len(text) <= length:
+        return text
+    start = text[: length - 1]
+    if _is_in_word(text, length - 1) and (end := start.rfind(" ")) >= length // 2:
+        start = start[:end]
+    return start.rstrip() + "…"
 
 
 def text_title(lines: list[list[Word]]) -> str:
-    """Name a session after its transcribed text: lines joined by spaces, cut to TEXT_TITLE_LENGTH characters.
+    """Name a session after its transcribed text: lines joined by spaces, see `shorten`.
 
     Args:
         lines: The lines of a render.

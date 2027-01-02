@@ -16,7 +16,8 @@ from jl_teacher.repository.learning import Mistake, SessionFacts
 from jl_teacher.services.focus_answer import MAX_NOTIFICATION_LENGTH, model_report, selected
 from jl_teacher.services.focus_impressions import stored_point
 from jl_teacher.services.focus_points import mistake_point, named_point, word_point
-from jl_teacher.services.focus_request import cut, focus_request
+from jl_teacher.services.focus_request import focus_request
+from jl_teacher.services.titles import shorten
 from jl_teacher.settings_store import FocusSettings
 
 logger = logging.getLogger(__name__)
@@ -56,7 +57,7 @@ def _local_report(
     topics = ", ".join(point["topic"] for point in points)
     return (
         _local_title(texts, len(facts) - len(impressions), len(impressions), options.days),
-        cut(texts.render(Text("focus.review", topics=topics)), MAX_NOTIFICATION_LENGTH),
+        shorten(texts.render(Text("focus.review", topics=topics)), MAX_NOTIFICATION_LENGTH),
         points,
     )
 

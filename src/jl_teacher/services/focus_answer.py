@@ -17,9 +17,9 @@ from jl_teacher.repository.focus import FocusPoint
 from jl_teacher.repository.learning import SessionFacts
 from jl_teacher.services.focus_impressions import impression_points, impressions_of
 from jl_teacher.services.focus_points import checked_points, is_safe_summary
-from jl_teacher.services.focus_request import REPORT, FocusRequest, cut
+from jl_teacher.services.focus_request import REPORT, FocusRequest
 from jl_teacher.services.level_check import kanji_problem
-from jl_teacher.services.titles import clean_title
+from jl_teacher.services.titles import clean_title, shorten
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +128,7 @@ def _review(assistant: Assistant, request: FocusRequest, limit: int, answer: Lea
     )
     content = FocusContent(
         clean_title(title) or clean_title(topics) or topics,
-        cut(notification or topics, MAX_NOTIFICATION_LENGTH),
+        shorten(notification or topics, MAX_NOTIFICATION_LENGTH),
         points,
     )
     problems = _problems(assistant, request, answer, points)

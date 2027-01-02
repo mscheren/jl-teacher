@@ -8,6 +8,7 @@ from jl_teacher.services.titles import (
     apply_title,
     clean_title,
     infer_title_from_message,
+    shorten,
     text_title,
 )
 from tests.fakes import FakeLLMClient
@@ -18,7 +19,7 @@ from tests.fakes import FakeLLMClient
     [
         ('  "Tokyo   Station sign". ', "Tokyo Station sign"),
         ("「駅の看板」", "駅の看板"),
-        ("x" * 100, "x" * sessions.MAX_NAME_LENGTH),
+        ("x" * 100, "x" * (sessions.MAX_NAME_LENGTH - 1) + "…"),
         ('" . "', None),
     ],
 )
@@ -75,4 +76,22 @@ def test_text_title_uses_transcribed_text():
 
 def test_text_title_cuts_long_text():
     title = text_title(_lines("漢" * 40))
-    assert title == "漢" * TEXT_TITLE_LENGTH + "…"
+    assert title == "漢" * (TEXT_TITLE_LENGTH - 1) + "…"
+
+
+@pytest.mark.parametrize(
+    ("text", "length", "expected"),
+    [
+        ("one two  three", 13, "one two three"),
+        ("one two three", 12, "one two…"),
+        ("one two three", 9, "one two…"),
+        ("one two three", 8, "one two…"),
+        ("we really don't", 14, "we really…"),
+        ("동사와 조사 연습", 8, "동사와 조사…"),
+        ("a abcdefghij", 8, "a abcde…"),  # almost nothing would be left without the long word
+        ("学校 に行きました", 8, "学校 に行きま…"),
+        ("今天 学习汉字", 6, "今天 学习…"),
+    ],
+)
+def test_shorten_cuts_between_words(text, length, expected):
+    assert shorten(text, length) == expected
