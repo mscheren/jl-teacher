@@ -43,6 +43,13 @@ Rules for sentence:
 - Natural and correct spoken Japanese: {{ guide.suggested_answers | trim }}
 - Only Japanese, foreign names and words in Katakana. Only words that are spoken: no translation, no readings in
   brackets, no speaker names, no Markdown. 「」 only around a word that the learner asks about.
+{% if learner.name or learner.profession %}
+- Use name and profession only if the learner introduces themselves or is asked about them. Write a foreign name in
+  Katakana. In a role play with another profession, use the one of the role.
+{% endif %}
+{% if learner.goal and kind == "ideas" and not situation %}
+- Some of the situations fit the goal.
+{% endif %}
 
 note: one short sentence in {{ guide.simple }}{{ languages.explanation.name }} {# one line #}
 that says what the sentence expresses and how it sounds, for example polite, casual, direct or reserved.
@@ -66,4 +73,5 @@ scenario: {{ situation.scenario }}
 learner_role: {{ situation.learner_role }}
 partner_role: {{ situation.partner_role }}
 {% endif %}
+{% include "shared/learner.j2" %}
 {% endblock %}

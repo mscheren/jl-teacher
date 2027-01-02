@@ -69,7 +69,7 @@ class Assistant:
         self.languages = language_policy(settings.profile, settings.language)
 
     def render(self, prompt: str, **values: Any) -> str:
-        """The text of a prompt for the level and the languages of the learner.
+        """The text of a prompt for the learner with their level and languages.
 
         Args:
             prompt: Name of the template.
@@ -78,7 +78,8 @@ class Assistant:
         Returns:
             The text, see `render_prompt`.
         """
-        return render_prompt(prompt, languages=self.languages, level=self.level, **values)
+        learner = self.settings.learner
+        return render_prompt(prompt, languages=self.languages, level=self.level, learner=learner, **values)
 
     def ask[T: BaseModel](self, task: Task[T], messages: Messages, **values: Any) -> T:
         """Send a request.

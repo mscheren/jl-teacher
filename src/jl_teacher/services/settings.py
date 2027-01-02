@@ -18,6 +18,7 @@ from jl_teacher.settings_merge import key_names, merge_stored
 from jl_teacher.settings_store import (
     FocusSettings,
     Language,
+    LearnerSettings,
     LLMSettings,
     ReminderSettings,
     SettingsStore,
@@ -67,6 +68,7 @@ class SettingsUpdate(BaseModel):
     provider: ProviderId
     llm: LLMSettings
     speech: SpeechSettings
+    learner: LearnerSettings
     focus: FocusSettings
     reminders: ReminderSettings
     api_key: ApiKey | None = None  # for the address of the provider. None: keep the stored key, empty: remove it
@@ -164,6 +166,7 @@ class SettingsService:
             provider=update.provider,
             providers=providers,
             speech=update.speech,
+            learner=update.learner,
             focus=update.focus,
             reminders=update.reminders,
             storage=stored.storage,

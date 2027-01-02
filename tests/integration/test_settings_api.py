@@ -16,7 +16,7 @@ from jl_teacher.llm.client import OpenAICompatibleClient
 from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.services.settings import MAX_KEY_LENGTH
-from jl_teacher.settings_store import FocusSettings, SettingsStore
+from jl_teacher.settings_store import FocusSettings, LearnerSettings, SettingsStore
 from jl_teacher.web.cancellation import CANCELLED, EXTENSION_KEY, REQUEST_ID_HEADER
 from jl_teacher.web.common import RUNTIME_KEY
 from jl_teacher.web.settings import ONLY_LOCAL
@@ -24,7 +24,7 @@ from jl_teacher.web.speech import SWITCHED_OFF
 from tests.fakes import WEBM, with_models
 
 KEY = "new-key-123"
-SECTIONS = {"language": None, "level": "N2", "llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+SECTIONS = {"language": None, "level": "N2", "llm": {}, "speech": {}, "learner": {}, "focus": {}, "reminders": {}}
 UNSET = {"model": None, "effort": None}
 NOTHING = {
     "base_url": None,
@@ -205,13 +205,21 @@ def test_reminders(client, used):
         False,
     )
     reminders = {"is_on": True, "summary_time": "05:30", "alert_times": ["07:00", "19:00"], "weekdays": [0, 4, 0]}
-    focus = {"days": "14", "kinds": ["correction"], "goal": "JLPT N4"}
+    focus = {"days": "14", "kinds": ["correction"]}
     state = _put(client, reminders=reminders, focus=focus).get_json()
     assert state["reminders"] == {**state["reminders"], **reminders, "weekdays": [0, 4]}
     assert (used().reminders.alert_times, used().reminders.is_on) == (("07:00", "19:00"), True)
-    assert (used().focus.days, used().focus.goal, used().focus.kinds) == (14, "JLPT N4", ("correction",))
+    assert (used().focus.days, used().focus.kinds) == (14, ("correction",))
     client.post("/api/settings/reset")
     assert (used().reminders.is_on, used().focus.days) == (False, FocusSettings().days)
+
+
+def test_profile_of_the_learner(client, used):
+    learner = {"name": " Ana ", "profession": "nurse", "goal": "JLPT N4"}
+    state = _put(client, learner=learner).get_json()
+    assert state["learner"] == {**learner, "name": "Ana"} == used().learner.model_dump()
+    client.post("/api/settings/reset")
+    assert used().learner == LearnerSettings()
 
 
 def test_passed_times_do_not_count_after_a_change_of_the_schedule(client, conn):
@@ -242,10 +250,11 @@ def test_passed_times_do_not_count_after_a_change_of_the_schedule(client, conn):
         ("focus", {"days": ""}, "focus.days"),
         ("focus", {"points": "11"}, "focus.points"),
         ("focus", {"kinds": []}, "focus.kinds"),
-        ("focus", {"goal": "a" * 501}, "focus.goal"),
+        ("learner", {"goal": "a" * 501}, "learner.goal"),
+        ("learner", {"name": "a" * 51}, "learner.name"),
     ],
 )
-def test_invalid_reminders(client, section, values, field):
+def test_invalid_values_of_a_section(client, section, values, field):
     assert list(_put(client, **{section: values}).get_json()["fields"]) == [field]
 
 

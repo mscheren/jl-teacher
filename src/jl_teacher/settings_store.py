@@ -19,7 +19,7 @@ from jl_teacher.urls import normalized_base_url
 logger = logging.getLogger(__name__)
 
 FILE_NAME = "settings.json"
-FORMAT_VERSION = 10  # increase it with every change of the models below, because unknown fields are rejected
+FORMAT_VERSION = 11  # increase it with every change of the models below, because unknown fields are rejected
 
 Effort = Literal["low", "medium", "high"]
 ModelFunction = Literal["recognition", "chat", "correction", "conversation", "focus"]  # fields of LLMSettings
@@ -61,7 +61,7 @@ Weekday = Annotated[int, Field(ge=0, le=6)]
 
 
 class _Section(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)  # errors are logged
 
 
 class FunctionSettings(_Section):
@@ -113,6 +113,20 @@ class SpeechSettings(_Section):
     services: dict[SpeechServiceId, SpeechServiceSettings] = Field(default={}, description="Values per service.")
 
 
+class LearnerSettings(_Section):
+    """What the learner says about themselves, in any language and part of prompts. Empty: unknown."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] = Field(
+        default="", description="How a conversation partner addresses the learner. Never logged."
+    )
+    profession: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = Field(
+        default="", description="Profession or studies."
+    )
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = Field(
+        default="", description="What the learner wants to achieve."
+    )
+
+
 class FocusSettings(_Section):
     """What the learning focus is made of and how it is written."""
 
@@ -124,9 +138,6 @@ class FocusSettings(_Section):
         default=FUNCTIONS, description="Functions whose sessions are used."
     )
     points: int = Field(default=3, ge=1, le=10, description="The most points, including words and impressions.")
-    goal: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = Field(
-        default="", description="The goal in the words of the learner, part of the prompt."
-    )
 
 
 class ReminderSettings(_Section):
@@ -151,6 +162,7 @@ class StoredSettings(_Section):
     version: int = Field(default=FORMAT_VERSION, description="Format of the file.")
     language: Language | None = Field(default=None, description="Language of the interface. None: see `Settings`.")
     level: Level | None = Field(default=None, description="Level of the learner. None: not chosen yet.")
+    learner: LearnerSettings = Field(default=LearnerSettings(), description="What the learner says about themselves.")
     provider: ProviderId | None = Field(default=None, description="The one in use. None: the one of .env.")
     providers: dict[ProviderId, LLMSettings] = Field(default={}, description="Values per provider.")
     speech: SpeechSettings = Field(default=SpeechSettings(), description="Speech to text.")
@@ -160,10 +172,12 @@ class StoredSettings(_Section):
 
 
 class _Header(BaseModel):
+    model_config = ConfigDict(hide_input_in_errors=True)  # errors are logged
+
     version: int
 
 
-_CONTENT = TypeAdapter(dict[str, Any])
+_CONTENT = TypeAdapter(dict[str, Any], config=ConfigDict(hide_input_in_errors=True))
 
 
 def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
@@ -175,6 +189,8 @@ def _upgraded(content: dict[str, Any], version: int) -> dict[str, Any]:
             focus["kinds"] = [*focus["kinds"], Kind.DICTIONARY]
         if version < 9:  # with a language of its own
             focus.pop("language", None)
+        if version < 11 and "goal" in focus:  # was part of the focus
+            content = {**content, "learner": {"goal": focus.pop("goal")}}
         content = {**content, "focus": focus}
     if content.get("language") not in list(languages()):  # its file was removed
         content = {**content, "language": None}

@@ -1,4 +1,5 @@
 from contextlib import closing
+from dataclasses import replace
 
 import pytest
 
@@ -10,6 +11,7 @@ from jl_teacher.repository import conversations, messages, sessions, summaries
 from jl_teacher.repository.messages import NOT_UNDERSTOOD
 from jl_teacher.repository.sessions import Kind
 from jl_teacher.services.conversation import ConversationClosedError, take_turn
+from jl_teacher.settings_store import LearnerSettings
 from tests.errors import raises
 from tests.fakes import ASKED, PARTNER_REPLY, SUMMARY_RESULT, FakeLLMClient, conversation_turn
 
@@ -210,6 +212,14 @@ def test_usable_answer_is_not_replaced_by_one_without_a_reply(conn, settings, se
     turns = _translated_turn(translation=""), _translated_turn(understood=False)
     found, _ = _help(conn, settings, session_id, TranslatedTurn, *turns)
     assert found == {"replies": ["みずをください。"]}
+
+
+@pytest.mark.level("N5")
+def test_kanji_of_the_name_can_be_used(conn, settings, session_id):
+    settings = replace(settings, learner=LearnerSettings(name="渡邊"))
+    assert (
+        _help(conn, settings, session_id, TranslatedTurn, _translated_turn(reply="渡邊さん、おげんきですか。"))[1] == 1
+    )
 
 
 @pytest.mark.level("N5")

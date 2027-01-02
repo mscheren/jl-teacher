@@ -7,6 +7,7 @@ import { field, select, showFieldErrors } from "./form.js";
 import { parseRoute, routeTo } from "./router.js";
 import { cancelAll, isAnyRunning } from "./running.js";
 import { focusFields, readFocus } from "./settings-focus.js";
+import { learnerFields, readLearner } from "./settings-learner.js";
 import { FUNCTION_NAMES, providerFields, readProvider } from "./settings-llm.js";
 import { readSpeech, speechFields } from "./settings-speech.js";
 import { openStorage } from "./settings-storage.js";
@@ -162,6 +163,7 @@ function draw(state) {
       provider: selection.value,
       ...readProvider(form, provider),
       ...readSpeech(form, speech, provider.speech),
+      ...readLearner(form),
       ...readFocus(form, state),
     };
   };
@@ -191,6 +193,7 @@ function draw(state) {
     field(t("settings.provider"), selection),
     provider,
     connectionTest(read, { ...FUNCTION_NAMES, speech: t("recording.title") }),
+    learnerFields(state.learner),
     focusFields(state, isFocusOpen),
     el("div", { className: "settings-buttons" }, [
       el("button", { className: "button primary", text: t("action.save"), attrs: { type: "submit" } }),

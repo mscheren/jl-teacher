@@ -15,7 +15,7 @@ from jl_teacher.llm.errors import InvalidKeyError, LLMError
 from jl_teacher.llm.schemas.connection_test import TestAnswer
 from jl_teacher.llm.transport import NO_API_KEY
 from jl_teacher.services.connection_test import IMAGE_TEXT
-from jl_teacher.settings_store import ReminderSettings
+from jl_teacher.settings_store import LearnerSettings, ReminderSettings
 from jl_teacher.web.common import RUNTIME_KEY
 from tests.e2e.conftest import answer_question
 from tests.fakes import FakeAlerts
@@ -202,7 +202,6 @@ def test_reminders_on_the_desktop(opened: Page, used):
     expect(section.get_by_label("Punctual alerts")).to_have_count(0)
     section.get_by_label("Period in days").fill("14")
     section.get_by_label("Kanji Renderer").uncheck()
-    section.get_by_label("Your learning goal").fill("JLPT N4")
     _save(opened)
     assert used().reminders.is_on
     assert (used().reminders.summary_time, used().reminders.weekdays) == ("05:30", (0, 1, 2, 3, 4, 5))
@@ -445,9 +444,22 @@ def test_unsaved_values_are_not_lost_without_a_question(opened: Page, way):
     expect(opened.locator("#start-page")).to_be_visible()
 
 
+def test_profile_of_the_learner(opened: Page, used):
+    section = opened.get_by_role("group", name="About you", exact=True)
+    section.get_by_label("Your name").fill("Ana")
+    section.get_by_label("Your profession or studies").fill("nurse")
+    section.get_by_label("Your learning goal").fill("JLPT N4")
+    _save(opened)
+    assert used().learner == LearnerSettings(name="Ana", profession="nurse", goal="JLPT N4")
+    opened.reload()
+    expect(section.get_by_label("Your name")).to_have_value("Ana")
+    section.get_by_label("Your name").fill("")
+    _save(opened)
+    assert used().learner == LearnerSettings(profession="nurse", goal="JLPT N4")
+
+
 def test_changed_goal_is_not_lost_without_a_question(opened: Page):
-    opened.locator("#settings-area textarea").first.evaluate("(node) => { node.closest('details').open = true; }")
-    opened.locator("#settings-area textarea").first.fill("JLPT")
+    opened.get_by_label("Your learning goal").fill("JLPT")
     _leave(opened, "link")
     answer_question(opened)
     expect(opened.locator("[data-start=kanji]")).to_be_visible()

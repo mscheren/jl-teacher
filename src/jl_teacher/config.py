@@ -12,7 +12,14 @@ from dotenv import load_dotenv
 from jl_teacher.catalogue import DEFAULT_LANGUAGE
 from jl_teacher.levels import DEFAULT_LEVEL, PROFILES, Level, LevelProfile
 from jl_teacher.llm.providers import PROVIDERS, ProviderId, provider_of
-from jl_teacher.settings_store import MODEL_FUNCTIONS, Effort, FocusSettings, ModelFunction, ReminderSettings
+from jl_teacher.settings_store import (
+    MODEL_FUNCTIONS,
+    Effort,
+    FocusSettings,
+    LearnerSettings,
+    ModelFunction,
+    ReminderSettings,
+)
 from jl_teacher.speech.services import SPEECH_SERVICES, SpeechChoice, default_choice
 from jl_teacher.storage.connection import Connection, StorageType
 from jl_teacher.urls import host
@@ -77,6 +84,7 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per setti
     speech_base_url: str = SPEECH_SERVICES["gemini"].base_url
     models: Mapping[ModelFunction, ModelOptions] = field(default_factory=lambda: default_models(DEFAULT_MODEL))
     model_transcription: str = SPEECH_SERVICES["gemini"].model
+    learner: LearnerSettings = field(default=LearnerSettings(), repr=False)
     focus: FocusSettings = FocusSettings()
     reminders: ReminderSettings = ReminderSettings()
     has_alerts: bool = False  # the platform shows notifications while the app is closed

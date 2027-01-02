@@ -83,6 +83,7 @@ class SettingsState(TypedDict):
     provider: ProviderId  # the one in use
     providers: dict[ProviderId, ProviderState]
     speech: SpeechState
+    learner: dict[str, str]  # the LearnerSettings
     focus: dict[str, Any]  # the FocusSettings
     reminders: dict[str, Any]  # the ReminderSettings
     has_alerts: bool
@@ -170,6 +171,7 @@ def settings_state(
         "provider": provider,
         "providers": {name: _provider_state(name, settings, stored, has_key) for name in PROVIDERS},
         "speech": _speech_state(settings, stored, has_key, provider),
+        "learner": stored.learner.model_dump(),
         "focus": stored.focus.model_dump(),
         "reminders": stored.reminders.model_dump(),
         "has_alerts": settings.has_alerts,

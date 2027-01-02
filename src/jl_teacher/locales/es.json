@@ -197,8 +197,6 @@
   "focus.earlier": "Planes de estudio anteriores",
   "focus.exercise": "Ejercicio:",
   "focus.functions": "Funciones",
-  "focus.goal_hint": "Por ejemplo, un examen o un tema. Tiene prioridad al elegir los puntos.",
-  "focus.goal_label": "Tu objetivo de aprendizaje",
   "focus.impressions": {
     "one": "{count} impresión",
     "other": "{count} impresiones"
@@ -319,6 +317,14 @@
   "language.name": "Español",
   "language.prompt_address": "tú, not usted",
   "language.prompt_name": "Spanish",
+  "learner.goal_hint": "Por ejemplo, un examen o un tema. Tiene prioridad al elegir los puntos del enfoque de aprendizaje.",
+  "learner.goal_label": "Tu objetivo de aprendizaje",
+  "learner.hint": "Estos datos se envían al proveedor del modelo de lenguaje. Todos los campos pueden quedar vacíos.",
+  "learner.name_hint": "Para que tu interlocutor pueda dirigirse a ti.",
+  "learner.name_label": "Tu nombre",
+  "learner.profession_hint": "Para situaciones y ejemplos que se adapten a ti.",
+  "learner.profession_label": "Tu profesión o estudios",
+  "learner.title": "Sobre ti",
   "level.n1": "N1 (avanzado)",
   "level.n1_text": "Leo periódicos y novelas y quiero dominar los matices.",
   "level.n2": "N2 (intermedio alto)",

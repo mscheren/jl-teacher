@@ -197,8 +197,6 @@
   "focus.earlier": "Piani di studio precedenti",
   "focus.exercise": "Esercizio:",
   "focus.functions": "Funzioni",
-  "focus.goal_hint": "Per esempio un esame o un argomento. Ha la precedenza nella scelta dei punti.",
-  "focus.goal_label": "Il tuo obiettivo di apprendimento",
   "focus.impressions": {
     "one": "{count} impressione",
     "other": "{count} impressioni"
@@ -319,6 +317,14 @@
   "language.name": "Italiano",
   "language.prompt_address": "tu, not Lei",
   "language.prompt_name": "Italian",
+  "learner.goal_hint": "Per esempio un esame o un argomento. Ha la precedenza nella scelta dei punti del piano di studio.",
+  "learner.goal_label": "Il tuo obiettivo di apprendimento",
+  "learner.hint": "Questi dati vengono inviati al fornitore del modello linguistico. Tutti i campi possono restare vuoti.",
+  "learner.name_hint": "Perché un interlocutore possa rivolgersi a te.",
+  "learner.name_label": "Il tuo nome",
+  "learner.profession_hint": "Per situazioni ed esempi adatti a te.",
+  "learner.profession_label": "La tua professione o i tuoi studi",
+  "learner.title": "Su di te",
   "level.n1": "N1 (avanzato)",
   "level.n1_text": "Leggo giornali e romanzi e voglio padroneggiare le sfumature.",
   "level.n2": "N2 (intermedio superiore)",

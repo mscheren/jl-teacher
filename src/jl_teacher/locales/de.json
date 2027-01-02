@@ -197,8 +197,6 @@
   "focus.earlier": "Frühere Lernfokusse",
   "focus.exercise": "Übung:",
   "focus.functions": "Funktionen",
-  "focus.goal_hint": "Zum Beispiel eine Prüfung oder ein Thema. Es hat bei der Auswahl der Punkte Vorrang.",
-  "focus.goal_label": "Dein Lernziel",
   "focus.impressions": {
     "one": "{count} Eindruck",
     "other": "{count} Eindrücke"
@@ -319,6 +317,14 @@
   "language.name": "Deutsch",
   "language.prompt_address": "du, not Sie",
   "language.prompt_name": "German",
+  "learner.goal_hint": "Zum Beispiel eine Prüfung oder ein Thema. Es hat bei der Auswahl der Punkte des Lernfokus Vorrang.",
+  "learner.goal_label": "Dein Lernziel",
+  "learner.hint": "Diese Angaben werden an den Anbieter des Sprachmodells gesendet. Alle Felder können leer bleiben.",
+  "learner.name_hint": "Damit dich ein Gesprächspartner ansprechen kann.",
+  "learner.name_label": "Dein Name",
+  "learner.profession_hint": "Für Situationen und Beispiele, die zu dir passen.",
+  "learner.profession_label": "Dein Beruf oder Studium",
+  "learner.title": "Über dich",
   "level.n1": "N1 (sehr fortgeschritten)",
   "level.n1_text": "Ich lese Zeitungen und Romane und will feine Unterschiede beherrschen.",
   "level.n2": "N2 (fortgeschritten)",

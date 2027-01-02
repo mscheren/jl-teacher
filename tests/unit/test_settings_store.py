@@ -6,6 +6,7 @@ from jl_teacher.settings_store import (
     FORMAT_VERSION,
     FocusSettings,
     FunctionSettings,
+    LearnerSettings,
     LLMSettings,
     SettingsStore,
     SpeechSettings,
@@ -95,6 +96,31 @@ def test_file_of_version_8_loses_the_language_of_the_summary(store):
     store.path.parent.mkdir()
     store.path.write_text('{"version": 8, "language": "de", "focus": {"language": "French"}}', encoding="utf-8")
     assert store.load() == StoredSettings(language="de")
+
+
+def test_goal_of_version_10_becomes_part_of_the_profile(store):
+    store.path.parent.mkdir()
+    store.path.write_text('{"version": 10, "focus": {"goal": "JLPT N4", "points": 5}}', encoding="utf-8")
+    assert store.load() == StoredSettings(learner=LearnerSettings(goal="JLPT N4"), focus=FocusSettings(points=5))
+
+
+@pytest.mark.parametrize("content", ['{"learner": {"name": "Ana"', '{"learner": {"name": "Ana"}}', '["Ana"]'])
+def test_log_of_a_broken_file_contains_no_values(store, caplog, content):
+    store.path.parent.mkdir()
+    store.path.write_text(content, encoding="utf-8")
+    with raises(StoreError, "file.settings_damaged"):
+        store.load()
+    assert str(store.path) in caplog.text
+    assert "Ana" not in caplog.text
+
+
+def test_log_of_a_damaged_file_contains_no_values(store, caplog):
+    store.path.parent.mkdir()
+    store.path.write_text(f'{{"version": {FORMAT_VERSION}, "learner": {{"name": "{"Ana" * 20}"}}}}', encoding="utf-8")
+    with raises(StoreError, "file.settings_damaged"):
+        store.load()
+    assert "learner.name" in caplog.text
+    assert "Ana" not in caplog.text
 
 
 def test_language_without_a_file_is_not_used(store):

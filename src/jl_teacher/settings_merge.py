@@ -186,6 +186,7 @@ def merge_stored(settings: Settings, stored: StoredSettings, secrets: SecretStor
         "speech_base_url": speech.speech_base_url,
         "speech_api_key": speech.speech_api_key,
         "model_transcription": speech.model_transcription,
+        "learner": stored.learner,
         "focus": stored.focus,
         "reminders": stored.reminders,
         "storage": stored.storage,

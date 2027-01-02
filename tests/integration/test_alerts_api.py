@@ -23,6 +23,7 @@ def _save(client, **reminders):
         "provider": "gemini",
         "llm": {},
         "speech": {},
+        "learner": {},
         "focus": {},
         "reminders": reminders,
     }

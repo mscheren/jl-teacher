@@ -105,7 +105,7 @@ def _help(turn: ConversationTurn, languages: LanguagePolicy) -> MessageHelp:
 
 
 def _review(assistant: Assistant, text: str, said: str, turn: ConversationTurn) -> Review[_Answer]:
-    """Check the answer to `text`. `said` contains everything from the learner, who knows these Kanji."""
+    """Check the answer to `text`. `said` contains everything from the learner, who knows these Kanji, and the name."""
     if not turn.understood or not _is_japanese(text):
         return _not_understood(assistant, text, turn)
     situation = (turn.scenario, turn.learner_role, turn.partner_role)
@@ -129,7 +129,13 @@ def _request_turn(conn: sqlite3.Connection, assistant: Assistant, session_id: in
     situation = conversations.get_situation(conn, session_id)
     earlier = message_repo.recent_messages(conn, session_id, assistant.settings.conversation_history_limit)
     request = [*history(earlier), user(text)]
-    said = "".join([text, *(message["content"] for message in earlier if message["role"] == "user")])
+    said = "".join(
+        [
+            assistant.settings.learner.name,
+            text,
+            *(message["content"] for message in earlier if message["role"] == "user"),
+        ]
+    )
     task = _task(assistant)
     answer = assistant.ask(task, request, situation=situation)
     result = assistant.checked(task, request, answer, partial(_review, assistant, text, said), situation=situation)

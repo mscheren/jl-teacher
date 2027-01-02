@@ -29,7 +29,7 @@ from jl_teacher.services.focus_request import LOOKUPS, MAX_LOOKUPS, SESSIONS
 from jl_teacher.services.impressions import add_text
 from jl_teacher.services.learning import create_focus
 from jl_teacher.services.titles import PLACEHOLDER_NAMES
-from jl_teacher.settings_store import FocusSettings
+from jl_teacher.settings_store import FocusSettings, LearnerSettings
 from tests.fakes import (
     ASKED,
     LEARNER_TEXT,
@@ -110,8 +110,9 @@ def _facts(conn, kinds=FUNCTIONS):
 
 @pytest.fixture
 def create(conn, settings):
-    def run(llm=None, language="en", **options):
-        changed = replace(settings, language=language, focus=FocusSettings(**options))
+    def run(llm=None, language="en", goal="", **options):
+        learner = LearnerSettings(goal=goal)
+        changed = replace(settings, language=language, learner=learner, focus=FocusSettings(**options))
         return create_focus(conn, Assistant(llm or FakeLLMClient(), changed))
 
     return run
@@ -354,7 +355,7 @@ def test_options_are_part_of_the_prompt(conn, create):
     system = llm.calls[0][1][0]["content"]
     assert "Choose one point," in system
     assert "in German," in system
-    assert system.endswith("JLPT N4")
+    assert "JLPT N4" in system
     assert len(create(llm, points=1)["result"]["points"]) == 1
 
 

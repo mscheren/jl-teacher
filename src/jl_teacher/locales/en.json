@@ -197,8 +197,6 @@
   "focus.earlier": "Earlier learning focus",
   "focus.exercise": "Exercise:",
   "focus.functions": "Functions",
-  "focus.goal_hint": "For example an exam or a topic. It takes precedence in the choice of the points.",
-  "focus.goal_label": "Your learning goal",
   "focus.impressions": {
     "one": "{count} impression",
     "other": "{count} impressions"
@@ -319,6 +317,14 @@
   "language.name": "English",
   "language.prompt_address": "you",
   "language.prompt_name": "English",
+  "learner.goal_hint": "For example an exam or a topic. It takes precedence in the choice of the points of the learning focus.",
+  "learner.goal_label": "Your learning goal",
+  "learner.hint": "These details are sent to the provider of the language model. All fields can stay empty.",
+  "learner.name_hint": "So that a conversation partner can address you.",
+  "learner.name_label": "Your name",
+  "learner.profession_hint": "For situations and examples that fit you.",
+  "learner.profession_label": "Your profession or studies",
+  "learner.title": "About you",
   "level.n1": "N1 (advanced)",
   "level.n1_text": "I read newspapers and novels and want to master fine differences.",
   "level.n2": "N2 (upper intermediate)",

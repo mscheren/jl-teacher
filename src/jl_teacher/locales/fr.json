@@ -197,8 +197,6 @@
   "focus.earlier": "Programmes d'étude précédents",
   "focus.exercise": "Exercice :",
   "focus.functions": "Fonctions",
-  "focus.goal_hint": "Par exemple un examen ou un thème. Il est prioritaire dans le choix des points.",
-  "focus.goal_label": "Ton objectif d'apprentissage",
   "focus.impressions": {
     "one": "{count} impression",
     "other": "{count} impressions"
@@ -319,6 +317,14 @@
   "language.name": "Français",
   "language.prompt_address": "tu, not vous",
   "language.prompt_name": "French",
+  "learner.goal_hint": "Par exemple un examen ou un thème. Il est prioritaire dans le choix des points du programme.",
+  "learner.goal_label": "Ton objectif d'apprentissage",
+  "learner.hint": "Ces informations sont envoyées au fournisseur du modèle de langage. Tous les champs peuvent rester vides.",
+  "learner.name_hint": "Pour qu'un interlocuteur puisse s'adresser à toi.",
+  "learner.name_label": "Ton nom",
+  "learner.profession_hint": "Pour des situations et des exemples qui te correspondent.",
+  "learner.profession_label": "Ta profession ou tes études",
+  "learner.title": "À propos de toi",
   "level.n1": "N1 (avancé)",
   "level.n1_text": "Je lis des journaux et des romans et je veux maîtriser les nuances.",
   "level.n2": "N2 (intermédiaire supérieur)",

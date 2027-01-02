@@ -105,7 +105,7 @@ def suggest(
     answer = assistant.ask(SUGGESTIONS, request, **values)
     if kind == "describe" and not answer.understood:
         raise NoSuggestionsError(Text("suggestion.no_intention"))
-    seen = "".join([*(line["content"] for line in lines), description])
+    seen = "".join([assistant.settings.learner.name, *(line["content"] for line in lines), description])
     result = assistant.checked(SUGGESTIONS, request, answer, partial(_review, assistant, seen), **values)
     if result is None:
         raise LLMError(Text("conversation.not_usable"))

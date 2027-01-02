@@ -99,9 +99,15 @@ language of the other points and of the note is.
 Write topic and example only in Japanese, the other fields in {{ explanation }}.
 {% endif %}
 {% endif %}
-{% if goal %}
-
-The learner's own goal, which is more important than the order above: {{ goal }}
+{# The name could appear on the lock screen #}
+{% with learner = {"name": "", "profession": learner.profession, "goal": learner.goal} %}
+{% include "shared/learner.j2" %}
+{% endwith %}
+{% if learner.goal %}
+The goal is more important for the choice of the points than the order above.
+{% endif %}
+{% if learner.profession %}
+Use the profession only for an example or an exercise where it fits, never for all of them.
 {% endif %}
 {% include "shared/level_japanese.j2" %}
 {% if level.kanji %}

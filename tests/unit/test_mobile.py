@@ -101,6 +101,7 @@ def test_key_from_the_page_is_stored_in_the_vault(start, shell, tmp_path):
             "llm": {"model": "m"},
             "speech": {},
             "focus": {},
+            "learner": {},
             "reminders": {},
             "api_key": "new-key",
         }

@@ -57,8 +57,6 @@ function scheduleFields(reminders, hasAlerts) {
 }
 
 function detailFields(focus, reminders, hasAlerts, isOpen) {
-  const goal = el("textarea", { attrs: { name: "focus.goal", rows: 2, maxlength: 500 } });
-  goal.value = focus.goal;
   return el("details", { attrs: isOpen ? { open: "" } : {} }, [
     el("summary", { text: t("reminder.details") }),
     el("div", { className: "settings-provider" }, [
@@ -66,7 +64,6 @@ function detailFields(focus, reminders, hasAlerts, isOpen) {
       field(t("focus.max_sessions_label"), numberInput("focus.max_sessions", focus.max_sessions, 50)),
       field(t("focus.points_label"), numberInput("focus.points", focus.points, 10)),
       checkboxGroup(t("focus.functions"), "focus.kinds", KINDS, focus.kinds),
-      field(t("focus.goal_label"), goal, t("focus.goal_hint")),
       checkbox("reminders.skip_unchanged", t("reminder.skip"), reminders.skip_unchanged),
       hasAlerts ? checkbox("reminders.show_text", t("reminder.show_text"), reminders.show_text) : null,
       hasAlerts ? checkbox("reminders.is_exact", t("reminder.exact"), reminders.is_exact,
@@ -111,7 +108,7 @@ export function readFocus(form, { reminders, has_alerts: hasAlerts }) {
   return {
     focus: {
       days: text("focus.days"), max_sessions: text("focus.max_sessions"), points: text("focus.points"),
-      kinds: checked("focus.kinds"), goal: text("focus.goal"),
+      kinds: checked("focus.kinds"),
     },
     reminders: {
       ...reminders,

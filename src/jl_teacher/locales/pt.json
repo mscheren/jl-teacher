@@ -197,8 +197,6 @@
   "focus.earlier": "Planos de estudos anteriores",
   "focus.exercise": "Exercício:",
   "focus.functions": "Funções",
-  "focus.goal_hint": "Por exemplo, uma prova ou um tema. Ele tem prioridade na escolha dos pontos.",
-  "focus.goal_label": "Seu objetivo de aprendizagem",
   "focus.impressions": {
     "one": "{count} impressão",
     "other": "{count} impressões"
@@ -319,6 +317,14 @@
   "language.name": "Português (Brasil)",
   "language.prompt_address": "você",
   "language.prompt_name": "Brazilian Portuguese",
+  "learner.goal_hint": "Por exemplo, uma prova ou um tema. Ele tem prioridade na escolha dos pontos do plano de estudos.",
+  "learner.goal_label": "Seu objetivo de aprendizagem",
+  "learner.hint": "Estes dados são enviados ao provedor do modelo de linguagem. Todos os campos podem ficar vazios.",
+  "learner.name_hint": "Para que um interlocutor possa se dirigir a você.",
+  "learner.name_label": "Seu nome",
+  "learner.profession_hint": "Para situações e exemplos que combinem com você.",
+  "learner.profession_label": "Sua profissão ou seus estudos",
+  "learner.title": "Sobre você",
   "level.n1": "N1 (avançado)",
   "level.n1_text": "Leio jornais e romances e quero dominar as nuances.",
   "level.n2": "N2 (intermediário avançado)",

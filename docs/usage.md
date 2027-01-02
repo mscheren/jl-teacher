@@ -89,6 +89,7 @@ A mistake that the service corrects silently does not show up in the text correc
 | Data | Sent to |
 | --- | --- |
 | Images, texts, questions, requests to the Answer Assistant, photos of impressions | Provider of the language model |
+| Your name, profession and learning goal, if you entered them | Provider of the language model |
 | Recordings | Service for voice input. Gemini is asked not to store them |
 | Messages of a conversation that are played | Microsoft Edge TTS |
 | Kanji and words | Jotoba |
@@ -140,8 +141,8 @@ A mistake that the service corrects silently does not show up in the text correc
   conversations, what you said in conversations without a summary, what you asked the Answer Assistant, recognized text,
   your questions, looked-up words and waiting impressions. The newest ones come first until the limit of the request is
   reached. Up to two photos that were not read yet are read before.
-- **No request** is sent if the sessions, the language, the level, the goal and the number of points are the same as for
-  the last learning focus, no impression waits and the model created the last one.
+- **No request** is sent if the sessions, the language, the level, your profession and goal and the number of points are
+  the same as for the last learning focus, no impression waits and the model created the last one.
 - **Words and impressions** are only explained in Japanese from N3 on, whatever the language of the app is.
 - **Impressions** are used once. A changed text or note, or "Practise again", lets them wait again. After three
   summaries that used none of their impressions they are no longer offered. Every device remembers this for itself. A

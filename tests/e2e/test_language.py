@@ -27,7 +27,7 @@ def _choose(page: Page, label: str, language: str, button: str) -> None:
 @pytest.fixture
 def german(app, client) -> None:
     """The user has chosen German."""
-    sections: dict[str, dict] = {"llm": {}, "speech": {}, "focus": {}, "reminders": {}}
+    sections: dict[str, dict] = {"llm": {}, "speech": {}, "learner": {}, "focus": {}, "reminders": {}}
     assert (
         client.put(
             "/api/settings", json={"language": "de", "level": "N2", "provider": "gemini", **sections}

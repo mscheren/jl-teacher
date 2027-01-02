@@ -135,7 +135,7 @@ def focus_request(conn: sqlite3.Connection, assistant: Assistant, since: str) ->
     texts = _fitting(sessions, SESSIONS) + _fitting(words, LOOKUPS)
     offered = _fitting(impressions, IMPRESSIONS)
     impressions = impressions[: len(offered)]
-    values = {"points": options.points, "goal": options.goal, "has_words": bool(words)}
+    values = {"points": options.points, "has_words": bool(words)}
     return FocusRequest(
         messages=[user("[" + ",\n".join(texts + offered) + "]")],
         values={**values, "has_impressions": bool(offered)},

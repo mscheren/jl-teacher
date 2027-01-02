@@ -95,6 +95,7 @@ def test_connection_is_kept_after_a_restart_and_a_change_of_the_settings(a, fold
         "llm": {},
         "speech": {},
         "focus": {},
+        "learner": {},
         "reminders": {},
     }
     assert a.client.put("/api/settings", json=body).status_code == 200

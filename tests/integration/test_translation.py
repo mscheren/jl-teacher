@@ -47,7 +47,7 @@ def test_wrong_method(client):
     ],
 )
 def test_fields_of_the_settings(client, values, key):
-    sections = {"language": None, "level": "N2", "speech": {}, "focus": {}, "reminders": {}}
+    sections = {"language": None, "level": "N2", "speech": {}, "learner": {}, "focus": {}, "reminders": {}}
     response = client.put("/api/settings", json={"provider": "other", "llm": values, **sections})
     assert response.get_json() == {"error": "<settings.invalid>", "fields": {"llm.base_url": f"<{key}>"}}
 

@@ -129,6 +129,7 @@ def test_other_settings_keep_the_login(a):
         "llm": {},
         "speech": {},
         "focus": {},
+        "learner": {},
         "reminders": {},
     }
     a.client.put("/api/settings", json=body)
