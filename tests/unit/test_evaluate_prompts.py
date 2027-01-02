@@ -1,5 +1,6 @@
 """scripts/evaluate_prompts.py with a fake model."""
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -66,6 +67,10 @@ def corrected(*edits, text=TEXT):
     return FakeLLMClient({Correction: lambda: answer})
 
 
+def _reason(assistant, sample):
+    return check_correction(assistant, sample).reason
+
+
 @pytest.mark.parametrize(
     ("edits", "reason"),
     [
@@ -85,21 +90,37 @@ def corrected(*edits, text=TEXT):
     ],
 )
 def test_mistakes(edits, reason):
-    result = check_correction(Assistant(corrected(*edits), SETTINGS), SAMPLE)
+    result = _reason(Assistant(corrected(*edits), SETTINGS), SAMPLE)
     assert (result is None) == (reason is None)
     assert (reason or "") in (result or "")
+
+
+@pytest.mark.parametrize(
+    ("edits", "counts"),
+    [
+        ([("行かないでした", "行きませんでした", "error"), ("犬", "猫", "error")], (2, 0, 0, 0)),
+        ([("昨日は行かないでした", "昨日は行かなかったです", "error")], (2, 1, 0, 0)),
+        ([("行かないでした", "行きませんでした", "suggestion"), ("犬", "鳥", "error")], (2, 0, 0, 1)),
+        ([("昨日", "きのう", "error"), ("好き", "大好き", "suggestion")], (2, 2, 1, 0)),
+        ([("です", "だ", "error")], (2, 2, 0, 0)),
+    ],
+)
+def test_counts(edits, counts):
+    sample = replace(SAMPLE, mistakes=(*SAMPLE.mistakes, Mistake("犬", ("猫",))), debatable=("です",))
+    result = check_correction(Assistant(corrected(*edits), SETTINGS), sample)
+    assert [result.counts[name] for name in ("mistakes", "missed", "invented", "wrong fix")] == list(counts)
 
 
 def test_mistake_after_a_longer_correction():
     sample = CorrectionSample("two", TEXT, (*SAMPLE.mistakes, Mistake("犬", ("猫",))))
     llm = corrected(("行かないでした", "行きませんでした", "error"), ("犬", "猫", "error"))
-    assert check_correction(Assistant(llm, SETTINGS), sample) is None
+    assert _reason(Assistant(llm, SETTINGS), sample) is None
 
 
 def test_text_without_mistakes():
     sample = CorrectionSample("correct", TEXT)
-    assert check_correction(Assistant(corrected(), SETTINGS), sample) is None
-    result = check_correction(Assistant(corrected(("犬が", "犬は", "suggestion")), SETTINGS), sample)
+    assert _reason(Assistant(corrected(), SETTINGS), sample) is None
+    result = _reason(Assistant(corrected(("犬が", "犬は", "suggestion")), SETTINGS), sample)
     assert result == "unexpected suggestion 犬が -> 犬は"
 
 
@@ -107,21 +128,21 @@ def test_unnatural_text():
     text = "私は学生です。私は東京に住んでいます。"
     sample = CorrectionSample("unnatural", text, unnatural=("私は",))
     second = ("。私は東京", "。東京", "suggestion")
-    assert check_correction(Assistant(corrected(second, text=text), SETTINGS), sample) is None
-    assert check_correction(Assistant(corrected(text=text), SETTINGS), sample) == "no suggestion at 私は"
-    result = check_correction(Assistant(corrected(("学生", "大学生", "suggestion"), text=text), SETTINGS), sample)
+    assert _reason(Assistant(corrected(second, text=text), SETTINGS), sample) is None
+    assert _reason(Assistant(corrected(text=text), SETTINGS), sample) == "no suggestion at 私は"
+    result = _reason(Assistant(corrected(("学生", "大学生", "suggestion"), text=text), SETTINGS), sample)
     assert result == "no suggestion at 私は"
-    result = check_correction(Assistant(corrected(second, ("住んで", "すんで", "error"), text=text), SETTINGS), sample)
+    result = _reason(Assistant(corrected(second, ("住んで", "すんで", "error"), text=text), SETTINGS), sample)
     assert result == "unexpected error 住んで -> すんで"
 
 
 def test_language():
     chinese = CorrectionSample("Chinese", "今天天气很好。", is_japanese=False)
     rejecting = FakeLLMClient({Correction: not_japanese})
-    assert check_correction(Assistant(rejecting, SETTINGS), chinese) is None
-    assert check_correction(Assistant(rejecting, SETTINGS), SAMPLE) == "rejected as not Japanese"
+    assert _reason(Assistant(rejecting, SETTINGS), chinese) is None
+    assert _reason(Assistant(rejecting, SETTINGS), SAMPLE) == "rejected as not Japanese"
     accepting = FakeLLMClient({Correction: lambda: clean_correction(chinese.text)})
-    assert check_correction(Assistant(accepting, SETTINGS), chinese) == "accepted as Japanese"
+    assert _reason(Assistant(accepting, SETTINGS), chinese) == "accepted as Japanese"
 
 
 def test_image():
@@ -242,6 +263,7 @@ def test_repeated_names_are_rejected():
 
 def test_evaluation_continues_after_a_failure_and_repeats():
     outcomes = list(evaluate(FakeLLMClient(fail={"ConversationTurn"}), SETTINGS, ["conversation"], 2))
+    assert all(outcome.measurement and outcome.measurement.counts == {"unanswered": 1} for outcome in outcomes)
     assert len(outcomes) == 2 * len(FUNCTIONS["conversation"].samples)
     assert all(outcome.reason and len(outcome.seconds) == 1 for outcome in outcomes)
 
@@ -286,6 +308,32 @@ def test_exit_code_and_table(env, capsys, monkeypatch):
     assert "1 of 1 passed, 1 requests" in output
     assert main(arguments, corrected()) == 1
     assert "no error at 行かないでした" in capsys.readouterr().out
+
+
+def test_held_out_samples(env, capsys, monkeypatch, tmp_path):
+    samples = (SAMPLE, replace(SAMPLE, name="other", level="N1", is_held_out=True))
+    monkeypatch.setitem(FUNCTIONS, "correction", FUNCTIONS["correction"]._replace(samples=samples))
+    levels = []
+    monkeypatch.setitem(
+        FUNCTIONS,
+        "correction",
+        FUNCTIONS["correction"]._replace(
+            check=lambda assistant, sample: (
+                levels.append(assistant.settings.level) or check_correction(assistant, sample)
+            )
+        ),
+    )
+    arguments = ["--level", "N2", "--output", str(tmp_path / "new" / "answers.jsonl"), "--yes"]
+    assert main(["--function", "correction", *arguments], corrected()) == 1
+    assert main(["--held-out", *arguments], corrected(("行かないでした", "行くでした", "error"))) == 1
+    assert levels == ["N2", "N1"]
+    output = capsys.readouterr().out
+    assert "1 mistakes, 1 missed, 0 wrong fix" in output and "1 mistakes, 0 missed, 1 wrong fix" in output
+    lines = [json.loads(line) for line in (tmp_path / "new" / "answers.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [(line["sample"], line["answer"]) for line in lines] == [
+        ("past", TEXT),
+        ("other", "昨日は行くでした。犬が好きです。"),
+    ]
 
 
 def test_options():
@@ -337,7 +385,7 @@ def test_beginners_get_no_suggestions():
             translation="I am a student.",
         )
         settings = replace(SETTINGS, level="N5", language="en")
-        return check_correction(Assistant(FakeLLMClient({TranslatedCorrection: lambda: answer}), settings), sample)
+        return _reason(Assistant(FakeLLMClient({TranslatedCorrection: lambda: answer}), settings), sample)
 
     assert _check(text, [], "") is None
     edit = Edit(original="。私は東京", corrected="。東京", kind="suggestion", explanation="Leave it out.")

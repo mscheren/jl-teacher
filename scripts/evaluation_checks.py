@@ -6,6 +6,7 @@ import tempfile
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
+from typing import NamedTuple
 
 from jl_teacher.db import connect, init_db
 from jl_teacher.dictionary.client import DictionaryEntry
@@ -95,7 +96,21 @@ def _expects_unnatural(assistant: Assistant) -> bool:
     return assistant.level.summary.unnatural > 1
 
 
-def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | None:
+class Measurement(NamedTuple):
+    """The result of a check that also counts something.
+
+    Attributes:
+        reason: Why the sample failed, None if it passed.
+        counts: Numbers by name, which are added up for all samples of a function.
+        answer: The content of the answer, to read it later.
+    """
+
+    reason: str | None
+    counts: dict[str, int]
+    answer: str = ""
+
+
+def check_correction(assistant: Assistant, sample: CorrectionSample) -> Measurement:
     """Correct the text.
 
     Args:
@@ -103,14 +118,17 @@ def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | No
         sample: The text with the expected changes.
 
     Returns:
-        The reason if the sample failed, None if it passed.
+        The number of mistakes in the text, of mistakes without any edit ("missed") or with an edit that does not
+        correct them ("wrong fix"), and of edits that call something wrong that is right ("invented").
     """
+    expected = len(sample.mistakes)
     try:
         segments = correct_text(assistant, sample.text)["segments"]
     except NotJapaneseError:
-        return "rejected as not Japanese" if sample.is_japanese else None
+        reason = "rejected as not Japanese" if sample.is_japanese else None
+        return Measurement(reason, {"mistakes": expected, "missed": expected})
     if not sample.is_japanese:
-        return "accepted as Japanese"
+        return Measurement("accepted as Japanese", {})
     edits: list[tuple[str, range, str]] = []  # kind, place in the text, description
     corrected, position = "", 0
     for segment in segments:
@@ -129,10 +147,15 @@ def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | No
         return any(place.start < start + len(phrase) and start < place.stop for start in starts)
 
     problems = []
+    missed = invented = wrong = 0
     for mistake in sample.mistakes:
-        if not any(kind == "error" and _touches(place, mistake.phrase) for kind, place, _ in edits):
+        kinds = {kind for kind, place, _ in edits if _touches(place, mistake.phrase)}
+        is_fixed = any(fix in corrected for fix in mistake.fixes)
+        missed += not kinds
+        wrong += bool(kinds) and not is_fixed
+        if "error" not in kinds:
             problems.append(f"no error at {mistake.phrase}")
-        elif not any(fix in corrected for fix in mistake.fixes):
+        elif not is_fixed:
             problems.append(f"wrong correction of {mistake.phrase}: {corrected}")
     phrases = [mistake.phrase for mistake in sample.mistakes]
     if (
@@ -144,10 +167,12 @@ def check_correction(assistant: Assistant, sample: CorrectionSample) -> str | No
     ):
         problems.append(f"no suggestion at {', '.join(sample.unnatural)}")
     for kind, place, description in edits:
-        is_expected = any(_touches(place, phrase) for phrase in phrases)
+        is_expected = any(_touches(place, phrase) for phrase in (*phrases, *sample.debatable))
         if not is_expected and (kind == "error" or not sample.unnatural or not assistant.level.summary.unnatural):
             problems.append(f"unexpected {kind} {description}")
-    return "; ".join(problems) or None
+        invented += kind == "error" and not is_expected
+    counts = {"mistakes": expected, "missed": missed, "wrong fix": wrong, "invented": invented}
+    return Measurement("; ".join(problems) or None, counts, corrected)
 
 
 def check_image(assistant: Assistant, sample: ImageSample) -> str | None:

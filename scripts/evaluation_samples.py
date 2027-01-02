@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from jl_teacher.levels import Level
 from jl_teacher.repository.messages import HelpKind
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
@@ -29,6 +30,9 @@ class CorrectionSample:
         mistakes: All errors of the text.
         unnatural: All phrases of which at least one needs a suggestion.
         is_japanese: False if the text has to be rejected.
+        debatable: Phrases on which teachers disagree. Edits there are ignored.
+        level: The level of the learner. None: the one of the evaluation.
+        is_held_out: Not used to improve a prompt, only to compare the result.
     """
 
     name: str
@@ -36,10 +40,13 @@ class CorrectionSample:
     mistakes: tuple[Mistake, ...] = ()
     unnatural: tuple[str, ...] = ()
     is_japanese: bool = True
+    debatable: tuple[str, ...] = ()
+    level: Level | None = None
+    is_held_out: bool = False
 
     def __post_init__(self) -> None:
         """Raise a ValueError if the text lacks a mistake or already contains its correction."""
-        phrases = (*self.unnatural, *(mistake.phrase for mistake in self.mistakes))
+        phrases = (*self.unnatural, *self.debatable, *(mistake.phrase for mistake in self.mistakes))
         fixes = [fix for mistake in self.mistakes for fix in mistake.fixes]
         if not all(phrase in self.text for phrase in phrases) or any(fix in self.text for fix in fixes):
             raise ValueError(f"The sample {self.name} does not fit its text")
@@ -182,28 +189,6 @@ class FocusSample:
     wishes: tuple[tuple[str, str], ...] = ()
 
 
-CORRECTIONS = (
-    CorrectionSample(
-        "negative past",
-        "昨日は学校に行かないでした。",
-        (Mistake("行かないでした", ("行きませんでした", "行かなかった")),),
-    ),
-    CorrectionSample(
-        "missing particles",
-        "学校行く時、バス乗ります。",
-        (Mistake("学校", ("学校に行く", "学校へ行く")), Mistake("バス", ("バスに乗", "バスで"))),
-    ),
-    CorrectionSample("na-adjective", "この部屋はきれくて、広いです。", (Mistake("きれくて", ("きれいで",)),)),
-    CorrectionSample("i-adjective", "昨日の映画はとても面白いでした。", (Mistake("面白いでした", ("面白かった",)),)),
-    CorrectionSample(
-        "giving verb", "友達が私にプレゼントをあげました。", (Mistake("あげました", ("くれました", "くれた")),)
-    ),
-    CorrectionSample("wrong verb", "新しい靴を着て、出かけました。", (Mistake("着て", ("履いて", "はいて")),)),
-    CorrectionSample("correct, polite", "明日は休みなので、家でゆっくりするつもりです。"),
-    CorrectionSample("correct, casual", "昨日食べたラーメン、めっちゃおいしかった！"),
-    CorrectionSample("repeated subject", "私は学生です。私は二十歳です。私は東京に住んでいます。", unnatural=("私は",)),
-    CorrectionSample("Chinese", "今天天气很好，我们去公园吧。", is_japanese=False),
-)
 IMAGES = (
     ImageSample("horizontal", "kanji.png", ("日本語を勉強します。", "東京駅")),
     ImageSample("vertical", "vertical.png", ("東京駅で", "コーヒーを", "飲みました。")),
