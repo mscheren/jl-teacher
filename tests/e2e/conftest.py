@@ -50,6 +50,12 @@ def browser_type_launch_args(browser_type_launch_args: dict) -> dict:
 
 
 @pytest.fixture
+def always_played(page: Page) -> None:
+    """Every answer of the conversation partner is played. To be requested before the page is opened."""
+    page.add_init_script("localStorage['jl-teacher-playback'] ??= 'always';")
+
+
+@pytest.fixture
 def app_url(app: Flask) -> Iterator[str]:
     """URL of the app, served on a free port for the duration of one test (fresh database per test)."""
     server = make_server("127.0.0.1", 0, app, threaded=True)

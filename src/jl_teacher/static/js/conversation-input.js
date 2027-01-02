@@ -19,6 +19,7 @@ const AUTO_SEND_KEY = "jl-teacher-auto-send";
 let onSend = null;  // see initInput()
 let mode = "voice";  // or "text"
 let voiceBar = null;
+let isSpoken = false;  // at least a part of the text, until the input is left, sent or emptied
 let draft = null;  // key of the shown text, see drafts.js
 
 function currentState() {
@@ -65,7 +66,8 @@ function setMode(value) {
 function takeText(text, isRetry) {
   const written = isRetry ? inputText() : "";  // otherwise the user wanted to replace it
   setText([written, text].filter(Boolean).join("\n"));
-  if ($("auto-send").checked && !written) onSend(text);
+  isSpoken = true;
+  if ($("auto-send").checked && !written) onSend(text, isSpoken);
   else focusInput();
 }
 
@@ -78,11 +80,15 @@ export const inputText = () => $("conversation-text").value;
  */
 export function fillInput(text) {
   setText(text);
+  isSpoken = false;
   focusInput(true);
 }
 
 /** Empty the input after its text was taken over. */
-export const clearInput = () => setText("");
+export function clearInput() {
+  setText("");
+  isSpoken = false;
+}
 
 /** True while speech is recorded or recognized. */
 export const isListening = () => !["idle", "kept"].includes(voiceBar.state());
@@ -108,9 +114,11 @@ export function resetInput() {
 /**
  * Return a text that could not be sent, in front of what was typed in the meantime.
  * @param {string} text - The text.
+ * @param {boolean} wasSpoken - At least a part of it was spoken.
  */
-export function returnText(text) {
+export function returnText(text, wasSpoken) {
   setText([text, inputText()].filter(Boolean).join("\n"));
+  isSpoken ||= wasSpoken;
 }
 
 /**
@@ -138,7 +146,7 @@ export function placeInput(container, isBusy, key) {
 
 /**
  * Wire up the input.
- * @param {(text: string) => void} send - Takes the text and calls clearInput() if it was accepted.
+ * @param {(text: string, isSpoken: boolean) => void} send - Takes the text and calls clearInput() if it was accepted.
  * @param {() => void} cancel - Cancel the answer that the user is waiting for.
  * @param {() => void} onListening - `isListening` may have changed.
  */
@@ -154,10 +162,13 @@ export function initInput(send, cancel, onListening) {
   });
   $("conversation-voice").append(voiceBar.element);
   const text = $("conversation-text");
-  const submit = () => onSend(text.value);
+  const submit = () => onSend(text.value, isSpoken);
   text.placeholder = inputHint(t("conversation.input_example"));
   submitOnEnter(text, submit);
-  text.addEventListener("input", () => saveDraft(draft, text.value));
+  text.addEventListener("input", () => {
+    saveDraft(draft, text.value);
+    if (!text.value) isSpoken = false;
+  });
   $("conversation-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   $("record-again").addEventListener("click", voiceBar.listen);
   $("conversation-cancel").addEventListener("click", cancel);

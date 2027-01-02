@@ -157,6 +157,15 @@
       <div id="correction-start"></div>
     </section>
 
+    {% macro playback_choice() %}
+    <label class="voice-label playback-choice">{{ t("playback.label") }}
+      <select>
+        <option value="always">{{ t("playback.always") }}</option>
+        <option value="spoken">{{ t("playback.spoken") }}</option>
+        <option value="button">{{ t("playback.button") }}</option>
+      </select>
+    </label>
+    {% endmacro %}
     <section class="empty-state" data-start="conversation" hidden>
       <h1>{{ t("function.conversation") }}</h1>
       <p>{{ t("conversation.intro") }} {{ {
@@ -175,6 +184,7 @@
         </div>
         {% endfor %}
       </fieldset>
+      {{ playback_choice() }}
       <div id="conversation-start">
         <div id="conversation-start-end" class="conversation-end"></div>
       </div>
@@ -231,6 +241,7 @@
               {% endfor %}
             </select>
           </label>
+          {{ playback_choice() }}
         </header>
         <div id="conversation-messages" class="chat-messages conversation-messages"></div>
         <!-- Moved to the start page of the conversation while no session is open -->

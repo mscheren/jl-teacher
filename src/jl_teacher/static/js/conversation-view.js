@@ -13,6 +13,7 @@ import { $, el, loadingNode, showError } from "./dom.js";
 import { draftKey, saveDraft, saveSent } from "./drafts.js";
 import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
+import { initPlaybackChoice, isPlayed } from "./playback-choice.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
 import { t } from "./texts.js";
@@ -22,7 +23,7 @@ const PLACE = "conversation";  // of the drafts
 
 let app = null;  // see main.js
 let assistant = null;  // see answer-assistant.js
-const helps = new Map();  // state of the assistant for messages that were not answered yet, by session
+const sent = new Map();  // messages that were not answered yet, by session: state of the assistant, spoken or not
 let turns = null;  // requests with the text of the learner as input, null for the summary
 
 const audioKey = (message) => `message-${message.id}`;
@@ -111,8 +112,9 @@ function draw(data) {
   if (failure) {
     if (failure.input) {
       saveSent(draftKey(PLACE, session.id), "");
-      returnText(failure.input);
-      assistant.setState(helps.get(session.id) ?? null);  // was dropped if another session was open meanwhile
+      const { help, isSpoken } = sent.get(session.id);
+      returnText(failure.input, isSpoken);
+      assistant.setState(help);  // was dropped if another session was open meanwhile
     }
     if (failure.message) showError(failure);
   }
@@ -166,8 +168,8 @@ async function resume() {
   }
 }
 
-/** Say something in the open conversation (or in a new one if none is open) and play the answer. */
-async function say(text) {
+/** Say something in the open conversation (or in a new one if none is open) and play the answer if it is wanted. */
+async function say(text, isSpoken) {
   if (!text.trim() || turns.running(app.currentId()) !== undefined) return;
   if (!checkLength(text, limits.turn, "composer.long_message")) return;
   const [help, asked] = [assistant.state(), assistant.asked()];
@@ -175,17 +177,16 @@ async function say(text) {
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
   saveDraft(draft, "");
-  const sent = draftKey(PLACE, sessionId);
-  saveSent(sent, text.trim());
-  helps.set(sessionId, help);
+  saveSent(draftKey(PLACE, sessionId), text.trim());
+  sent.set(sessionId, { help, isSpoken });
   stopAudio();
   clearInput();
   const data = await turns.run(sessionId, text.trim(), (options) => (
     orReload(sessionId, api.sendTurn(sessionId, text, asked, options))
   ));
   if (data === null) return;
-  saveSent(sent, "");
-  if (!app.update(data)) return;
+  saveSent(draftKey(PLACE, sessionId), "");
+  if (!app.update(data) || !isPlayed(isSpoken)) return;
   const answer = data.messages.at(-1);
   playAudio(audioKey(answer), speechUrl(sessionId, answer));
 }
@@ -206,6 +207,7 @@ export const conversationView = {
     });
     initInput(say, turns.cancel, drawAssistantButton);
     initVoices();
+    initPlaybackChoice();
   },
   start() {
     placeInput($("conversation-start"), false, draftKey(PLACE));

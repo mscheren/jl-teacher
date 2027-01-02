@@ -197,7 +197,7 @@ def test_dictionary_entry(page: Page, app_url, llm):
 
 
 @pytest.fixture
-def talking(page: Page, app_url) -> Page:
+def talking(always_played, page: Page, app_url) -> Page:
     """The app with one answered message in a conversation."""
     page.goto(f"{app_url}/#/conversation")
     page.get_by_role("button", name="Type instead").tap()

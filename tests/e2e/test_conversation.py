@@ -17,7 +17,7 @@ NANAMI, KEITA = (voice.id for voice in VOICES)
 
 
 @pytest.fixture
-def start(page: Page, app_url) -> Page:
+def start(always_played, page: Page, app_url) -> Page:
     """The start page with text input."""
     page.goto(f"{app_url}/#/conversation")
     page.get_by_role("button", name="Type instead").click()
@@ -237,3 +237,58 @@ def test_help_for_beginners(start: Page, llm):
     _say(start, "はい。")
     expect(start.locator(".message-help p")).to_have_count(2)
     expect(start.locator(".message-help li")).to_have_count(1)  # only for the last message
+
+
+def _speak(page: Page) -> None:
+    for name in ("Speak", "Stop recording"):
+        page.get_by_role("button", name=name, exact=True).click()
+    expect(page.locator(INPUT)).not_to_have_value("")
+
+
+@pytest.mark.parametrize(
+    ("choice", "after_typed", "after_spoken"),
+    [(None, False, True), ("Always", True, True), ("Only with the play button", False, False)],
+)
+def test_choice_of_playback(page: Page, app_url, synthesizer, choice, after_typed, after_spoken):
+    page.goto(f"{app_url}/#/conversation")
+    if choice:
+        page.locator("[data-start=conversation]").get_by_label("Play answers").select_option(choice)
+    _speak(page)
+    page.keyboard.press("Enter")
+    answers = page.locator(".message.assistant .message-text")
+    expect(answers).to_have_count(1)
+    page.reload()
+    expect(answers).to_have_count(1)
+    expect(page.locator("#conversation").get_by_label("Play answers").locator("option:checked")).to_have_text(
+        choice or "After spoken messages"
+    )
+    page.get_by_role("button", name="Type instead").click()
+    _say(page)
+    expect(answers).to_have_count(2)
+    page.wait_for_timeout(200)
+    assert len(synthesizer.calls) == after_typed + after_spoken
+    if not after_typed:
+        page.locator(".message.assistant").last.get_by_role("button", name="Play").click()
+    expect(page.locator(".message.assistant").last).to_have_attribute("data-state", "playing")
+
+
+@pytest.mark.parametrize("is_left", [False, True])
+def test_spoken_text_that_is_sent_again_is_played(page: Page, app_url, llm, hold, is_left):
+    page.goto(f"{app_url}/#/conversation")
+    llm.fail = {"ConversationTurn"}
+    release = hold()
+    _speak(page)
+    with page.expect_response("**/turns"):
+        page.keyboard.press("Enter")
+        expect(page.locator("#conversation-messages .typing")).to_be_visible()
+        if is_left:
+            page.evaluate("location.hash = '#/correction'")
+            expect(page.locator("#conversation")).to_be_hidden()
+        release.set()
+    if is_left:
+        page.go_back()
+    expect(page.locator("#toast")).to_be_visible()
+    expect(page.locator(INPUT)).not_to_have_value("")
+    llm.fail = set()
+    page.locator("#conversation-send").click()
+    expect(page.locator(".message.assistant")).to_have_attribute("data-state", "playing")
