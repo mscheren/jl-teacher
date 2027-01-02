@@ -59,6 +59,24 @@ class DefinitionDictionary:
                         return found
         return None
 
+    def has_reading(self, spelling: str, reading: str) -> bool:
+        """Whether a word can be read in this way.
+
+        Args:
+            spelling: The base form of the word.
+            reading: In Kana.
+
+        Returns:
+            True if the page of the word names the reading. Many pages name none.
+        """
+        reading = to_katakana(reading)
+        with closing(sqlite3.connect(self._uri, uri=True)) as conn:
+            readings = conn.execute("SELECT readings FROM definitions WHERE headword = ?", (spelling,))
+            targets = conn.execute("SELECT target FROM links WHERE headword = ?", (spelling,))
+            return any(reading in row[0].split() for row in readings) or any(
+                reading == to_katakana(row[0]) for row in targets
+            )
+
 
 def _rows(conn: sqlite3.Connection, headword: str) -> list[sqlite3.Row]:
     return conn.execute(

@@ -75,6 +75,21 @@ def test_no_definition(dictionary, spellings, reading):
     assert dictionary.find(spellings, reading) is None
 
 
+@pytest.mark.parametrize(
+    ("spelling", "reading", "expected"),
+    [
+        ("大家", "おおや", True),
+        ("大家", "タイカ", True),
+        ("大家", "たい", False),
+        ("食べる", "タベル", True),  # the page in Kana that it refers to
+        ("上手", "じょうず", False),  # the page names no reading
+        ("不明", "ふめい", False),
+    ],
+)
+def test_has_reading(dictionary, spelling, reading, expected):
+    assert dictionary.has_reading(spelling, reading) is expected
+
+
 def test_page_that_names_the_word_goes_first(tmp_path):
     pages = {
         "がん": Page({("鳥の一種。", "", ""): None}, {}),

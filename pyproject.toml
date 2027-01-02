@@ -30,6 +30,7 @@ dev = [
     "playwright>=1.66.1",
     "pytest-playwright>=0.10.0",
     "types-defusedxml>=0.7.0.20261226",
+    "janome==0.5.3",
 ]
 
 [build-system]
