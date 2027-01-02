@@ -1,8 +1,8 @@
 // App wiring: state, routing, menu, session list and header. What is specific to a function is in its view:
-//   init(app)   wire up the static elements, once
-//   start()     draw the start page of the function (optional)
-//   draw(data)  draw the open session, `data` as returned by GET /api/sessions/<id>
-//   leave()     drop unsent input before another session or function is opened
+//   init(app)       wire up the static elements, once
+//   start(content)  draw the start page of the function, `content` as given to openStart() (optional)
+//   draw(data)      draw the open session, `data` as returned by GET /api/sessions/<id>
+//   leave()         drop unsent input before another session or function is opened
 // Pages that belong to no function (data-page) are drawn by `open(id)`, the id is null without an item. Optional:
 //   canLeave()            ask before an input is lost, false keeps the page open
 //   leave()               drop unsent input before another address is opened
@@ -92,7 +92,7 @@ function drawMain() {
   drawTitle();
   pages[state.page]?.open(state.pageItem);
   if (open) currentView().draw(state.current);
-  else currentView()?.start?.();
+  else drawStart();
 }
 
 /** Show the beginning of the next page. Before it is drawn, because some views then scroll to their newest content. */
@@ -145,6 +145,21 @@ async function openNew() {
   return true;
 }
 
+let startContent = null;  // for the start page that is being opened: {id, content}
+
+function drawStart() {
+  const content = startContent?.content;
+  startContent = null;
+  currentView()?.start?.(content);
+}
+
+/** Open the start page of a function, or draw it again if it is open. Its view gets the content for `start`. */
+function openStart(id, content) {
+  startContent = { id, content };
+  if (location.hash !== routeTo(id)) location.hash = routeTo(id);
+  else if (state.feature?.id === id && !state.current) drawStart();  // otherwise it is being loaded
+}
+
 let opening = false;  // a new session is being created
 
 /** The id of the session that takes an input: the open one or a new one. Null if none could be opened. */
@@ -180,6 +195,7 @@ async function openRoute() {
   routeCount += 1;
   const count = routeCount;
   const { page, feature, id } = parseRoute(location.hash);
+  if (id !== null || feature?.id !== startContent?.id) startContent = null;  // another page was opened
   const opened = pages[state.page];
   if (opened?.canLeave) {
     if (isReturning || page === state.page) return;
@@ -321,8 +337,8 @@ function init() {
   initConfirm();  // before openRoute, so that a question is closed before the page is drawn
   window.addEventListener("hashchange", openRoute);
   const app = {
-    current: () => state.current, currentId, isActive: (id) => state.feature?.id === id, openForInput, update,
-    updateSession,
+    current: () => state.current, currentId, isActive: (id) => state.feature?.id === id, openForInput, openStart,
+    update, updateSession,
   };
   initChat(app);
   for (const view of Object.values(views)) view.init(app);

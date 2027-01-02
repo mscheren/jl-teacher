@@ -101,7 +101,7 @@ A mistake that the service corrects silently does not show up in the text correc
   import ignores them.
 - **Recordings and photos that were not recognized** stay on the device until they are sent again or discarded, for up
   to 7 days.
-- **Share menu** (Android): a shared photo or text is only stored as an impression after "Add".
+- **Share menu** (Android): nothing is stored or sent before you choose what to do with a shared photo or text.
 - **Impressions**: ask before you photograph or record other people. In some countries recording a conversation without
   consent is an offence. To add something you heard, repeat it yourself.
 

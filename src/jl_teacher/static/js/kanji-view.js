@@ -114,6 +114,13 @@ export const kanjiView = {
       }
     });
   },
+  start(file) {
+    if (file) uploadRender([file]);
+  },
+  /** Recognize an image in a new session. @param {File} file */
+  read(file) {
+    app.openStart("kanji", file);
+  },
   draw(data) {
     drawArea();
     drawMessages(data.messages);

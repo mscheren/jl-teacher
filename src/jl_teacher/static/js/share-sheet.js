@@ -1,16 +1,27 @@
-// Content that another app shares with the Android app (SharedContent.kt). It is only stored after "Add".
+// Content that another app shares with the Android app (SharedContent.kt). Nothing is stored before the user chose what
+// to do with it.
 
 import { addPhoto, addText } from "./api-impressions.js";
 import { checkLength } from "./composer.js";
 import { cancelQuestion } from "./confirm.js";
+import { correctionView } from "./correction-view.js";
+import { dictionaryView } from "./dictionary-view.js";
 import { el, showError } from "./dom.js";
 import { request } from "./http.js";
+import { kanjiView } from "./kanji-view.js";
 import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
 import { closeSheet, openSheet } from "./sheet.js";
 import { t } from "./texts.js";
 import { IMAGE_TYPES } from "./upload.js";
+
+const TEXTS = {
+  correct: [t("share.correct"), t("share.correct_hint")],
+  look_up: [t("share.look_up"), t("share.look_up_hint")],
+  read: [t("share.read"), t("share.read_hint")],
+  keep: [t("share.keep"), t("share.keep_hint")],
+};
 
 let count = 0;  // only the content that was shared last is shown
 
@@ -24,10 +35,8 @@ export function sharedText({ text, subject }) {
   return quoted.replace(/^["“]([^"“”]*)["”]$/, "$1") || subject || text;
 }
 
-function open(children) {
-  openSheet(t("start.impression_title"), [
-    el("div", { className: "share-sheet" }, [el("h2", { text: t("start.impression_title") }), ...children]),
-  ]);
+function open(title, children) {
+  openSheet(title, [el("div", { className: "share-sheet" }, [el("h2", { text: title }), ...children])]);
 }
 
 const closeButton = (text) => el("button", {
@@ -36,7 +45,7 @@ const closeButton = (text) => el("button", {
 
 /** The page stays open, because it can have an input that was not sent. */
 function showAdded(id) {
-  open([
+  open(t("impression.page"), [
     el("p", { text: t("capture.shared"), attrs: { role: "status" } }),
     el("div", { className: "impression-actions" }, [
       el("a", {
@@ -54,33 +63,63 @@ async function loadImage(path) {
   return new File([blob], "shared", { type: blob.type });
 }
 
-/** Ask whether to add the content. `send` stores it, or returns null if it cannot be stored like this. */
-function ask(content, send) {
+/**
+ * Ask what to do with the content.
+ * @param {HTMLElement} content - Shows the content.
+ * @param {{name: string, run: () => void, canRun?: () => Promise<boolean>}[]} uses - `name`: of the texts, `run`: opens
+ *   the function with the content, `canRun`: whether the user still wants that.
+ * @param {() => Promise<Object|null>} add - Stores an impression, null if the content cannot be stored like this.
+ */
+function ask(content, uses, add) {
+  const keep = async () => {
+    const added = await add();
+    if (!added) return;
+    if (added.focus.status === "unread") readPhotos([added.session.id]);
+    if (list.isConnected && closeSheet()) showAdded(added.session.id);  // not over other content or a closed sheet
+  };
+  const buttons = [
+    ...uses.map(({ name, run, canRun }) => choiceButton(name, async () => {
+      if (canRun && !(await canRun())) return;
+      closeSheet();  // first, because it returns the focus
+      run();
+    })),
+    choiceButton("keep", keep),
+  ];
+  buttons[0].setAttribute("autofocus", "");  // keeps the keyboard closed
+  const list = el("ul", { className: "suggestions" }, buttons.map((button) => el("li", {}, [button])));
   const cancel = closeButton(t("action.cancel"));
-  const add = el("button", {
-    className: "button primary", text: t("action.add"),
-    attrs: { type: "button", autofocus: "" },  // keeps the keyboard closed
-  });
-  add.addEventListener("click", async () => {
-    add.disabled = cancel.disabled = true;
-    try {
-      const added = await send();
-      if (!added) return;
-      if (added.focus.status === "unread") readPhotos([added.session.id]);
-      if (add.isConnected && closeSheet()) showAdded(added.session.id);  // not over other content or a closed sheet
-    } catch (error) {
-      showError(error);
-    } finally {
-      add.disabled = cancel.disabled = false;
-    }
-  });
-  open([content, el("div", { className: "impression-actions" }, [add, cancel])]);
+
+  function choiceButton(name, onClick) {
+    const button = el("button", { className: "suggestion", attrs: { type: "button" } }, [
+      el("span", { className: "suggestion-sentence", text: TEXTS[name][0] }),
+      el("span", { className: "hint", text: TEXTS[name][1] }),
+    ]);
+    button.addEventListener("click", async () => {
+      const controls = [...buttons, cancel];
+      for (const control of controls) control.disabled = true;
+      try {
+        await onClick();
+      } catch (error) {
+        showError(error);
+      } finally {
+        for (const control of controls) control.disabled = false;
+      }
+    });
+    return button;
+  }
+
+  open(t("share.title"), [content, list, cancel]);
 }
 
 function askForText(text) {
   const input = el("textarea", { attrs: { rows: "5", lang: "ja", "aria-label": t("impression.input") } });
   input.value = text;
-  ask(el("div", { className: "field" }, [input]), async () => {
+  const uses = [
+    { name: "correct", view: correctionView }, { name: "look_up", view: dictionaryView },
+  ].map(({ name, view }) => ({
+    name, run: () => view.prefill(input.value), canRun: () => view.canPrefill(input.value),
+  }));
+  ask(el("div", { className: "field" }, [input]), uses, async () => {
     if (!input.value.trim() || !checkLength(input.value, limits.impression, "composer.long_text")) return null;
     return addText(input.value, "text");
   });
@@ -89,14 +128,16 @@ function askForText(text) {
 async function askForImage(path) {
   count += 1;
   const current = count;
-  open([el("p", { text: t("capture.loading"), attrs: { role: "status" } }), closeButton(t("action.cancel"))]);
+  open(t("share.title"), [
+    el("p", { text: t("capture.loading"), attrs: { role: "status" } }), closeButton(t("action.cancel")),
+  ]);
   try {
     const file = await loadImage(path);
     if (current !== count) return;
     const url = URL.createObjectURL(file);
     const image = el("img", { attrs: { src: url, alt: t("capture.shared_image") } });
     image.addEventListener("load", () => URL.revokeObjectURL(url));
-    if (closeSheet()) ask(image, () => addPhoto(file));
+    if (closeSheet()) ask(image, [{ name: "read", run: () => kanjiView.read(file) }], () => addPhoto(file));
   } catch (error) {
     if (current !== count) return;
     closeSheet();

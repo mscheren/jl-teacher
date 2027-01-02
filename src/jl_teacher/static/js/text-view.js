@@ -2,11 +2,13 @@
 
 import { drawMessages, resetComposer } from "./chat.js";
 import { checkLength } from "./composer.js";
+import { askConfirm } from "./confirm.js";
 import { $, loadingNode } from "./dom.js";
-import { draftKey, saveDraft } from "./drafts.js";
+import { draftKey, loadDraft, saveDraft } from "./drafts.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
 import { drawTextForm } from "./text-form.js";
+import { t } from "./texts.js";
 
 /**
  * Create the view, see main.js. Its elements in the template are `<name>-start` and `<name>-area`.
@@ -18,7 +20,7 @@ import { drawTextForm } from "./text-form.js";
  * @param {(sessionId: number, text: string, options: Object) => Promise<Object>} options.send - Sends the text, see
  *   api.js.
  * @param {(data: Object) => HTMLElement|null} options.draw - The result of a session, null if there is none yet.
- * @returns {Object} The view with the functions that main.js calls.
+ * @returns {Object} The view with the functions that main.js calls, `canPrefill` and `prefill`.
  */
 export function createTextView({ name, input, maxLength, loading, send, draw }) {
   let app = null;  // see main.js
@@ -64,8 +66,22 @@ export function createTextView({ name, input, maxLength, loading, send, draw }) 
       app = shared;
       requests = createRequests(app, drawArea);
     },
-    start() {
-      drawForm($(`${name}-start`));
+    start(text = "") {
+      drawForm($(`${name}-start`), text);
+    },
+    /**
+     * Ask before `prefill` replaces a text that was not sent.
+     * @param {string} text - The new text.
+     * @returns {Promise<boolean>} False if the user wants to keep the other one.
+     */
+    async canPrefill(text) {
+      const unsent = loadDraft(draftKey(name));
+      const isReplacing = unsent.trim() !== "" && unsent !== text;
+      return !isReplacing || askConfirm(t("share.replace_question"), t("share.replace"));
+    },
+    /** Open the start page with a text in the input. @param {string} text */
+    prefill(text) {
+      app.openStart(name, text);
     },
     draw(data) {
       drawArea();
