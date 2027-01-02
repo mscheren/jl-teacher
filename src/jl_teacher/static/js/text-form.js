@@ -3,6 +3,7 @@
 import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
 import { el, errorContent } from "./dom.js";
+import { loadDraft, saveDraft } from "./drafts.js";
 import { icon } from "./icons.js";
 import { t } from "./texts.js";
 import { createVoiceBar } from "./voice-bar.js";
@@ -18,6 +19,7 @@ import { hasVoiceInput } from "./voice-setting.js";
  * @param {(text: string, isSpoken: boolean) => void} options.onSubmit - `isSpoken`: at least a part was dictated.
  * @param {number} [options.rows] - Height of the input in lines.
  * @param {string} [options.text] - Content of the input at the start.
+ * @param {string|null} [options.draft] - Key under which the text is kept, see drafts.js.
  * @param {import("./dom.js").Failure} [options.failure] - Why the text was rejected.
  * @param {string} [options.lang] - Code of the language in which the user probably writes, by default Japanese.
  * @returns {{cancel: () => void, clear: (sent: string) => void}} `clear` empties the input unless it was changed since
@@ -25,13 +27,15 @@ import { hasVoiceInput } from "./voice-setting.js";
  *   when the view is left.
  */
 export function drawTextForm(container, {
-  label, placeholder, button, onSubmit, rows = 5, text = "", failure, lang = "ja",
+  label, placeholder, button, onSubmit, rows = 5, text = "", draft = null, failure, lang = "ja",
 }) {
   const input = el("textarea", {
     attrs: { rows: String(rows), lang, "aria-label": label, placeholder: inputHint(placeholder) },
   });
-  input.value = text;
+  input.value = text || loadDraft(draft);
   let isSpoken = false;
+  const keep = () => saveDraft(draft, input.value);
+  keep();
   const submit = () => onSubmit(input.value, isSpoken);
   const bar = createVoiceBar({
     onState: () => {
@@ -44,6 +48,7 @@ export function drawTextForm(container, {
     onText: (spoken) => {
       input.setRangeText(spoken, input.selectionStart, input.selectionEnd, "end");
       isSpoken = true;
+      keep();
     },
   });
   bar.element.hidden = true;
@@ -60,7 +65,10 @@ export function drawTextForm(container, {
     failure?.message ? el("p", { className: "form-error", attrs: { role: "alert" } }, errorContent(failure)) : null,
     composer, bar.element,
   ]);
-  input.addEventListener("input", () => { if (!input.value) isSpoken = false; });
+  input.addEventListener("input", () => {
+    if (!input.value) isSpoken = false;
+    keep();
+  });
   submitOnEnter(input, submit);
   container.replaceChildren(form);
   if (!isTouch() && container.offsetParent !== null) input.focus();
@@ -68,6 +76,7 @@ export function drawTextForm(container, {
     if (input.value !== sent) return;
     input.value = "";
     isSpoken = false;
+    keep();
   };
   return { cancel: bar.cancel, clear };
 }

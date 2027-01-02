@@ -4,6 +4,7 @@ import { deleteSession } from "./api.js";
 import { practiseAgain } from "./api-impressions.js";
 import { askConfirm } from "./confirm.js";
 import { all, el, errorContent, showError } from "./dom.js";
+import { dropDrafts } from "./drafts.js";
 import { dropPhoto, isReading, readingError, readPhotos } from "./photo-reader.js";
 import { routeTo } from "./router.js";
 import { t } from "./texts.js";
@@ -75,6 +76,7 @@ export function actionNodes({ session: { id, name }, focus: { status } }, { onCh
   const remove = run(async () => {
     if (!(await askConfirm(t("impression.delete_question", { name }), t("action.delete")))) return;
     await deleteSession(id);
+    dropDrafts(id);
     dropPhoto(id);
     onDelete();
   });

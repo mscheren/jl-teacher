@@ -3,6 +3,7 @@
 import { drawMessages, resetComposer } from "./chat.js";
 import { checkLength } from "./composer.js";
 import { $, loadingNode } from "./dom.js";
+import { draftKey, saveDraft } from "./drafts.js";
 import { hidePopover } from "./popover.js";
 import { createRequests } from "./running.js";
 import { drawTextForm } from "./text-form.js";
@@ -24,19 +25,27 @@ export function createTextView({ name, input, maxLength, loading, send, draw }) 
   let requests = null;  // with the text as input
   let form = null;  // the current input, see text-form.js
 
+  const openDraft = () => draftKey(name, app.currentId());
+
   /** The input for the text, with the reason if a text was rejected. */
   function drawForm(container, text = "", failure = undefined) {
     form?.cancel();
-    form = drawTextForm(container, { ...input, onSubmit: submit, text, failure });
+    form = drawTextForm(container, { ...input, onSubmit: submit, text, draft: openDraft(), failure });
   }
 
   /** Send a text as the text of the open session (or of a new session if none is open). */
   async function submit(text) {
     if (!text.trim() || !checkLength(text, maxLength, "composer.long_text")) return;
+    const draft = openDraft();
     const sessionId = await app.openForInput();
     if (sessionId === null) return;
+    saveDraft(draft, "");
+    const sent = draftKey(name, sessionId);
+    saveDraft(sent, text);
     const data = await requests.run(sessionId, text, (options) => send(sessionId, text, options));
-    if (data) app.update(data);
+    if (!data) return;
+    saveDraft(sent, "");
+    app.update(data);
   }
 
   function drawArea() {

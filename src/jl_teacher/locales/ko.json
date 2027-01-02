@@ -256,6 +256,7 @@
   "impression.unknown_source": "출처는 다음 중 하나여야 합니다: {sources}.",
   "impression.unread": "아직 읽지 않음",
   "impression.unread_reason": "아직 읽지 않음: {error}",
+  "impression.unsaved": "마지막 변경 사항이 아직 저장되지 않았습니다.",
   "impression.unused": "사용되지 않음",
   "impression.used": "학습 플랜에 사용됨",
   "impression.waiting": "다음 학습 플랜 대기 중",

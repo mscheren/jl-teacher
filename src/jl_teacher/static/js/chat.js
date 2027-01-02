@@ -5,6 +5,7 @@ import { getSession, repeatMessage, sendMessage } from "./api.js";
 import { checkLength, inputHint, submitOnEnter } from "./composer.js";
 import { isNarrow, isTouch } from "./device.js";
 import { $, el, errorContent, showError } from "./dom.js";
+import { draftKey, loadDraft, saveDraft, saveSent } from "./drafts.js";
 import { INTERRUPTED } from "./http.js";
 import { icon } from "./icons.js";
 import { chooseImages } from "./image-source.js";
@@ -18,6 +19,7 @@ const nodes = new WeakMap();  // stored message -> its element, kept so that ima
 let app = null;  // see main.js
 let requests = null;  // see ask() for their input
 let attachments = [];  // [{file, url}]
+let draft = null;  // key of the text in the composer, see drafts.js
 
 function messageNode(message) {
   const images = message.images?.length
@@ -69,6 +71,7 @@ function repeatButton(message) {
  * @param {Object[]} messages - See MessagePayload in web/payloads.py.
  */
 export function drawMessages(messages) {
+  showDraft();
   const list = $("chat-messages");
   const question = requests.running(app.currentId());
   const failure = requests.takeFailure(app.currentId());
@@ -129,18 +132,29 @@ function releaseImages(images) {
 
 function setComposer(text, images) {
   $("chat-input").value = text;
+  saveDraft(draft, text);
   attachments = images;
   drawAttachments();
 }
 
-/** Remove unsent attachments and text (when switching sessions). */
+/** Show the unsent text of the open session, unless it is shown already. */
+function showDraft() {
+  const key = draftKey("chat", app.currentId());
+  if (key === draft) return;
+  draft = key;
+  $("chat-input").value = loadDraft(key);
+}
+
+/** Remove unsent attachments and empty the input (when switching sessions). The text stays as a draft. */
 export function resetComposer() {
   releaseImages(attachments);
+  draft = null;
   setComposer("", []);
 }
 
 /** Return a question that was not stored, in front of what was entered in the meantime. */
 function returnQuestion({ content, images }) {
+  saveSent(draft, "");
   setComposer([content, $("chat-input").value].filter(Boolean).join("\n"), [...images, ...attachments]);
 }
 
@@ -165,6 +179,7 @@ async function receive(sessionId, question, send) {
     last = event;
     if (event.type === "user") {
       question.stored = event.message;
+      saveSent(draftKey("chat", sessionId), "");
       app.updateSession(event.session);
       if (isOpen()) redraw();
       releaseImages(question.images);
@@ -187,6 +202,7 @@ async function submit() {
   if (!checkLength(content, limits.question, "composer.long_message")) return;
   const question = { content, images: attachments, stored: null, answer: "" };
   setComposer("", []);
+  saveSent(draft, content);
   const files = question.images.map(({ file }) => file);
   const done = await requests.run(sessionId, question, (options) => receive(
     sessionId, question, (onEvent) => sendMessage(sessionId, content, files, onEvent, options),
@@ -226,6 +242,7 @@ export function initChat(shared) {
   $("chat-cancel").addEventListener("click", () => { focusInput(); requests.cancel(); });
   input.placeholder = inputHint(t("chat.input_example"));
   submitOnEnter(input, submit);
+  input.addEventListener("input", () => saveDraft(draft, input.value));
   input.addEventListener("paste", (event) => {
     const files = pastedImages(event);
     event.stopPropagation();  // images pasted here are chat attachments, not a new render

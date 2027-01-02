@@ -256,6 +256,7 @@
   "impression.unknown_source": "種類は次のいずれかにしてください：{sources}。",
   "impression.unread": "未読み取り",
   "impression.unread_reason": "未読み取り：{error}",
+  "impression.unsaved": "最後の変更はまだ保存されていません。",
   "impression.unused": "使用されませんでした",
   "impression.used": "学習プランで使用済み",
   "impression.waiting": "次の学習プランで使用予定",

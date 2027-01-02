@@ -16,6 +16,7 @@ import { conversationView } from "./conversation-view.js";
 import { correctionView } from "./correction-view.js";
 import { dictionaryView } from "./dictionary-view.js";
 import { $, all, inlineEdit, showError } from "./dom.js";
+import { dropDrafts, initDrafts } from "./drafts.js";
 import { closeDrawer, initDrawer } from "./drawer.js";
 import { focusPage } from "./focus-view.js";
 import { fillIcons } from "./icons.js";
@@ -284,6 +285,7 @@ async function remove(session) {
   if (!(await askConfirm(state.feature.deleteQuestion(session.name), t("action.delete")))) return;
   try {
     await api.deleteSession(session.id);
+    dropDrafts(session.id);
     state.sessions = state.sessions.filter((item) => item.id !== session.id);
     if (currentId() === session.id) location.hash = routeTo(state.feature.id);
     drawSidebar();
@@ -303,6 +305,7 @@ function initHeader() {
 }
 
 function init() {
+  initDrafts();
   fillIcons();
   drawCards();
   $("new-session").addEventListener("click", () => {

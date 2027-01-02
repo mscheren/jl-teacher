@@ -14,6 +14,19 @@ export function loadChoice(key) {
 }
 
 /**
+ * The names of stored values.
+ * @param {string} prefix - How they start.
+ * @returns {string[]} The names, none if the storage is blocked.
+ */
+export function storedKeys(prefix) {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Store a value.
  * @param {string} key - The name of the choice.
  * @param {string|null} value - The value, null removes it.

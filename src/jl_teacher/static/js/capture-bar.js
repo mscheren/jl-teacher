@@ -4,6 +4,7 @@ import { addPhoto, addText } from "./api-impressions.js";
 import { checkLength } from "./composer.js";
 import { isTouch } from "./device.js";
 import { $, el, showError } from "./dom.js";
+import { draftKey } from "./drafts.js";
 import { sourceButtons, takePhoto } from "./image-source.js";
 import { limits } from "./limits.js";
 import { readPhotos } from "./photo-reader.js";
@@ -74,6 +75,7 @@ export function createCaptureBar(container, area, onAdded = () => {}) {
 
   const form = drawTextForm(textArea, {
     label: t("impression.input"), placeholder: t("impression.input_example"), button: t("action.add"), rows: 3,
+    draft: draftKey(container.id),
     onSubmit: submit,
   });
   container.replaceChildren(sourceButtons({

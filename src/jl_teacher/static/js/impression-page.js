@@ -4,6 +4,7 @@ import { getSession } from "./api.js";
 import { changeImpression } from "./api-impressions.js";
 import { checkLength } from "./composer.js";
 import { $, showError } from "./dom.js";
+import { draftKey, loadDraft, saveDraft } from "./drafts.js";
 import { actionNodes, redraw, statusNode } from "./impression-state.js";
 import { limits } from "./limits.js";
 import { onPhotoChange } from "./photo-reader.js";
@@ -15,6 +16,14 @@ let item = null;  // the shown session, see SessionPayload in web/payloads.py
 let loadCount = 0;  // only the answer to the last request is shown
 
 const isUnread = () => item.focus.status === "unread";
+
+const FIELDS = ["text", "note"];
+const draftOf = (name, id = openId) => draftKey(`impression-${name}`, id);
+
+/** Keep changes that are not saved. */
+function keepDrafts() {
+  for (const name of FIELDS) saveDraft(draftOf(name), $(`impression-${name}`).value, item.impression[name]);
+}
 
 /** Show a new state. Fields with changes that are not saved keep them. */
 function show(changed) {
@@ -28,10 +37,14 @@ function show(changed) {
   const content = render?.content ?? "";
   $("impression-content").textContent = content;
   $("impression-content").lang = languageOf(content);
-  for (const name of ["text", "note"]) {
+  for (const name of FIELDS) {
     const field = $(`impression-${name}`);
-    if (!previous || field.value === previous[name]) field.value = impression[name];
+    if (!previous) field.value = loadDraft(draftOf(name), impression[name]);
+    else if (field.value === previous[name]) field.value = impression[name];
   }
+  keepDrafts();
+  const isChanged = FIELDS.some((name) => $(`impression-${name}`).value !== impression[name]);
+  if (!previous && isChanged) $("impression-saved").textContent = t("impression.unsaved");
   $("impression-text-field").hidden = isUnread();
   const status = statusNode(item);
   const area = $("impression-state");  // read aloud after every change
@@ -74,6 +87,9 @@ async function save() {
   $("impression-save").disabled = true;
   try {
     const changed = await changeImpression(id, isUnread() ? { note } : { text, note });
+    for (const [name, sent] of Object.entries({ text, note })) {
+      if (loadDraft(draftOf(name, id)) === sent) saveDraft(draftOf(name, id), "");
+    }
     if (id !== openId) return;
     if ($("impression-text").value === text) $("impression-text").value = changed.impression.text;
     if ($("impression-note").value === note) $("impression-note").value = changed.impression.note;
@@ -90,7 +106,10 @@ export const impressionPage = {
   title: t("impression.page"),
   init() {
     $("impression-form").addEventListener("submit", (event) => { event.preventDefault(); save(); });
-    $("impression-form").addEventListener("input", () => { $("impression-saved").textContent = ""; });
+    $("impression-form").addEventListener("input", () => {
+      $("impression-saved").textContent = "";
+      keepDrafts();
+    });
     onPhotoChange(() => { if (openId !== null && item) load(); });
   },
   /** @param {number} id */

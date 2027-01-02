@@ -10,12 +10,15 @@ import {
 } from "./conversation-input.js";
 import { summaryNode } from "./conversation-summary.js";
 import { $, el, loadingNode, showError } from "./dom.js";
+import { draftKey, saveDraft, saveSent } from "./drafts.js";
 import { helpNode } from "./help.js";
 import { limits } from "./limits.js";
 import { markAudio, playAudio, playButton, stopAudio } from "./player.js";
 import { createRequests } from "./running.js";
 import { t } from "./texts.js";
 import { initVoices, voiceFor } from "./voices.js";
+
+const PLACE = "conversation";  // of the drafts
 
 let app = null;  // see main.js
 let assistant = null;  // see answer-assistant.js
@@ -104,9 +107,10 @@ function draw(data) {
   $("conversation-end").replaceChildren(...endNodes(data, text));
   if (summary && assistant.close()) showError(t("conversation.closed"));  // in another window
   if (summary || text === null) hideInput();
-  else placeInput($("conversation"), text !== undefined);
+  else placeInput($("conversation"), text !== undefined, draftKey(PLACE, session.id));
   if (failure) {
     if (failure.input) {
+      saveSent(draftKey(PLACE, session.id), "");
       returnText(failure.input);
       assistant.setState(helps.get(session.id) ?? null);  // was dropped if another session was open meanwhile
     }
@@ -167,15 +171,21 @@ async function say(text) {
   if (!text.trim() || turns.running(app.currentId()) !== undefined) return;
   if (!checkLength(text, limits.turn, "composer.long_message")) return;
   const [help, asked] = [assistant.state(), assistant.asked()];
+  const draft = draftKey(PLACE, app.currentId());
   const sessionId = await app.openForInput();
   if (sessionId === null) return;
+  saveDraft(draft, "");
+  const sent = draftKey(PLACE, sessionId);
+  saveSent(sent, text.trim());
   helps.set(sessionId, help);
   stopAudio();
   clearInput();
   const data = await turns.run(sessionId, text.trim(), (options) => (
     orReload(sessionId, api.sendTurn(sessionId, text, asked, options))
   ));
-  if (data === null || !app.update(data)) return;
+  if (data === null) return;
+  saveSent(sent, "");
+  if (!app.update(data)) return;
   const answer = data.messages.at(-1);
   playAudio(audioKey(answer), speechUrl(sessionId, answer));
 }
@@ -197,7 +207,7 @@ export const conversationView = {
     initVoices();
   },
   start() {
-    placeInput($("conversation-start"), false);
+    placeInput($("conversation-start"), false, draftKey(PLACE));
     $("conversation-start-end").replaceChildren(actionsNode());
   },
   draw,

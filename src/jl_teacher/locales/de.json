@@ -271,6 +271,7 @@
   "impression.unknown_source": "Die Quelle muss eine der folgenden sein: {sources}.",
   "impression.unread": "Noch nicht gelesen",
   "impression.unread_reason": "Noch nicht gelesen: {error}",
+  "impression.unsaved": "Deine letzte Änderung ist noch nicht gespeichert.",
   "impression.unused": "Nicht verwendet",
   "impression.used": "In einem Lernfokus verwendet",
   "impression.waiting": "Wartet auf den nächsten Lernfokus",

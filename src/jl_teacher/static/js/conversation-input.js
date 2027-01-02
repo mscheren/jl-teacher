@@ -6,6 +6,7 @@
 import { inputHint, submitOnEnter } from "./composer.js";
 import { isTouch } from "./device.js";
 import { $, all } from "./dom.js";
+import { loadDraft, saveDraft } from "./drafts.js";
 import { loadChoice, saveChoice } from "./storage.js";
 import { t } from "./texts.js";
 import { createVoiceBar } from "./voice-bar.js";
@@ -17,6 +18,7 @@ const AUTO_SEND_KEY = "jl-teacher-auto-send";
 let onSend = null;  // see initInput()
 let mode = "voice";  // or "text"
 let voiceBar = null;
+let draft = null;  // key of the shown text, see drafts.js
 
 function currentState() {
   if (!hasVoiceInput()) return "text";
@@ -45,6 +47,12 @@ export function focusInput(force = false) {
   else $("conversation-text").focus();
 }
 
+function setText(text) {
+  $("conversation-text").value = text;
+  saveDraft(draft, text);
+  draw();
+}
+
 function setMode(value) {
   mode = value;
   saveChoice(MODE_KEY, value);
@@ -52,8 +60,7 @@ function setMode(value) {
 }
 
 function takeText(text) {
-  $("conversation-text").value = text;
-  draw();
+  setText(text);
   if ($("auto-send").checked) onSend(text);
   else focusInput();
 }
@@ -66,16 +73,12 @@ export const inputText = () => $("conversation-text").value;
  * @param {string} text - The text.
  */
 export function fillInput(text) {
-  $("conversation-text").value = text;
-  draw();
+  setText(text);
   focusInput(true);
 }
 
 /** Empty the input after its text was taken over. */
-export function clearInput() {
-  $("conversation-text").value = "";
-  draw();
-}
+export const clearInput = () => setText("");
 
 /** True while speech is recorded or recognized. */
 export const isListening = () => voiceBar.state() !== "idle";
@@ -89,9 +92,10 @@ export function hideInput() {
   voiceBar.cancel();
 }
 
-/** Drop everything that was not sent, also a running recording. */
+/** Empty the input when it is left, also drop a running recording. The text stays as a draft. */
 export function resetInput() {
   voiceBar.cancel();
+  draft = null;
   clearInput();
 }
 
@@ -100,17 +104,20 @@ export function resetInput() {
  * @param {string} text - The text.
  */
 export function returnText(text) {
-  const input = $("conversation-text");
-  input.value = [text, input.value].filter(Boolean).join("\n");
-  draw();
+  setText([text, inputText()].filter(Boolean).join("\n"));
 }
 
 /**
  * Show the input in an element, in the conversation above its end.
  * @param {HTMLElement} container - The element.
  * @param {boolean} isBusy - The partner is answering, so nothing can be sent.
+ * @param {string} key - The key of the draft to show, see drafts.js.
  */
-export function placeInput(container, isBusy) {
+export function placeInput(container, isBusy, key) {
+  if (key !== draft) {
+    draft = key;
+    setText(loadDraft(key));
+  }
   const form = $("conversation-form");
   const moved = form.parentElement !== container;
   if (moved) container.insertBefore(form, container.querySelector(":scope > .conversation-end"));
@@ -143,6 +150,7 @@ export function initInput(send, cancel, onListening) {
   const submit = () => onSend(text.value);
   text.placeholder = inputHint(t("conversation.input_example"));
   submitOnEnter(text, submit);
+  text.addEventListener("input", () => saveDraft(draft, text.value));
   $("conversation-form").addEventListener("submit", (event) => { event.preventDefault(); submit(); });
   $("record-again").addEventListener("click", voiceBar.listen);
   $("conversation-cancel").addEventListener("click", cancel);

@@ -256,6 +256,7 @@
   "impression.unknown_source": "来源必须是以下之一：{sources}。",
   "impression.unread": "尚未识读",
   "impression.unread_reason": "尚未识读：{error}",
+  "impression.unsaved": "你最近的更改尚未保存。",
   "impression.unused": "未使用",
   "impression.used": "已用于学习计划",
   "impression.waiting": "等待用于下一个学习计划",

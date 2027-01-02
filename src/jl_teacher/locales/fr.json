@@ -271,6 +271,7 @@
   "impression.unknown_source": "La source doit être l'une des suivantes : {sources}.",
   "impression.unread": "Pas encore lue",
   "impression.unread_reason": "Pas encore lue : {error}",
+  "impression.unsaved": "Ta dernière modification n'est pas encore enregistrée.",
   "impression.unused": "Non utilisée",
   "impression.used": "Utilisée dans un programme d'étude",
   "impression.waiting": "En attente du prochain programme d'étude",
